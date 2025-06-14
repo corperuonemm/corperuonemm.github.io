@@ -1,0 +1,76 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Function to check if the currently authenticated user is a manager
+    function isManager() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    }
+
+    // Function to check if the currently authenticated user is active (not pending/rejected and has a role)
+    function isActiveUser() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != 'pending_approval' &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != 'rejected' &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != null;
+    }
+
+    // Rules for user documents in the 'users' collection
+    match /users/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isManager());
+      allow create: if request.auth != null && request.auth.uid == userId; // Typically, user creates their own document during sign-up
+      allow update: if request.auth != null && (request.auth.uid == userId || isManager());
+      allow delete: if isManager();
+    }
+
+    // Rules for 'condominios' collection and its subcollections
+    match /condominios/{condominioId} {
+      allow read: if request.auth != null && isActiveUser();
+      allow create, update, delete: if isManager(); // Only managers can manage condominios
+
+      // Rules for 'configuracion' subcollection (e.g., facturacion settings)
+      match /configuracion/{configDocId} {
+        allow read: if request.auth != null && isActiveUser();
+        allow write: if isManager();
+      }
+
+      // Rules for 'etapas' subcollection
+      match /etapas/{etapaId} {
+        allow read: if request.auth != null && isActiveUser();
+        allow write: if isManager();
+
+        // Rules for 'torres' subcollection within an etapa
+        match /torres/{torreId} {
+          allow read: if request.auth != null && isActiveUser();
+          allow write: if isManager();
+
+          // Rules for 'departamentos' subcollection within a torre
+          match /departamentos/{deptoId} {
+            allow read: if request.auth != null && isActiveUser();
+            allow write: if isManager();
+          }
+        }
+      }
+
+      // Rules for 'conceptos_gasto' subcollection
+      // This path refers to documents like "2024-07", "2024-08", etc.
+      match /conceptos_gasto/{yearMonthDocId} {
+        allow read: if request.auth != null && isActiveUser(); // Active users might need to list available months or see month summaries
+        allow write: if isManager(); // Managers can create/delete month documents (though often implicit)
+
+        // Rules for 'items' subcollection within a yearMonthDocId
+        // This path refers to individual concept items within a specific month
+        match /items/{itemId} {
+          allow read: if request.auth != null && isActiveUser(); // Active users can read concept items
+          allow create, update, delete: if isManager(); // Only managers can manage concept items
+        }
+      }
+    }
+    // Add other top-level collection rules here if needed
+  }
+}
