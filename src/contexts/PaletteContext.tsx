@@ -84,8 +84,8 @@ export const palettes: Palette[] = [
   }
 ];
 
-const PALETTE_STORAGE_KEY = "kosslisoft_selected_palette_id";
-const DEFAULT_PALETTE_ID = 'cool-modern'; // Changed default palette
+const PALETTE_STORAGE_KEY = "corperuone_selected_palette_id"; // Updated key
+const DEFAULT_PALETTE_ID = 'cool-modern'; 
 
 interface PaletteContextType {
   selectedPaletteId: string;
@@ -99,29 +99,23 @@ export const PaletteProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const { resolvedTheme } = useNextTheme(); 
   const [selectedPaletteId, setSelectedPaletteIdState] = useState<string>(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem(PALETTE_STORAGE_KEY) || DEFAULT_PALETTE_ID; // Use DEFAULT_PALETTE_ID as fallback
+      return localStorage.getItem(PALETTE_STORAGE_KEY) || DEFAULT_PALETTE_ID; 
     }
-    return DEFAULT_PALETTE_ID; // Use DEFAULT_PALETTE_ID as fallback
+    return DEFAULT_PALETTE_ID; 
   });
 
   useEffect(() => {
     if (typeof window === 'undefined') return; 
 
     const root = window.document.documentElement;
-    // console.log(`[PaletteProvider] Effect triggered. Selected Palette ID: ${selectedPaletteId}, Resolved Next Theme: ${resolvedTheme}`);
-    // console.log('[PaletteProvider] Current HTML classes BEFORE modification:', root.className);
-
+    
     palettes.forEach(palette => {
       if (root.classList.contains(`theme-${palette.id}`)) {
         root.classList.remove(`theme-${palette.id}`);
-        // console.log(`[PaletteProvider] Removed class: theme-${palette.id}`);
       }
     });
     
     root.classList.add(`theme-${selectedPaletteId}`);
-    // console.log(`[PaletteProvider] Added class: theme-${selectedPaletteId}`);
-    // console.log('[PaletteProvider] Current HTML classes AFTER modification:', root.className);
-    
     localStorage.setItem(PALETTE_STORAGE_KEY, selectedPaletteId);
 
   }, [selectedPaletteId, resolvedTheme]);
@@ -129,7 +123,6 @@ export const PaletteProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const setSelectedPaletteId = useCallback((paletteId: string) => {
     const paletteExists = palettes.some(p => p.id === paletteId);
     if (paletteExists) {
-      // console.log(`[PaletteProvider] Setting selected palette to: ${paletteId}`);
       setSelectedPaletteIdState(paletteId);
     } else {
       console.warn(`[PaletteProvider] Palette with id "${paletteId}" not found. Defaulting to ${DEFAULT_PALETTE_ID}`);

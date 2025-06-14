@@ -21,10 +21,10 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_DEFAULT_EXPANDED_WIDTH = "14.375rem"; // 230px
-const SIDEBAR_EXPANDED_WIDTH_STORAGE_KEY = "kosslisoft_sidebar_expanded_width";
-const SIDEBAR_DEFAULT_COLLAPSED_WIDTH = "4.75rem";  // 76px
-const SIDEBAR_COLLAPSED_WIDTH_STORAGE_KEY = "kosslisoft_sidebar_collapsed_width";
+const SIDEBAR_DEFAULT_EXPANDED_WIDTH = "14.375rem"; 
+const SIDEBAR_EXPANDED_WIDTH_STORAGE_KEY = "corperuone_sidebar_expanded_width"; // Updated key
+const SIDEBAR_DEFAULT_COLLAPSED_WIDTH = "4.75rem";  
+const SIDEBAR_COLLAPSED_WIDTH_STORAGE_KEY = "corperuone_sidebar_collapsed_width"; // Updated key
 const SIDEBAR_WIDTH_MOBILE = "18rem" 
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -291,10 +291,10 @@ const Sidebar = React.forwardRef<
         data-side={side}
         className={cn(
             "group text-sidebar-foreground transition-[width] duration-300 ease-in-out",
-            "sticky top-0 h-screen flex flex-col bg-sidebar z-30", // Sticky, viewport height, z-index
+            "sticky top-0 h-screen flex flex-col bg-sidebar z-30", 
             state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-[var(--sidebar-width-collapsed)]", 
-            currentVariant === "floating" && "m-2 rounded-lg border border-sidebar-border shadow-md h-[calc(100svh-theme(spacing.4))]", // Needs top-2 for sticky
-            currentVariant === "inset" && "m-2 rounded-lg h-[calc(100svh-theme(spacing.4))]", // Needs top-2 for sticky
+            currentVariant === "floating" && "m-2 rounded-lg border border-sidebar-border shadow-md h-[calc(100svh-theme(spacing.4))]", 
+            currentVariant === "inset" && "m-2 rounded-lg h-[calc(100svh-theme(spacing.4))]", 
              currentVariant === "sidebar" && (side === "left" ? "border-r border-sidebar-border" : "border-l border-sidebar-border"),
             className
         )}
@@ -646,8 +646,8 @@ const sidebarMenuButtonVariants = cva(
 type SidebarMenuButtonTooltipProps = string | Omit<React.ComponentProps<typeof TooltipContent>, 'children'> & { content: React.ReactNode };
 
 const SidebarMenuButton = React.forwardRef<
-  HTMLButtonElement, // More generic ref type like HTMLElement might be better for asChild flexibility
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { // Same here
+  HTMLButtonElement, 
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { 
     asChild?: boolean;
     isActive?: boolean;
     tooltip?: SidebarMenuButtonTooltipProps;
@@ -663,8 +663,8 @@ const SidebarMenuButton = React.forwardRef<
       variant,
       size,
       tooltip,
-      children: consumerChildren, // Explicitly get children from props
-      ...props // Other props like onClick, type, etc.
+      children: consumerChildren, 
+      ...props 
     },
     ref
   ) => {
@@ -673,31 +673,23 @@ const SidebarMenuButton = React.forwardRef<
     let elementToRender;
 
     if (asChild) {
-      // When asChild is true, we expect consumerChildren to be a single React element (e.g., <Link />).
-      // We need to clone it and merge our props onto it.
       if (React.isValidElement(consumerChildren)) {
         const childOriginalProps = consumerChildren.props as React.HTMLAttributes<HTMLElement>;
         const finalClassName = cn(
-          sidebarMenuButtonVariants({ variant, size, className }), // Base styles from SidebarMenuButton
-          childOriginalProps.className // Original classes from the child (e.g., <Link>)
+          sidebarMenuButtonVariants({ variant, size, className }), 
+          childOriginalProps.className 
         );
 
         elementToRender = React.cloneElement(consumerChildren as React.ReactElement, {
-          // Spread props passed directly to SidebarMenuButton first
           ...props,
-          // Then spread data attributes and isActive status
           "data-sidebar": "menu-button",
           "data-size": size,
           "data-active": isActive,
-          // Apply the merged className
           className: finalClassName,
-          // Forward the ref to the actual child element
           ref: ref,
         });
       } else {
-        // This case should ideally not happen if used correctly by the consumer.
         console.error("SidebarMenuButton with asChild prop expects a single React element child.");
-        // Fallback to a simple button, though content might be missing/incorrect
         elementToRender = (
           <button
             ref={ref as React.Ref<HTMLButtonElement>}
@@ -712,7 +704,6 @@ const SidebarMenuButton = React.forwardRef<
         );
       }
     } else {
-      // When asChild is false, render a regular button
       elementToRender = (
         <button
           ref={ref as React.Ref<HTMLButtonElement>}
@@ -727,12 +718,10 @@ const SidebarMenuButton = React.forwardRef<
       );
     }
 
-    // Tooltip logic (conditionally wraps elementToRender)
     if (!tooltip || isMobile || sidebarState === "expanded") {
       return elementToRender;
     }
 
-    // If there's a tooltip, TooltipTrigger needs asChild to wrap elementToRender
     const tooltipContentProps: React.ComponentProps<typeof TooltipContent> =
       typeof tooltip === 'string'
       ? { children: tooltip }
@@ -823,13 +812,13 @@ const SidebarMenuSkeleton = React.forwardRef<
       {...props}
     >
       {showIcon && (
-        <div // Replaced Skeleton with div
+        <div 
           className={cn("size-4 rounded-md bg-muted animate-pulse", state === 'collapsed' && "size-5")}
           data-sidebar="menu-skeleton-icon"
         />
       )}
       {state === 'expanded' && (
-        <div // Replaced Skeleton with div
+        <div 
             className="h-4 flex-1 max-w-[--skeleton-width] bg-muted animate-pulse rounded"
             data-sidebar="menu-skeleton-text"
             style={
@@ -922,5 +911,4 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
-  // Removed Skeleton from here
 }

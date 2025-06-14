@@ -29,20 +29,15 @@ import type { UserRoleType } from "@/components/auth/AuthProvider";
 
 const signUpFormSchema = z.object({
   email: z.string().email({ message: "Dirección de correo electrónico inválida." })
-    .refine(email => { // Ensure admin emails follow a specific pattern if desired
+    .refine(email => { 
       if (email.startsWith('admin@') || email.endsWith('@admin.kosslisoft.com')) {
         return true; 
       }
-      // If it's not an admin email based on pattern, it might be a manager or other.
-      // This specific refinement is for admin pattern.
-      // For general "is this an admin email for purpose of 'admin' role", it's loose.
-      // If we strictly want 'admin' role only for these patterns, this refine is fine.
-      // Otherwise, role selection dictates more.
-      return true; // Let role selection handle non-patterned admin emails
+      return true; 
     }, { message: "El email de administrador debe ser admin@example.com o tuemail@admin.kosslisoft.com (ejemplo)."}).optional(),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
   confirmPassword: z.string().min(6, {message: "La confirmación de contraseña debe tener al menos 6 caracteres."}),
-  role: z.enum(["manager", "admin"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "admin" | "manager">>, // Ensure role is 'admin' or 'manager'
+  role: z.enum(["manager", "admin"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "admin" | "manager">>, 
   managerKey: z.string().optional(),
 })
 .refine((data) => data.password === data.confirmPassword, {
@@ -58,7 +53,7 @@ const signUpFormSchema = z.object({
   message: "Clave de Gerente incorrecta. La clave es '9898'.",
   path: ["managerKey"],
 })
-.refine((data) => { // Ensure email is provided if role is admin or manager
+.refine((data) => { 
   if ((data.role === "admin" || data.role === "manager") && !data.email) {
     return false;
   }
@@ -100,7 +95,6 @@ export default function SignUpForm() {
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
     setIsSubmitting(true);
     try {
-      // Email must be asserted as non-null due to Zod schema refinement
       const result = await signUpUser(values.email!, values.password, values.role, values.managerKey);
       if (result?.success) {
         router.push("/login");
@@ -290,10 +284,10 @@ export default function SignUpForm() {
             <p className="text-sm text-muted-foreground">
                 ¿Ya tienes una cuenta?
             </p>
-            <Link href="/login" legacyBehavior passHref>
-            <Button variant="link" className="text-sm -mt-2">
-                <ArrowLeft className="mr-1 h-4 w-4" /> Volver a Iniciar Sesión
-            </Button>
+            <Link href="/login">
+              <Button variant="link" className="text-sm -mt-2">
+                  <ArrowLeft className="mr-1 h-4 w-4" /> Volver a Iniciar Sesión
+              </Button>
             </Link>
         </CardFooter>
       </Card>

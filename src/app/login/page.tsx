@@ -5,20 +5,23 @@ import LoginForm from "@/components/auth/LoginForm";
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-// ThemeToggle ya no es necesario
-// import { ThemeToggle } from "@/components/ThemeToggle"; 
 
 export default function LoginPage() {
-  const { user, loading, role } = useAuth();
+  const { user, loading, role } = useAuth(); // Get role from useAuth
   const router = useRouter();
 
   useEffect(() => {
     if (!loading && user) {
+      // Use the role from AuthContext for redirection
       if (role === 'admin') {
         router.push('/admin-dashboard');
       } else if (role === 'manager') {
         router.push('/manager-dashboard');
+      } else if (role && role !== 'pending_approval' && role !== 'rejected') { // Ensure user has a valid, approved role
+        router.push('/mi-edificio'); 
       } else {
+        // If role is pending, rejected, or null but user exists,
+        // HomePage handles showing status messages.
         router.push('/'); 
       }
     }
@@ -27,7 +30,6 @@ export default function LoginPage() {
   if (loading || (!loading && user)) { 
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-secondary">
-        {/* ThemeToggle eliminado de aquí */}
         <div className="text-center">
           <div role="status">
             <svg aria-hidden="true" className="inline w-10 h-10 text-primary animate-spin fill-accent" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -46,7 +48,6 @@ export default function LoginPage() {
   
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-secondary p-4">
-      {/* ThemeToggle eliminado de aquí */}
       <LoginForm />
     </div>
   );

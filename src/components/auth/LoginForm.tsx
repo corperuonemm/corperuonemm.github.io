@@ -55,15 +55,15 @@ export default function LoginForm() {
     setIsSubmitting(true);
     const user = await signInUser(values.email, values.password);
     
+    // Redirection logic is now primarily handled by the AuthProvider and ProtectedRouteClient
+    // based on the role fetched from Firestore.
+    // However, if a direct redirect is needed here AFTER role is confirmed:
     if (user) {
-      setTimeout(() => {
-         const role = user.email?.includes('admin@') || user.email?.startsWith('admin@kosslisoft.com') ? 'admin' : 'manager';
-         if (role === 'admin') {
-            router.push("/admin-dashboard");
-          } else {
-            router.push("/manager-dashboard");
-          }
-      }, 100);
+      // The role is available in AuthContext after signInUser completes and onAuthStateChanged runs
+      // For immediate redirect, you might need signInUser to also return the role or trigger a state update
+      // that ProtectedRouteClient can pick up.
+      // For now, relying on existing ProtectedRouteClient/page-level useEffects for redirection.
+      // router.push('/'); // Generic push, specific dashboard pushes are in page.tsx/layout.tsx effects
     } else {
       setIsSubmitting(false);
     }

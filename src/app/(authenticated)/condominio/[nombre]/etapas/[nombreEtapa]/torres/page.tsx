@@ -193,7 +193,7 @@ export default function GestionarTorresPorEtapaPage() {
         <p className="text-muted-foreground mb-6">
           No se pudo cargar la información del condominio o la etapa especificada.
         </p>
-        <Link href="/condominio" passHref><Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Gestión de Condominios</Button></Link>
+        <Link href="/condominio"><Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Gestión de Condominios</Button></Link>
       </div>
     );
   }
@@ -210,7 +210,7 @@ export default function GestionarTorresPorEtapaPage() {
               </h1>
             </div>
           </div>
-          <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas`} passHref className="flex-shrink-0 w-full sm:w-auto">
+          <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas`} className="flex-shrink-0 w-full sm:w-auto">
             <Button variant="outline" className="w-full sm:w-auto"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Etapas</Button>
           </Link>
         </div>
@@ -307,7 +307,7 @@ export default function GestionarTorresPorEtapaPage() {
                       </CardTitle>
                     </CardHeader>
                     <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
-                       <Link href={`/condominio/${encodeURIComponent(condominioNombre!)}/etapas/${encodeURIComponent(etapaNombre!)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} passHref className="w-full">
+                       <Link href={`/condominio/${encodeURIComponent(condominioNombre!)}/etapas/${encodeURIComponent(etapaNombre!)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full">
                         <Button 
                             variant="outline" 
                             size="sm" 
@@ -335,6 +335,3 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
-
-
-    

@@ -130,7 +130,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
               )}
               {isSelected ? 'Seleccionado' : 'Seleccionar'}
           </Button>
-           <Link href={`/condominio/${encodeURIComponent(condominio.id || condominio.nombre)}/etapas`} passHref className="w-full md:w-auto">
+           <Link href={`/condominio/${encodeURIComponent(condominio.id || condominio.nombre)}/etapas`} className="w-full md:w-auto">
               <Button variant="outline" size="sm" className="w-full md:w-auto md:min-w-[180px] h-auto py-2 flex items-center justify-center">
                   <Layers className="mr-2 h-4 w-4 flex-shrink-0" />
                   <span className="whitespace-normal text-center leading-tight">Gestionar Etapas</span>

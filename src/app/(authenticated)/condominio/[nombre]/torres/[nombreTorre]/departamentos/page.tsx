@@ -4,19 +4,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Building, FileDown, FileUp, Loader2, PlusCircle, Users, AlertTriangle, Edit, Trash2, ChevronDown, ChevronUp, Layers } from "lucide-react";
+import { ArrowLeft, Building, Loader2, Users, AlertTriangle, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
-import type { TorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page"; // Updated path
+import type { TorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import {
   Table,
   TableBody,
@@ -25,16 +22,21 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
+
+// Updated DepartamentoData to align with agregar-departamento/page.tsx for consistency
 export interface DepartamentoData {
-  id: string;
-  numero: string;
+  id: string; 
+  numero: string; 
   propietarioNombre: string;
   inquilinoNombre?: string;
   correo: string;
   celular: string;
-  metrosCuadrados: number;
+  unidadesAdicionales?: Omit<UnidadInmobiliariaAdicional, 'id'>[]; 
   createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+  // Removed metrosCuadrados as it's now part of unidadesAdicionales
 }
 
 export default function DepartamentosPage() {
@@ -65,7 +67,8 @@ export default function DepartamentosPage() {
 
   const [departamentosList, setDepartamentosList] = React.useState<DepartamentoData[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
-  const [isGestionarFormVisible, setIsGestionarFormVisible] = React.useState(false);
+
+  const manageDepartmentsLink = `/condominio/${encodeURIComponent(condominioNombre || '')}/etapas/${encodeURIComponent(etapaNombre || '')}/torres/${encodeURIComponent(torreNombre || '')}/agregar-departamento`;
 
   React.useEffect(() => {
     if (!condominioNombre || !etapaNombre || !torreNombre) {
@@ -154,7 +157,7 @@ export default function DepartamentosPage() {
         <p className="text-muted-foreground mb-6">
           No se pudo cargar la información del condominio, etapa o torre especificada.
         </p>
-        <Link href="/condominio" passHref>
+        <Link href="/condominio">
           <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Gestión de Condominios</Button>
         </Link>
       </div>
@@ -173,116 +176,34 @@ export default function DepartamentosPage() {
               </h1>
             </div>
           </div>
-          <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas/${encodeURIComponent(etapa.nombre)}/torres`} passHref className="ml-0 sm:ml-4 flex-shrink-0 w-full sm:w-auto">
+          <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas/${encodeURIComponent(etapa.nombre)}/torres`} className="ml-0 sm:ml-4 flex-shrink-0 w-full sm:w-auto">
             <Button variant="outline" className="w-full sm:w-auto"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Torres</Button>
           </Link>
         </div>
 
-        <Card className="shadow-lg w-full">
+        <Card className="shadow-lg w-full mt-2">
           <CardHeader>
-            <CardTitle>Gestionar Departamentos y Propietarios</CardTitle>
+            <CardTitle>Gestión de Departamentos</CardTitle>
             <CardDescription className="whitespace-normal">
-              Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
-              Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades}).
+              Para agregar, editar o eliminar departamentos y sus propietarios para la Torre {torre.nombre}, por favor usa la página de gestión dedicada.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button
-              onClick={() => setIsGestionarFormVisible(!isGestionarFormVisible)}
-              variant="outline"
-              className="w-full mb-6"
-            >
-              {isGestionarFormVisible ? (
-                <>
-                  <ChevronUp className="mr-2 h-4 w-4" />
-                  Ocultar Formulario de Registro
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="mr-2 h-4 w-4" />
-                  Mostrar Formulario de Registro de Departamentos
-                </>
-              )}
-            </Button>
-
-            {isGestionarFormVisible && (
-              <Tabs defaultValue="manual" className="w-full">
-                <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2">
-                  <TabsTrigger value="manual"><PlusCircle className="mr-2 h-4 w-4" /> Agregar Manualmente</TabsTrigger>
-                  <TabsTrigger value="excel"><FileUp className="mr-2 h-4 w-4" /> Subir desde Excel</TabsTrigger>
-                </TabsList>
-                <TabsContent value="manual" className="mt-8">
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Agregar Nuevo Departamento</CardTitle>
-                      <CardDescription className="whitespace-normal">Ingresa los detalles del departamento y su propietario para la Torre {torre.nombre}, Etapa {etapa.nombre}.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div>
-                        <Label htmlFor="depto-numero">Número de Departamento</Label>
-                        <Input id="depto-numero" placeholder="Ej: 101, A-203" disabled />
-                      </div>
-                      <div>
-                        <Label htmlFor="prop-nombre">Nombre del Propietario (Titular)</Label>
-                        <Input id="prop-nombre" placeholder="Ej: Juan Pérez" disabled />
-                      </div>
-                      <div>
-                        <Label htmlFor="prop-inquilino">Nombre del Inquilino (Opcional)</Label>
-                        <Input id="prop-inquilino" placeholder="Ej: María Luna" disabled />
-                      </div>
-                      <div>
-                        <Label htmlFor="prop-correo">Correo Electrónico</Label>
-                        <Input id="prop-correo" type="email" placeholder="Ej: correo@ejemplo.com" disabled />
-                      </div>
-                      <div>
-                        <Label htmlFor="prop-celular">Celular</Label>
-                        <Input id="prop-celular" type="tel" placeholder="Ej: 987654321" disabled />
-                      </div>
-                      <div>
-                        <Label htmlFor="depto-m2">Metros Cuadrados (m²)</Label>
-                        <Input id="depto-m2" type="number" placeholder="Ej: 75" disabled />
-                      </div>
-                      <p className="text-sm text-muted-foreground text-center pt-4">
-                        Formulario para agregar departamento manualmente (En construcción).
-                      </p>
-                      <Button disabled className="w-full"><PlusCircle className="mr-2 h-4 w-4" /> Guardar Departamento</Button>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-                <TabsContent value="excel" className="mt-8">
-                  <Card className="mb-8">
-                    <CardHeader>
-                      <CardTitle>Subir Lista desde Excel</CardTitle>
-                      <CardDescription className="whitespace-normal">Sube un archivo .xlsx o .xls con la lista de departamentos y propietarios para la Torre {torre.nombre}, Etapa {etapa.nombre}.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 items-center">
-                        <Button variant="outline" size="sm" className="w-full sm:w-auto h-auto py-2 text-xs sm:text-sm" disabled>
-                          <FileDown className="mr-2 h-4 w-4 flex-shrink-0" />
-                          <span className="whitespace-normal text-center leading-tight">Descargar Plantilla Excel</span>
-                        </Button>
-                        <div className="w-full sm:flex-1">
-                          <Label htmlFor="excel-file" className="sr-only">Seleccionar archivo Excel</Label>
-                          <Input id="excel-file" type="file" accept=".xlsx, .xls" disabled />
-                        </div>
-                      </div>
-                      <Button size="sm" disabled className="w-full text-xs sm:text-sm"><FileUp className="mr-2 h-4 w-4" /> Subir y Procesar Archivo</Button>
-                      <p className="text-xs text-muted-foreground text-center">
-                        Asegúrate de que el archivo siga el formato de la plantilla. Funcionalidad en construcción.
-                      </p>
-                    </CardContent>
-                  </Card>
-                </TabsContent>
-              </Tabs>
-            )}
+             <Link href={manageDepartmentsLink}>
+                <Button className="w-full sm:w-auto">
+                    <Building className="mr-2 h-4 w-4" /> Ir a Gestionar Departamentos
+                </Button>
+            </Link>
           </CardContent>
         </Card>
+
 
         <Card className="shadow-lg w-full mt-6">
           <CardHeader>
             <CardTitle>Departamentos Registrados en {torre.nombre} (Etapa: {etapa.nombre})</CardTitle>
             <CardDescription className="whitespace-normal">
-              Esta lista se actualizará a medida que se agreguen departamentos (funcionalidad de guardado en construcción).
+              Lista de departamentos registrados. Para modificar o agregar, usa el botón de "Gestionar Departamentos".
+              El área total de las unidades de cada departamento (m²) se gestiona en la página de detalles.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -303,7 +224,6 @@ export default function DepartamentosPage() {
                       <TableHead className="whitespace-nowrap">N° Depto</TableHead>
                       <TableHead className="whitespace-nowrap">Propietario (Titular)</TableHead>
                       <TableHead className="whitespace-nowrap">Inquilino (Opcional)</TableHead>
-                      <TableHead className="text-right whitespace-nowrap">m²</TableHead>
                       <TableHead className="whitespace-nowrap">Correo</TableHead>
                       <TableHead className="whitespace-nowrap">Celular</TableHead>
                       <TableHead className="text-center whitespace-nowrap">Acciones</TableHead>
@@ -315,20 +235,14 @@ export default function DepartamentosPage() {
                         <TableCell className="font-medium">{depto.numero}</TableCell>
                         <TableCell>{depto.propietarioNombre}</TableCell>
                         <TableCell>{depto.inquilinoNombre || '-'}</TableCell>
-                        <TableCell className="text-right">{depto.metrosCuadrados}</TableCell>
                         <TableCell>{depto.correo}</TableCell>
                         <TableCell>{depto.celular}</TableCell>
                         <TableCell className="text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            <Button variant="outline" size="icon" disabled className="h-8 w-8">
-                              <Edit className="h-4 w-4" />
-                              <span className="sr-only">Editar</span>
+                          <Link href={manageDepartmentsLink}>
+                            <Button variant="outline" size="sm">
+                              <Info className="mr-2 h-4 w-4" /> Ver/Editar Detalles
                             </Button>
-                            <Button variant="destructive" size="icon" disabled className="h-8 w-8">
-                              <Trash2 className="h-4 w-4" />
-                              <span className="sr-only">Eliminar</span>
-                            </Button>
-                          </div>
+                          </Link>
                         </TableCell>
                       </TableRow>
                     ))}

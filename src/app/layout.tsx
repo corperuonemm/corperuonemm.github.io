@@ -8,7 +8,7 @@ import { PaletteProvider } from '@/contexts/PaletteContext';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { ThemeProvider } from "@/components/theme-provider";
-import { cookies } from 'next/headers'; // Import cookies
+import { cookies } from 'next/headers'; 
 
 const fontSans = FontSans({
   subsets: ['latin'],
@@ -16,16 +16,16 @@ const fontSans = FontSans({
 });
 
 export const metadata: Metadata = {
-  title: 'CorperuOne', // Updated App Name
-  description: 'Sistema de Gestión de Condominios por CorperuOne', // Updated App Name
+  title: 'CorperuOne', 
+  description: 'Sistema de Gestión de Condominios por CorperuOne', 
 };
 
-const PALETTE_STORAGE_KEY = 'kosslisoft_selected_palette_id';
+const PALETTE_STORAGE_KEY = 'corperuone_selected_palette_id'; // Updated key
 const VALID_PALETTE_IDS = ['kossli-default', 'oceanic', 'forest', 'sunset', 'mono-blue', 'high-contrast', 'warm-cozy', 'cool-modern'];
-const DEFAULT_PALETTE_ID = 'cool-modern'; // Changed default palette
+const DEFAULT_PALETTE_ID = 'cool-modern'; 
 const THEME_COOKIE_NAME = "kosslisoft-theme"; 
 
-// This IIFE script runs immediately to set the palette class
+
 const InitializePaletteThemeScript = () => (
   <script
     dangerouslySetInnerHTML={{
@@ -49,7 +49,7 @@ const InitializePaletteThemeScript = () => (
 
     docEl.classList.add('theme-' + targetPaletteId);
   } catch (e) {
-    console.error('CorperuOne Initial Palette Script Error:', e); // Updated App Name in error
+    console.error('CorperuOne Initial Palette Script Error:', e); 
   }
 })();
       `,
@@ -62,12 +62,6 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Theme cookie logic is removed as defaultTheme="light" is now set directly.
-  // If you still want to respect the cookie for overriding, you can reinstate:
-  // const cookieStore = cookies();
-  // const themeCookie = cookieStore.get(THEME_COOKIE_NAME);
-  // const initialTheme = themeCookie?.value || 'light'; // Default to light if no cookie
-
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -83,7 +77,7 @@ export default function RootLayout({
       >
         <ThemeProvider 
           attribute="class" 
-          defaultTheme="light" // Set default theme to light
+          defaultTheme="light" 
           enableSystem
         >
           <PaletteProvider>
