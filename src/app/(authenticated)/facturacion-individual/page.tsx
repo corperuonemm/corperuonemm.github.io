@@ -2,10 +2,12 @@
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Trash2 as TrashIcon, Edit as EditIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Form } from "@/components/ui/form";
+import { Input } from "@/components/ui/input"; // Added Input for delete confirmation
+import { Label } from "@/components/ui/label"; // Added Label for delete confirmation
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -13,7 +15,18 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 
 // Import new smaller form field components
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
@@ -83,6 +96,12 @@ export default function FacturacionIndividualPage() {
   const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
   const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
   const [isLoadingTorres, setIsLoadingTorres] = useState(false);
+
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [conceptoAEliminar, setConceptoAEliminar] = useState<{id: string; nombre: string} | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+
 
   const form = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
@@ -161,14 +180,8 @@ export default function FacturacionIndividualPage() {
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
     
-    const conceptosCollectionRef = collection(
-        db,
-        "condominios",
-        selectedCondominio.id,
-        "conceptos_gasto",
-        currentYearMonth,
-        "items"
-    );
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    const conceptosCollectionRef = collection(db, conceptosPath);
     
     const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
@@ -205,40 +218,38 @@ export default function FacturacionIndividualPage() {
 
     const { conceptoGeneral, tipoConcepto, tipoConceptoPersonalizado, aplicableA, frecuencia, etapaSeleccionadaId, torreSeleccionadaId } = data;
 
-    const conceptoFinalParaGuardar: any = {
+    const conceptoFinalParaGuardar: Partial<ConceptoHistorialItem> = {
       conceptoGeneral,
       tipoConcepto,
       aplicableA,
       frecuencia,
-      tipoConceptoPersonalizado: tipoConcepto === 'otros' ? (tipoConceptoPersonalizado || "") : "",
       fechaCreacion: Timestamp.now(),
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
       estado: 'pendiente',
     };
+    
+    if (tipoConcepto === 'otros') {
+        conceptoFinalParaGuardar.tipoConceptoPersonalizado = tipoConceptoPersonalizado || "";
+    }
 
     if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
         conceptoFinalParaGuardar.etapaSeleccionadaId = etapaSeleccionadaId;
-        conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel?.nombre || null;
+        conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel?.nombre || undefined; // Ensure undefined if not found
     }
     if (aplicableA === 'torre' && torreSeleccionadaId) {
         conceptoFinalParaGuardar.torreSeleccionadaId = torreSeleccionadaId;
-        conceptoFinalParaGuardar.nombreTorreAplicable = torreSel?.nombre || null;
+        conceptoFinalParaGuardar.nombreTorreAplicable = torreSel?.nombre || undefined; // Ensure undefined if not found
     }
+
 
     const today = new Date();
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
 
-    const conceptosCollectionRef = collection(
-        db,
-        "condominios",
-        selectedCondominio.id,
-        "conceptos_gasto", 
-        currentYearMonth,    
-        "items"             
-    );
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    const conceptosCollectionRef = collection(db, conceptosPath);
 
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
@@ -252,10 +263,57 @@ export default function FacturacionIndividualPage() {
         torreSeleccionadaId: undefined,
         frecuencia: undefined,
       });
-      fetchHistorialConceptos(); // Refetch to update table
+      fetchHistorialConceptos(); 
     } catch (error) {
         console.error("Error saving concepto to Firestore:", error);
         toast({ title: "Error al Guardar Concepto", description: "No se pudo guardar el concepto en Firestore.", variant: "destructive"});
+    }
+  };
+  
+  const handleEditConcepto = (concepto: ConceptoHistorialItem) => {
+    // Implementar lógica de edición, por ejemplo, abrir un diálogo y prellenar el formulario
+    toast({
+      title: "Editar Concepto (Próximamente)",
+      description: `Funcionalidad para editar '${concepto.conceptoGeneral}' se implementará.`,
+      variant: "default"
+    });
+  };
+
+  const handleOpenDeleteDialog = (conceptoId: string, conceptoNombre: string) => {
+    setConceptoAEliminar({ id: conceptoId, nombre: conceptoNombre });
+    setDeleteConfirmInput("");
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteConcepto = async () => {
+    if (!selectedCondominio?.id || !conceptoAEliminar || deleteConfirmInput.toLowerCase() !== "eliminar") {
+      toast({
+        title: "Confirmación Incorrecta",
+        description: "Debes escribir 'eliminar' para confirmar la eliminación.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsDeleting(true);
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoAEliminar.id}`;
+
+    try {
+      await deleteDoc(doc(db, conceptoDocPath));
+      toast({ title: "Concepto Eliminado", description: `El concepto '${conceptoAEliminar.nombre}' ha sido eliminado.` });
+      fetchHistorialConceptos();
+    } catch (error: any) {
+      console.error("Error deleting concepto:", error);
+      toast({ title: "Error al Eliminar", description: error.message || "No se pudo eliminar el concepto.", variant: "destructive" });
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
+      setConceptoAEliminar(null);
+      setDeleteConfirmInput("");
     }
   };
 
@@ -334,9 +392,57 @@ export default function FacturacionIndividualPage() {
           conceptos={historialConceptos}
           condominioNombre={selectedCondominio?.nombre}
           isLoadingConceptos={isLoadingConceptos}
+          onEdit={handleEditConcepto}
+          onDelete={handleOpenDeleteDialog}
         />
       )}
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+                <ShieldAlert className="h-6 w-6 text-destructive"/>
+                ¿Confirmar Eliminación de Concepto?
+            </AlertDialogTitle>
+            <AlertDialogPrimDescription asChild>
+              <div className="text-justify space-y-2">
+                <div>
+                  Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>.
+                  Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
+                </div>
+                <div>
+                  Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
+                </div>
+              </div>
+            </AlertDialogPrimDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
+            <Input
+              id="delete-confirm-input"
+              placeholder='Escribe "eliminar" aquí'
+              value={deleteConfirmInput}
+              onChange={(e) => setDeleteConfirmInput(e.target.value)}
+              disabled={isDeleting}
+              className="border-destructive focus:ring-destructive/50"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteConcepto}
+              disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
+              className={buttonVariants({ variant: "destructive" })}
+            >
+              {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}
+              Eliminar Concepto
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
       
+

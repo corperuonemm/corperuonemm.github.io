@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2 } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
 
@@ -20,12 +20,16 @@ interface HistorialConceptosTableProps {
   conceptos: ConceptoHistorialItem[];
   condominioNombre: string | undefined;
   isLoadingConceptos: boolean;
+  onEdit: (concepto: ConceptoHistorialItem) => void;
+  onDelete: (conceptoId: string, conceptoNombre: string) => void;
 }
 
 const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
   conceptos,
   condominioNombre,
   isLoadingConceptos,
+  onEdit,
+  onDelete,
 }) => {
   const getAplicableADisplay = (concepto: ConceptoHistorialItem) => {
     switch (concepto.aplicableA) {
@@ -96,7 +100,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead>Frecuencia</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-center">Fecha Creación</TableHead>
-                  {/* <TableHead className="text-center">Acciones</TableHead> */}
+                  <TableHead className="text-center">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -108,13 +112,18 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
                     <TableCell className="capitalize">{concepto.estado}</TableCell>
                     <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
-                    {/* 
                     <TableCell className="text-center">
-                      <Button variant="outline" size="sm" onClick={() => alert(`Detalles para: ${concepto.conceptoGeneral}`)}>
-                        <Eye className="mr-1 h-3.5 w-3.5"/> Ver/Activar
-                      </Button>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button variant="outline" size="icon" className="h-8 w-8 rounded-md" onClick={() => onEdit(concepto)}>
+                          <EditIcon className="h-4 w-4" />
+                          <span className="sr-only">Editar</span>
+                        </Button>
+                        <Button variant="destructive" size="icon" className="h-8 w-8 rounded-md" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
+                          <TrashIcon className="h-4 w-4" />
+                          <span className="sr-only">Eliminar</span>
+                        </Button>
+                      </div>
                     </TableCell>
-                    */}
                   </TableRow>
                 ))}
               </TableBody>
@@ -127,4 +136,5 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 };
 
 export default HistorialConceptosTable;
+
 
