@@ -24,6 +24,7 @@ export interface CondominioDisplayData {
   updatedAt?: Timestamp; 
   porcentaje?: boolean; // Added
   mancomunado?: boolean; // Added
+  logoReciboUrl?: string;
 }
 
 interface CondominioContextType {
@@ -46,25 +47,23 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const auth = useAuth();
 
   const fetchAllCondominios = useCallback(async (): Promise<CondominioDisplayData[]> => {
-    // Removed setIsLoadingCondominio(true) from here; managed by useEffect
     try {
       const querySnapshot = await getDocs(collection(db, "condominios"));
       const fetchedCondominios: CondominioDisplayData[] = [];
       querySnapshot.forEach((docSnap) => {
         fetchedCondominios.push({ id: docSnap.id, ...docSnap.data() } as CondominioDisplayData);
       });
-      setAllCondominios(fetchedCondominios); // Update the context's list
+      setAllCondominios(fetchedCondominios);
       return fetchedCondominios;
     } catch (error) {
       console.error("Error fetching all condominios from Firestore:", error);
-      // This toast will only show if fetchAllCondominios is called (i.e., user is authenticated)
       toast({
         title: "Error al Cargar Lista de Condominios",
         description: "No se pudieron obtener los condominios desde Firestore.",
         variant: "destructive",
       });
-      setAllCondominios([]); // Reset on error
-      return []; // Return empty array on error
+      setAllCondominios([]);
+      return [];
     }
   }, [toast]);
 
@@ -72,18 +71,15 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const loadContextData = async () => {
       setIsLoadingCondominio(true);
 
-      if (!auth.user) {
-        // No user authenticated, so clear condominio related data
+      if (!auth.user?.uid) { // Check for uid specifically
         setAllCondominios([]);
         setSelectedCondominioState(null);
-        localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY); // Clear stored selection too
-        setIsLoadingCondominio(false); // Context loading complete for unauthenticated state
+        localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
+        setIsLoadingCondominio(false);
         return;
       }
 
-      // User is authenticated, proceed to fetch and process condominios
       const currentCondominios = await fetchAllCondominios();
-      // fetchAllCondominios updates `allCondominios` state internally via setAllCondominios
 
       try {
         if (auth.role === 'admin' && auth.user.email) {
@@ -98,41 +94,41 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             const foundCondominio = currentCondominios.find(c => c.nombre === storedSelectedName);
             setSelectedCondominioState(foundCondominio || null);
             if (!foundCondominio) {
-                 localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY); // Clean up if stored name is invalid
+                 localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
             }
           } else {
             setSelectedCondominioState(null);
           }
         } else {
-          // For other roles or if no specific logic applies to determine selected condominio
           setSelectedCondominioState(null);
         }
       } catch (error) {
         console.error("Error setting selected condominio (CondominioContext):", error);
         setSelectedCondominioState(null);
-        // This toast will only show if there was an error in the "selection" logic part
         toast({
           title: "Error al Procesar Condominio Activo",
           description: "Hubo un problema al determinar el condominio activo.",
           variant: "destructive",
         });
       } finally {
-        setIsLoadingCondominio(false); // Context loading complete for authenticated state
+        setIsLoadingCondominio(false);
       }
     };
 
-    if (!auth.loading) { // Only run if Firebase auth state is resolved
+    if (!auth.loading) { 
       loadContextData();
     } else {
-      // If auth is still loading, ensure context is also marked as loading
-      // and clear any stale data from a previous session if user logs out.
       setIsLoadingCondominio(true);
-      if (!auth.user) { // If auth is loading but user is already null (e.g. initial load no user)
+      if (!auth.user) { 
         setAllCondominios([]);
         setSelectedCondominioState(null);
       }
     }
-  }, [auth.loading, auth.user, auth.role, toast, fetchAllCondominios]);
+  // Key change: depend on auth.user?.uid and auth.role instead of the whole auth.user object
+  // and removed toast and fetchAllCondominios as direct dependencies of this main effect,
+  // as fetchAllCondominios is stable via useCallback and toast should be stable.
+  // The re-fetch of allCondominios is now primarily tied to auth state changes (user ID, role, loading status).
+  }, [auth.loading, auth.user?.uid, auth.role, fetchAllCondominios]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
     if (condominio) {
