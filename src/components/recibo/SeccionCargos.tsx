@@ -1,0 +1,42 @@
+
+"use client";
+
+import type React from 'react';
+
+interface CargoItem {
+  concepto: string;
+  monto: string;
+}
+
+interface SeccionCargosProps {
+  cargos: CargoItem[];
+}
+
+const SeccionCargos: React.FC<SeccionCargosProps> = ({ cargos }) => {
+  return (
+    <div className="min-w-0">
+      <h3 className="text-xs font-bold uppercase text-primary mb-1 pb-0.5 border-b-2 border-primary/20 print:text-black print:border-black">Detalle de Cargos</h3>
+       
+      <div className="border border-border rounded-2xl overflow-clip p-2"> 
+        <table className="w-full text-left text-[10px] sm:text-xs bg-transparent"> 
+          <thead className="bg-accent/5 print:bg-gray-100"> 
+            <tr>
+              <th className="p-1 sm:p-1.5 font-semibold text-accent-foreground/90 print:text-black border-b border-border">Concepto</th>
+              <th className="p-1 sm:p-1.5 font-semibold text-accent-foreground/90 text-right print:text-black border-b border-border">Monto (S/.)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cargos.map((cargo, index) => (
+              <tr key={index} className={`border-b border-border hover:bg-muted/30 print:border-gray-300 ${index === cargos.length -1 ? 'last:border-b-0' : ''}`}>
+                <td className="p-1 sm:p-1.5 border-r border-border print:border-gray-300">{cargo.concepto}</td>
+                <td className="p-1 sm:p-1.5 text-right">{cargo.monto}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default SeccionCargos;

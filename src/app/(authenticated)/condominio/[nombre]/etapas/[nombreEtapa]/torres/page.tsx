@@ -1,0 +1,340 @@
+
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import { useToast } from "@/hooks/use-toast";
+import { db } from '@/lib/firebase';
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc } from 'firebase/firestore';
+import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
+import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+
+const createTorreSchema = z.object({
+  nombreTorre: z.string().min(1, { message: "El identificador de la torre es obligatorio." }).max(44, { message: "El identificador no puede exceder los 44 caracteres (total 50 con 'Torre ')." }),
+});
+type CreateTorreFormValues = z.infer<typeof createTorreSchema>;
+
+export interface TorreData {
+  id: string; 
+  nombre: string;
+  createdAt?: Timestamp;
+}
+
+export default function GestionarTorresPorEtapaPage() {
+  const params = useParams();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const condominioNombre = React.useMemo(() => {
+    const nombreParam = params?.nombre;
+    return typeof nombreParam === 'string' ? decodeURIComponent(nombreParam) : null;
+  }, [params?.nombre]);
+
+  const etapaNombre = React.useMemo(() => {
+    const nombreEtapaParam = params?.nombreEtapa;
+    return typeof nombreEtapaParam === 'string' ? decodeURIComponent(nombreEtapaParam) : null;
+  }, [params?.nombreEtapa]);
+
+  const [condominio, setCondominio] = React.useState<CondominioDisplayData | null>(null);
+  const [etapa, setEtapa] = React.useState<EtapaData | null>(null);
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [notFound, setNotFound] = React.useState(false);
+
+  const [torresList, setTorresList] = React.useState<TorreData[]>([]);
+  const [isLoadingTorres, setIsLoadingTorres] = React.useState(true);
+
+  const form = useForm<CreateTorreFormValues>({
+    resolver: zodResolver(createTorreSchema),
+    defaultValues: { nombreTorre: "" },
+  });
+
+  const fetchData = React.useCallback(async () => {
+    if (!condominioNombre || !etapaNombre) {
+      toast({ title: "Error", description: "Falta información del condominio o etapa.", variant: "destructive" });
+      router.push("/condominio");
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const condominioDocRef = doc(db, "condominios", condominioNombre);
+      const condominioSnap = await getDoc(condominioDocRef);
+      if (!condominioSnap.exists()) {
+        setNotFound(true);
+        toast({ title: "Condominio no Encontrado", description: `Condominio "${condominioNombre}" no existe.`, variant: "destructive" });
+        router.push("/condominio");
+        return;
+      }
+      setCondominio({ id: condominioSnap.id, ...condominioSnap.data() } as CondominioDisplayData);
+
+      const etapaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre);
+      const etapaSnap = await getDoc(etapaDocRef);
+      if (!etapaSnap.exists()) {
+        setNotFound(true);
+        toast({ title: "Etapa no Encontrada", description: `Etapa "${etapaNombre}" no existe en ${condominioNombre}.`, variant: "destructive" });
+        router.push(`/condominio/${encodeURIComponent(condominioNombre)}/etapas`);
+        return;
+      }
+      setEtapa({ id: etapaSnap.id, ...etapaSnap.data() } as EtapaData);
+      setNotFound(false);
+
+    } catch (error) {
+      console.error("Error loading condominio/etapa data:", error);
+      setNotFound(true);
+      toast({ title: "Error al Cargar Datos", description: "No se pudo cargar la información del condominio o la etapa.", variant: "destructive" });
+      router.push("/condominio");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [condominioNombre, etapaNombre, router, toast]);
+
+  const fetchTorres = React.useCallback(async () => {
+    if (!condominioNombre || !etapaNombre) return;
+    setIsLoadingTorres(true);
+    try {
+      const torresCollectionRef = collection(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres");
+      const q = query(torresCollectionRef, orderBy("createdAt", "asc"));
+      const querySnapshot = await getDocs(q);
+      const fetchedTorres: TorreData[] = [];
+      querySnapshot.forEach((docSnap) => {
+        fetchedTorres.push({ id: docSnap.id, ...docSnap.data() } as TorreData);
+      });
+      setTorresList(fetchedTorres);
+    } catch (error) {
+      console.error("Error fetching torres:", error);
+      toast({ title: "Error al Cargar Torres", description: "No se pudieron cargar las torres de la etapa.", variant: "destructive" });
+    } finally {
+      setIsLoadingTorres(false);
+    }
+  }, [condominioNombre, etapaNombre, toast]);
+
+  React.useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  React.useEffect(() => {
+    if (condominio && etapa && !notFound) {
+      fetchTorres();
+    }
+  }, [condominio, etapa, notFound, fetchTorres]);
+
+  async function onSubmitTorre(data: CreateTorreFormValues) {
+    if (!condominioNombre || !etapaNombre) return;
+
+    const torreIdentifier = data.nombreTorre.trim().toUpperCase(); 
+    if (!torreIdentifier) {
+        form.setError("nombreTorre", { type: "manual", message: "El identificador de la torre no puede estar vacío."});
+        return;
+    }
+    const fullTorreNombre = `Torre ${torreIdentifier}`;
+
+    try {
+      const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreNombre);
+      const torreDocSnap = await getDoc(torreDocRef);
+      if (torreDocSnap.exists()) {
+        toast({ title: "Torre Duplicada", description: `La torre "${fullTorreNombre}" ya existe en esta etapa. Elige un identificador único.`, variant: "destructive" });
+        return;
+      }
+
+      await setDoc(torreDocRef, {
+        nombre: fullTorreNombre,
+        createdAt: Timestamp.fromDate(new Date()),
+      });
+      toast({ title: "Torre Creada", description: `La torre "${fullTorreNombre}" ha sido creada en la etapa ${etapaNombre}.` });
+      form.reset();
+      fetchTorres(); 
+    } catch (error) {
+      console.error("Error creating torre:", error);
+      toast({ title: "Error al Crear Torre", description: "No se pudo crear la torre.", variant: "destructive" });
+    }
+  }
+  
+  const handleDeleteTorre = async (torreId: string) => {
+    if (!condominioNombre || !etapaNombre || !torreId) return;
+    if (confirm(`¿Estás seguro de que quieres eliminar la torre "${torreId}" de la etapa "${etapaNombre}"? Esta acción no se puede deshacer y también eliminará todos los departamentos asociados (funcionalidad futura).`)) {
+      try {
+        await deleteDoc(doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreId));
+        toast({ title: "Torre Eliminada", description: `La torre "${torreId}" ha sido eliminada.` });
+        fetchTorres(); 
+      } catch (error) {
+        console.error("Error deleting torre:", error);
+        toast({ title: "Error al Eliminar Torre", description: "No se pudo eliminar la torre.", variant: "destructive" });
+      }
+    }
+  };
+  
+  const watchedNombreTorreIdentifier = form.watch("nombreTorre");
+  const previewTorreText = watchedNombreTorreIdentifier ? `Torre ${watchedNombreTorreIdentifier.toUpperCase()}` : 'Torre ...';
+
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full flex-grow flex-col items-center justify-center bg-background">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground">Cargando datos de la etapa...</p>
+      </div>
+    );
+  }
+
+  if (notFound || !condominio || !etapa) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen text-center">
+        <AlertTriangle className="h-16 w-16 text-destructive mb-4" />
+        <h2 className="text-2xl font-semibold mb-2">Información no Encontrada</h2>
+        <p className="text-muted-foreground mb-6">
+          No se pudo cargar la información del condominio o la etapa especificada.
+        </p>
+        <Link href="/condominio" passHref><Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Gestión de Condominios</Button></Link>
+      </div>
+    );
+  }
+
+  return (
+    <ProtectedRouteClient expectedRole="manager">
+      <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+          <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
+            <div className="flex items-center gap-1 sm:gap-2">
+              <Building2 className="h-5 w-5 sm:h-6 md:h-7 text-primary flex-shrink-0" />
+              <h1 className="text-lg sm:text-xl md:text-2xl font-bold text-foreground whitespace-normal" title={`Gestionar Torres: ${etapa.nombre} (Condominio: ${condominio.nombre})`}>
+                Torres en Etapa: {etapa.nombre} (Condominio: {condominio.nombre})
+              </h1>
+            </div>
+          </div>
+          <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas`} passHref className="flex-shrink-0 w-full sm:w-auto">
+            <Button variant="outline" className="w-full sm:w-auto"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Etapas</Button>
+          </Link>
+        </div>
+        
+        <Card className="shadow-lg w-full">
+          <CardHeader>
+            <CardTitle>Añadir Nueva Torre Manualmente a Etapa: {etapa.nombre}</CardTitle>
+            <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva torre en {condominio.nombre}, Etapa {etapa.nombre}. El nombre final será "Torre [identificador]".</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
+                <FormField
+                  control={form.control}
+                  name="nombreTorre"
+                  render={({ field }) => (
+                    <FormItem className="flex-grow w-full">
+                      <FormLabel htmlFor="nombreTorreIdentifier" className="sr-only">Identificador de la Torre</FormLabel>
+                       <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                        <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
+                          Torre&nbsp;
+                        </span>
+                        <FormControl className="flex-grow">
+                          <Input
+                            id="nombreTorreIdentifier"
+                            placeholder="Ej: A, B, C, D, E"
+                            {...field}
+                            value={field.value} 
+                            onChange={(e) => {
+                              field.onChange(e.target.value.toUpperCase()); 
+                            }}
+                            className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
+                            autoComplete="off"
+                          />
+                        </FormControl>
+                        <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
+                          {previewTorreText}
+                        </span>
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" disabled={form.formState.isSubmitting} className="w-full sm:w-auto flex-shrink-0">
+                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                  Añadir Torre
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-lg w-full mt-4 sm:mt-6">
+          <CardHeader>
+            <CardTitle>Torres Existentes en Etapa: {etapa.nombre}</CardTitle>
+             <CardDescription className="whitespace-normal">
+              Condominio: {condominio.nombre}
+              {condominio.numeroEtapas && (
+                <span className="ml-2">
+                  <Layers className="inline-block h-4 w-4 mr-1 text-muted-foreground" />
+                  Total Etapas: {condominio.numeroEtapas}
+                </span>
+              )}
+              {condominio.numeroTorres && (
+                <span className="ml-2">
+                  <Building2 className="inline-block h-4 w-4 mr-1 text-muted-foreground" />
+                  Total Torres (Condominio): {condominio.numeroTorres}
+                </span>
+              )}
+              <span className="ml-2">
+                <Hash className="inline-block h-4 w-4 mr-1 text-muted-foreground" />
+                Total Unidades (Condominio): {condominio.numeroUnidades}
+              </span>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoadingTorres ? (
+              <div className="flex justify-center items-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="ml-3 text-muted-foreground">Cargando torres...</p>
+              </div>
+            ) : torresList.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No hay torres creadas para esta etapa aún.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {torresList.map((torre) => (
+                  <Card key={torre.id} className="shadow-md flex flex-col">
+                    <CardHeader className="flex-grow">
+                      <CardTitle className="flex items-center gap-2">
+                        <Building2 className="h-5 w-5 text-primary flex-shrink-0" />
+                        <span title={torre.nombre} className="whitespace-normal">{torre.nombre}</span>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
+                       <Link href={`/condominio/${encodeURIComponent(condominioNombre!)}/etapas/${encodeURIComponent(etapaNombre!)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} passHref className="w-full">
+                        <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
+                        >
+                          Gestionar Departamentos
+                        </Button>
+                      </Link>
+                      <Button 
+                        variant="destructive" 
+                        size="sm"
+                        onClick={() => handleDeleteTorre(torre.id)} 
+                        className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
+                      >
+                        Eliminar Torre
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </ProtectedRouteClient>
+  );
+}
+
+
+    

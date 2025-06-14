@@ -1,0 +1,99 @@
+
+"use client";
+
+import type React from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Loader2, Edit, Trash2 } from "lucide-react";
+import type { DepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+
+interface DepartamentosListTableProps {
+  torreNombre: string;
+  etapaNombre: string;
+  departamentosList: DepartamentoData[];
+  isLoadingDepartamentos: boolean;
+  handleOpenEditDialog: (depto: DepartamentoData) => void;
+  handleOpenDeleteDialog: (depto: DepartamentoData) => void;
+}
+
+const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
+  torreNombre,
+  etapaNombre,
+  departamentosList,
+  isLoadingDepartamentos,
+  handleOpenEditDialog,
+  handleOpenDeleteDialog,
+}) => {
+  return (
+    <Card className="shadow-lg w-full mt-6">
+      <CardHeader>
+        <CardTitle>Departamentos Registrados en {torreNombre} (Etapa: {etapaNombre})</CardTitle>
+        <CardDescription className="whitespace-normal">
+          Esta lista se actualizará automáticamente al agregar nuevos departamentos.
+          Las unidades adicionales (incluyendo el área del depto. principal si se registró así) no se muestran detalladas en esta tabla resumen.
+          El "N° Depto" en la tabla es el identificador único ingresado por el usuario para ese departamento dentro de la torre.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isLoadingDepartamentos ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="ml-3 text-muted-foreground">Cargando departamentos...</p>
+          </div>
+        ) : departamentosList.length === 0 ? (
+          <p className="text-sm text-muted-foreground text-center py-6">
+            No hay departamentos registrados para esta torre en esta etapa todavía.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="whitespace-nowrap">N° Depto</TableHead>
+                  <TableHead className="whitespace-nowrap">Propietario (Titular)</TableHead>
+                  <TableHead className="whitespace-nowrap">Inquilino (Opcional)</TableHead>
+                  <TableHead className="whitespace-nowrap">Correo</TableHead>
+                  <TableHead className="whitespace-nowrap">Celular</TableHead>
+                  <TableHead className="text-center whitespace-nowrap">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {departamentosList.map((depto) => (
+                  <TableRow key={depto.id}>
+                    <TableCell className="font-medium">{depto.numero}</TableCell>
+                    <TableCell>{depto.propietarioNombre}</TableCell>
+                    <TableCell>{depto.inquilinoNombre || '-'}</TableCell>
+                    <TableCell>{depto.correo}</TableCell>
+                    <TableCell>{depto.celular}</TableCell>
+                    <TableCell className="text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDialog(depto)}>
+                          <Edit className="h-4 w-4" />
+                          <span className="sr-only">Editar</span>
+                        </Button>
+                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleOpenDeleteDialog(depto)}>
+                          <Trash2 className="h-4 w-4" />
+                          <span className="sr-only">Eliminar</span>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default DepartamentosListTable;
