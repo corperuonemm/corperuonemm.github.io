@@ -13,7 +13,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy } from 'firebase/firestore';
 
 // Import new smaller form field components
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
@@ -59,11 +59,13 @@ export const conceptoGastoSchema = z.object({
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 
 export interface ConceptoHistorialItem extends ConceptoGastoFormValues {
-  id: string;
-  fechaCreacion: Date;
+  id: string; // Firestore document ID
+  fechaCreacion: Timestamp; // Firestore Timestamp
+  condominioIdAplicable: string;
   nombreCondominioAplicable: string;
   nombreEtapaAplicable?: string;
   nombreTorreAplicable?: string;
+  estado: 'pendiente' | 'activo' | 'facturado';
 }
 
 export interface EtapaInfo { id: string; nombre: string; }
@@ -75,6 +77,7 @@ export default function FacturacionIndividualPage() {
   const { toast } = useToast();
   
   const [historialConceptos, setHistorialConceptos] = useState<ConceptoHistorialItem[]>([]);
+  const [isLoadingConceptos, setIsLoadingConceptos] = useState(false);
   
   const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaInfo[]>([]);
   const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
@@ -147,36 +150,87 @@ export default function FacturacionIndividualPage() {
     }
   }, [watchedAplicableA, watchedEtapaId, fetchTorres]);
 
+  // Fetch conceptos from Firestore
+  useEffect(() => {
+    if (!selectedCondominio?.id) {
+      setHistorialConceptos([]);
+      return;
+    }
+    setIsLoadingConceptos(true);
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
 
-  const onSubmitConcepto = (data: ConceptoGastoFormValues) => {
-    if (!selectedCondominio) {
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    const conceptosCollectionRef = collection(db, conceptosPath);
+    const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+
+    const unsubscribe = getDocs(q).then(querySnapshot => {
+      const fetchedConceptos: ConceptoHistorialItem[] = [];
+      querySnapshot.forEach((docSnap) => {
+        fetchedConceptos.push({ id: docSnap.id, ...docSnap.data() } as ConceptoHistorialItem);
+      });
+      setHistorialConceptos(fetchedConceptos);
+      setIsLoadingConceptos(false);
+    }).catch(error => {
+      console.error("Error fetching conceptos:", error);
+      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos del mes actual.", variant: "destructive" });
+      setIsLoadingConceptos(false);
+    });
+    // No unsubscribe needed for getDocs, but if using onSnapshot, return it here.
+  }, [selectedCondominio, toast]);
+
+
+  const onSubmitConcepto = async (data: ConceptoGastoFormValues) => {
+    if (!selectedCondominio?.id) {
         toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive"});
         return;
     }
+    form.formState.isSubmitting;
 
     const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
-    const nuevoConcepto: ConceptoHistorialItem = {
+    const conceptoDataToSave = {
       ...data,
-      tipoConceptoPersonalizado: data.tipoConcepto === 'otros' ? data.tipoConceptoPersonalizado : "", // Clear if not 'otros'
-      id: `concepto-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      fechaCreacion: new Date(),
+      tipoConceptoPersonalizado: data.tipoConcepto === 'otros' ? data.tipoConceptoPersonalizado : "",
+      fechaCreacion: Timestamp.now(),
+      condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
       nombreEtapaAplicable: data.aplicableA === 'etapa' || data.aplicableA === 'torre' ? etapaSel?.nombre : undefined,
       nombreTorreAplicable: data.aplicableA === 'torre' ? torreSel?.nombre : undefined,
+      estado: 'pendiente' as 'pendiente' | 'activo' | 'facturado',
     };
-    setHistorialConceptos(prev => [nuevoConcepto, ...prev]);
-    toast({ title: "Concepto Creado", description: `"${data.conceptoGeneral}" añadido al historial local.` });
-    form.reset({
-      conceptoGeneral: "",
-      tipoConcepto: undefined,
-      tipoConceptoPersonalizado: "",
-      aplicableA: "condominio",
-      etapaSeleccionadaId: undefined,
-      torreSeleccionadaId: undefined,
-      frecuencia: undefined,
-    });
+
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+
+    try {
+      const docRef = await addDoc(collection(db, conceptosPath), conceptoDataToSave);
+      
+      const nuevoConceptoConId: ConceptoHistorialItem = {
+        ...conceptoDataToSave,
+        id: docRef.id,
+      };
+      setHistorialConceptos(prev => [nuevoConceptoConId, ...prev]); // Add to local state for immediate UI update
+      toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado.` });
+      form.reset({
+        conceptoGeneral: "",
+        tipoConcepto: undefined,
+        tipoConceptoPersonalizado: "",
+        aplicableA: "condominio",
+        etapaSeleccionadaId: undefined,
+        torreSeleccionadaId: undefined,
+        frecuencia: undefined,
+      });
+    } catch (error) {
+        console.error("Error saving concepto to Firestore:", error);
+        toast({ title: "Error al Guardar Concepto", description: "No se pudo guardar el concepto en Firestore.", variant: "destructive"});
+    }
   };
 
 
@@ -205,6 +259,7 @@ export default function FacturacionIndividualPage() {
           <CardTitle>Crear Nuevo Concepto de Gasto</CardTitle>
           <CardDescription>
             Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
+            Los conceptos creados se guardarán en Firestore para el mes actual.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -252,8 +307,10 @@ export default function FacturacionIndividualPage() {
         <HistorialConceptosTable
           conceptos={historialConceptos}
           condominioNombre={selectedCondominio?.nombre}
+          isLoadingConceptos={isLoadingConceptos}
         />
       )}
     </div>
   );
 }
+

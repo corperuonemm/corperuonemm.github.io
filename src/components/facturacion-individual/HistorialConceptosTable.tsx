@@ -12,17 +12,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2 } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2 } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
+import type { Timestamp } from 'firebase/firestore';
 
 interface HistorialConceptosTableProps {
   conceptos: ConceptoHistorialItem[];
   condominioNombre: string | undefined;
+  isLoadingConceptos: boolean;
 }
 
 const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
   conceptos,
   condominioNombre,
+  isLoadingConceptos,
 }) => {
   const getAplicableADisplay = (concepto: ConceptoHistorialItem) => {
     switch (concepto.aplicableA) {
@@ -56,21 +59,32 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
     }
   };
 
+  const formatDate = (timestamp: Timestamp | undefined) => {
+    if (!timestamp) return 'N/A';
+    return timestamp.toDate().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  };
+
+
   return (
     <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
       <CardHeader>
         <div className="flex items-center gap-2">
           <History className="h-6 w-6 text-primary" />
-          <CardTitle>Historial de Conceptos Creados (Sesión Actual)</CardTitle>
+          <CardTitle>Conceptos de Gasto Guardados (Mes Actual)</CardTitle>
         </div>
         <CardDescription>
-          Listado de los conceptos de gasto que has definido para el condominio: {condominioNombre || "N/A"}.
-          Estos conceptos son temporales hasta ser "Activados" (funcionalidad futura).
+          Listado de los conceptos de gasto guardados en Firestore para el condominio: {condominioNombre || "N/A"} del mes en curso.
+          Estos conceptos están en estado '{conceptos[0]?.estado || "pendiente"}' hasta ser activados para la facturación.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {conceptos.length === 0 ? (
-          <p className="text-muted-foreground text-center py-4">No hay conceptos creados en esta sesión todavía.</p>
+        {isLoadingConceptos ? (
+          <div className="flex justify-center items-center py-8">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <p className="ml-3 text-muted-foreground">Cargando conceptos...</p>
+          </div>
+        ) : conceptos.length === 0 ? (
+          <p className="text-muted-foreground text-center py-4">No hay conceptos guardados para este condominio en el mes actual.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
@@ -80,6 +94,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead>Tipo</TableHead>
                   <TableHead>Aplicable A</TableHead>
                   <TableHead>Frecuencia</TableHead>
+                  <TableHead>Estado</TableHead>
                   <TableHead className="text-center">Fecha Creación</TableHead>
                   {/* <TableHead className="text-center">Acciones</TableHead> */}
                 </TableRow>
@@ -91,11 +106,12 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
                     <TableCell>{getAplicableADisplay(concepto)}</TableCell>
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
-                    <TableCell className="text-center">{concepto.fechaCreacion.toLocaleDateString()}</TableCell>
+                    <TableCell className="capitalize">{concepto.estado}</TableCell>
+                    <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
                     {/* 
                     <TableCell className="text-center">
                       <Button variant="outline" size="sm" onClick={() => alert(`Detalles para: ${concepto.conceptoGeneral}`)}>
-                        <Eye className="mr-1 h-3.5 w-3.5"/> Ver/Detallar
+                        <Eye className="mr-1 h-3.5 w-3.5"/> Ver/Activar
                       </Button>
                     </TableCell>
                     */}
@@ -111,3 +127,4 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 };
 
 export default HistorialConceptosTable;
+
