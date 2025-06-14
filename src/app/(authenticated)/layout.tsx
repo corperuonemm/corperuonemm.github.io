@@ -2,21 +2,17 @@
 "use client";
 import React from 'react';
 import Link from "next/link";
-import { SidebarProvider, Sidebar, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroupLabel, SidebarSeparator, SidebarFooter, useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider, useSidebar, SidebarTrigger } from "@/components/ui/sidebar";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import UserProfileButton from "@/components/auth/UserProfileButton";
-// ThemeToggle ya no es necesario aquí directamente si se maneja en UserProfileButton
-// import { ThemeToggle } from "@/components/ThemeToggle"; 
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
-import { usePathname } from 'next/navigation'; 
+import { usePathname } from 'next/navigation';
 import {
   Building2,
   Receipt,
-  Landmark, // Icono de Banco que se va a eliminar
   Droplets,
   FileText,
-  CreditCard, 
+  CreditCard,
   Dumbbell,
   Users,
   Flame,
@@ -26,20 +22,38 @@ import {
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
+// Import new sidebar components
+import DesktopSidebar from '@/components/layout/DesktopSidebar';
+import MobileSidebar from '@/components/layout/MobileSidebar';
+
 interface LayoutShellProps {
   children: React.ReactNode;
   role: UserRoleType;
   logoHref: string;
 }
 
-function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
-  const { setOpenMobile, isMobile: sidebarIsMobile, state: sidebarState } = useSidebar();
-  const pathname = usePathname(); 
+// Define the structure for menu items
+export interface MenuItem {
+  href: string;
+  icon: React.ElementType;
+  label: string;
+  tooltip: string;
+}
 
-  const menuItems = [
+export interface MenuGroup {
+  groupLabel?: string;
+  condition?: (role: UserRoleType) => boolean;
+  items: MenuItem[];
+}
+
+function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
+  const { setOpenMobile } = useSidebar();
+  const pathname = usePathname();
+
+  const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
-      condition: role === 'manager',
+      condition: (currentRole) => currentRole === 'manager',
       items: [
         { href: "/condominio", icon: LayoutDashboard, label: "Condominio", tooltip: "Condominio" },
       ]
@@ -66,98 +80,31 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
     }
   ];
 
+  // Filter menu items based on role and condition
+  const filteredMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
+    if (group.condition === undefined || group.condition(role)) {
+      acc.push({
+        ...group,
+        items: group.items, // Items within a group are not individually conditioned in this setup
+      });
+    }
+    return acc;
+  }, []);
+
+
   return (
     <>
-      {/* Desktop Sidebar */}
-      <Sidebar side="left" collapsible="icon" className="border-r hidden md:flex print:hidden">
-        <SidebarHeader className="p-3 h-16 flex group-data-[state=expanded]:justify-start group-data-[state=collapsed]:justify-center">
-          <Link href={logoHref} className="flex-shrink-0 group-data-[state=expanded]:ml-2">
-            <KossliSoftLogo iconSize={28} textSize="text-xl" className="group-data-[state=collapsed]:[&>span]:hidden" />
-          </Link>
-        </SidebarHeader>
-
-        <div className="px-3 pt-1 pb-3 flex group-data-[state=expanded]:justify-start group-data-[state=collapsed]:justify-center">
-         {!sidebarIsMobile && <SidebarTrigger className="group-data-[state=expanded]:ml-2" />}
-        </div>
-        <SidebarSeparator />
-
-        <SidebarContent className="p-3">
-          {menuItems.map((group, groupIndex) => (
-            (group.condition === undefined || group.condition) && (
-              <React.Fragment key={group.groupLabel || `group-${groupIndex}`}>
-                <SidebarMenu className="space-y-1">
-                  {group.groupLabel && (
-                    <SidebarGroupLabel className="group-data-[state=collapsed]:opacity-100 group-data-[state=collapsed]:text-center group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:my-1 group-data-[state=collapsed]:text-xs">
-                      {group.groupLabel}
-                    </SidebarGroupLabel>
-                  )}
-                  {group.items.map(item => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={pathname === item.href}
-                        tooltip={{ content: item.tooltip, side: "right", align: "center" }}
-                      >
-                        <Link href={item.href}>
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-                {groupIndex < menuItems.filter(g => g.condition === undefined || g.condition).length -1 && <SidebarSeparator className="my-4" />}
-              </React.Fragment>
-            )
-          ))}
-        </SidebarContent>
-        <SidebarSeparator />
-        <SidebarFooter className="p-3 mt-auto">
-           <UserProfileButton />
-        </SidebarFooter>
-      </Sidebar>
-
-      {/* Mobile Sidebar (Offcanvas) */}
-       <Sidebar side="left" collapsible="offcanvas" className="md:hidden print:hidden">
-         <SidebarHeader className="flex items-center justify-between p-3 h-16">
-          <Link href={logoHref}>
-            <KossliSoftLogo iconSize={28} textSize="text-xl" />
-          </Link>
-          <div className="grow" />
-          <SidebarTrigger asSheetPrimitiveTrigger={true} />
-        </SidebarHeader>
-        <SidebarSeparator />
-        <SidebarContent className="p-3">
-          {menuItems.map((group, groupIndex) => (
-             (group.condition === undefined || group.condition) && (
-              <React.Fragment key={`mobile-${group.groupLabel || groupIndex}`}>
-                <SidebarMenu className="space-y-1">
-                  {group.groupLabel && <SidebarGroupLabel>{group.groupLabel}</SidebarGroupLabel>}
-                  {group.items.map(item => (
-                    <SidebarMenuItem key={`mobile-${item.href}`}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={pathname === item.href}
-                        onClick={() => setOpenMobile(false)}
-                      >
-                        <Link href={item.href}>
-                          <item.icon />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-                {groupIndex < menuItems.filter(g => g.condition === undefined || g.condition).length - 1 && <SidebarSeparator className="my-4" />}
-              </React.Fragment>
-            )
-          ))}
-        </SidebarContent>
-        <SidebarSeparator />
-        <SidebarFooter className="p-3 mt-auto">
-           <UserProfileButton />
-        </SidebarFooter>
-      </Sidebar>
+      <DesktopSidebar
+        logoHref={logoHref}
+        menuConfig={filteredMenuConfig}
+        currentPathname={pathname}
+      />
+      <MobileSidebar
+        logoHref={logoHref}
+        menuConfig={filteredMenuConfig}
+        currentPathname={pathname}
+        setOpenMobile={setOpenMobile}
+      />
 
       {/* Main content area wrapper */}
       <div className={cn(
@@ -174,7 +121,7 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
             <div className="w-8"></div> {/* Spacer for balance */}
           </div>
         </header>
-        <main 
+        <main
           className={cn(
             "flex-1 container mx-auto px-4 sm:px-6 lg:px-8 py-8 print:p-0 print:bg-transparent"
           )}
@@ -183,7 +130,7 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
             color: 'hsl(var(--foreground))'
           }}
         >
-            {children}
+          {children}
         </main>
       </div>
     </>
@@ -193,7 +140,7 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const { role } = useAuth();
 
-  let logoHref = "/mi-edificio"; // Default to "Mi Condominio"
+  let logoHref = "/mi-edificio"; // Default
   if (role === 'admin') {
     logoHref = '/admin-dashboard';
   } else if (role === 'manager') {
