@@ -161,15 +161,19 @@ export default function FacturacionIndividualPage() {
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`; // Define currentYearMonth here
-    const currentYearMonthCollectionId = `conceptos_gasto/${currentYearMonth}`;
     
-    // Path to the subcollection for the current month
-    const conceptosPath = `condominios/${selectedCondominio.id}/${currentYearMonthCollectionId}`;
+    const conceptosCollectionRef = collection(
+        db,
+        "condominios",
+        selectedCondominio.id,
+        "conceptos_gasto", // Subcollection under the condominio
+        currentYearMonth,    // Document ID within 'conceptos_gasto' representing the month
+        "items"              // Sub-subcollection under the month document for the actual concepts
+    );
     
-    const conceptosCollectionRef = collection(db, conceptosPath);
     const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
-    const unsubscribe = getDocs(q).then(querySnapshot => {
+    getDocs(q).then(querySnapshot => {
       const fetchedConceptos: ConceptoHistorialItem[] = [];
       querySnapshot.forEach((docSnap) => {
         fetchedConceptos.push({ id: docSnap.id, ...docSnap.data() } as ConceptoHistorialItem);
@@ -181,7 +185,6 @@ export default function FacturacionIndividualPage() {
       toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos del mes actual.", variant: "destructive" });
       setIsLoadingConceptos(false);
     });
-    // No unsubscribe needed for getDocs, but if using onSnapshot, return it here.
   }, [selectedCondominio, toast]);
 
 
@@ -210,14 +213,17 @@ export default function FacturacionIndividualPage() {
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
-    // The collection ID will be e.g., "conceptos_gasto/2024-07"
-    const monthlyCollectionId = `conceptos_gasto/${currentYearMonth}`;
-    // Path to the subcollection under the condominio document
-    const conceptosPath = `condominios/${selectedCondominio.id}/${monthlyCollectionId}`;
 
+    const conceptosCollectionRef = collection(
+        db,
+        "condominios",
+        selectedCondominio.id,
+        "conceptos_gasto", // Subcollection
+        currentYearMonth,    // Document ID for the month
+        "items"              // Sub-subcollection for concepts
+    );
 
     try {
-      const conceptosCollectionRef = collection(db, conceptosPath);
       const docRef = await addDoc(conceptosCollectionRef, conceptoDataToSave);
       
       const nuevoConceptoConId: ConceptoHistorialItem = {
@@ -225,7 +231,7 @@ export default function FacturacionIndividualPage() {
         id: docRef.id,
       };
       setHistorialConceptos(prev => [nuevoConceptoConId, ...prev]); 
-      toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado en ${monthlyCollectionId}.` });
+      toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado para el mes ${currentYearMonth}.` });
       form.reset({
         conceptoGeneral: "",
         tipoConcepto: undefined,
