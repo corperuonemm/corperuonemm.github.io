@@ -67,18 +67,17 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [toast]);
 
   useEffect(() => {
+    // setLoading(true) // Initial state is true, no need to set it again here unless it could be false from a previous render cycle
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      // Do not set loading to true here on every auth change.
-      // `loading` state is for initial resolution.
       if (fbUser) {
-        const userRole = await determineRole(fbUser);
+        const userRole = await determineRole(fbUser); 
         setUser(fbUser); 
         setRole(userRole); 
       } else {
         setUser(null);
         setRole(null);
       }
-      setLoading(false); // Mark initial auth state as resolved.
+      setLoading(false); // Mark initial auth state (including role) as resolved
     });
     return () => unsubscribe();
   }, [determineRole]);

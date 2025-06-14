@@ -16,7 +16,7 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
 
   useEffect(() => {
     if (authLoading) {
-      return; // Wait for Firebase auth state to resolve
+      return; // Wait for AuthProvider to resolve auth state and role
     }
 
     if (!user) {

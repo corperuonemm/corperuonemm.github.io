@@ -138,7 +138,7 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
 }
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const { role } = useAuth();
+  const { role } = useAuth(); // AuthProvider ensures role is loaded before ProtectedRouteClient allows rendering
 
   let logoHref = "/mi-edificio"; // Default
   if (role === 'admin') {
@@ -148,7 +148,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
   }
 
   return (
-    <ProtectedRouteClient>
+    <ProtectedRouteClient> {/* Gatekeeper using context from AuthProvider */}
       <SidebarProvider>
         <LayoutShell role={role} logoHref={logoHref}>
           {children}
@@ -157,3 +157,4 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     </ProtectedRouteClient>
   );
 }
+

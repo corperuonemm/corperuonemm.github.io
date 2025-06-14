@@ -12,3 +12,4 @@ export const useAuth = (): AuthContextType => {
 
 // Export UserRoleType directly from here if it's defined in AuthProvider and needed elsewhere
 export type { UserRoleType };
+
