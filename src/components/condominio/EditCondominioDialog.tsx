@@ -68,9 +68,9 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
 
             <DialogFooter className="pt-4">
               <DialogClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
+                <Button type="button" variant="outline" className="rounded-xl">Cancelar</Button>
               </DialogClose>
-              <Button type="submit" disabled={editForm.formState.isSubmitting}>
+              <Button type="submit" disabled={editForm.formState.isSubmitting} className="rounded-xl">
                 {editForm.formState.isSubmitting ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</>) : "Guardar Cambios"}
               </Button>
             </DialogFooter>

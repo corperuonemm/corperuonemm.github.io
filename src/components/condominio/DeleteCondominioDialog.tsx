@@ -55,11 +55,15 @@ const DeleteCondominioDialog: React.FC<DeleteCondominioDialogProps> = ({
             placeholder="Ingresa la clave para confirmar"
             value={deletePasswordInput}
             onChange={(e) => setDeletePasswordInput(e.target.value)}
+            className="rounded-xl"
           />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => onOpenChange(false)}>Cancelar</AlertDialogCancel>
-          <AlertDialogAction onClick={handleConfirmDelete} className={buttonVariants({variant: "destructive"})}>
+          <AlertDialogCancel onClick={() => onOpenChange(false)} className="rounded-xl">Cancelar</AlertDialogCancel>
+          <AlertDialogAction 
+            onClick={handleConfirmDelete} 
+            className={buttonVariants({variant: "destructive", className: "rounded-xl"})}
+          >
             Confirmar Eliminación
           </AlertDialogAction>
         </AlertDialogFooter>

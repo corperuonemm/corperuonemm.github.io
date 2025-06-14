@@ -25,7 +25,7 @@ const CondominioWelcomeCard: React.FC<CondominioWelcomeCardProps> = ({ selectedC
         
         <div className="flex justify-center pt-2">
           <Link href="/condominio/crear" passHref>
-            <Button>
+            <Button className="rounded-xl">
               <PlusCircle className="mr-2 h-4 w-4" />
               Crear Nuevo Condominio
             </Button>

@@ -102,7 +102,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
               <Button 
                   variant="outline" 
                   size="sm" 
-                  className="w-full md:w-auto"
+                  className="w-full md:w-auto rounded-xl"
                   onClick={() => onEdit(condominio)}
               >
                   <Edit className="h-4 w-4 mr-1" /> Editar
@@ -110,7 +110,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
               <Button 
                   variant="destructive" 
                   size="sm" 
-                  className="w-full md:w-auto"
+                  className="w-full md:w-auto rounded-xl"
                   onClick={() => condominio.id && onDelete(condominio.id)}
               >
                   <Trash2 className="h-4 w-4 mr-1" /> Eliminar
@@ -119,7 +119,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
           <Button
               variant={isSelected ? "default" : "outline"}
               size="sm"
-              className="w-full md:w-auto md:min-w-[180px]"
+              className="w-full md:w-auto md:min-w-[180px] rounded-xl"
               onClick={() => onSelect(condominio)}
               disabled={isSelected}
           >
@@ -131,7 +131,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
               {isSelected ? 'Seleccionado' : 'Seleccionar'}
           </Button>
            <Link href={`/condominio/${encodeURIComponent(condominio.id || condominio.nombre)}/etapas`} className="w-full md:w-auto">
-              <Button variant="outline" size="sm" className="w-full md:w-auto md:min-w-[180px] h-auto py-2 flex items-center justify-center">
+              <Button variant="outline" size="sm" className="w-full md:w-auto md:min-w-[180px] h-auto py-2 flex items-center justify-center rounded-xl">
                   <Layers className="mr-2 h-4 w-4 flex-shrink-0" />
                   <span className="whitespace-normal text-center leading-tight">Gestionar Etapas</span>
               </Button>
