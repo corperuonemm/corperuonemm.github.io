@@ -191,7 +191,7 @@ export default function FacturacionIndividualPage() {
 
   return (
     <div className="flex flex-col gap-6 items-center">
-      <div className="bg-secondary p-4 rounded-lg shadow-md w-full max-w-5xl">
+      <div className="bg-secondary p-4 rounded-2xl shadow-md w-full max-w-5xl">
         <div className="flex items-center gap-3">
           <FileText className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">
@@ -200,7 +200,7 @@ export default function FacturacionIndividualPage() {
         </div>
       </div>
 
-      <Card className="shadow-lg w-full max-w-5xl">
+      <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
         <CardHeader>
           <CardTitle>Crear Nuevo Concepto de Gasto</CardTitle>
           <CardDescription>
