@@ -15,7 +15,11 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc } from 'firebase/firestore';
 
-import ConceptoGastoFormFields from '@/components/facturacion-individual/ConceptoGastoFormFields';
+// Import new smaller form field components
+import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
+import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
+import ConceptoFrecuenciaFields from '@/components/facturacion-individual/ConceptoFrecuenciaFields';
+
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
 import type { EtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
@@ -223,13 +227,17 @@ export default function FacturacionIndividualPage() {
           ) : (
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmitConcepto)} className="space-y-8">
-                <ConceptoGastoFormFields
-                  etapasDisponibles={etapasDisponibles}
-                  torresDisponibles={torresDisponibles}
-                  isLoadingEtapas={isLoadingEtapas}
-                  isLoadingTorres={isLoadingTorres}
-                  condominioNombre={selectedCondominio.nombre}
-                />
+                <div className="space-y-6">
+                  <ConceptoNombreTipoFields />
+                  <ConceptoAlcanceFields
+                    etapasDisponibles={etapasDisponibles}
+                    torresDisponibles={torresDisponibles}
+                    isLoadingEtapas={isLoadingEtapas}
+                    isLoadingTorres={isLoadingTorres}
+                    condominioNombre={selectedCondominio.nombre}
+                  />
+                  <ConceptoFrecuenciaFields />
+                </div>
                 <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                   Crear Concepto
@@ -249,4 +257,3 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
-
