@@ -256,7 +256,7 @@ export default function MiCondominioPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-lg shadow-md">
+      <div className="bg-secondary p-4 rounded-2xl shadow-md">
         <div className="flex items-center gap-3">
           <Building2 className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">Mi Condominio</h1>
@@ -264,14 +264,14 @@ export default function MiCondominioPage() {
       </div>
 
       {!selectedCondominio ? (
-        <Card className="max-w-3xl mx-auto w-full shadow-lg">
+        <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
           <CardContent className="pt-6">
             <div className="flex flex-col items-center text-center gap-4 py-8">
               <AlertTriangle className="h-12 w-12 text-amber-500" />
               {authRole === 'admin' ? (
                 <><p className="text-lg font-semibold">No tienes un condominio asignado</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Tu cuenta de administrador no está asignada a ningún condominio.</p></>
               ) : authRole === 'manager' ? (
-                <><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver y configurar fechas, primero selecciona un condominio.</p><Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button></Link></>
+                <><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver y configurar fechas, primero selecciona un condominio.</p><Link href="/condominio" passHref><Button variant="outline"> Ir a Gestión de Condominios</Button></Link></>
               ) : (
                  <><p className="text-lg font-semibold">Condominio no disponible</p><p className="text-muted-foreground text-justify px-4 sm:px-8">La información del condominio no está disponible.</p></>
               )}
@@ -280,14 +280,14 @@ export default function MiCondominioPage() {
         </Card>
       ) : (
         <>
-          <Card className="max-w-3xl mx-auto w-full shadow-lg">
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
             <CardHeader>
               <CardTitle className="text-3xl font-bold text-primary text-center">{selectedCondominio.nombre}</CardTitle>
               <CardDescription className="text-center text-muted-foreground">{selectedCondominio.direccion}</CardDescription>
             </CardHeader>
           </Card>
 
-          <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6">
+          <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6 rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Días de Facturación Mensual</CardTitle>
               <CardDescription>Establece los días del mes para los eventos clave del ciclo de facturación.</CardDescription>
@@ -298,7 +298,7 @@ export default function MiCondominioPage() {
               ) : (
                 <div className="space-y-6">
                   {!hasEstablishedDates && !isLoadingDates && (
-                    <Alert variant="destructive">
+                    <Alert variant="destructive" className="rounded-2xl">
                       <AlertTriangle className="h-4 w-4" />
                       <AlertTitle>¡Atención!</AlertTitle>
                       <AlertDescription>No se han establecido los días de facturación para este condominio. Por favor, configúralos a continuación.</AlertDescription>
@@ -317,7 +317,7 @@ export default function MiCondominioPage() {
                               onValueChange={(value) => handleConfigChange(item.field, value ? parseInt(value) : undefined)}
                               disabled={!isEditingDates || isLoadingDates}
                             >
-                              <SelectTrigger id={item.field} className="max-w-xs">
+                              <SelectTrigger id={item.field} className="max-w-xs rounded-xl">
                                 <SelectValue placeholder={`Seleccionar ${item.type === 'day' ? 'día' : 'plazo'}`} />
                               </SelectTrigger>
                               <SelectContent>
@@ -357,7 +357,7 @@ export default function MiCondominioPage() {
           </Card>
 
           {hasEstablishedDates && !isEditingDates && nextCycleDates && (
-            <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6">
+            <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6 rounded-2xl">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Resumen de Configuración y Próximo Ciclo</CardTitle>
               </CardHeader>
@@ -389,3 +389,4 @@ export default function MiCondominioPage() {
   );
 }
 
+    
