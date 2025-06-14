@@ -12,15 +12,6 @@ export default function YogaPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
 
-  if (isLoadingCondominio) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Cargando información del condominio...</p>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-lg shadow-md">
@@ -34,7 +25,22 @@ export default function YogaPage() {
 
       <Card className="max-w-3xl mx-auto w-full shadow-lg">
         <CardContent className="pt-6">
-          {!selectedCondominio ? (
+          <div className="mb-6">
+            <p className="text-lg font-semibold text-center text-primary">Bienvenido a la Sección de Yoga</p>
+            <p className="text-muted-foreground text-justify mt-2">
+              Aquí podrás consultar los horarios de las clases de yoga, verificar la disponibilidad
+              y realizar tus reservas para participar en las sesiones. Mantente activo y encuentra
+              tu momento de paz y bienestar.
+            </p>
+          </div>
+          <hr className="my-4"/>
+
+          {isLoadingCondominio ? (
+            <div className="flex flex-col items-center justify-center h-32">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+              <p className="text-muted-foreground text-sm">Cargando información del condominio...</p>
+            </div>
+          ) : !selectedCondominio ? (
             <div className="flex flex-col items-center text-center gap-4 py-8">
               <AlertTriangle className="h-12 w-12 text-amber-500" />
               <p className="text-lg font-semibold">No has seleccionado un condominio</p>
@@ -64,3 +70,4 @@ export default function YogaPage() {
     </div>
   );
 }
+
