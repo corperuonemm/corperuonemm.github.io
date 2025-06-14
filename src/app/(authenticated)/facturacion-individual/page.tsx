@@ -6,34 +6,33 @@ import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Tr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Form } from "@/components/ui/form";
-import { Input } from "@/components/ui/input"; // Added Input for delete confirmation
-import { Label } from "@/components/ui/label"; // Added Label for delete confirmation
-import { useForm } from "react-hook-form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useForm, FormProvider } from "react-hook-form"; // Corrected FormProvider import
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
+  AlertDialogDescription as AlertDialogPrimDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-
-// Import new smaller form field components
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
 import ConceptoFrecuenciaFields from '@/components/facturacion-individual/ConceptoFrecuenciaFields';
-
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
+import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
+
 import type { EtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 
@@ -72,8 +71,8 @@ export const conceptoGastoSchema = z.object({
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 
 export interface ConceptoHistorialItem extends ConceptoGastoFormValues {
-  id: string; // Firestore document ID
-  fechaCreacion: Timestamp; // Firestore Timestamp
+  id: string;
+  fechaCreacion: Timestamp;
   condominioIdAplicable: string;
   nombreCondominioAplicable: string;
   nombreEtapaAplicable?: string;
@@ -102,8 +101,10 @@ export default function FacturacionIndividualPage() {
   const [deleteConfirmInput, setDeleteConfirmInput] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [conceptoToEdit, setConceptoToEdit] = useState<ConceptoHistorialItem | null>(null);
 
-  const form = useForm<ConceptoGastoFormValues>({
+  const methodsCreate = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
     defaultValues: {
       conceptoGeneral: "",
@@ -116,15 +117,19 @@ export default function FacturacionIndividualPage() {
     },
   });
 
-  const watchedAplicableA = form.watch("aplicableA");
-  const watchedEtapaId = form.watch("etapaSeleccionadaId");
+  const methodsEdit = useForm<ConceptoGastoFormValues>({
+    resolver: zodResolver(conceptoGastoSchema),
+  });
+
+  const watchedAplicableACreate = methodsCreate.watch("aplicableA");
+  const watchedEtapaIdCreate = methodsCreate.watch("etapaSeleccionadaId");
 
   const fetchEtapas = useCallback(async () => {
     if (!selectedCondominio?.id) return;
     setIsLoadingEtapas(true);
     try {
       const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-      const q = firestoreQuery(etapasRef); 
+      const q = firestoreQuery(etapasRef, orderBy("nombre", "asc")); 
       const snapshot = await getDocs(q);
       const fetchedEtapas: EtapaInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as EtapaData).nombre }));
       setEtapasDisponibles(fetchedEtapas);
@@ -141,7 +146,7 @@ export default function FacturacionIndividualPage() {
     setIsLoadingTorres(true);
     try {
       const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
-      const q = firestoreQuery(torresRef); 
+      const q = firestoreQuery(torresRef, orderBy("nombre", "asc")); 
       const snapshot = await getDocs(q);
       const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as TorreData).nombre }));
       setTorresDisponibles(fetchedTorres);
@@ -154,20 +159,20 @@ export default function FacturacionIndividualPage() {
   }, [selectedCondominio?.id, toast]);
 
   useEffect(() => {
-    if (selectedCondominio?.id && (watchedAplicableA === 'etapa' || watchedAplicableA === 'torre')) {
+    if (selectedCondominio?.id && (watchedAplicableACreate === 'etapa' || watchedAplicableACreate === 'torre')) {
       fetchEtapas();
     } else {
       setEtapasDisponibles([]);
     }
-  }, [selectedCondominio?.id, watchedAplicableA, fetchEtapas]);
+  }, [selectedCondominio?.id, watchedAplicableACreate, fetchEtapas]);
 
   useEffect(() => {
-    if (watchedAplicableA === 'torre' && watchedEtapaId) {
-      fetchTorres(watchedEtapaId);
+    if (watchedAplicableACreate === 'torre' && watchedEtapaIdCreate) {
+      fetchTorres(watchedEtapaIdCreate);
     } else {
       setTorresDisponibles([]);
     }
-  }, [watchedAplicableA, watchedEtapaId, fetchTorres]);
+  }, [watchedAplicableACreate, watchedEtapaIdCreate, fetchTorres]);
 
   const fetchHistorialConceptos = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -211,14 +216,14 @@ export default function FacturacionIndividualPage() {
         toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive"});
         return;
     }
-    form.formState.isSubmitting;
+    methodsCreate.formState.isSubmitting;
 
     const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
     const { conceptoGeneral, tipoConcepto, tipoConceptoPersonalizado, aplicableA, frecuencia, etapaSeleccionadaId, torreSeleccionadaId } = data;
 
-    const conceptoFinalParaGuardar: Partial<ConceptoHistorialItem> = {
+    const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
       conceptoGeneral,
       tipoConcepto,
       aplicableA,
@@ -228,21 +233,19 @@ export default function FacturacionIndividualPage() {
       nombreCondominioAplicable: selectedCondominio.nombre,
       estado: 'pendiente',
     };
-    
-    if (tipoConcepto === 'otros') {
-        conceptoFinalParaGuardar.tipoConceptoPersonalizado = tipoConceptoPersonalizado || "";
-    }
 
+    if (tipoConcepto === 'otros' && tipoConceptoPersonalizado) {
+      conceptoFinalParaGuardar.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
+    }
     if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
-        conceptoFinalParaGuardar.etapaSeleccionadaId = etapaSeleccionadaId;
-        conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel?.nombre || undefined; // Ensure undefined if not found
+      conceptoFinalParaGuardar.etapaSeleccionadaId = etapaSeleccionadaId;
+      conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel?.nombre;
     }
     if (aplicableA === 'torre' && torreSeleccionadaId) {
-        conceptoFinalParaGuardar.torreSeleccionadaId = torreSeleccionadaId;
-        conceptoFinalParaGuardar.nombreTorreAplicable = torreSel?.nombre || undefined; // Ensure undefined if not found
+      conceptoFinalParaGuardar.torreSeleccionadaId = torreSeleccionadaId;
+      conceptoFinalParaGuardar.nombreTorreAplicable = torreSel?.nombre;
     }
-
-
+    
     const today = new Date();
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
@@ -254,7 +257,7 @@ export default function FacturacionIndividualPage() {
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado para el mes ${currentYearMonth}.` });
-      form.reset({
+      methodsCreate.reset({
         conceptoGeneral: "",
         tipoConcepto: undefined,
         tipoConceptoPersonalizado: "",
@@ -270,14 +273,81 @@ export default function FacturacionIndividualPage() {
     }
   };
   
-  const handleEditConcepto = (concepto: ConceptoHistorialItem) => {
-    // Implementar lógica de edición, por ejemplo, abrir un diálogo y prellenar el formulario
-    toast({
-      title: "Editar Concepto (Próximamente)",
-      description: `Funcionalidad para editar '${concepto.conceptoGeneral}' se implementará.`,
-      variant: "default"
+  const handleEditConcepto = async (concepto: ConceptoHistorialItem) => {
+    setConceptoToEdit(concepto);
+    methodsEdit.reset({
+        ...concepto,
+        etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
+        torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
+
+    if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
+        await fetchEtapas();
+    }
+    if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
+        await fetchTorres(concepto.etapaSeleccionadaId);
+    }
+    setIsEditDialogOpen(true);
   };
+
+  const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
+    if (!selectedCondominio?.id || !conceptoToEdit?.id) {
+        toast({ title: "Error", description: "No hay concepto seleccionado para editar.", variant: "destructive"});
+        return;
+    }
+    methodsEdit.formState.isSubmitting;
+
+    const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
+    const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
+    
+    const { conceptoGeneral, tipoConcepto, tipoConceptoPersonalizado, aplicableA, frecuencia, etapaSeleccionadaId, torreSeleccionadaId } = data;
+
+    const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
+        conceptoGeneral,
+        tipoConcepto,
+        aplicableA,
+        frecuencia,
+    };
+    if (tipoConcepto === 'otros') {
+      conceptoActualizado.tipoConceptoPersonalizado = tipoConceptoPersonalizado || "";
+    } else {
+      delete (conceptoActualizado as any).tipoConceptoPersonalizado;
+    }
+
+    if (aplicableA === 'etapa' || aplicableA === 'torre') {
+        conceptoActualizado.etapaSeleccionadaId = etapaSeleccionadaId;
+        conceptoActualizado.nombreEtapaAplicable = etapaSel?.nombre;
+    } else {
+        delete (conceptoActualizado as any).etapaSeleccionadaId;
+        delete (conceptoActualizado as any).nombreEtapaAplicable;
+    }
+
+    if (aplicableA === 'torre' && etapaSeleccionadaId && torreSeleccionadaId) {
+        conceptoActualizado.torreSeleccionadaId = torreSeleccionadaId;
+        conceptoActualizado.nombreTorreAplicable = torreSel?.nombre;
+    } else {
+        delete (conceptoActualizado as any).torreSeleccionadaId;
+        delete (conceptoActualizado as any).nombreTorreAplicable;
+    }
+
+    const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
+    const year = fechaCreacionConcepto.getFullYear();
+    const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
+    const conceptYearMonth = `${year}-${month}`;
+
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptYearMonth}/items/${conceptoToEdit.id}`;
+
+    try {
+        await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
+        toast({ title: "Concepto Actualizado", description: `"${data.conceptoGeneral}" ha sido actualizado.` });
+        setIsEditDialogOpen(false);
+        fetchHistorialConceptos();
+    } catch (error) {
+        console.error("Error updating concepto:", error);
+        toast({ title: "Error al Actualizar", description: "No se pudo actualizar el concepto.", variant: "destructive"});
+    }
+  };
+
 
   const handleOpenDeleteDialog = (conceptoId: string, conceptoNombre: string) => {
     setConceptoAEliminar({ id: conceptoId, nombre: conceptoNombre });
@@ -296,11 +366,18 @@ export default function FacturacionIndividualPage() {
     }
 
     setIsDeleting(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoAEliminar.id}`;
+    const fullConceptoToDelete = historialConceptos.find(c => c.id === conceptoAEliminar.id);
+    if (!fullConceptoToDelete) {
+        toast({ title: "Error", description: "No se encontró el concepto para eliminar.", variant: "destructive"});
+        setIsDeleting(false);
+        return;
+    }
+
+    const fechaCreacionConcepto = fullConceptoToDelete.fechaCreacion.toDate();
+    const year = fechaCreacionConcepto.getFullYear();
+    const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
+    const conceptYearMonth = `${year}-${month}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptYearMonth}/items/${conceptoAEliminar.id}`;
 
     try {
       await deleteDoc(doc(db, conceptoDocPath));
@@ -364,25 +441,27 @@ export default function FacturacionIndividualPage() {
               )}
             </div>
           ) : (
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmitConcepto)} className="space-y-8">
-                <div className="space-y-6">
-                  <ConceptoNombreTipoFields />
-                  <ConceptoAlcanceFields
-                    etapasDisponibles={etapasDisponibles}
-                    torresDisponibles={torresDisponibles}
-                    isLoadingEtapas={isLoadingEtapas}
-                    isLoadingTorres={isLoadingTorres}
-                    condominioNombre={selectedCondominio.nombre}
-                  />
-                  <ConceptoFrecuenciaFields />
-                </div>
-                <Button type="submit" className="w-full sm:w-auto rounded-xl" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                  Crear Concepto
-                </Button>
-              </form>
-            </Form>
+            <FormProvider {...methodsCreate}>
+              <Form {...methodsCreate}>
+                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-8">
+                  <div className="space-y-6">
+                    <ConceptoNombreTipoFields />
+                    <ConceptoAlcanceFields
+                      etapasDisponibles={etapasDisponibles}
+                      torresDisponibles={torresDisponibles}
+                      isLoadingEtapas={isLoadingEtapas}
+                      isLoadingTorres={isLoadingTorres}
+                      condominioNombre={selectedCondominio.nombre}
+                    />
+                    <ConceptoFrecuenciaFields />
+                  </div>
+                  <Button type="submit" className="w-full sm:w-auto rounded-xl" disabled={methodsCreate.formState.isSubmitting}>
+                    {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                    Crear Concepto
+                  </Button>
+                </form>
+              </Form>
+            </FormProvider>
           )}
         </CardContent>
       </Card>
@@ -394,6 +473,23 @@ export default function FacturacionIndividualPage() {
           isLoadingConceptos={isLoadingConceptos}
           onEdit={handleEditConcepto}
           onDelete={handleOpenDeleteDialog}
+        />
+      )}
+
+      {conceptoToEdit && selectedCondominio && (
+        <EditConceptoDialog
+            isOpen={isEditDialogOpen}
+            onOpenChange={setIsEditDialogOpen}
+            editForm={methodsEdit} 
+            onSubmitEdit={onSubmitEditConcepto}
+            conceptoToEdit={conceptoToEdit}
+            etapasDisponibles={etapasDisponibles}
+            torresDisponibles={torresDisponibles}
+            isLoadingEtapas={isLoadingEtapas}
+            isLoadingTorres={isLoadingTorres}
+            condominioNombre={selectedCondominio.nombre}
+            fetchEtapasParaDialog={fetchEtapas} 
+            fetchTorresParaDialog={fetchTorres}
         />
       )}
 
@@ -440,9 +536,8 @@ export default function FacturacionIndividualPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
     </div>
   );
 }
-      
 
+    
