@@ -294,8 +294,8 @@ const Sidebar = React.forwardRef<
             "group text-sidebar-foreground transition-[width] duration-300 ease-in-out",
             "sticky top-0 h-screen flex flex-col bg-sidebar z-30", 
             state === 'expanded' ? "w-[var(--sidebar-width)]" : "w-[var(--sidebar-width-collapsed)]", 
-            currentVariant === "floating" && "m-2 rounded-lg border border-sidebar-border shadow-md h-[calc(100svh-theme(spacing.4))]", 
-            currentVariant === "inset" && "m-2 rounded-lg h-[calc(100svh-theme(spacing.4))]", 
+            currentVariant === "floating" && "m-2 rounded-xl border border-sidebar-border shadow-md h-[calc(100svh-theme(spacing.4))]", 
+            currentVariant === "inset" && "m-2 rounded-xl h-[calc(100svh-theme(spacing.4))]", 
              currentVariant === "sidebar" && (side === "left" ? "border-r border-sidebar-border" : "border-l border-sidebar-border"),
             className
         )}
@@ -422,7 +422,7 @@ const SidebarInset = React.forwardRef<
       ref={ref}
       className={cn(
         "relative flex min-h-svh flex-1 flex-col bg-background",
-        !isMobile && variant === 'inset' && "m-0 md:m-2 md:rounded-lg md:shadow-sm", 
+        !isMobile && variant === 'inset' && "m-0 md:m-2 md:rounded-xl md:shadow-sm", 
         getMarginClass(),
         className
       )}
@@ -549,7 +549,7 @@ const SidebarGroupLabel = React.forwardRef<
       ref={ref}
       data-sidebar="group-label"
       className={cn(
-        "flex h-8 shrink-0 items-center rounded-lg px-2 text-xs font-medium text-sidebar-foreground/70 outline-none ring-sidebar-ring focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-8 shrink-0 items-center rounded-xl px-2 text-xs font-medium text-sidebar-foreground/70 outline-none ring-sidebar-ring focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         state === 'collapsed' ? "sr-only group-data-[state=collapsed]:not-sr-only group-data-[state=collapsed]:opacity-0" : "opacity-100",
         "transition-opacity duration-200 ease-linear",
         className
@@ -572,7 +572,7 @@ const SidebarGroupAction = React.forwardRef<
       ref={ref}
       data-sidebar="group-action"
       className={cn(
-        "absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-lg p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-xl p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         "after:absolute after:-inset-2 after:md:hidden",
         "group-data-[state=collapsed]:hidden",
         className
@@ -623,7 +623,7 @@ const SidebarMenuItem = React.forwardRef<
 SidebarMenuItem.displayName = "SidebarMenuItem"
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-lg p-2 text-left text-sm outline-none ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:px-0 group-data-[state=collapsed]:py-2 group-data-[state=collapsed]:h-auto group-data-[state=collapsed]:w-auto group-data-[state=collapsed]:aspect-square [&>span:last-child]:truncate group-data-[state=collapsed]:[&>span:last-child]:hidden [&>svg]:size-4 [&>svg]:shrink-0 group-data-[state=collapsed]:[&>svg]:size-5",
+  "peer/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-xl p-2 text-left text-sm outline-none ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[state=collapsed]:justify-center group-data-[state=collapsed]:px-0 group-data-[state=collapsed]:py-2 group-data-[state=collapsed]:h-auto group-data-[state=collapsed]:w-auto group-data-[state=collapsed]:aspect-square [&>span:last-child]:truncate group-data-[state=collapsed]:[&>span:last-child]:hidden [&>svg]:size-4 [&>svg]:shrink-0 group-data-[state=collapsed]:[&>svg]:size-5",
   {
     variants: {
       variant: {
@@ -755,7 +755,7 @@ const SidebarMenuAction = React.forwardRef<
       ref={ref}
       data-sidebar="menu-action"
       className={cn(
-        "absolute right-1 top-1/2 -translate-y-1/2 flex aspect-square w-5 items-center justify-center rounded-lg p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-1 top-1/2 -translate-y-1/2 flex aspect-square w-5 items-center justify-center rounded-xl p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         "after:absolute after:-inset-2 after:md:hidden",
         "peer-data-[size=sm]/menu-button:top-1/2",
         "peer-data-[size=default]/menu-button:top-1/2",
@@ -779,7 +779,7 @@ const SidebarMenuBadge = React.forwardRef<
     ref={ref}
     data-sidebar="menu-badge"
     className={cn(
-      "absolute right-1 top-1/2 -translate-y-1/2 flex h-5 min-w-5 items-center justify-center rounded-lg px-1 text-xs font-medium tabular-nums text-sidebar-foreground select-none pointer-events-none",
+      "absolute right-1 top-1/2 -translate-y-1/2 flex h-5 min-w-5 items-center justify-center rounded-xl px-1 text-xs font-medium tabular-nums text-sidebar-foreground select-none pointer-events-none",
       "peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[active=true]/menu-button:text-sidebar-accent-foreground",
       "group-data-[state=collapsed]:hidden",
       className
@@ -806,21 +806,21 @@ const SidebarMenuSkeleton = React.forwardRef<
       ref={ref}
       data-sidebar="menu-skeleton"
       className={cn(
-        "rounded-lg h-9 flex gap-2.5 px-2 items-center", 
-        state === 'collapsed' && "justify-center px-0 py-2 aspect-square w-auto h-auto rounded-lg", 
+        "rounded-xl h-9 flex gap-2.5 px-2 items-center", 
+        state === 'collapsed' && "justify-center px-0 py-2 aspect-square w-auto h-auto rounded-xl", 
         className
         )}
       {...props}
     >
       {showIcon && (
         <Skeleton 
-          className={cn("rounded-lg bg-muted/50", state === 'collapsed' ? "size-5" : "size-4")} 
+          className={cn("rounded-xl bg-muted/50", state === 'collapsed' ? "size-5" : "size-4")} 
           data-sidebar="menu-skeleton-icon"
         />
       )}
       {state === 'expanded' && (
         <Skeleton 
-            className="h-4 flex-1 max-w-[--skeleton-width] bg-muted/50 rounded-lg" 
+            className="h-4 flex-1 max-w-[--skeleton-width] bg-muted/50 rounded-xl" 
             data-sidebar="menu-skeleton-text"
             style={
             {
@@ -874,7 +874,7 @@ const SidebarMenuSubButton = React.forwardRef<
       data-size={size}
       data-active={isActive}
       className={cn(
-        "flex h-7 min-w-0 items-center gap-2 overflow-hidden rounded-lg px-2 text-sidebar-foreground/90 outline-none ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
+        "flex h-7 min-w-0 items-center gap-2 overflow-hidden rounded-xl px-2 text-sidebar-foreground/90 outline-none ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
         "data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground",
         size === "sm" && "text-xs h-6 [&>svg]:size-3",
         size === "md" && "text-sm h-7",
