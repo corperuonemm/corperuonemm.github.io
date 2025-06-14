@@ -25,7 +25,7 @@ const CondominioList: React.FC<CondominioListProps> = ({
   handleSelectCondominio,
 }) => {
   return (
-    <Card className="shadow-lg max-w-3xl mx-auto w-full mt-6">
+    <Card className="shadow-lg max-w-3xl mx-auto w-full mt-6 rounded-2xl">
       <CardHeader>
         <CardTitle>Condominios Existentes</CardTitle>
       </CardHeader>
@@ -59,3 +59,4 @@ const CondominioList: React.FC<CondominioListProps> = ({
 };
 
 export default CondominioList;
+

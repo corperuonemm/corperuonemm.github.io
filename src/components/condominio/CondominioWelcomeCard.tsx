@@ -14,7 +14,7 @@ interface CondominioWelcomeCardProps {
 
 const CondominioWelcomeCard: React.FC<CondominioWelcomeCardProps> = ({ selectedCondominio }) => {
   return (
-    <Card className="shadow-lg max-w-3xl mx-auto w-full">
+    <Card className="shadow-lg max-w-3xl mx-auto w-full rounded-2xl">
       <CardContent className="space-y-4 pt-6">
         <CardDescription className="text-justify">
           Administra los condominios existentes (desde Firestore) o crea uno nuevo. Selecciona un condominio para activarlo en las otras secciones.
@@ -44,3 +44,4 @@ const CondominioWelcomeCard: React.FC<CondominioWelcomeCardProps> = ({ selectedC
 };
 
 export default CondominioWelcomeCard;
+

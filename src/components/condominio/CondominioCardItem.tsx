@@ -18,7 +18,7 @@ interface CondominioCardItemProps {
 
 const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isSelected, onEdit, onDelete, onSelect }) => {
   return (
-    <Card className={`shadow-md flex flex-col ${isSelected ? 'border-2 border-primary' : ''}`}>
+    <Card className={`shadow-md flex flex-col rounded-2xl ${isSelected ? 'border-2 border-primary' : ''}`}>
       <CardHeader className="flex-grow min-w-0">
         <div className="flex flex-row items-center justify-between">
             <CardTitle className="text-lg flex items-center gap-2 flex-grow min-w-0">
@@ -142,3 +142,4 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
 };
 
 export default CondominioCardItem;
+
