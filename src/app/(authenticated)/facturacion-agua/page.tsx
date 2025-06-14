@@ -349,7 +349,7 @@ export default function RegistroContometroPage() {
   return (
     <div className="flex flex-col gap-6">
       <FacturacionAguaHeader />
-      <Card className="max-w-2xl mx-auto w-full shadow-lg">
+      <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
         <CardHeader>
           <CardTitle>Registrar Lectura de Contómetro</CardTitle>
           <CardDescription>

@@ -41,7 +41,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   return (
-    <div className="space-y-4 p-4 border rounded-md">
+    <div className="space-y-4 p-4 border rounded-2xl">
       <h3 className="text-lg font-semibold text-primary">Lectura Anterior (Opcional)</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
@@ -102,7 +102,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
         {previewUrlAnterior && (
           <div className="space-y-3 mt-2">
             <p className="text-sm font-medium">Vista Previa (Anterior):</p>
-            <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-md overflow-hidden border">
+            <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrlAnterior} alt="Vista previa del medidor anterior" className="w-full h-full object-contain" />
             </div>
             <Button type="button" variant="outline" onClick={handleRetakeOrReuploadAnterior} className="w-full" disabled={isSubmitting}>

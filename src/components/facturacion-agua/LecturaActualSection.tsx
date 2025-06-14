@@ -41,7 +41,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   isDepartamentoSelected,
 }) => {
   return (
-    <div className="space-y-4 p-4 border rounded-md">
+    <div className="space-y-4 p-4 border rounded-2xl">
       <h3 className="text-lg font-semibold text-primary">Lectura Actual</h3>
       <div className="space-y-2">
         <Label htmlFor="meter-reading">Lectura del Contómetro (m³)</Label>
@@ -71,7 +71,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
         )}
 
         {hasCameraPermission === false && !isCameraActive && (
-          <Alert variant="destructive" className="mt-2">
+          <Alert variant="destructive" className="mt-2 rounded-xl">
               <AlertTitle>Acceso a Cámara Denegado</AlertTitle>
               <AlertDescription>
                 No se pudo acceder a la cámara. Verifica los permisos.
@@ -81,7 +81,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
 
         {isCameraActive && (
           <div className="space-y-3">
-            <div className="relative w-full aspect-video bg-muted rounded-md overflow-hidden border">
+            <div className="relative w-full aspect-video bg-muted rounded-2xl overflow-hidden border">
               <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -105,7 +105,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
         {previewUrl && (
           <div className="space-y-3">
             <p className="text-sm font-medium">Vista Previa (Actual):</p>
-            <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-md overflow-hidden border">
+            <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrl} alt="Vista previa del medidor actual" className="w-full h-full object-contain" />
             </div>
             <Button type="button" variant="outline" onClick={handleRetakeOrReupload} className="w-full" disabled={isSubmitting}>
