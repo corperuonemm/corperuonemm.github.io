@@ -1,68 +1,167 @@
 
 "use client";
-import React, { useState, useEffect } from 'react'; 
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2 } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
-// Form related imports are no longer needed here as the form is removed
-// import { Form } from "@/components/ui/form";
-// import { useForm } from "react-hook-form";
-// import { zodResolver } from "@hookform/resolvers/zod";
-// import * as z from "zod";
+import { Form } from "@/components/ui/form";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
-// db and firestore imports might not be needed if form-specific fetches are gone
-// import { db } from '@/lib/firebase';
-// import { collection, getDocs, query, orderBy as firestoreOrderBy } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc } from 'firebase/firestore';
 
-// ConceptoAplicabilidadForm is no longer used here
-// import ConceptoAplicabilidadForm from '@/components/facturacion-individual/ConceptoAplicabilidadForm';
-import HistorialRecibosTable from '@/components/facturacion-individual/HistorialRecibosTable';
+import ConceptoGastoFormFields from '@/components/facturacion-individual/ConceptoGastoFormFields';
+import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
+import type { EtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
+import type { TorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 
-// Simplified schema as the form for creation is removed
-// The HistorialReciboItem will still use this structure for items potentially created in previous sessions
-// or if data is loaded from a backend in the future.
-interface SimplifiedPlantillaData {
+export const conceptoGastoSchema = z.object({
+  conceptoGeneral: z.string().min(3, "El concepto debe tener al menos 3 caracteres.").max(100, "Máximo 100 caracteres."),
+  tipoConcepto: z.enum(["suministro", "cuota", "otros"], {
+    required_error: "Debes seleccionar un tipo de concepto.",
+  }),
+  aplicableA: z.enum(["condominio", "etapa", "torre"], {
+    required_error: "Debes seleccionar a quién aplica el concepto.",
+  }),
+  etapaSeleccionadaId: z.string().optional(),
+  torreSeleccionadaId: z.string().optional(),
+  frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
+    required_error: "Debes seleccionar la frecuencia.",
+  }),
+}).refine(data => {
+  if (data.aplicableA === 'etapa' && !data.etapaSeleccionadaId) return false;
+  return true;
+}, { message: "Debes seleccionar una etapa si aplicas a 'Etapa Específica'.", path: ["etapaSeleccionadaId"] })
+.refine(data => {
+  if (data.aplicableA === 'torre' && (!data.etapaSeleccionadaId || !data.torreSeleccionadaId)) return false;
+  return true;
+}, { message: "Debes seleccionar una etapa y una torre si aplicas a 'Torre Específica'.", path: ["torreSeleccionadaId"] });
+
+export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
+
+export interface ConceptoHistorialItem extends ConceptoGastoFormValues {
   id: string;
-  conceptoGeneral: string;
-  aplicableA: "condominio" | "etapa" | "torre";
-  etapaSeleccionadaId?: string;
-  torreSeleccionadaId?: string;
-  nombreEtapa?: string;
-  nombreTorre?: string;
   fechaCreacion: Date;
-  // Fields related to detailed items and amounts are removed
-  // montoTotalCalculado: number;
-  // numeroDepartamentos: number;
-  // montoPorDepartamentoDefinido: number;
-  // itemsGasto: Array<{ id?: string; datos: string; numeroSuministro?: string; monto: number; tipo: "Cobro" | "Descuento"; }>;
+  nombreCondominioAplicable: string;
+  nombreEtapaAplicable?: string;
+  nombreTorreAplicable?: string;
 }
 
-export type HistorialReciboItem = SimplifiedPlantillaData;
-
+export interface EtapaInfo { id: string; nombre: string; }
+export interface TorreInfo { id: string; nombre: string; }
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
-  // const { toast } = useToast(); // toast might not be needed if form submission is gone
+  const { toast } = useToast();
   
-  const [historialRecibos, setHistorialRecibos] = useState<HistorialReciboItem[]>([]);
-  const [reciboSeleccionadoParaDetalle, setReciboSeleccionadoParaDetalle] = useState<HistorialReciboItem | null>(null);
+  const [historialConceptos, setHistorialConceptos] = useState<ConceptoHistorialItem[]>([]);
+  
+  const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaInfo[]>([]);
+  const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
+  const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
+  const [isLoadingTorres, setIsLoadingTorres] = useState(false);
 
-  // State for etapas and torres no longer needed here as the form is removed
-  // const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaInfo[]>([]);
-  // const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
-  // const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
-  // const [isLoadingTorres, setIsLoadingTorres] = useState(false);
+  const form = useForm<ConceptoGastoFormValues>({
+    resolver: zodResolver(conceptoGastoSchema),
+    defaultValues: {
+      conceptoGeneral: "",
+      tipoConcepto: undefined,
+      aplicableA: "condominio",
+      etapaSeleccionadaId: undefined,
+      torreSeleccionadaId: undefined,
+      frecuencia: undefined,
+    },
+  });
 
-  // useForm and schema are removed as the creation form is gone
-  // const form = useForm...
+  const watchedAplicableA = form.watch("aplicableA");
+  const watchedEtapaId = form.watch("etapaSeleccionadaId");
 
-  // Effects for loading etapas/torres are removed
+  const fetchEtapas = useCallback(async () => {
+    if (!selectedCondominio?.id) return;
+    setIsLoadingEtapas(true);
+    try {
+      const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+      const q = firestoreQuery(etapasRef); // Add orderBy if needed
+      const snapshot = await getDocs(q);
+      const fetchedEtapas: EtapaInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as EtapaData).nombre }));
+      setEtapasDisponibles(fetchedEtapas);
+    } catch (error) {
+      toast({ title: "Error al cargar etapas", variant: "destructive" });
+      setEtapasDisponibles([]);
+    } finally {
+      setIsLoadingEtapas(false);
+    }
+  }, [selectedCondominio?.id, toast]);
 
-  // onSaveToHistory function is removed as there's no form to submit
+  const fetchTorres = useCallback(async (etapaId: string) => {
+    if (!selectedCondominio?.id || !etapaId) return;
+    setIsLoadingTorres(true);
+    try {
+      const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
+      const q = firestoreQuery(torresRef); // Add orderBy if needed
+      const snapshot = await getDocs(q);
+      const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as TorreData).nombre }));
+      setTorresDisponibles(fetchedTorres);
+    } catch (error) {
+      toast({ title: "Error al cargar torres", variant: "destructive" });
+      setTorresDisponibles([]);
+    } finally {
+      setIsLoadingTorres(false);
+    }
+  }, [selectedCondominio?.id, toast]);
+
+  useEffect(() => {
+    if (selectedCondominio?.id && (watchedAplicableA === 'etapa' || watchedAplicableA === 'torre')) {
+      fetchEtapas();
+    } else {
+      setEtapasDisponibles([]);
+    }
+  }, [selectedCondominio?.id, watchedAplicableA, fetchEtapas]);
+
+  useEffect(() => {
+    if (watchedAplicableA === 'torre' && watchedEtapaId) {
+      fetchTorres(watchedEtapaId);
+    } else {
+      setTorresDisponibles([]);
+    }
+  }, [watchedAplicableA, watchedEtapaId, fetchTorres]);
+
+
+  const onSubmitConcepto = (data: ConceptoGastoFormValues) => {
+    if (!selectedCondominio) {
+        toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive"});
+        return;
+    }
+
+    const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
+    const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
+
+    const nuevoConcepto: ConceptoHistorialItem = {
+      ...data,
+      id: `concepto-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      fechaCreacion: new Date(),
+      nombreCondominioAplicable: selectedCondominio.nombre,
+      nombreEtapaAplicable: data.aplicableA === 'etapa' || data.aplicableA === 'torre' ? etapaSel?.nombre : undefined,
+      nombreTorreAplicable: data.aplicableA === 'torre' ? torreSel?.nombre : undefined,
+    };
+    setHistorialConceptos(prev => [nuevoConcepto, ...prev]);
+    toast({ title: "Concepto Creado", description: `"${data.conceptoGeneral}" añadido al historial local.` });
+    form.reset({
+      conceptoGeneral: "",
+      tipoConcepto: undefined,
+      aplicableA: "condominio",
+      etapaSeleccionadaId: undefined,
+      torreSeleccionadaId: undefined,
+      frecuencia: undefined,
+    });
+  };
+
 
   if (isLoadingCondominio) {
     return (
@@ -86,10 +185,9 @@ export default function FacturacionIndividualPage() {
 
       <Card className="shadow-lg w-full max-w-5xl">
         <CardHeader>
-          <CardTitle>Crear Plantilla de Concepto de Gasto</CardTitle>
+          <CardTitle>Crear Nuevo Concepto de Gasto</CardTitle>
           <CardDescription>
-            Defina un concepto general y a quién aplica (Condominio, Etapa o Torre).
-            {/* Previous description parts removed */}
+            Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -110,24 +208,32 @@ export default function FacturacionIndividualPage() {
               )}
             </div>
           ) : (
-            <div className="space-y-8">
-              {/* Form content previously here is now removed */}
-              <p className="text-center text-muted-foreground py-4">
-                La sección para crear nuevas plantillas de conceptos de gasto está lista para ser reconstruida.
-              </p>
-            </div>
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmitConcepto)} className="space-y-8">
+                <ConceptoGastoFormFields
+                  etapasDisponibles={etapasDisponibles}
+                  torresDisponibles={torresDisponibles}
+                  isLoadingEtapas={isLoadingEtapas}
+                  isLoadingTorres={isLoadingTorres}
+                  condominioNombre={selectedCondominio.nombre}
+                />
+                <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                  Crear Concepto
+                </Button>
+              </form>
+            </Form>
           )}
         </CardContent>
       </Card>
 
       {selectedCondominio && (
-        <HistorialRecibosTable
-          historialRecibos={historialRecibos}
-          setReciboSeleccionadoParaDetalle={setReciboSeleccionadoParaDetalle}
-          reciboSeleccionadoParaDetalle={reciboSeleccionadoParaDetalle}
+        <HistorialConceptosTable
+          conceptos={historialConceptos}
           condominioNombre={selectedCondominio?.nombre}
         />
       )}
     </div>
   );
 }
+

@@ -7,7 +7,9 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
-import type { PlantillaGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page'; // Assuming this path is correct
+// Adjusted import to new page structure
+import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
+
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
@@ -29,7 +31,7 @@ const ConceptoAplicabilidadForm: React.FC<ConceptoAplicabilidadFormProps> = ({
   watchedAplicableA,
   watchedEtapaSeleccionadaId,
 }) => {
-  const { control, setValue } = useFormContext<PlantillaGastoFormValues>();
+  const { control, setValue } = useFormContext<ConceptoGastoFormValues>();
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -60,7 +62,6 @@ const ConceptoAplicabilidadForm: React.FC<ConceptoAplicabilidadFormProps> = ({
                 field.onChange(value);
                 setValue("etapaSeleccionadaId", undefined);
                 setValue("torreSeleccionadaId", undefined);
-                // Resetting torresDisponibles should be handled in parent if necessary or by effect
             }} defaultValue={field.value}>
               <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar alcance" /></SelectTrigger></FormControl>
               <SelectContent>
@@ -133,3 +134,4 @@ const ConceptoAplicabilidadForm: React.FC<ConceptoAplicabilidadFormProps> = ({
 };
 
 export default ConceptoAplicabilidadForm;
+
