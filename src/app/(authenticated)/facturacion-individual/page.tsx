@@ -160,9 +160,11 @@ export default function FacturacionIndividualPage() {
     const today = new Date();
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    const currentYearMonthCollectionId = `conceptos_gasto/${currentYearMonth}`;
+    
+    // Path to the subcollection for the current month
+    const conceptosPath = `condominios/${selectedCondominio.id}/${currentYearMonthCollectionId}`;
+    
     const conceptosCollectionRef = collection(db, conceptosPath);
     const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
@@ -207,17 +209,22 @@ export default function FacturacionIndividualPage() {
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    // The collection ID will be e.g., "conceptos_gasto/2024-07"
+    const monthlyCollectionId = `conceptos_gasto/${currentYearMonth}`;
+    // Path to the subcollection under the condominio document
+    const conceptosPath = `condominios/${selectedCondominio.id}/${monthlyCollectionId}`;
+
 
     try {
-      const docRef = await addDoc(collection(db, conceptosPath), conceptoDataToSave);
+      const conceptosCollectionRef = collection(db, conceptosPath);
+      const docRef = await addDoc(conceptosCollectionRef, conceptoDataToSave);
       
       const nuevoConceptoConId: ConceptoHistorialItem = {
         ...conceptoDataToSave,
         id: docRef.id,
       };
-      setHistorialConceptos(prev => [nuevoConceptoConId, ...prev]); // Add to local state for immediate UI update
-      toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado.` });
+      setHistorialConceptos(prev => [nuevoConceptoConId, ...prev]); 
+      toast({ title: "Concepto Guardado en Firestore", description: `"${data.conceptoGeneral}" añadido y guardado en ${monthlyCollectionId}.` });
       form.reset({
         conceptoGeneral: "",
         tipoConcepto: undefined,
@@ -273,7 +280,7 @@ export default function FacturacionIndividualPage() {
               </p>
               {role === 'manager' && (
                 <Link href="/condominio" passHref>
-                  <Button variant="outline">
+                  <Button variant="outline" className="rounded-md">
                     <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
                   </Button>
                 </Link>
@@ -293,7 +300,7 @@ export default function FacturacionIndividualPage() {
                   />
                   <ConceptoFrecuenciaFields />
                 </div>
-                <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
+                <Button type="submit" className="w-full sm:w-auto rounded-xl" disabled={form.formState.isSubmitting}>
                   {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                   Crear Concepto
                 </Button>
@@ -313,4 +320,4 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
-
+      
