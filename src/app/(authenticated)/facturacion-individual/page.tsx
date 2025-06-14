@@ -160,6 +160,7 @@ export default function FacturacionIndividualPage() {
     const today = new Date();
     const year = today.getFullYear();
     const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`; // Define currentYearMonth here
     const currentYearMonthCollectionId = `conceptos_gasto/${currentYearMonth}`;
     
     // Path to the subcollection for the current month
