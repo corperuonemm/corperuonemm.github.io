@@ -25,6 +25,7 @@ export const conceptoGastoSchema = z.object({
   tipoConcepto: z.enum(["suministro", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
+  tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
   aplicableA: z.enum(["condominio", "etapa", "torre"], {
     required_error: "Debes seleccionar a quién aplica el concepto.",
   }),
@@ -40,7 +41,16 @@ export const conceptoGastoSchema = z.object({
 .refine(data => {
   if (data.aplicableA === 'torre' && (!data.etapaSeleccionadaId || !data.torreSeleccionadaId)) return false;
   return true;
-}, { message: "Debes seleccionar una etapa y una torre si aplicas a 'Torre Específica'.", path: ["torreSeleccionadaId"] });
+}, { message: "Debes seleccionar una etapa y una torre si aplicas a 'Torre Específica'.", path: ["torreSeleccionadaId"] })
+.refine(data => {
+    if (data.tipoConcepto === 'otros' && (!data.tipoConceptoPersonalizado || data.tipoConceptoPersonalizado.trim() === "")) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Si seleccionas 'Otros', debes especificar el tipo de concepto personalizado.",
+    path: ["tipoConceptoPersonalizado"],
+});
 
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 
@@ -72,6 +82,7 @@ export default function FacturacionIndividualPage() {
     defaultValues: {
       conceptoGeneral: "",
       tipoConcepto: undefined,
+      tipoConceptoPersonalizado: "",
       aplicableA: "condominio",
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
@@ -87,7 +98,7 @@ export default function FacturacionIndividualPage() {
     setIsLoadingEtapas(true);
     try {
       const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-      const q = firestoreQuery(etapasRef); // Add orderBy if needed
+      const q = firestoreQuery(etapasRef); 
       const snapshot = await getDocs(q);
       const fetchedEtapas: EtapaInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as EtapaData).nombre }));
       setEtapasDisponibles(fetchedEtapas);
@@ -104,7 +115,7 @@ export default function FacturacionIndividualPage() {
     setIsLoadingTorres(true);
     try {
       const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
-      const q = firestoreQuery(torresRef); // Add orderBy if needed
+      const q = firestoreQuery(torresRef); 
       const snapshot = await getDocs(q);
       const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as TorreData).nombre }));
       setTorresDisponibles(fetchedTorres);
@@ -144,6 +155,7 @@ export default function FacturacionIndividualPage() {
 
     const nuevoConcepto: ConceptoHistorialItem = {
       ...data,
+      tipoConceptoPersonalizado: data.tipoConcepto === 'otros' ? data.tipoConceptoPersonalizado : "", // Clear if not 'otros'
       id: `concepto-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       fechaCreacion: new Date(),
       nombreCondominioAplicable: selectedCondominio.nombre,
@@ -155,6 +167,7 @@ export default function FacturacionIndividualPage() {
     form.reset({
       conceptoGeneral: "",
       tipoConcepto: undefined,
+      tipoConceptoPersonalizado: "",
       aplicableA: "condominio",
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,

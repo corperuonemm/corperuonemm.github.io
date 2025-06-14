@@ -12,15 +12,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2 } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2 } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface HistorialConceptosTableProps {
   conceptos: ConceptoHistorialItem[];
   condominioNombre: string | undefined;
-  // Placeholder for future actions:
-  // onActivateConcepto?: (id: string) => void;
-  // onAddDetailsToConcepto?: (id: string) => void;
 }
 
 const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
@@ -47,11 +44,14 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
     return <span className="flex items-center gap-1 text-green-600"><Repeat className="h-4 w-4"/> Renovar Mensual</span>;
   };
   
-  const getTipoConceptoDisplay = (tipo: 'suministro' | 'cuota' | 'otros') => {
-    switch (tipo) {
+  const getTipoConceptoDisplay = (concepto: ConceptoHistorialItem) => {
+    if (concepto.tipoConcepto === 'otros' && concepto.tipoConceptoPersonalizado && concepto.tipoConceptoPersonalizado.trim() !== "") {
+      return <span className="flex items-center gap-1"><Edit2 className="h-4 w-4 text-blue-600"/> {concepto.tipoConceptoPersonalizado}</span>;
+    }
+    switch (concepto.tipoConcepto) {
         case 'suministro': return 'Suministro';
         case 'cuota': return 'Cuota';
-        case 'otros': return 'Otros';
+        case 'otros': return 'Otros (Sin especificar)';
         default: return 'N/A';
     }
   };
@@ -88,7 +88,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                 {conceptos.map((concepto) => (
                   <TableRow key={concepto.id}>
                     <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
-                    <TableCell>{getTipoConceptoDisplay(concepto.tipoConcepto)}</TableCell>
+                    <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
                     <TableCell>{getAplicableADisplay(concepto)}</TableCell>
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
                     <TableCell className="text-center">{concepto.fechaCreacion.toLocaleDateString()}</TableCell>
@@ -97,10 +97,6 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                       <Button variant="outline" size="sm" onClick={() => alert(`Detalles para: ${concepto.conceptoGeneral}`)}>
                         <Eye className="mr-1 h-3.5 w-3.5"/> Ver/Detallar
                       </Button>
-                       Button placeholder for future "Activate" functionality
-                       <Button variant="secondary" size="sm" className="ml-2" onClick={() => alert(`Activar: ${concepto.conceptoGeneral}`)}>
-                        Activar
-                      </Button> 
                     </TableCell>
                     */}
                   </TableRow>

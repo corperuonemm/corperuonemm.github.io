@@ -7,7 +7,7 @@ import { FormField, FormItem, FormLabel, FormControl, FormDescription, FormMessa
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TextIcon, Package, ListFilter, Building, Layers3, Users, Repeat, Trash2 } from 'lucide-react'; // Added icons
+import { TextIcon, Package, ListFilter, Building, Layers3, Users, Repeat, Trash2, Edit2 } from 'lucide-react'; 
 import type { ConceptoGastoFormValues, EtapaInfo, TorreInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface ConceptoGastoFormFieldsProps {
@@ -28,6 +28,7 @@ const ConceptoGastoFormFields: React.FC<ConceptoGastoFormFieldsProps> = ({
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
   const watchedAplicableA = watch("aplicableA");
   const watchedEtapaId = watch("etapaSeleccionadaId");
+  const watchedTipoConcepto = watch("tipoConcepto");
 
   return (
     <div className="space-y-6">
@@ -53,7 +54,12 @@ const ConceptoGastoFormFields: React.FC<ConceptoGastoFormFieldsProps> = ({
             <FormLabel className="flex items-center gap-2"><Package className="h-5 w-5 text-primary" />Tipo de Concepto</FormLabel>
             <FormControl>
               <RadioGroup
-                onValueChange={field.onChange}
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  if (value !== 'otros') {
+                    setValue('tipoConceptoPersonalizado', '', { shouldValidate: false }); // Clear custom if not 'otros'
+                  }
+                }}
                 defaultValue={field.value}
                 className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-4"
               >
@@ -67,7 +73,7 @@ const ConceptoGastoFormFields: React.FC<ConceptoGastoFormFieldsProps> = ({
                 </FormItem>
                 <FormItem className="flex items-center space-x-2 space-y-0">
                   <FormControl><RadioGroupItem value="otros" id="tipo-otros" /></FormControl>
-                  <FormLabel htmlFor="tipo-otros" className="font-normal">Otros</FormLabel>
+                  <FormLabel htmlFor="tipo-otros" className="font-normal">Otros (Especificar)</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
@@ -75,6 +81,22 @@ const ConceptoGastoFormFields: React.FC<ConceptoGastoFormFieldsProps> = ({
           </FormItem>
         )}
       />
+
+      {watchedTipoConcepto === 'otros' && (
+        <FormField
+          control={control}
+          name="tipoConceptoPersonalizado"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="flex items-center gap-2"><Edit2 className="h-5 w-5 text-primary" />Especificar Tipo de Concepto "Otros"</FormLabel>
+              <FormControl>
+                <Input placeholder="Ej: Cuota extraordinaria pintado, Reparación específica" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
 
       <FormField
         control={control}
