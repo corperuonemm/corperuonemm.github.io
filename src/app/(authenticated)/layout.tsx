@@ -18,7 +18,8 @@ import {
   Flame,
   PersonStanding,
   LayoutDashboard,
-  ScrollText
+  ScrollText,
+  TestTube // Importa el nuevo ícono
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
@@ -27,7 +28,6 @@ import MobileSidebar from '@/components/layout/MobileSidebar';
 
 interface LayoutShellProps {
   children: React.ReactNode;
-  // Role is now obtained from useAuth within SidebarMenuItems
   logoHref: string;
 }
 
@@ -40,16 +40,15 @@ export interface MenuItem {
 
 export interface MenuGroup {
   groupLabel?: string;
-  condition?: (role: UserRoleType) => boolean; // Role check is done in SidebarMenuItems
+  condition?: (role: UserRoleType) => boolean;
   items: MenuItem[];
 }
 
 function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
-  const { role, loading: authLoading } = useAuth(); // Get role and loading state
+  const { role, loading: authLoading } = useAuth();
 
-  // Menu configuration remains here, but filtering based on role will happen inside SidebarMenuItems
   const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
@@ -67,6 +66,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
         { href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual" },
         { href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario" },
         { href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación" },
+        { href: "/prueba", icon: TestTube, label: "Prueba", tooltip: "Página de Prueba" }, // Nuevo ítem de menú
       ]
     },
     {
@@ -84,12 +84,12 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
     <>
       <DesktopSidebar
         logoHref={logoHref}
-        menuConfig={menuConfig} // Pass full config; filtering happens inside
+        menuConfig={menuConfig}
         currentPathname={pathname}
       />
       <MobileSidebar
         logoHref={logoHref}
-        menuConfig={menuConfig} // Pass full config; filtering happens inside
+        menuConfig={menuConfig}
         currentPathname={pathname}
         setOpenMobile={setOpenMobile}
       />
@@ -125,11 +125,9 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
 }
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const { role, loading: authLoading } = useAuth(); // Get role and authLoading
-
-  // Determine logoHref, can show a default or loading state if needed
-  let logoHref = "/mi-edificio"; // Default
-  if (!authLoading) { // Only determine based on role if auth is not loading
+  const { role, loading: authLoading } = useAuth();
+  let logoHref = "/mi-edificio";
+  if (!authLoading) {
     if (role === 'admin') {
       logoHref = '/admin-dashboard';
     } else if (role === 'manager') {
