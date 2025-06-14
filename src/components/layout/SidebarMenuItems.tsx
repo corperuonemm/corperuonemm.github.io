@@ -8,13 +8,15 @@ import {
   SidebarMenuButton,
   SidebarGroupLabel,
   SidebarSeparator,
+  SidebarMenuSkeleton, // Import skeleton
 } from "@/components/ui/sidebar";
-import type { MenuGroup } from '@/app/(authenticated)/layout'; // Assuming types are exported from layout
+import type { MenuGroup } from '@/app/(authenticated)/layout';
+import { useAuth } from '@/hooks/useAuth'; // Import useAuth
 
 interface SidebarMenuItemsProps {
   menuConfig: MenuGroup[];
   currentPathname: string;
-  onItemClick?: () => void; // For mobile to close sidebar
+  onItemClick?: () => void;
 }
 
 const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
@@ -22,9 +24,50 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
   currentPathname,
   onItemClick,
 }) => {
+  const { loading: authLoading, role } = useAuth(); // Get loading state and role
+
+  if (authLoading) {
+    // Render skeleton loaders based on a typical menu structure
+    // Adjust the number of skeletons to match your menu approximately
+    return (
+      <>
+        <SidebarMenu className="space-y-1">
+          <SidebarGroupLabel className="group-data-[state=collapsed]:opacity-100 group-data-[state=collapsed]:text-center group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:my-1 group-data-[state=collapsed]:text-xs">
+            <div className="w-12 h-3 bg-muted animate-pulse rounded group-data-[state=expanded]:hidden" />
+            <div className="w-16 h-4 bg-muted animate-pulse rounded group-data-[state=collapsed]:hidden" />
+          </SidebarGroupLabel>
+          <SidebarMenuSkeleton />
+          <SidebarMenuSkeleton showIcon={false} />
+        </SidebarMenu>
+        <SidebarSeparator className="my-4" />
+        <SidebarMenu className="space-y-1">
+           <SidebarGroupLabel className="group-data-[state=collapsed]:opacity-100 group-data-[state=collapsed]:text-center group-data-[state=collapsed]:mx-auto group-data-[state=collapsed]:my-1 group-data-[state=collapsed]:text-xs">
+            <div className="w-12 h-3 bg-muted animate-pulse rounded group-data-[state=expanded]:hidden" />
+            <div className="w-20 h-4 bg-muted animate-pulse rounded group-data-[state=collapsed]:hidden" />
+          </SidebarGroupLabel>
+          <SidebarMenuSkeleton />
+          <SidebarMenuSkeleton />
+          <SidebarMenuSkeleton />
+        </SidebarMenu>
+      </>
+    );
+  }
+
+  // Filter menu based on role after loading is complete
+  const filteredMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
+    if (group.condition === undefined || (role && group.condition(role))) {
+      acc.push({
+        ...group,
+        items: group.items,
+      });
+    }
+    return acc;
+  }, []);
+
+
   return (
     <>
-      {menuConfig.map((group, groupIndex) => (
+      {filteredMenuConfig.map((group, groupIndex) => (
         <React.Fragment key={group.groupLabel || `group-${groupIndex}`}>
           <SidebarMenu className="space-y-1">
             {group.groupLabel && (
@@ -37,8 +80,8 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
                 <SidebarMenuButton
                   asChild
                   isActive={currentPathname === item.href}
-                  tooltip={ onItemClick ? undefined : { content: item.tooltip, side: "right", align: "center" }} // Only show tooltip on desktop
-                  onClick={onItemClick} // Close mobile sidebar on item click
+                  tooltip={ onItemClick ? undefined : { content: item.tooltip, side: "right", align: "center" }}
+                  onClick={onItemClick}
                 >
                   <Link href={item.href}>
                     <item.icon />
@@ -48,7 +91,7 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
-          {groupIndex < menuConfig.length - 1 && <SidebarSeparator className="my-4" />}
+          {groupIndex < filteredMenuConfig.length - 1 && <SidebarSeparator className="my-4" />}
         </React.Fragment>
       ))}
     </>

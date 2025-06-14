@@ -22,17 +22,15 @@ import {
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
-// Import new sidebar components
 import DesktopSidebar from '@/components/layout/DesktopSidebar';
 import MobileSidebar from '@/components/layout/MobileSidebar';
 
 interface LayoutShellProps {
   children: React.ReactNode;
-  role: UserRoleType;
+  // Role is now obtained from useAuth within SidebarMenuItems
   logoHref: string;
 }
 
-// Define the structure for menu items
 export interface MenuItem {
   href: string;
   icon: React.ElementType;
@@ -42,14 +40,16 @@ export interface MenuItem {
 
 export interface MenuGroup {
   groupLabel?: string;
-  condition?: (role: UserRoleType) => boolean;
+  condition?: (role: UserRoleType) => boolean; // Role check is done in SidebarMenuItems
   items: MenuItem[];
 }
 
-function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
+function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
+  const { role, loading: authLoading } = useAuth(); // Get role and loading state
 
+  // Menu configuration remains here, but filtering based on role will happen inside SidebarMenuItems
   const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
@@ -80,33 +80,20 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
     }
   ];
 
-  // Filter menu items based on role and condition
-  const filteredMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
-    if (group.condition === undefined || group.condition(role)) {
-      acc.push({
-        ...group,
-        items: group.items, // Items within a group are not individually conditioned in this setup
-      });
-    }
-    return acc;
-  }, []);
-
-
   return (
     <>
       <DesktopSidebar
         logoHref={logoHref}
-        menuConfig={filteredMenuConfig}
+        menuConfig={menuConfig} // Pass full config; filtering happens inside
         currentPathname={pathname}
       />
       <MobileSidebar
         logoHref={logoHref}
-        menuConfig={filteredMenuConfig}
+        menuConfig={menuConfig} // Pass full config; filtering happens inside
         currentPathname={pathname}
         setOpenMobile={setOpenMobile}
       />
 
-      {/* Main content area wrapper */}
       <div className={cn(
         "flex-1 flex flex-col w-full min-w-0"
       )}>
@@ -118,7 +105,7 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
                 <KossliSoftLogo iconSize={28} textSize="text-xl" />
               </Link>
             </div>
-            <div className="w-8"></div> {/* Spacer for balance */}
+            <div className="w-8"></div>
           </div>
         </header>
         <main
@@ -138,23 +125,25 @@ function LayoutShell({ children, role, logoHref }: LayoutShellProps) {
 }
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const { role } = useAuth(); // AuthProvider ensures role is loaded before ProtectedRouteClient allows rendering
+  const { role, loading: authLoading } = useAuth(); // Get role and authLoading
 
+  // Determine logoHref, can show a default or loading state if needed
   let logoHref = "/mi-edificio"; // Default
-  if (role === 'admin') {
-    logoHref = '/admin-dashboard';
-  } else if (role === 'manager') {
-    logoHref = '/manager-dashboard';
+  if (!authLoading) { // Only determine based on role if auth is not loading
+    if (role === 'admin') {
+      logoHref = '/admin-dashboard';
+    } else if (role === 'manager') {
+      logoHref = '/manager-dashboard';
+    }
   }
-
+  
   return (
-    <ProtectedRouteClient> {/* Gatekeeper using context from AuthProvider */}
+    <ProtectedRouteClient>
       <SidebarProvider>
-        <LayoutShell role={role} logoHref={logoHref}>
+        <LayoutShell logoHref={logoHref}>
           {children}
         </LayoutShell>
       </SidebarProvider>
     </ProtectedRouteClient>
   );
 }
-

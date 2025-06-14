@@ -4,9 +4,9 @@ import * as React from 'react';
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { LogOut, UserCircle, Settings } from "lucide-react";
+import { LogOut, UserCircle, Settings, PanelLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebar, SidebarMenuSkeleton } from "@/components/ui/sidebar"; // Added SidebarMenuSkeleton
 import {
   Dialog,
   DialogContent,
@@ -20,10 +20,11 @@ import {
 import { usePalette } from '@/contexts/PaletteContext';
 import PaletteSelector from "@/components/settings/PaletteSelector";
 import SidebarWidthSettings from "@/components/settings/SidebarWidthSettings";
-import ReciboLogoUploader from "@/components/settings/ReciboLogoUploader"; // Import the new component
+import ReciboLogoUploader from "@/components/settings/ReciboLogoUploader";
+import { Skeleton } from '@/components/ui/skeleton'; // Import Skeleton
 
 export default function UserProfileButton() {
-  const { user, signOutUser, role } = useAuth();
+  const { user, signOutUser, role, loading: authLoading } = useAuth(); // Get authLoading
   const { state: sidebarState, expandedWidth, setExpandedWidth, collapsedWidth, setCollapsedWidth } = useSidebar();
   const { selectedPaletteId, setSelectedPaletteId, availablePalettes } = usePalette();
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
@@ -57,7 +58,6 @@ export default function UserProfileButton() {
     return namePart.toUpperCase();
   };
 
-  const userInitials = getInitials(user?.email, user?.displayName);
   const displayUsername = user?.displayName || (user?.email ? user.email.split('@')[0] : 'Usuario');
 
   const getRoleDisplayName = (userRole: UserRoleType): string => {
@@ -70,11 +70,33 @@ export default function UserProfileButton() {
   const handleApplySettings = () => {
     setExpandedWidth(pxToRem(tempExpandedWidthPx));
     setCollapsedWidth(pxToRem(tempCollapsedWidthPx));
-    // Palette is applied live, no need to apply here explicitly
     setIsSettingsOpen(false);
   };
 
-  if (!user) return null;
+  if (authLoading) {
+    return (
+      <div className="flex flex-col items-center w-full gap-3">
+        <div className="flex items-center gap-2 w-full p-1 rounded-md">
+          <Skeleton className="h-9 w-9 rounded-full" />
+          {sidebarState === 'expanded' && (
+            <div className="text-sm overflow-hidden flex-1 min-w-0 space-y-1.5">
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          )}
+        </div>
+        <div className={`flex w-full flex-col ${sidebarState === 'expanded' ? 'items-start gap-1' : 'items-center gap-2'}`}>
+          <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
+          <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
+          <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) return null; // Should not happen if authLoading is false and protected route is working
+
+  const userInitials = getInitials(user?.email, user?.displayName);
 
   return (
     <>
@@ -149,7 +171,7 @@ export default function UserProfileButton() {
                   pxToRem={pxToRem}
                 />
                 
-                <ReciboLogoUploader /> {/* Added new component here */}
+                <ReciboLogoUploader />
 
               </div>
               <DialogFooter>

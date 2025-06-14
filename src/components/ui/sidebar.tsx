@@ -18,13 +18,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { Skeleton } from "@/components/ui/skeleton"; // Import Skeleton
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_DEFAULT_EXPANDED_WIDTH = "14.375rem"; 
-const SIDEBAR_EXPANDED_WIDTH_STORAGE_KEY = "corperuone_sidebar_expanded_width"; // Updated key
+const SIDEBAR_EXPANDED_WIDTH_STORAGE_KEY = "corperuone_sidebar_expanded_width";
 const SIDEBAR_DEFAULT_COLLAPSED_WIDTH = "4.75rem";  
-const SIDEBAR_COLLAPSED_WIDTH_STORAGE_KEY = "corperuone_sidebar_collapsed_width"; // Updated key
+const SIDEBAR_COLLAPSED_WIDTH_STORAGE_KEY = "corperuone_sidebar_collapsed_width";
 const SIDEBAR_WIDTH_MOBILE = "18rem" 
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -806,20 +807,20 @@ const SidebarMenuSkeleton = React.forwardRef<
       data-sidebar="menu-skeleton"
       className={cn(
         "rounded-md h-9 flex gap-2.5 px-2 items-center",
-        state === 'collapsed' && "justify-center px-0",
+        state === 'collapsed' && "justify-center px-0 py-2 aspect-square w-auto h-auto", // Adjusted for collapsed
         className
         )}
       {...props}
     >
       {showIcon && (
-        <div 
-          className={cn("size-4 rounded-md bg-muted animate-pulse", state === 'collapsed' && "size-5")}
+        <Skeleton 
+          className={cn("rounded-md bg-muted/50", state === 'collapsed' ? "size-5" : "size-4")}
           data-sidebar="menu-skeleton-icon"
         />
       )}
       {state === 'expanded' && (
-        <div 
-            className="h-4 flex-1 max-w-[--skeleton-width] bg-muted animate-pulse rounded"
+        <Skeleton 
+            className="h-4 flex-1 max-w-[--skeleton-width] bg-muted/50 rounded"
             data-sidebar="menu-skeleton-text"
             style={
             {
@@ -902,7 +903,7 @@ export {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSkeleton,
+  SidebarMenuSkeleton, // Export SidebarMenuSkeleton
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
