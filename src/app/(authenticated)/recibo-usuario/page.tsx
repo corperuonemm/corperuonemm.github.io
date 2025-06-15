@@ -173,7 +173,6 @@ export default function ReciboUsuarioPage() {
           });
           setRegisteredDepartamentos(allDepts);
           if (allDepts.length > 0 && !allDepts.find(d => d.id === selectedDepartamentoId)) {
-            // setSelectedDepartamentoId(allDepts[0].id); 
           } else if (allDepts.length === 0) {
              setSelectedDepartamentoId(undefined);
           }
@@ -220,7 +219,6 @@ export default function ReciboUsuarioPage() {
     return currentDepartamento.unidades.reduce((sum, unidad) => sum + (Number(unidad.area) || 0), 0);
   }, [currentDepartamento]);
 
-  // Datos de ejemplo, deben ser reemplazados con datos reales del backend/estado
   const consumoDataEjemplo: ConsumoData = {
     anterior: "120 m³",
     actual: "135 m³",
@@ -265,130 +263,153 @@ export default function ReciboUsuarioPage() {
       const margin = 40;
       const contentWidth = pageWidth - margin * 2;
       let yPosition = margin;
+      const lineSpacing = 12;
+      const sectionSpacing = 20;
 
-      const primaryColor = [59, 130, 246]; // Tailwind's blue-500
-      const textColor = [31, 41, 55]; // Tailwind's gray-700
-      const mutedTextColor = [107, 114, 128]; // Tailwind's gray-500
+      const primaryColor = [59, 130, 246]; 
+      const textColor = [31, 41, 55]; 
+      const mutedTextColor = [107, 114, 128]; 
       const whiteColor = [255, 255, 255];
-      const redColor = [220, 53, 69]; // Destructive red
+      const redColor = [220, 53, 69]; 
+      const borderColor = [229, 231, 235]; 
+      const tableHeaderBg = [243, 244, 246]; 
 
-      // --- Cabecera ---
+      let logoHeightToUse = 0;
       if (selectedCondominio.logoReciboUrl) {
-        // Placeholder for logo - direct image loading into jsPDF from URL is complex.
-        // For robust solution, convert to Base64 or use a library that handles this.
+        try {
+          const img = new Image();
+          img.crossOrigin = "Anonymous"; 
+          
+          const imgPromise = new Promise<HTMLImageElement>((resolve, reject) => {
+            img.onload = () => resolve(img);
+            img.onerror = (err) => {
+              console.error("jsPDF: Error loading logo for PDF:", err);
+              toast({ title: "Advertencia Logo", description: "No se pudo cargar el logo del condominio para el PDF. Se usará un placeholder.", variant: "default" });
+              resolve(img); // Resolve anyway to not block PDF generation
+            };
+            img.src = selectedCondominio.logoReciboUrl!; // Add '!' because we check it
+          });
+          
+          const loadedImg = await imgPromise;
+          if (loadedImg.complete && loadedImg.naturalWidth > 0) {
+            const aspectRatio = loadedImg.naturalWidth / loadedImg.naturalHeight;
+            logoHeightToUse = 40; 
+            const logoWidth = logoHeightToUse * aspectRatio;
+            doc.addImage(loadedImg, 'PNG', margin, yPosition, logoWidth, logoHeightToUse);
+            yPosition += logoHeightToUse - 15; 
+          } else {
+            logoHeightToUse = 0; // Mark as failed or use placeholder
+          }
+        } catch (e) {
+            console.error("Error processing logo for PDF:", e);
+            logoHeightToUse = 0;
+            toast({ title: "Advertencia Logo", description: "Error al procesar el logo para el PDF. Se usará un placeholder.", variant: "default" });
+        }
+      }
+      if(logoHeightToUse === 0) {
         doc.setFontSize(10);
         doc.setTextColor(mutedTextColor[0], mutedTextColor[1], mutedTextColor[2]);
-        doc.text("[Logo del Condominio]", margin, yPosition);
-        // Attempt to draw a box for the logo
-        doc.setDrawColor(200); // light gray border
-        doc.rect(margin -2, yPosition - 12, 60, 30); // Adjust size as needed
-        yPosition += 10; // Space after logo placeholder
-      } else {
-        doc.setFontSize(10);
-        doc.setTextColor(mutedTextColor[0], mutedTextColor[1], mutedTextColor[2]);
-        doc.text("[LOGO]", margin, yPosition);
-        yPosition += 5;
+        doc.text("[LOGO]", margin, yPosition + 5);
+        yPosition += 10;
       }
       
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(18);
+      doc.setFont(undefined, "bold");
       doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.text(selectedCondominio.nombre || "Nombre del Condominio", pageWidth - margin, yPosition - (selectedCondominio.logoReciboUrl ? 15: 0), { align: 'right' });
+      doc.text(selectedCondominio.nombre || "Nombre del Condominio", pageWidth - margin, yPosition - (logoHeightToUse > 0 ? 15: 0), { align: 'right' });
       
-      yPosition += 18;
-      doc.setFont("helvetica", "normal");
+      yPosition += lineSpacing * 1.5;
       doc.setFontSize(10);
+      doc.setFont(undefined, "normal");
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-      doc.text("RECIBO DE SERVICIOS", pageWidth - margin, yPosition - (selectedCondominio.logoReciboUrl ? 15: 0), { align: 'right' });
+      doc.text("RECIBO DE SERVICIOS", pageWidth - margin, yPosition - (logoHeightToUse > 0 ? 15: 0), { align: 'right' });
       
-      yPosition += 12;
+      yPosition += lineSpacing;
       doc.setFontSize(8);
       doc.setTextColor(mutedTextColor[0], mutedTextColor[1], mutedTextColor[2]);
-      doc.text("Corperuone Servicios Generales S.a.C.S.", pageWidth - margin, yPosition - (selectedCondominio.logoReciboUrl ? 15: 0), { align: 'right' });
-      yPosition += 25;
+      doc.text("Corperuone Servicios Generales S.a.C.S.", pageWidth - margin, yPosition - (logoHeightToUse > 0 ? 15: 0), { align: 'right' });
+      yPosition += sectionSpacing;
 
-      // --- Info Cliente y Recibo (Dos Columnas) ---
       const infoClienteY = yPosition;
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
+      doc.setFont(undefined, "bold");
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
       doc.text("Cliente:", margin, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(currentDepartamento.nombreCliente || "N/A", margin + 45, yPosition);
-      yPosition += 12;
+      yPosition += lineSpacing;
 
       let ubicacion = "";
       if (currentDepartamento.etapaNombre && currentDepartamento.etapaNombre !== "N/A") ubicacion += `Etapa: ${currentDepartamento.etapaNombre}`;
       if (currentDepartamento.torreNombre && currentDepartamento.torreNombre !== "N/A") ubicacion += (ubicacion ? " / " : "") + `Torre: ${currentDepartamento.torreNombre}`;
       ubicacion += (ubicacion ? " / " : "") + `Depto: ${currentDepartamento.numeroDepto || "N/A"}`;
-      doc.setFont("helvetica", "bold");
+      doc.setFont(undefined, "bold");
       doc.text("Ubicación:", margin, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(ubicacion, margin + 55, yPosition, { maxWidth: contentWidth / 2 - 65 });
-      yPosition += 12;
+      yPosition += lineSpacing;
 
-      doc.setFont("helvetica", "bold");
+      doc.setFont(undefined, "bold");
       doc.text("Participación:", margin, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(currentDepartamento.participacion || "N/A", margin + 75, yPosition);
 
-      yPosition = infoClienteY; // Reset Y for the right column
+      yPosition = infoClienteY; 
       const rightColumnX = margin + contentWidth / 2 + 10;
-      doc.setFont("helvetica", "bold");
+      doc.setFont(undefined, "bold");
       doc.text("Fecha Emisión:", rightColumnX, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(calculatedReceiptDates.currentMonthEmissionDate, rightColumnX + 75, yPosition);
-      yPosition += 12;
+      yPosition += lineSpacing;
 
-      doc.setFont("helvetica", "bold");
+      doc.setFont(undefined, "bold");
       doc.text("Vence:", rightColumnX, yPosition);
-      doc.setFont("helvetica", "bold"); // Keep bold for due date value
+      doc.setFont(undefined, "bold"); 
       doc.setTextColor(redColor[0], redColor[1], redColor[2]);
       doc.text(calculatedReceiptDates.currentMonthDueDate, rightColumnX + 75, yPosition);
-      doc.setTextColor(textColor[0], textColor[1], textColor[2]); // Reset color
-      yPosition += 20; // Extra space after this section
+      doc.setTextColor(textColor[0], textColor[1], textColor[2]); 
+      yPosition += sectionSpacing * 1.5; 
 
-      // Línea separadora
-      doc.setDrawColor(200, 200, 200); // Light gray
-      doc.line(margin, yPosition - 10, pageWidth - margin, yPosition - 10);
+      doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]); 
+      doc.line(margin, yPosition - (lineSpacing / 2), pageWidth - margin, yPosition - (lineSpacing / 2));
 
-
-      // --- Verificación de Lecturas (Placeholders) ---
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
+      doc.setFont(undefined, "bold");
       doc.text("Verificación Lectura Anterior:", margin, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(currentDepartamento.url_foto_lectura_anterior ? "[Foto Adjunta]" : "[Sin Foto]", margin + 130, yPosition);
-      yPosition += 12;
-      doc.setFont("helvetica", "bold");
+      yPosition += lineSpacing;
+      doc.setFont(undefined, "bold");
       doc.text("Verificación Lectura Actual:", margin, yPosition);
-      doc.setFont("helvetica", "normal");
+      doc.setFont(undefined, "normal");
       doc.text(currentDepartamento.url_foto_lectura_actual ? "[Foto Adjunta]" : "[Sin Foto]", margin + 120, yPosition);
-      yPosition += 20;
+      yPosition += sectionSpacing;
 
-
-      // --- Tablas Estilizadas ---
       const tableStyles = {
-        theme: 'striped', // 'striped', 'grid', 'plain'
-        headStyles: { fillColor: [primaryColor[0], primaryColor[1], primaryColor[2]], textColor: whiteColor, fontStyle: 'bold', fontSize: 8 },
-        bodyStyles: { fontSize: 8, textColor: textColor },
-        footStyles: { fillColor: [primaryColor[0], primaryColor[1], primaryColor[2]], textColor: whiteColor, fontStyle: 'bold', fontSize: 8 },
-        alternateRowStyles: { fillColor: [240, 240, 240] }, // Light gray
+        theme: 'striped', 
+        styles: {
+            fontSize: 8,
+            cellPadding: 4,
+            overflow: 'linebreak',
+        },
+        headStyles: { fillColor: tableHeaderBg, textColor: textColor, fontStyle: 'bold', lineWidth: 0.5, lineColor: borderColor },
+        bodyStyles: { textColor: textColor, lineWidth: 0.5, lineColor: borderColor },
+        footStyles: { fillColor: tableHeaderBg, textColor: textColor, fontStyle: 'bold', lineWidth: 0.5, lineColor: borderColor },
+        alternateRowStyles: { fillColor: [249, 250, 251] },
         margin: { top: 5, left: margin, right: margin }
       };
       
-      const addPageIfNeeded = () => {
-        if (yPosition > pageHeight - margin - 60) { // 60 for footer and some buffer
+      const addPageIfNeeded = (currentY: number) => {
+        if (currentY > pageHeight - margin - 60) { 
           doc.addPage();
-          yPosition = margin;
-           // Re-draw header on new page if desired (optional)
+          return margin;
         }
+        return currentY;
       };
 
-      // Unidades Inmobiliarias
-      addPageIfNeeded();
-      doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.text("Unidades Inmobiliarias", margin, yPosition); yPosition += 15;
+      yPosition = addPageIfNeeded(yPosition);
+      doc.setFontSize(10); doc.setFont(undefined, "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.text("Unidades Inmobiliarias", margin, yPosition); yPosition += lineSpacing * 1.25;
       (doc as any).autoTable({
         startY: yPosition,
         head: [['Tipo', 'Número', 'Área (m²)']],
@@ -397,12 +418,11 @@ export default function ReciboUsuarioPage() {
         ...tableStyles,
         didDrawPage: (data: any) => { yPosition = data.cursor?.y || yPosition; }
       });
-      yPosition = (doc as any).lastAutoTable.finalY + 15;
+      yPosition = (doc as any).lastAutoTable.finalY + sectionSpacing * 0.75;
 
-      // Detalle de Consumo (Agua)
-      addPageIfNeeded();
-      doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.text("Detalle de Consumo (Agua)", margin, yPosition); yPosition += 15;
+      yPosition = addPageIfNeeded(yPosition);
+      doc.setFontSize(10); doc.setFont(undefined, "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.text("Detalle de Consumo (Agua)", margin, yPosition); yPosition += lineSpacing * 1.25;
       (doc as any).autoTable({
         startY: yPosition,
         head: [['Concepto', 'Valor']],
@@ -412,74 +432,73 @@ export default function ReciboUsuarioPage() {
         ],
         foot: [['CONSUMO TOTAL', consumoDataEjemplo.total]],
         ...tableStyles,
-        headStyles: { ...tableStyles.headStyles, fillColor: [26, 188, 156] }, // Teal for this table
-        footStyles: { ...tableStyles.footStyles, fillColor: [26, 188, 156] },
+        headStyles: { ...tableStyles.headStyles, fillColor: [204, 251, 241] }, // Lighter Teal
+        footStyles: { ...tableStyles.footStyles, fillColor: [204, 251, 241] },
         didDrawPage: (data: any) => { yPosition = data.cursor?.y || yPosition; }
       });
-      yPosition = (doc as any).lastAutoTable.finalY + 15;
+      yPosition = (doc as any).lastAutoTable.finalY + sectionSpacing * 0.75;
 
-      // Detalle de Cargos
-      addPageIfNeeded();
-      doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.text("Detalle de Cargos", margin, yPosition); yPosition += 15;
+      yPosition = addPageIfNeeded(yPosition);
+      doc.setFontSize(10); doc.setFont(undefined, "bold"); doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.text("Detalle de Cargos", margin, yPosition); yPosition += lineSpacing * 1.25;
       (doc as any).autoTable({
         startY: yPosition,
         head: [['Concepto', 'Monto (S/.)']],
         body: cargosDataEjemplo.map(c => [c.concepto, c.monto]),
         ...tableStyles,
         columnStyles: { 1: { halign: 'right' } },
-        headStyles: { ...tableStyles.headStyles, fillColor: [230, 126, 34] }, // Orange for this table
+        headStyles: { ...tableStyles.headStyles, fillColor: [253, 230, 138] }, // Lighter Orange/Yellow
         didDrawPage: (data: any) => { yPosition = data.cursor?.y || yPosition; }
       });
-      yPosition = (doc as any).lastAutoTable.finalY + 25;
+      yPosition = (doc as any).lastAutoTable.finalY + sectionSpacing * 1.25;
 
-      // --- Total a Pagar ---
-      addPageIfNeeded();
-      doc.setFillColor(textColor[0], textColor[1], textColor[2]); // Dark gray background for total
+      yPosition = addPageIfNeeded(yPosition);
+      doc.setFillColor(textColor[0], textColor[1], textColor[2]); 
       doc.rect(margin, yPosition, contentWidth, 28, 'F');
       doc.setTextColor(whiteColor[0], whiteColor[1], whiteColor[2]);
       doc.setFontSize(12);
-      doc.setFont("helvetica", "bold");
+      doc.setFont(undefined, "bold");
       doc.text("TOTAL A PAGAR", margin + 10, yPosition + 19);
       doc.text(totalAPagarDataEjemplo, pageWidth - margin - 10, yPosition + 19, { align: 'right' });
-      doc.setTextColor(textColor[0], textColor[1], textColor[2]); // Reset color
+      doc.setTextColor(textColor[0], textColor[1], textColor[2]); 
       yPosition += 38;
 
-      // --- Info de Pago (Dos Columnas) ---
-      addPageIfNeeded();
+      yPosition = addPageIfNeeded(yPosition);
       const infoPagoY = yPosition;
       doc.setFontSize(9);
-      doc.setFont("helvetica", "bold");
-      doc.text("Lugares de Pago:", margin, yPosition); yPosition += 12;
-      doc.setFont("helvetica", "normal");
-      doc.text("- Administración del Condominio", margin + 10, yPosition); yPosition += 10;
+      doc.setFont(undefined, "bold");
+      doc.text("Lugares de Pago:", margin, yPosition); yPosition += lineSpacing;
+      doc.setFont(undefined, "normal");
+      doc.text("- Administración del Condominio", margin + 10, yPosition); yPosition += lineSpacing * 0.8;
       doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 10, yPosition);
       
-      yPosition = infoPagoY; // Reset Y for right column
+      yPosition = infoPagoY; 
       const rightPagoColumnX = margin + contentWidth / 2 + 20;
-      doc.setDrawColor(220); // Light gray border for payment box
-      doc.setFillColor(249, 250, 251); // Very light gray background
-      doc.roundedRect(rightPagoColumnX - 10, yPosition - 5, contentWidth / 2, 60, 3, 3, 'FD'); // Box for payment details
+      const paymentBoxWidth = contentWidth / 2 - 10;
+      const paymentBoxHeight = 60;
+      doc.setDrawColor(borderColor[0], borderColor[1], borderColor[2]); 
+      doc.setFillColor(249, 250, 251); 
+      doc.roundedRect(rightPagoColumnX - 10, yPosition - 5, paymentBoxWidth, paymentBoxHeight, 3, 3, 'FD'); 
 
-      doc.setFont("helvetica", "bold");
+      let currentPaymentY = yPosition + 5;
+      doc.setFontSize(9);
+      doc.setFont(undefined, "bold");
       doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.text("Datos para Pago:", rightPagoColumnX, yPosition + 5); yPosition += 15;
-      doc.setFont("helvetica", "normal");
+      doc.text("Datos para Pago:", rightPagoColumnX, currentPaymentY); currentPaymentY += lineSpacing * 1.25;
+      doc.setFont(undefined, "normal");
       doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-      doc.text(`Titular: ${selectedCondominio.nombreTitularCuenta || "N/A"}`, rightPagoColumnX, yPosition); yPosition += 10;
-      doc.text(`Banco: ${selectedCondominio.bancoRecaudacion || "N/A"}`, rightPagoColumnX, yPosition); yPosition += 10;
-      doc.text(`Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`, rightPagoColumnX, yPosition); yPosition += 10;
-      doc.text(`CCI: ${selectedCondominio.cci || "N/A"}`, rightPagoColumnX, yPosition);
-      yPosition += 25; // Space after payment info section
+      doc.setFontSize(8);
+      doc.text(`Titular: ${selectedCondominio.nombreTitularCuenta || "N/A"}`, rightPagoColumnX, currentPaymentY, {maxWidth: paymentBoxWidth -10}); currentPaymentY += lineSpacing * 0.9;
+      doc.text(`Banco: ${selectedCondominio.bancoRecaudacion || "N/A"}`, rightPagoColumnX, currentPaymentY, {maxWidth: paymentBoxWidth -10}); currentPaymentY += lineSpacing * 0.9;
+      doc.text(`Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`, rightPagoColumnX, currentPaymentY, {maxWidth: paymentBoxWidth -10}); currentPaymentY += lineSpacing * 0.9;
+      doc.text(`CCI: ${selectedCondominio.cci || "N/A"}`, rightPagoColumnX, currentPaymentY, {maxWidth: paymentBoxWidth -10});
+      yPosition = Math.max(yPosition + paymentBoxHeight + 10, currentPaymentY + sectionSpacing); // Ensure yPosition is below the payment box
 
-      // --- Pie de página ---
-      // For a footer on each page, you'd use autoTable's didDrawPage or loop through pages
-      // For simplicity, this adds it at the end of the content.
-      addPageIfNeeded();
-      const footerText = "Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.\nEste es un recibo de ejemplo. Los montos y conceptos son ilustrativos.";
+      const footerY = pageHeight - 30;
       doc.setFontSize(7);
       doc.setTextColor(mutedTextColor[0], mutedTextColor[1], mutedTextColor[2]);
-      doc.text(footerText, pageWidth / 2, pageHeight - 20, { align: 'center', baseline: 'bottom' });
+      const footerTextLines = doc.splitTextToSize("Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.\nEste es un recibo de ejemplo. Los montos y conceptos son ilustrativos.", contentWidth);
+      doc.text(footerTextLines, pageWidth / 2, footerY, { align: 'center', baseline: 'bottom' });
 
       doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
       toast({ title: "PDF Generado", description: "El recibo se ha descargado." });
