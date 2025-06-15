@@ -4,20 +4,31 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 const createTorreSchema = z.object({
   nombreTorre: z.string().min(1, { message: "El identificador de la torre es obligatorio." }).max(44, { message: "El identificador no puede exceder los 44 caracteres (total 50 con 'Torre ')." }),
@@ -52,6 +63,12 @@ export default function GestionarTorresPorEtapaPage() {
 
   const [torresList, setTorresList] = React.useState<TorreData[]>([]);
   const [isLoadingTorres, setIsLoadingTorres] = React.useState(true);
+
+  // State for Delete Dialog
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
+  const [torreToDelete, setTorreToDelete] = React.useState<TorreData | null>(null);
+  const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
   const form = useForm<CreateTorreFormValues>({
     resolver: zodResolver(createTorreSchema),
@@ -158,17 +175,52 @@ export default function GestionarTorresPorEtapaPage() {
     }
   }
   
-  const handleDeleteTorre = async (torreId: string) => {
-    if (!condominioNombre || !etapaNombre || !torreId) return;
-    if (confirm(`¿Estás seguro de que quieres eliminar la torre "${torreId}" de la etapa "${etapaNombre}"? Esta acción no se puede deshacer y también eliminará todos los departamentos asociados (funcionalidad futura).`)) {
-      try {
-        await deleteDoc(doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreId));
-        toast({ title: "Torre Eliminada", description: `La torre "${torreId}" ha sido eliminada.` });
-        fetchTorres(); 
-      } catch (error) {
-        console.error("Error deleting torre:", error);
-        toast({ title: "Error al Eliminar Torre", description: "No se pudo eliminar la torre.", variant: "destructive" });
-      }
+  const openDeleteDialog = (torre: TorreData) => {
+    setTorreToDelete(torre);
+    setDeleteConfirmInput("");
+    setIsDeleteDialogOpen(true);
+  };
+
+  const confirmDeleteTorre = async () => {
+    if (!condominioNombre || !etapaNombre || !torreToDelete || deleteConfirmInput.toLowerCase() !== "eliminar") {
+      toast({
+        title: "Confirmación Incorrecta",
+        description: "Debes escribir 'eliminar' para confirmar la eliminación.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsDeleting(true);
+    toast({ title: "Eliminando Torre...", description: `La torre "${torreToDelete.nombre}" y todos sus departamentos se están eliminando.` });
+
+    try {
+      const batch = writeBatch(db);
+      const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id);
+      
+      // Delete departments within the tower
+      const deptosPath = `condominios/${condominioNombre}/etapas/${etapaNombre}/torres/${torreToDelete.id}/departamentos`;
+      const deptosQuery = query(collection(db, deptosPath));
+      const deptosSnap = await getDocs(deptosQuery);
+      deptosSnap.forEach((deptoDoc) => {
+        batch.delete(deptoDoc.ref);
+      });
+      
+      // Delete the tower itself
+      batch.delete(torreDocRef);
+      
+      await batch.commit();
+
+      toast({ title: "Torre Eliminada", description: `La torre "${torreToDelete.nombre}" y sus departamentos han sido eliminados.` });
+      fetchTorres(); 
+    } catch (error) {
+      console.error("Error deleting torre and its departments:", error);
+      toast({ title: "Error al Eliminar Torre", description: "No se pudo eliminar la torre y sus departamentos.", variant: "destructive" });
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
+      setTorreToDelete(null);
+      setDeleteConfirmInput("");
     }
   };
   
@@ -211,7 +263,7 @@ export default function GestionarTorresPorEtapaPage() {
             </div>
           </div>
           <Link href={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas`} className="flex-shrink-0 w-full sm:w-auto">
-            <Button variant="outline" className="w-full sm:w-auto"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Etapas</Button>
+            <Button variant="outline" className="w-full sm:w-auto" disabled={isDeleting}><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Etapas</Button>
           </Link>
         </div>
         
@@ -244,6 +296,7 @@ export default function GestionarTorresPorEtapaPage() {
                             }}
                             className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
                             autoComplete="off"
+                            disabled={isDeleting}
                           />
                         </FormControl>
                         <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
@@ -254,7 +307,7 @@ export default function GestionarTorresPorEtapaPage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={form.formState.isSubmitting} className="w-full sm:w-auto flex-shrink-0">
+                <Button type="submit" disabled={form.formState.isSubmitting || isDeleting} className="w-full sm:w-auto flex-shrink-0">
                   {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                   Añadir Torre
                 </Button>
@@ -312,6 +365,7 @@ export default function GestionarTorresPorEtapaPage() {
                             variant="outline" 
                             size="sm" 
                             className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
+                            disabled={isDeleting}
                         >
                           Gestionar Departamentos
                         </Button>
@@ -319,10 +373,11 @@ export default function GestionarTorresPorEtapaPage() {
                       <Button 
                         variant="destructive" 
                         size="sm"
-                        onClick={() => handleDeleteTorre(torre.id)} 
+                        onClick={() => openDeleteDialog(torre)} 
                         className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
+                        disabled={form.formState.isSubmitting || isDeleting}
                       >
-                        Eliminar Torre
+                        <TrashIcon className="mr-2 h-4 w-4" /> Eliminar Torre
                       </Button>
                     </CardFooter>
                   </Card>
@@ -332,6 +387,58 @@ export default function GestionarTorresPorEtapaPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+                <ShieldAlert className="h-6 w-6 text-destructive"/>
+                ¿Confirmar Eliminación de Torre?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="text-justify space-y-2">
+                <div>
+                  Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción{" "}
+                  <strong className="text-destructive">no se puede deshacer</strong> y eliminará permanentemente:
+                </div>
+                <ul className="list-disc list-inside my-2 text-sm text-muted-foreground bg-destructive/10 p-3 rounded-md">
+                  <li>La torre misma.</li>
+                  <li>Todos los departamentos y sus datos asociados dentro de esta torre.</li>
+                </ul>
+                <div>
+                  Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="py-2">
+            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
+            <Input
+              id="delete-confirm-input"
+              placeholder='Escribe "eliminar" aquí'
+              value={deleteConfirmInput}
+              onChange={(e) => setDeleteConfirmInput(e.target.value)}
+              disabled={isDeleting}
+              className="border-destructive focus:ring-destructive/50"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteTorre}
+              disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
+              className={buttonVariants({ variant: "destructive" })}
+            >
+              {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}
+              Eliminar Torre Permanentemente
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </ProtectedRouteClient>
   );
 }
+
+
+    
