@@ -258,24 +258,27 @@ export default function ReciboUsuarioPage() {
             resolve(canvas.toDataURL('image/png')); 
           } else { resolve(null); }
         };
-        img.onerror = (eventOrError) => {
+        img.onerror = (eventOrError) => { // Renamed to eventOrError
           let errorDetails = "Unknown error";
-          let targetSrc = 'N/A';
+          let targetSrc = 'N/A'; // Initialize targetSrc
 
           if (typeof eventOrError === 'string') {
             errorDetails = eventOrError;
           } else if (eventOrError instanceof Event) {
             errorDetails = `Event type: ${eventOrError.type}. `;
             if (eventOrError.target && eventOrError.target instanceof HTMLImageElement) {
-              targetSrc = eventOrError.target.src; 
+              targetSrc = eventOrError.target.src; // Capture the src of the failing image
               errorDetails += `Target dimensions: ${eventOrError.target.naturalWidth}x${eventOrError.target.naturalHeight}. `;
             }
+            // Check if it's an ErrorEvent for more details
             if (eventOrError instanceof ErrorEvent && eventOrError.message) {
                  errorDetails += `Message: ${eventOrError.message}. `;
             }
           } else if (eventOrError && typeof eventOrError === 'object' && 'message' in eventOrError) {
+            // Handle cases where it might be a simple error object
             errorDetails = (eventOrError as any).message;
           } else if (eventOrError) {
+            // Fallback for other types of objects
             try {
               errorDetails = JSON.stringify(eventOrError);
             } catch (e) {
@@ -283,12 +286,20 @@ export default function ReciboUsuarioPage() {
             }
           }
 
+          let rawLoggableInfo: any = eventOrError;
+          if (eventOrError instanceof Error) {
+              rawLoggableInfo = { name: eventOrError.name, message: eventOrError.message, stack: eventOrError.stack?.substring(0, 300) + '...' };
+          } else if (eventOrError instanceof Event) {
+              rawLoggableInfo = { type: eventOrError.type, bubbles: eventOrError.bubbles, cancelable: eventOrError.cancelable, target: eventOrError.target?.toString() };
+          }
+
+
           console.error(
             "jsPDF: Image load failed.",
             "URL:", url,
             "Target src (if Event):", targetSrc,
             "Details:", errorDetails,
-            "Raw Event/Error Object:", eventOrError
+            "Raw Loggable Info:", rawLoggableInfo
           );
           toast({ title: "Advertencia Imagen", description: `No se pudo cargar una imagen del recibo (${url.substring(url.lastIndexOf('/') + 1)}) para el PDF. Se usará un placeholder. Verifique la URL y la configuración CORS del bucket de almacenamiento.`, variant: "default", duration: 7000 });
           resolve(null);
@@ -476,7 +487,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10 + 10; // Adjusted yPosition
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10 + 10; 
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -514,7 +525,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 3); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentStartY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 8 });
       }
-      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; // Adjusted yPosition for table titles
+      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; 
       
       let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
@@ -550,7 +561,7 @@ export default function ReciboUsuarioPage() {
         footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}} },
       });
       const consumoTableFinalY = (doc as any).lastAutoTable.finalY;
-      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10 + 10; // Adjusted yPosition for "UNIDADES INMOBILIARIAS" title
+      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10; 
       
       const unidadesSectionTitleY = yPosLeftTableContent; 
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(tablesTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -598,7 +609,7 @@ export default function ReciboUsuarioPage() {
       doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY, { baseline: 'middle' });
       doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right', baseline: 'middle' });
       
-      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10 + 10; // Adjusted yPosition for "LUGARES DE PAGO"
+      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; 
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
 
       const paymentInfoSectionTitleY = yPosition;
@@ -607,7 +618,7 @@ export default function ReciboUsuarioPage() {
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.line(clientInfoColX, paymentInfoSectionTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset, clientInfoColX + colWidth, paymentInfoSectionTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset); 
       
-      let currentYPagosLeft = paymentInfoSectionTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset + sectionSpacing + 10; // Adjusted spacing
+      let currentYPagosLeft = paymentInfoSectionTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset + sectionSpacing + 10; 
       
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
       const lugaresPagoText = [
@@ -638,7 +649,7 @@ export default function ReciboUsuarioPage() {
         doc.setFontSize(fontSize);
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
         datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? (lineSpacing * 0.9) : (lineSpacing * 0.85)); 
-        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5 + 2); // Adjusted space after title
+        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5 + 2); 
       });
       
       doc.setFillColor(themePrimaryLighterRgb[0], themePrimaryLighterRgb[1], themePrimaryLighterRgb[2]); 
@@ -652,7 +663,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold");
           doc.setFontSize(paymentTitleFontSize);
           doc.setTextColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
-          currentTextYInBox += (sectionSpacing - 5 + 2); // Space for title itself
+          currentTextYInBox += (sectionSpacing - 5 + 2); 
         } else {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal");
           doc.setFontSize(smallFontSize);
@@ -661,7 +672,7 @@ export default function ReciboUsuarioPage() {
         }
         
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
-        doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center', baseline: 'top' }); // Changed baseline to top
+        doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center', baseline: 'top' }); 
         
         const textBlockHeight = linesSplitted.length * (line.isTitle ? (lineSpacing * 0.9) : (lineSpacing * 0.85));
         currentTextYInBox += textBlockHeight;
@@ -836,6 +847,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
