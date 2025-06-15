@@ -1,0 +1,35 @@
+
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Rules for meter reading images
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{fileName} {
+      allow write: if request.auth != null;
+      allow read: if request.auth != null;
+    }
+
+    // Rules for condominio logos for receipts
+    match /condominios/{condominioId}/logos/{fileName} {
+      // Allow authenticated users (presumably managers or admins) to upload/update logos.
+      // For tighter security, you could check for a specific role:
+      // allow write: if request.auth != null && request.auth.token.role == 'manager';
+      allow write: if request.auth != null;
+
+      // Allow authenticated users to read the logos.
+      // This is generally fine as logos are often public or semi-public if your app needs to display them widely.
+      // If they should only be readable by authenticated users in the context of generating a PDF
+      // that the user has access to, then `request.auth != null` is appropriate.
+      // If logos could potentially be displayed on a public part of a site, or if email generation
+      // (server-side) needs access without user context, you might consider `allow read: if true;`
+      // BUT BE CAREFUL WITH PUBLIC READ. For now, `request.auth != null` is safer.
+      allow read: if request.auth != null;
+    }
+
+    // --- Other rules can go below ---
+    // Example: General rule to allow authenticated users to read/write their own files
+    // match /users/{userId}/{allPaths=**} {
+    //   allow read, write: if request.auth != null && request.auth.uid == userId;
+    // }
+  }
+}
