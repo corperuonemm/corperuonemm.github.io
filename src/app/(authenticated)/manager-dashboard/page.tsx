@@ -2,7 +2,7 @@
 "use client";
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"; // Added CardFooter
 import { Button } from "@/components/ui/button";
 import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,7 +11,7 @@ import * as React from "react";
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import Link from "next/link";
-import { useCondominio } from "@/contexts/CondominioContext"; // Import useCondominio
+import { useCondominio } from "@/contexts/CondominioContext"; 
 
 interface PendingAdmin {
   id: string;
@@ -61,7 +61,7 @@ const DashboardCard: React.FC<DashboardCardProps> = ({ title, description, icon:
 export default function ManagerDashboardPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { selectedCondominio, isLoadingCondominio } = useCondominio(); // Get selectedCondominio
+  const { selectedCondominio, isLoadingCondominio } = useCondominio(); 
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
   const [isLoadingAdmins, setIsLoadingAdmins] = React.useState(true);
 
@@ -229,8 +229,8 @@ export default function ManagerDashboardPage() {
            <DashboardCard
             title="Emitir y Ver Recibos"
             description="Genera, visualiza y descarga los recibos de los residentes."
-            icon={Settings2} // Using Settings2 for process/generation
-            link="/recibo-usuario" // Placeholder link, may need to be more specific
+            icon={Settings2} 
+            link="/recibo-usuario" 
             buttonText="Procesar Recibos"
           />
         </div>
@@ -241,14 +241,12 @@ export default function ManagerDashboardPage() {
               description="Visualiza informes sobre pagos, morosidad, consumos y más. (Próximamente)"
               icon={BarChart3}
               buttonText="Ver Reportes"
-              // link="/ruta-reportes" // Link a la futura página de reportes
             />
             <DashboardCard
               title="Comunicados"
               description="Envía anuncios y notificaciones a los residentes del condominio. (Próximamente)"
               icon={Megaphone}
               buttonText="Gestionar Comunicados"
-              // link="/ruta-comunicados" // Link a la futura página de comunicados
             />
         </div>
 
@@ -307,3 +305,4 @@ import { twMerge } from "tailwind-merge"
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+
