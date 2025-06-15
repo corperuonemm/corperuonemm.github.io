@@ -290,9 +290,11 @@ export default function RegistroContometroPage() {
     try {
       const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", selectedDepartamentoId);
       const dataToSave: Partial<FirestoreDepartamentoData> = {};
+      let actualReadingWasSavedInThisOperation = false;
 
       if (meterReading.trim()) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading); dataToSave.fecha_lectura_actual = Timestamp.now();
+        actualReadingWasSavedInThisOperation = true; // Mark that actual reading is being saved
         let fileToUploadActual: File | Blob | null = null; let fileNameActual = ''; let fileExtensionActual = '.jpg';
         if (selectedFile) {
           fileToUploadActual = selectedFile; const nameParts = selectedFile.name.split('.');
@@ -329,22 +331,18 @@ export default function RegistroContometroPage() {
         await updateDoc(departamentoDocRef, dataToSave); 
         toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
         
-        // Limpiar el formulario
         setMeterReading(""); 
         handleRetakeOrReupload();
         setMeterReadingAnterior(""); 
         handleRetakeOrReuploadAnterior(); 
         setFechaLecturaAnteriorSeleccionada(undefined);
-        // Opcional: Limpiar departamento seleccionado si se desea
-        // setSelectedDepartamentoId(undefined); 
-        // Opcional: Resetear el switch de lectura anterior
-        // setShowLecturaAnterior(false);
+        // setShowLecturaAnterior(false); // Optionally reset this switch too
 
-        // Actualizar la lista de departamentos para reflejar el cambio de estado de lectura
         setRegisteredDepartamentos(prev => prev.map(dep => 
-            dep.id === selectedDepartamentoId ? { ...dep, tieneLecturaActual: true } : dep
+            dep.id === selectedDepartamentoId 
+              ? { ...dep, tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual } 
+              : dep
         ));
-
 
       } else { 
         toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos.", variant: "default" }); 
@@ -422,7 +420,7 @@ export default function RegistroContometroPage() {
                 </div>
               )}
             </CardContent>
-             <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "hidden" : "py-3 px-6")}>
+             <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "hidden" : "py-3 px-6 pt-2")}>
               {isLoadingPrecioM3 ? null : 
                 (isEditingPrecioM3 || !isPrecioM3Establecido) ? (
                   <>
