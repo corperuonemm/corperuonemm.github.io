@@ -399,18 +399,18 @@ export default function GestionarEtapasPage() {
         for (const row of rows) {
           const rowData = row as any[];
           const nombreEtapaRaw = rowData[headerIndices["etapa"]]?.toString().trim();
-          const nombreTorreRaw = rowData[headerIndices["torre"]]?.toString().trim();
+          const nombreTorreRaw = rowData[headerIndices["torre"]]?.toString().trim(); // This is the identifier, e.g., "A"
           
           const nombreEtapa = `Etapa ${nombreEtapaRaw}`;
-          const nombreTorre = `Torre ${nombreTorreRaw}`;
+          const nombreTorre = `Torre ${nombreTorreRaw}`; // Full tower name for Firestore path, e.g., "Torre A"
 
-          const numeroDepto = rowData[headerIndices["numero de departamento"]]?.toString().trim();
+          const numeroDeptoFromExcel = rowData[headerIndices["numero de departamento"]]?.toString().trim();
           const propietarioNombre = rowData[headerIndices["propietario"]]?.toString().trim();
           const inquilinoNombre = rowData[headerIndices["inquilino"]]?.toString().trim() || "";
           const correo = rowData[headerIndices["correo electronico"]]?.toString().trim();
           const celular = rowData[headerIndices["celular"]]?.toString().trim();
 
-          if (!nombreEtapaRaw || !nombreTorreRaw || !numeroDepto || !propietarioNombre || !correo || !celular) {
+          if (!nombreEtapaRaw || !nombreTorreRaw || !numeroDeptoFromExcel || !propietarioNombre || !correo || !celular) {
             filasConErrores++;
             continue; 
           }
@@ -426,7 +426,7 @@ export default function GestionarEtapasPage() {
               if (!isNaN(m2Unidad) && m2Unidad > 0 && ['departamento', 'estacionamiento', 'deposito'].includes(tipoUnidad)) {
                 unidadesAdicionalesArray.push({
                   tipo: tipoUnidad as 'departamento' | 'estacionamiento' | 'deposito',
-                  numero: numeroUnidad,
+                  numero: numeroUnidad.toUpperCase(),
                   metrosCuadrados: m2Unidad,
                 });
               }
@@ -456,18 +456,31 @@ export default function GestionarEtapasPage() {
             torresOmitidas++;
           }
           
-          const deptoDocRef = doc(db, "condominios", condominioNombre, "etapas", nombreEtapa, "torres", nombreTorre, "departamentos", numeroDepto);
+          // Corrected Department ID generation
+          const departmentDocumentId = `${nombreTorreRaw.toUpperCase()}-${numeroDeptoFromExcel}`;
+          const deptoDocRef = doc(db, "condominios", condominioNombre, "etapas", nombreEtapa, "torres", nombreTorre, "departamentos", departmentDocumentId);
           const deptoSnap = await getDoc(deptoDocRef);
+
           if (!deptoSnap.exists()) {
             const deptoDataToSave: FirestoreDepartamentoData = { 
-              id: numeroDepto,
-              numero: numeroDepto, 
+              id: departmentDocumentId, // Firestore document ID
+              numero: numeroDeptoFromExcel, // User-entered number part
               propietarioNombre, 
               inquilinoNombre, 
               correo, 
               celular,
               createdAt: Timestamp.now(),
               unidadesAdicionales: unidadesAdicionalesArray,
+              // Initialize other optional fields from FirestoreDepartamentoData as undefined
+              updatedAt: undefined,
+              lectura_actual_contometro: undefined,
+              fecha_lectura_actual: undefined,
+              lectura_anterior_contometro: undefined,
+              fecha_lectura_anterior: undefined,
+              url_foto_lectura_actual: undefined,
+              url_foto_lectura_anterior: undefined,
+              fecha_foto_lectura_actual: undefined,
+              fecha_foto_lectura_anterior: undefined,
             };
             batch.set(deptoDocRef, deptoDataToSave);
             deptosCreados++;
@@ -559,7 +572,7 @@ export default function GestionarEtapasPage() {
             const row: any[] = [
               etapaNombreActual,
               torreNombreActual,
-              deptoData.numero || "",
+              deptoData.numero || "", // numero is the simple department number like "101"
               deptoData.propietarioNombre || "",
               deptoData.inquilinoNombre || "",
               deptoData.correo || "",

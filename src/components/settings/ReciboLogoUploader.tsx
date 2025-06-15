@@ -11,7 +11,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import { ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { ref as storageRefFirebase, uploadBytes, getDownloadURL, deleteObject, refFromURL } from 'firebase/storage'; // Added refFromURL
 
 interface ReciboLogoUploaderProps {}
 
@@ -62,26 +62,18 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
     try {
       const logoFileName = `recibo_logo_${Date.now()}_${selectedFile.name}`;
       const logoPath = `condominios/${selectedCondominio.id}/logos/${logoFileName}`;
-      const fileRef = storageRef(storage, logoPath);
+      const fileRef = storageRefFirebase(storage, logoPath);
 
-      // If there was an old logo for this specific new upload, delete it from storage.
-      // This logic is simplified: it assumes the new upload replaces any *concept* of a logo.
-      // A more robust system might track the exact old filename to delete.
       if (selectedCondominio.logoReciboUrl) {
         try {
-          // Attempt to derive the old path. This might not always work if the old path format was different.
-          // For a robust solution, store the full storage path of the logo in Firestore.
-          const oldLogoRef = storageRef(storage, selectedCondominio.logoReciboUrl);
+          const oldLogoRef = refFromURL(storage, selectedCondominio.logoReciboUrl);
           await deleteObject(oldLogoRef);
-          console.log("Old logo deleted from storage (if path was correct).");
         } catch (deleteError: any) {
-          // Non-fatal if old logo deletion fails (e.g., it didn't exist or path was wrong)
           if (deleteError.code !== 'storage/object-not-found') {
-            console.warn("Could not delete old logo from storage:", deleteError);
+            console.warn("Could not delete old logo from storage during replacement:", deleteError);
           }
         }
       }
-
 
       await uploadBytes(fileRef, selectedFile);
       const downloadURL = await getDownloadURL(fileRef);
@@ -91,18 +83,12 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
         logoReciboUrl: downloadURL
       });
 
-      // Update context state
       const updatedCondominio = { ...selectedCondominio, logoReciboUrl: downloadURL };
       setSelectedCondominio(updatedCondominio);
-      // Update the logo in the allCondominios list as well for consistency
-      const updatedAllCondominios = allCondominios.map(c => c.id === updatedCondominio.id ? updatedCondominio : c);
-      // How to update allCondominios in context? The context currently doesn't expose a setter for allCondominios.
-      // This might require a refetch or a more complex update mechanism in the context itself.
-      // For now, the selectedCondominio will be up-to-date.
-
+      
       setCurrentLogoUrl(downloadURL);
       toast({ title: "Logo Guardado", description: "El nuevo logo para los recibos ha sido guardado." });
-      setSelectedFile(null); // Clear selection after successful upload
+      setSelectedFile(null); 
     } catch (error: any) {
       console.error("Error uploading logo:", error);
       toast({ title: "Error al Subir Logo", description: error.message || "No se pudo guardar el logo.", variant: "destructive" });
@@ -119,21 +105,12 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
 
     setIsDeleting(true);
     try {
-      // It's crucial to get the correct storage path to delete the file.
-      // If logoReciboUrl is the full HTTPS URL, you need to parse it or, ideally,
-      // store the Firebase Storage path alongside the URL in Firestore.
-      // For simplicity, assuming logoReciboUrl might be a path or we can derive it.
-      // This is a common point of failure if not handled carefully.
-      // A robust solution involves storing the full gs:// path in Firestore or deriving it correctly.
-      
-      // Example: If logoReciboUrl is the full HTTPS URL, this is how you might get a ref:
-       const logoToDeleteRef = storageRef(storage, selectedCondominio.logoReciboUrl);
-       await deleteObject(logoToDeleteRef);
-
+      const logoToDeleteRef = refFromURL(storage, selectedCondominio.logoReciboUrl);
+      await deleteObject(logoToDeleteRef);
 
       const condominioDocRef = doc(db, "condominios", selectedCondominio.id);
       await updateDoc(condominioDocRef, {
-        logoReciboUrl: null // Or deleteField() if you want to remove the field
+        logoReciboUrl: null 
       });
 
       const updatedCondominio = { ...selectedCondominio, logoReciboUrl: undefined };
@@ -148,7 +125,6 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
     } catch (error: any) {
       console.error("Error removing logo:", error);
        if (error.code === 'storage/object-not-found') {
-        // If file not found in storage, still proceed to clear from Firestore
         const condominioDocRef = doc(db, "condominios", selectedCondominio.id);
         await updateDoc(condominioDocRef, { logoReciboUrl: null });
         const updatedCondominio = { ...selectedCondominio, logoReciboUrl: undefined };
