@@ -17,7 +17,6 @@ const ConceptoMontoFields: React.FC = () => {
   if (typeof montoGasto === 'number' && montoGasto > 0 && typeof numeroDepartamentos === 'number' && numeroDepartamentos > 0) {
     montoPorDepartamentoCalculado = (montoGasto / numeroDepartamentos).toFixed(2);
   } else if (typeof montoGasto === 'number' && montoGasto > 0 && (!numeroDepartamentos || numeroDepartamentos === 0) ) {
-    // If monto is set but no division (or division by zero), the per-department amount is the total.
     montoPorDepartamentoCalculado = montoGasto.toFixed(2);
   } else if (typeof montoGasto === 'number' && montoGasto === 0) {
     montoPorDepartamentoCalculado = "0.00";
@@ -25,16 +24,16 @@ const ConceptoMontoFields: React.FC = () => {
 
 
   return (
-    <div className="space-y-4 p-3 border rounded-2xl shadow-sm bg-card">
-      <h3 className="text-lg font-semibold text-primary mb-2">Detalles del Monto del Gasto</h3>
+    <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
+      <h3 className="text-base font-semibold text-primary mb-1.5">Detalles del Monto del Gasto</h3>
       <FormField
         control={control}
         name="montoGasto"
         render={({ field }) => (
           <FormItem>
-            <FormLabel className="flex items-center gap-2 text-base font-semibold">
-              <Coins className="h-5 w-5 text-primary" />
-              Monto Total del Gasto (S/.)
+            <FormLabel className="flex items-center gap-2 text-sm font-semibold">
+              <Coins className="h-4 w-4 text-primary" />
+              Monto Total Gasto (S/.)
             </FormLabel>
             <FormControl>
               <Input
@@ -42,9 +41,9 @@ const ConceptoMontoFields: React.FC = () => {
                 step="0.01"
                 placeholder="Ej: 500.00"
                 {...field}
-                value={field.value === undefined || field.value === null ? '' : field.value} // Handle undefined/null for input
+                value={field.value === undefined || field.value === null ? '' : field.value} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                className="text-base"
+                className="text-sm h-9" 
               />
             </FormControl>
             <FormMessage />
@@ -56,9 +55,9 @@ const ConceptoMontoFields: React.FC = () => {
         name="numeroDepartamentosParaDivision"
         render={({ field }) => (
           <FormItem>
-            <FormLabel className="flex items-center gap-2 text-base font-semibold">
-              <Users className="h-5 w-5 text-primary" />
-              N° de Departamentos para División
+            <FormLabel className="flex items-center gap-2 text-sm font-semibold">
+              <Users className="h-4 w-4 text-primary" />
+              N° Deptos. para División
             </FormLabel>
             <FormControl>
               <Input
@@ -66,28 +65,28 @@ const ConceptoMontoFields: React.FC = () => {
                 step="1"
                 placeholder="Ej: 10 (0 o vacío si no aplica)"
                 {...field}
-                value={field.value === undefined || field.value === null ? '' : field.value} // Handle undefined/null for input
+                value={field.value === undefined || field.value === null ? '' : field.value} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
-                className="text-base"
+                className="text-sm h-9"
               />
             </FormControl>
             <FormMessage />
           </FormItem>
         )}
       />
-      <div className="space-y-1">
-        <FormLabel className="flex items-center gap-2 text-base font-semibold">
-          <DivideCircle className="h-5 w-5 text-primary" />
-          Monto por Departamento (Calculado S/.)
+      <div className="space-y-0.5">
+        <FormLabel className="flex items-center gap-2 text-sm font-semibold">
+          <DivideCircle className="h-4 w-4 text-primary" />
+          S/. por Depto. (Calculado)
         </FormLabel>
         <Input
           type="text"
           value={montoPorDepartamentoCalculado}
           readOnly
-          className="text-base font-bold bg-muted text-foreground"
+          className="text-sm h-9 font-bold bg-muted text-foreground"
         />
-         <p className="text-xs text-muted-foreground pt-1">
-            Este monto es calculado. Si el N° de Departamentos es 0 o vacío, se muestra el monto total del gasto.
+         <p className="text-xs text-muted-foreground pt-0.5">
+            Calculado. Si N° Deptos. es 0/vacío, muestra monto total.
           </p>
       </div>
     </div>

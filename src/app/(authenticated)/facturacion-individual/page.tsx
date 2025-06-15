@@ -6,7 +6,7 @@ import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Tr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FormProvider, useForm } from "react-hook-form";
-import { Form } from "@/components/ui/form";
+import { Form } from "@/components/ui/form"; 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -76,7 +76,7 @@ export const conceptoGastoSchema = z.object({
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 
 export interface ConceptoHistorialItem {
-  id: string; // Firestore document ID
+  id: string; 
   fechaCreacion: Timestamp;
   condominioIdAplicable: string;
   nombreCondominioAplicable: string;
@@ -133,7 +133,7 @@ export default function FacturacionIndividualPage() {
       aplicableA: "condominio",
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
-      montoGasto: 0,
+      montoGasto: undefined,
       numeroDepartamentosParaDivision: undefined,
       frecuencia: undefined,
     },
@@ -141,14 +141,14 @@ export default function FacturacionIndividualPage() {
 
   const methodsEdit = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    defaultValues: { // Default values for edit form can be set when opening dialog
+    defaultValues: { 
       conceptoGeneral: "",
       tipoConcepto: undefined,
       tipoConceptoPersonalizado: "",
       aplicableA: "condominio",
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
-      montoGasto: 0,
+      montoGasto: undefined,
       numeroDepartamentosParaDivision: undefined,
       frecuencia: undefined,
     },
@@ -188,7 +188,7 @@ export default function FacturacionIndividualPage() {
   
     const today = new Date();
     const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth(); // 0-indexed
+    const currentMonth = today.getMonth(); 
     const emissionDay = billingDayConfig.diaEmision;
   
     const calculateSafeDateInMonth = (year: number, month: number, day: number): Date => {
@@ -284,7 +284,9 @@ export default function FacturacionIndividualPage() {
         fetchedConceptos.push({ 
           id: docSnap.id, 
           ...data,
-          montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : 0, 
+          montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
+          numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
+          montoPorDepartamentoCalculado: typeof data.montoPorDepartamentoCalculado === 'number' ? data.montoPorDepartamentoCalculado : undefined,
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -338,13 +340,13 @@ export default function FacturacionIndividualPage() {
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
       conceptoFinalParaGuardar.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
     }
-    if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
+    if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId && etapaSel) {
       conceptoFinalParaGuardar.etapaSeleccionadaId = etapaSeleccionadaId;
-      conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel?.nombre;
+      conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel.nombre;
     }
-    if (aplicableA === 'torre' && etapaSeleccionadaId && torreSeleccionadaId) {
+    if (aplicableA === 'torre' && etapaSeleccionadaId && torreSeleccionadaId && torreSel) {
       conceptoFinalParaGuardar.torreSeleccionadaId = torreSeleccionadaId;
-      conceptoFinalParaGuardar.nombreTorreAplicable = torreSel?.nombre;
+      conceptoFinalParaGuardar.nombreTorreAplicable = torreSel.nombre;
     }
     if (typeof numeroDepartamentosParaDivision === 'number') {
         conceptoFinalParaGuardar.numeroDepartamentosParaDivision = numeroDepartamentosParaDivision;
@@ -371,7 +373,7 @@ export default function FacturacionIndividualPage() {
         aplicableA: "condominio",
         etapaSeleccionadaId: undefined,
         torreSeleccionadaId: undefined,
-        montoGasto: 0,
+        montoGasto: undefined,
         numeroDepartamentosParaDivision: undefined,
         frecuencia: undefined,
       });
@@ -384,20 +386,19 @@ export default function FacturacionIndividualPage() {
   
   const handleEditConcepto = async (concepto: ConceptoHistorialItem) => {
     setConceptoToEdit(concepto);
-    methodsEdit.reset({ // Reset form with values from concept to edit
+    methodsEdit.reset({ 
         ...concepto,
-        montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : (concepto.montoGasto === undefined ? undefined : 0),
-        numeroDepartamentosParaDivision: concepto.numeroDepartamentosParaDivision,
-        etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined, // Ensure undefined if not present
+        montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : undefined,
+        numeroDepartamentosParaDivision: typeof concepto.numeroDepartamentosParaDivision === 'number' ? concepto.numeroDepartamentosParaDivision : undefined,
+        etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined, 
         torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
 
-    // Fetch etapas and torres if needed for the dialog's dropdowns
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas(); // Uses selectedCondominio.id implicitly from context or state
+        await fetchEtapas(); 
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
-        await fetchTorres(concepto.etapaSeleccionadaId); // Pass the specific etapaId
+        await fetchTorres(concepto.etapaSeleccionadaId); 
     }
     setIsEditDialogOpen(true);
   };
@@ -421,39 +422,36 @@ export default function FacturacionIndividualPage() {
         montoPorDepartamentoCalculado = montoGasto;
     }
 
-    // Create an object with only the fields to be updated
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
         tipoConcepto,
         aplicableA,
         frecuencia,
     };
+
     if (typeof montoGasto === 'number') {
       conceptoActualizado.montoGasto = montoGasto;
     } else {
-      // If montoGasto becomes undefined (e.g., field cleared), ensure it's set to undefined in Firestore
       conceptoActualizado.montoGasto = undefined; 
     }
 
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
       conceptoActualizado.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
     } else {
-      conceptoActualizado.tipoConceptoPersonalizado = ""; // Store empty string if not 'otros' or empty
+      conceptoActualizado.tipoConceptoPersonalizado = ""; 
     }
 
-    // Handle aplicableA specific fields
-    if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
+    if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId && etapaSel) {
         conceptoActualizado.etapaSeleccionadaId = etapaSeleccionadaId;
-        conceptoActualizado.nombreEtapaAplicable = etapaSel?.nombre;
+        conceptoActualizado.nombreEtapaAplicable = etapaSel.nombre;
     } else {
-        // If not applicable to etapa/torre, ensure these fields are undefined or explicitly removed if needed
         conceptoActualizado.etapaSeleccionadaId = undefined;
         conceptoActualizado.nombreEtapaAplicable = undefined;
     }
 
-    if (aplicableA === 'torre' && etapaSeleccionadaId && torreSeleccionadaId) {
+    if (aplicableA === 'torre' && etapaSeleccionadaId && torreSeleccionadaId && torreSel) {
         conceptoActualizado.torreSeleccionadaId = torreSeleccionadaId;
-        conceptoActualizado.nombreTorreAplicable = torreSel?.nombre;
+        conceptoActualizado.nombreTorreAplicable = torreSel.nombre;
     } else {
         conceptoActualizado.torreSeleccionadaId = undefined;
         conceptoActualizado.nombreTorreAplicable = undefined;
@@ -469,8 +467,6 @@ export default function FacturacionIndividualPage() {
         conceptoActualizado.montoPorDepartamentoCalculado = undefined;
     }
 
-
-    // Determine the path based on the original concept's creation date
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
     const year = fechaCreacionConcepto.getFullYear();
     const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
@@ -482,7 +478,7 @@ export default function FacturacionIndividualPage() {
         await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
         toast({ title: "Concepto Actualizado", description: `"${data.conceptoGeneral}" ha sido actualizado.` });
         setIsEditDialogOpen(false);
-        fetchHistorialConceptos(); // Refresh the list
+        fetchHistorialConceptos(); 
     } catch (error) {
         console.error("Error updating concepto:", error);
         toast({ title: "Error al Actualizar", description: "No se pudo actualizar el concepto.", variant: "destructive"});
@@ -507,7 +503,6 @@ export default function FacturacionIndividualPage() {
     }
 
     setIsDeleting(true);
-    // Find the full concept data to get its creation month/year for the path
     const fullConceptoToDelete = historialConceptos.find(c => c.id === conceptoAEliminar.id);
     if (!fullConceptoToDelete) {
         toast({ title: "Error", description: "No se encontró el concepto para eliminar.", variant: "destructive"});
@@ -585,8 +580,8 @@ export default function FacturacionIndividualPage() {
           ) : (
             <FormProvider {...methodsCreate}>
               <Form {...methodsCreate}>
-                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-6">
-                  <div className="space-y-4">
+                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
+                  <div className="space-y-3">
                     <ConceptoNombreTipoFields />
                     <ConceptoAlcanceFields
                       etapasDisponibles={etapasDisponibles}

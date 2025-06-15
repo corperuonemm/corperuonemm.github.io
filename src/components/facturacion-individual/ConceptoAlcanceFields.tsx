@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Building, Layers3, Users as UsersIcon, ListFilter } from 'lucide-react'; // Renamed Users to UsersIcon to avoid conflict
+import { Building, Layers3, Users as UsersIcon, ListFilter } from 'lucide-react'; 
 import type { ConceptoGastoFormValues, EtapaInfo, TorreInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface ConceptoAlcanceFieldsProps {
@@ -29,12 +29,12 @@ const ConceptoAlcanceFields: React.FC<ConceptoAlcanceFieldsProps> = ({
   const watchedEtapaId = watch("etapaSeleccionadaId");
 
   return (
-    <div className="space-y-4 p-3 border rounded-2xl shadow-sm bg-card">
+    <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
       <FormField
         control={control}
         name="aplicableA"
         render={({ field }) => (
-          <FormItem className="space-y-3">
+          <FormItem className="space-y-1.5"> 
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><ListFilter className="h-5 w-5 text-primary" />Aplicar Concepto A:</FormLabel>
             <FormControl>
                <RadioGroup
@@ -44,19 +44,19 @@ const ConceptoAlcanceFields: React.FC<ConceptoAlcanceFieldsProps> = ({
                     setValue("torreSeleccionadaId", undefined, { shouldValidate: true });
                 }}
                 value={field.value}
-                className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-4"
+                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3" // Reduced spacing
               >
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0"> 
                   <FormControl><RadioGroupItem value="condominio" id="aplica-condominio" /></FormControl>
-                  <FormLabel htmlFor="aplica-condominio" className="font-normal flex items-center gap-1"><Building className="h-4 w-4"/>Todo el Condominio ({condominioNombre})</FormLabel>
+                  <FormLabel htmlFor="aplica-condominio" className="font-normal text-sm flex items-center gap-1"><Building className="h-4 w-4"/>Todo Cond. ({condominioNombre})</FormLabel>
                 </FormItem>
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="etapa" id="aplica-etapa" /></FormControl>
-                  <FormLabel htmlFor="aplica-etapa" className="font-normal flex items-center gap-1"><Layers3 className="h-4 w-4"/>Etapa Específica</FormLabel>
+                  <FormLabel htmlFor="aplica-etapa" className="font-normal text-sm flex items-center gap-1"><Layers3 className="h-4 w-4"/>Etapa</FormLabel>
                 </FormItem>
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="torre" id="aplica-torre" /></FormControl>
-                  <FormLabel htmlFor="aplica-torre" className="font-normal flex items-center gap-1"><UsersIcon className="h-4 w-4"/>Torre Específica</FormLabel>
+                  <FormLabel htmlFor="aplica-torre" className="font-normal text-sm flex items-center gap-1"><UsersIcon className="h-4 w-4"/>Torre</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
@@ -71,7 +71,7 @@ const ConceptoAlcanceFields: React.FC<ConceptoAlcanceFieldsProps> = ({
           name="etapaSeleccionadaId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Seleccionar Etapa</FormLabel>
+              <FormLabel className="text-sm">Seleccionar Etapa</FormLabel>
               <Select
                 onValueChange={(value) => {
                     field.onChange(value);
@@ -80,9 +80,9 @@ const ConceptoAlcanceFields: React.FC<ConceptoAlcanceFieldsProps> = ({
                 value={field.value || ""}
                 disabled={isLoadingEtapas || etapasDisponibles.length === 0}
               >
-                <FormControl><SelectTrigger><SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : (etapasDisponibles.length === 0 ? "No hay etapas" : "Seleccionar etapa")} /></SelectTrigger></FormControl>
+                <FormControl><SelectTrigger className="h-9 text-sm"><SelectValue placeholder={isLoadingEtapas ? "Cargando..." : (etapasDisponibles.length === 0 ? "No hay etapas" : "Seleccionar")} /></SelectTrigger></FormControl>
                 <SelectContent>
-                  {etapasDisponibles.map(etapa => <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>)}
+                  {etapasDisponibles.map(etapa => <SelectItem key={etapa.id} value={etapa.id} className="text-sm">{etapa.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
               <FormMessage />
@@ -97,15 +97,15 @@ const ConceptoAlcanceFields: React.FC<ConceptoAlcanceFieldsProps> = ({
           name="torreSeleccionadaId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Seleccionar Torre</FormLabel>
+              <FormLabel className="text-sm">Seleccionar Torre</FormLabel>
               <Select
                 onValueChange={field.onChange}
                 value={field.value || ""}
                 disabled={isLoadingTorres || torresDisponibles.length === 0 || !watchedEtapaId}
               >
-                <FormControl><SelectTrigger><SelectValue placeholder={isLoadingTorres ? "Cargando torres..." : (torresDisponibles.length === 0 ? "No hay torres para esta etapa" : "Seleccionar torre")} /></SelectTrigger></FormControl>
+                <FormControl><SelectTrigger className="h-9 text-sm"><SelectValue placeholder={isLoadingTorres ? "Cargando..." : (torresDisponibles.length === 0 ? "No hay torres" : "Seleccionar")} /></SelectTrigger></FormControl>
                 <SelectContent>
-                  {torresDisponibles.map(torre => <SelectItem key={torre.id} value={torre.id}>{torre.nombre}</SelectItem>)}
+                  {torresDisponibles.map(torre => <SelectItem key={torre.id} value={torre.id} className="text-sm">{torre.nombre}</SelectItem>)}
                 </SelectContent>
               </Select>
               <FormMessage />

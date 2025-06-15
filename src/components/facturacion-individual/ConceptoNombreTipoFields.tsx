@@ -14,7 +14,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
   const watchedTipoConcepto = watch("tipoConcepto");
 
   return (
-    <div className="space-y-4 p-3 border rounded-2xl shadow-sm bg-card">
+    <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
       <FormField
         control={control}
         name="conceptoGeneral"
@@ -25,7 +25,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
               <Input 
                 placeholder="Ej: Mantenimiento de Ascensores Mensual" 
                 {...field} 
-                className="text-lg p-3 h-auto border-2 border-input focus:border-primary"
+                className="text-base p-2 h-auto border-input focus:border-primary" // Reduced padding and height
               />
             </FormControl>
             <FormMessage />
@@ -37,7 +37,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
         control={control}
         name="tipoConcepto"
         render={({ field }) => (
-          <FormItem className="space-y-3">
+          <FormItem className="space-y-1.5"> 
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><Package className="h-5 w-5 text-primary" />Tipo de Concepto</FormLabel>
             <FormControl>
               <RadioGroup
@@ -48,19 +48,19 @@ const ConceptoNombreTipoFields: React.FC = () => {
                   }
                 }}
                 defaultValue={field.value}
-                className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-4"
+                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3" // Reduced spacing
               >
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0"> 
                   <FormControl><RadioGroupItem value="suministro" id="tipo-suministro" /></FormControl>
-                  <FormLabel htmlFor="tipo-suministro" className="font-normal">Suministro (Ej: Agua, Luz Común)</FormLabel>
+                  <FormLabel htmlFor="tipo-suministro" className="font-normal text-sm">Suministro</FormLabel>
                 </FormItem>
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="cuota" id="tipo-cuota" /></FormControl>
-                  <FormLabel htmlFor="tipo-cuota" className="font-normal">Cuota Fija (Ej: Mantenimiento Básico)</FormLabel>
+                  <FormLabel htmlFor="tipo-cuota" className="font-normal text-sm">Cuota Fija</FormLabel>
                 </FormItem>
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="otros" id="tipo-otros" /></FormControl>
-                  <FormLabel htmlFor="tipo-otros" className="font-normal">Otros (Especificar)</FormLabel>
+                  <FormLabel htmlFor="tipo-otros" className="font-normal text-sm">Otros</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
@@ -75,9 +75,9 @@ const ConceptoNombreTipoFields: React.FC = () => {
           name="tipoConceptoPersonalizado"
           render={({ field }) => (
             <FormItem>
-              <FormLabel className="flex items-center gap-2 text-base font-semibold"><Edit2 className="h-5 w-5 text-primary" />Especificar Tipo de Concepto "Otros"</FormLabel>
+              <FormLabel className="flex items-center gap-2 text-sm font-semibold"><Edit2 className="h-4 w-4 text-primary" />Especificar Tipo "Otros"</FormLabel>
               <FormControl>
-                <Input placeholder="Ej: Cuota extraordinaria pintado, Reparación específica" {...field} />
+                <Input placeholder="Ej: Cuota pintado" {...field} className="text-sm p-2 h-auto"/>
               </FormControl>
               <FormMessage />
             </FormItem>

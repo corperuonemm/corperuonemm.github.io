@@ -19,13 +19,13 @@ const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ pro
 
   const renderFechaEstimada = (accionTexto: string) => {
     return (
-      <div className="mt-2 p-2 bg-muted/50 rounded-lg border border-border text-sm">
-        <div className="flex items-center gap-1.5 text-muted-foreground">
-          <CalendarClock className="h-4 w-4 text-primary flex-shrink-0" />
+      <div className="mt-1 p-1.5 bg-muted/50 rounded-lg border border-border text-xs"> 
+        <div className="flex items-center gap-1 text-muted-foreground">
+          <CalendarClock className="h-3.5 w-3.5 text-primary flex-shrink-0" />
           {isLoadingBillingDayConfig ? (
             <span className="italic flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Calculando fecha...</span>
           ) : proximaFechaEmisionEstimada ? (
-            <span>Este concepto se {accionTexto} el: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
+            <span>Se {accionTexto} el: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
           ) : (
             <span className="italic">Fecha de {accionTexto.split(' ')[0]} no disponible (configurar emisión).</span>
           )}
@@ -35,26 +35,26 @@ const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ pro
   };
 
   return (
-    <div className="space-y-3 p-3 border rounded-2xl shadow-sm bg-card">
+    <div className="space-y-1.5 p-3 border rounded-2xl shadow-sm bg-card">
       <FormField
         control={control}
         name="frecuencia"
         render={({ field }) => (
-          <FormItem className="space-y-2">
+          <FormItem className="space-y-1"> 
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><Repeat className="h-5 w-5 text-primary" />Frecuencia del Concepto</FormLabel>
             <FormControl>
               <RadioGroup
                 onValueChange={field.onChange}
                 value={field.value}
-                className="flex flex-col space-y-1"
+                className="flex flex-col space-y-0.5" 
               >
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="eliminar_al_facturar" id="freq-eliminar" /></FormControl>
-                  <FormLabel htmlFor="freq-eliminar" className="font-normal flex items-center gap-1"><Trash2 className="h-4 w-4 text-destructive"/>Se elimina después de facturar (única vez este ciclo)</FormLabel>
+                  <FormLabel htmlFor="freq-eliminar" className="font-normal text-sm flex items-center gap-1"><Trash2 className="h-3.5 w-3.5 text-destructive"/>Eliminar al Facturar</FormLabel>
                 </FormItem>
-                <FormItem className="flex items-center space-x-2 space-y-0">
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="renovar_mensual" id="freq-renovar" /></FormControl>
-                  <FormLabel htmlFor="freq-renovar" className="font-normal flex items-center gap-1"><Repeat className="h-4 w-4 text-green-600"/>Se renueva automáticamente cada mes</FormLabel>
+                  <FormLabel htmlFor="freq-renovar" className="font-normal text-sm flex items-center gap-1"><Repeat className="h-3.5 w-3.5 text-green-600"/>Renovar Mensual</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
