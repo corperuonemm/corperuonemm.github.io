@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider } from "react-hook-form"; 
-import { Form } from "@/components/ui/form"; 
+import { FormProvider } from "react-hook-form";
+import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from '@/hooks/useAuth';
@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { cn } from '@/lib/utils'; 
+import { cn } from '@/lib/utils';
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
@@ -30,10 +30,10 @@ import ConceptoFrecuenciaFields from '@/components/facturacion-individual/Concep
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
-import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic'; 
+import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic';
 
 
-export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; 
+export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
@@ -82,22 +82,22 @@ export default function FacturacionIndividualPage() {
   const watchedFrecuencia = methodsCreate.watch("frecuencia");
 
   // Enablement flags
-  const isNombreTipoSectionValid = 
+  const isNombreTipoSectionValid =
     !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto) &&
     (watchedTipoConcepto !== 'otros' || (!!watchedTipoPersonalizado && watchedTipoPersonalizado.trim().length > 0)) &&
     (watchedTipoConcepto !== 'suministro' || (!!watchedNumeroSuministro && watchedNumeroSuministro.trim().length > 0));
 
   const enableAlcanceSection = isNombreTipoSectionValid;
 
-  const isAlcanceSelectionValid = 
+  const isAlcanceSelectionValid =
     (watchedAplicableA === 'condominio') ||
     (watchedAplicableA === 'etapa' && !!watchedEtapaId) ||
     (watchedAplicableA === 'torre' && !!watchedEtapaId && !!watchedTorreId);
-  
+
   const enableMontoSection = enableAlcanceSection && isAlcanceSelectionValid;
-  
+
   const isMontoGastoValid = typeof watchedMontoGasto === 'number' && !isNaN(watchedMontoGasto) && watchedMontoGasto >= 0;
-  
+
   const enableFrecuenciaSection = enableMontoSection && isMontoGastoValid;
 
   const isSubmitEnabled = enableFrecuenciaSection && !!watchedFrecuencia && methodsCreate.formState.isValid;
@@ -113,36 +113,36 @@ export default function FacturacionIndividualPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5 items-center"> 
-      <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl"> 
-        <div className="flex items-center gap-2"> 
-          <FileText className="h-6 w-6 text-primary" /> 
-          <h1 className="text-xl font-bold text-foreground"> 
+    <div className="flex flex-col gap-5 items-center">
+      <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl">
+        <div className="flex items-center gap-2">
+          <FileText className="h-6 w-6 text-primary" />
+          <h1 className="text-xl font-bold text-foreground">
             Facturación Individual y Conceptos de Gasto
           </h1>
         </div>
       </div>
 
       <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-        <CardHeader className="p-4"> 
-          <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle> 
-          <CardDescription className="text-sm"> 
+        <CardHeader className="p-4">
+          <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle>
+          <CardDescription className="text-sm">
             Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
             Los conceptos creados se guardarán en Firestore para el mes actual.
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-4"> 
+        <CardContent className="p-4">
           {!selectedCondominio ? (
-            <div className="flex flex-col items-center text-center gap-3 py-6"> 
-              <AlertTriangle className="h-10 w-10 text-amber-500" /> 
-              <p className="text-md font-semibold">No has seleccionado un condominio</p> 
-              <p className="text-sm text-muted-foreground px-4"> 
+            <div className="flex flex-col items-center text-center gap-3 py-6">
+              <AlertTriangle className="h-10 w-10 text-amber-500" />
+              <p className="text-md font-semibold">No has seleccionado un condominio</p>
+              <p className="text-sm text-muted-foreground px-4">
                 Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
                 {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
               </p>
               {role === 'manager' && (
                 <Link href="/condominio" passHref>
-                  <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto"> 
+                  <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
                     <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
                   </Button>
                 </Link>
@@ -151,8 +151,8 @@ export default function FacturacionIndividualPage() {
           ) : (
             <FormProvider {...methodsCreate}>
               <Form {...methodsCreate} key={formKey}> {/* Apply key here */}
-                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
-                  
+                <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> {/* Added static key here */}
+
                   <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
                     <ConceptoNombreTipoFields />
                   </fieldset>
@@ -166,7 +166,7 @@ export default function FacturacionIndividualPage() {
                       condominioNombre={selectedCondominio.nombre}
                     />
                   </fieldset>
-                  
+
                   <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
                     <ConceptoMontoFields />
                   </fieldset>
@@ -178,7 +178,7 @@ export default function FacturacionIndividualPage() {
                     />
                   </fieldset>
 
-                  <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}> 
+                  <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
                     {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
                     Crear Concepto
                   </Button>
@@ -205,7 +205,7 @@ export default function FacturacionIndividualPage() {
             onOpenChange={setIsEditDialogOpen}
             editForm={methodsEdit}
             onSubmitEdit={onSubmitEditConcepto}
-            conceptoToEdit={conceptoToEdit as ConceptoHistorialItem} 
+            conceptoToEdit={conceptoToEdit as ConceptoHistorialItem}
             etapasDisponibles={etapasDisponibles}
             torresDisponibles={torresDisponibles}
             isLoadingEtapas={isLoadingEtapas}
@@ -264,4 +264,4 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
-
+    
