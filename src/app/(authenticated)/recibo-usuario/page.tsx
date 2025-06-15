@@ -284,16 +284,11 @@ export default function ReciboUsuarioPage() {
       const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
       let fontsRegistered = false; 
 
-      const A4_WIDTH_PT = doc.internal.pageSize.getWidth(); // 595.28
-      const A4_HEIGHT_PT = doc.internal.pageSize.getHeight(); // 841.89
+      const A4_WIDTH_PT = doc.internal.pageSize.getWidth(); 
+      const A4_HEIGHT_PT = doc.internal.pageSize.getHeight(); 
       
       let pageMargin = 55; 
-      let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin); 
-      let columnGap = 10; 
-      let colWidth = (contentAreaWidth - columnGap) / 2; 
-      let photoBoxWidth = 237.64; // (485.28 - 10) / 2
-      let photoBoxHeight = 115; 
-
+      
       let defaultFontSize = 10;
       let smallFontSize = 8;
       let titleFontSize = 12; 
@@ -307,7 +302,7 @@ export default function ReciboUsuarioPage() {
 
       let lineSpacing = 12.5;
       let sectionSpacing = 7; 
-      let smallSectionSpacing = 8; // Increased this for more space
+      let smallSectionSpacing = 12; 
       let lineBelowTitleYOffset = 3;
       
       let yPosition = 0; 
@@ -353,6 +348,12 @@ export default function ReciboUsuarioPage() {
       const themeAccentLighterRgb = hslToRgbArray(accentHsl.h, accentHsl.s, 95); 
       
       const cornerRadius = 8; 
+
+      let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
+      let columnGap = 10;
+      let colWidth = (contentAreaWidth - columnGap) / 2;
+      let photoBoxWidth = colWidth; 
+      let photoBoxHeight = 115;
 
       const drawPageFrameAndFooter = (docInstance: jsPDF) => {
         const originalFontName = docInstance.getFont().fontName;
@@ -791,6 +792,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
