@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect } from 'react';
@@ -20,7 +19,7 @@ import type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreIn
 // Import modular form field components
 import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from './ConceptoAlcanceFields';
-import ConceptoMontoFields from './ConceptoMontoFields'; // Importado
+import ConceptoMontoFields from './ConceptoMontoFields';
 import ConceptoFrecuenciaFields from './ConceptoFrecuenciaFields';
 
 interface EditConceptoDialogProps {
@@ -36,6 +35,8 @@ interface EditConceptoDialogProps {
   condominioNombre: string;
   fetchEtapasParaDialog: () => Promise<void>;
   fetchTorresParaDialog: (etapaId: string) => Promise<void>;
+  proximaFechaEmisionEstimada: string | null; // Added prop
+  isLoadingBillingDayConfig: boolean; // Added prop
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -51,11 +52,12 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   condominioNombre,
   fetchEtapasParaDialog,
   fetchTorresParaDialog,
+  proximaFechaEmisionEstimada, // Destructure new prop
+  isLoadingBillingDayConfig, // Destructure new prop
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
   const watchedEtapaIdEdit = editForm.watch("etapaSeleccionadaId");
 
-  // Effect to load etapas/torres based on the 'aplicableA' field in the edit form
   useEffect(() => {
     if (!isOpen || !conceptoToEdit) return;
 
@@ -96,11 +98,13 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                   isLoadingTorres={isLoadingTorres}
                   condominioNombre={condominioNombre}
                 />
-                <ConceptoMontoFields /> {/* Añadido */}
-                <ConceptoFrecuenciaFields />
+                <ConceptoMontoFields />
+                <ConceptoFrecuenciaFields 
+                  proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
+                  isLoadingBillingDayConfig={isLoadingBillingDayConfig} 
+                />
               </div>
 
-              {/* Placeholder for the dynamic amount table */}
               <div className="mt-6 pt-6 border-t">
                 <h4 className="text-lg font-semibold mb-2">Detalle de Montos por Departamento (Próximamente)</h4>
                 <p className="text-sm text-muted-foreground">

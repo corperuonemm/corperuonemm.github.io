@@ -1,21 +1,21 @@
-
 "use client";
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Trash2 as TrashIcon, Edit as EditIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Form, FormProvider } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form"; // Corrected import
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
+import { format, addMonths, isPast, getDate as dfnsGetDate } from 'date-fns';
+import { es } from 'date-fns/locale';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +29,7 @@ import {
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
-import ConceptoMontoFields from '@/components/facturacion-individual/ConceptoMontoFields'; // Nuevo
+import ConceptoMontoFields from '@/components/facturacion-individual/ConceptoMontoFields';
 import ConceptoFrecuenciaFields from '@/components/facturacion-individual/ConceptoFrecuenciaFields';
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
@@ -48,7 +48,7 @@ export const conceptoGastoSchema = z.object({
   }),
   etapaSeleccionadaId: z.string().optional(),
   torreSeleccionadaId: z.string().optional(),
-  montoGasto: z.coerce.number().min(0, { message: "El monto debe ser cero o un número positivo." }),
+  montoGasto: z.coerce.number().min(0, { message: "El monto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
   frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
     required_error: "Debes seleccionar la frecuencia.",
@@ -81,13 +81,14 @@ export interface ConceptoHistorialItem extends ConceptoGastoFormValues {
   nombreEtapaAplicable?: string;
   nombreTorreAplicable?: string;
   estado: 'pendiente' | 'activo' | 'facturado';
-  montoGasto: number; // No opcional en el historial
+  montoGasto?: number;
   numeroDepartamentosParaDivision?: number;
   montoPorDepartamentoCalculado?: number;
 }
 
 export interface EtapaInfo { id: string; nombre: string; }
 export interface TorreInfo { id: string; nombre: string; }
+interface BillingDayConfig { diaEmision?: number; }
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
@@ -110,6 +111,9 @@ export default function FacturacionIndividualPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [conceptoToEdit, setConceptoToEdit] = useState<ConceptoHistorialItem | null>(null);
 
+  const [billingDayConfig, setBillingDayConfig] = useState<BillingDayConfig | null>(null);
+  const [isLoadingBillingDayConfig, setIsLoadingBillingDayConfig] = useState(false);
+
   const methodsCreate = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
     defaultValues: {
@@ -131,6 +135,59 @@ export default function FacturacionIndividualPage() {
 
   const watchedAplicableACreate = methodsCreate.watch("aplicableA");
   const watchedEtapaIdCreate = methodsCreate.watch("etapaSeleccionadaId");
+
+  useEffect(() => {
+    if (selectedCondominio?.id) {
+      const fetchBillingDayConfig = async () => {
+        setIsLoadingBillingDayConfig(true);
+        try {
+          const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+          const docSnap = await getDoc(configDocRef);
+          if (docSnap.exists()) {
+            setBillingDayConfig(docSnap.data() as BillingDayConfig);
+          } else {
+            setBillingDayConfig(null);
+          }
+        } catch (error) {
+          console.error("Error fetching billing day config:", error);
+          setBillingDayConfig(null);
+          toast({ title: "Error", description: "No se pudo cargar el día de emisión configurado.", variant: "destructive" });
+        } finally {
+          setIsLoadingBillingDayConfig(false);
+        }
+      };
+      fetchBillingDayConfig();
+    } else {
+      setBillingDayConfig(null);
+    }
+  }, [selectedCondominio?.id, toast]);
+
+  const proximaFechaEmisionEstimada = useMemo(() => {
+    if (!billingDayConfig?.diaEmision || isLoadingBillingDayConfig) return null;
+  
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth(); // 0-indexed
+    const emissionDay = billingDayConfig.diaEmision;
+  
+    const calculateSafeDateInMonth = (year: number, month: number, day: number): Date => {
+      let dt = new Date(year, month, day);
+      if (dt.getMonth() !== month) { // Day was too high for the month, rolled over
+        dt = new Date(year, month + 1, 0); // Get last day of intended month
+      }
+      return dt;
+    };
+  
+    let estimatedEmissionDate = calculateSafeDateInMonth(currentYear, currentMonth, emissionDay);
+  
+    if (isPast(estimatedEmissionDate) && dfnsGetDate(today) >= emissionDay) {
+      const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
+      estimatedEmissionDate = calculateSafeDateInMonth(nextMonthDate.getFullYear(), nextMonthDate.getMonth(), emissionDay);
+    }
+    
+    return format(estimatedEmissionDate, "PPP", { locale: es });
+  }, [billingDayConfig, isLoadingBillingDayConfig]);
+
 
   const fetchEtapas = useCallback(async () => {
     if (!selectedCondominio?.id) return;
@@ -202,7 +259,6 @@ export default function FacturacionIndividualPage() {
       const querySnapshot = await getDocs(q);
       const fetchedConceptos: ConceptoHistorialItem[] = [];
       querySnapshot.forEach((docSnap) => {
-        // Asegurar que montoGasto tenga un valor por defecto si es undefined
         const data = docSnap.data();
         fetchedConceptos.push({ 
           id: docSnap.id, 
@@ -241,7 +297,7 @@ export default function FacturacionIndividualPage() {
     if (typeof montoGasto === 'number' && typeof numeroDepartamentosParaDivision === 'number' && numeroDepartamentosParaDivision > 0) {
       montoPorDepartamentoCalculado = parseFloat((montoGasto / numeroDepartamentosParaDivision).toFixed(2));
     } else if (typeof montoGasto === 'number') {
-        montoPorDepartamentoCalculado = montoGasto; // Si no hay división o es 0, el monto por "unidad" es el total
+        montoPorDepartamentoCalculado = montoGasto;
     }
 
     const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
@@ -249,13 +305,15 @@ export default function FacturacionIndividualPage() {
       tipoConcepto,
       aplicableA,
       frecuencia,
-      montoGasto: typeof montoGasto === 'number' ? montoGasto : 0,
       fechaCreacion: Timestamp.now(),
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
       estado: 'pendiente',
     };
-    // Solo añadir campos opcionales si tienen valor
+    
+    if (typeof montoGasto === 'number') {
+      conceptoFinalParaGuardar.montoGasto = montoGasto;
+    }
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
       conceptoFinalParaGuardar.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
     }
@@ -307,17 +365,17 @@ export default function FacturacionIndividualPage() {
     setConceptoToEdit(concepto);
     methodsEdit.reset({
         ...concepto,
-        montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : 0,
+        montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : (concepto.montoGasto === undefined ? undefined : 0),
         numeroDepartamentosParaDivision: concepto.numeroDepartamentosParaDivision,
         etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
         torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas(); // Carga etapas para el diálogo
+        await fetchEtapas(); 
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
-        await fetchTorres(concepto.etapaSeleccionadaId); // Carga torres para la etapa seleccionada
+        await fetchTorres(concepto.etapaSeleccionadaId); 
     }
     setIsEditDialogOpen(true);
   };
@@ -346,13 +404,17 @@ export default function FacturacionIndividualPage() {
         tipoConcepto,
         aplicableA,
         frecuencia,
-        montoGasto: typeof montoGasto === 'number' ? montoGasto : 0,
     };
+    if (typeof montoGasto === 'number') {
+      conceptoActualizado.montoGasto = montoGasto;
+    } else {
+      conceptoActualizado.montoGasto = undefined; // o 0, según la lógica de negocio
+    }
 
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
       conceptoActualizado.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
     } else {
-      conceptoActualizado.tipoConceptoPersonalizado = ""; // Asegurar que se borre si no es 'otros'
+      conceptoActualizado.tipoConceptoPersonalizado = ""; 
     }
 
     if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
@@ -506,7 +568,7 @@ export default function FacturacionIndividualPage() {
                       condominioNombre={selectedCondominio.nombre}
                     />
                     <ConceptoMontoFields />
-                    <ConceptoFrecuenciaFields />
+                    <ConceptoFrecuenciaFields proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig} />
                   </div>
                   <Button type="submit" className="w-full sm:w-auto rounded-xl" disabled={methodsCreate.formState.isSubmitting}>
                     {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
@@ -543,6 +605,8 @@ export default function FacturacionIndividualPage() {
             condominioNombre={selectedCondominio.nombre}
             fetchEtapasParaDialog={fetchEtapas} 
             fetchTorresParaDialog={fetchTorres}
+            proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
+            isLoadingBillingDayConfig={isLoadingBillingDayConfig}
         />
       )}
 
