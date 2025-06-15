@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -229,7 +229,7 @@ export default function ManagerDashboardPage() {
                     <DialogTitle className="text-2xl">Guía Rápida de CorperuOne</DialogTitle>
                     <DialogDescription>Sigue estos pasos para gestionar tu condominio eficientemente.</DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="flex-grow basis-0 pr-4 -mr-2">
+                <ScrollArea className="flex-1 min-h-0 pr-4 -mr-2">
                   <div className="space-y-6 text-sm text-foreground/90 py-4">
                     <section>
                       <h3 className="text-lg font-semibold text-primary mb-2">1. Configuración Inicial del Condominio</h3>
@@ -408,9 +408,9 @@ export default function ManagerDashboardPage() {
           <DashboardCard
             title="Configurar Estructura"
             description="Define etapas, torres y departamentos para el condominio activo."
-            icon={UsersRound}
+            icon={Layers}
             link={selectedCondominio ? `/condominio/${encodeURIComponent(selectedCondominio.id || selectedCondominio.nombre)}/etapas` : "/condominio"}
-            buttonText="Gestionar Estructura"
+            buttonText="Gestionar Etapas"
           />
           <DashboardCard
             title="Configuración de Recibos"
