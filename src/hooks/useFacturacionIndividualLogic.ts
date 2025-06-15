@@ -59,7 +59,7 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado?: string;
+  tipoConceptoPersonalizado: string; // Changed from optional to non-optional string
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string;
   nombreEtapaAplicable?: string;
@@ -262,6 +262,7 @@ export function useFacturacionIndividualLogic() {
         fetchedConceptos.push({
           id: docSnap.id,
           ...data,
+          tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "", // Ensure it's a string
           montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
           numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
           montoPorDepartamentoCalculado: typeof data.montoPorDepartamentoCalculado === 'number' ? data.montoPorDepartamentoCalculado : undefined,
@@ -305,7 +306,7 @@ export function useFacturacionIndividualLogic() {
       tipoConcepto: data.tipoConcepto,
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
-        : undefined,
+        : "", // Save as empty string if not applicable
       aplicableA: data.aplicableA,
       etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
         ? data.etapaSeleccionadaId
@@ -359,6 +360,7 @@ export function useFacturacionIndividualLogic() {
     setConceptoToEdit(concepto);
     methodsEdit.reset({
         ...concepto,
+        tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "", // Ensure it's a string for the form
         montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : undefined,
         numeroDepartamentosParaDivision: typeof concepto.numeroDepartamentosParaDivision === 'number' ? concepto.numeroDepartamentosParaDivision : undefined,
         etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
@@ -403,7 +405,7 @@ export function useFacturacionIndividualLogic() {
         frecuencia,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
             ? data.tipoConceptoPersonalizado.trim()
-            : "", 
+            : "", // Save as empty string if not applicable
         montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
         numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
         montoPorDepartamentoCalculado: typeof montoPorDepartamentoCalculado === 'number' ? montoPorDepartamentoCalculado : undefined,
