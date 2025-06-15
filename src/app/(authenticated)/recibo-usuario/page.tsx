@@ -259,8 +259,15 @@ export default function ReciboUsuarioPage() {
             resolve(canvas.toDataURL('image/png')); 
           } else { resolve(null); }
         };
-        img.onerror = (err) => {
-          console.error("jsPDF: Error loading image for Base64 conversion:", err, "URL:", url);
+        img.onerror = (eventOrMessage) => { // Changed 'err' to 'eventOrMessage'
+          console.error(
+            "jsPDF: Error loading image for Base64 conversion. Event/Message:",
+            eventOrMessage, // Log the whole event/message
+            "URL:",
+            url,
+            "Target (if event):",
+            (eventOrMessage instanceof Event && eventOrMessage.target) ? (eventOrMessage.target as HTMLImageElement).src : 'N/A'
+          );
           toast({ title: "Advertencia Imagen", description: `No se pudo cargar una imagen (${url.substring(url.lastIndexOf('/') + 1)}) para el PDF. Se usará un placeholder.`, variant: "default", duration: 5000 });
           resolve(null); 
         };
@@ -610,7 +617,7 @@ export default function ReciboUsuarioPage() {
         doc.setFontSize(fontSize);
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
         datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? (lineSpacing * 0.9) : (lineSpacing * 0.85)); 
-        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 2); // Adjusted space after title
+        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5); // Adjusted space after title
       });
       
       doc.setFillColor(themePrimaryLighterRgb[0], themePrimaryLighterRgb[1], themePrimaryLighterRgb[2]); 
@@ -808,6 +815,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
