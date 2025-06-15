@@ -337,6 +337,7 @@ export default function RegistroContometroPage() {
   };
 
   const cardTitle = isPrecioM3Establecido && !isEditingPrecioM3 ? "PRECIO por m³ ESTABLECIDO" : "Establecer Precio por m³ de Agua (Mes Actual)";
+  const isPrecioCardCompact = isPrecioM3Establecido && !isEditingPrecioM3 && !isLoadingPrecioM3;
 
   return (
     <div className="flex flex-col gap-6">
@@ -349,32 +350,35 @@ export default function RegistroContometroPage() {
       ) : (
         <>
           <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6 text-primary"/>{cardTitle}</CardTitle>
-              {! (isPrecioM3Establecido && !isEditingPrecioM3) && (
-                <CardDescription>
+            <CardHeader className={cn(isPrecioCardCompact ? "py-3 px-4" : "py-4 px-6")}>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <DollarSign className="h-5 w-5 text-primary"/>{cardTitle}
+              </CardTitle>
+              {!isPrecioCardCompact && (
+                <CardDescription className="text-sm">
                   Define el costo por metro cúbico de agua para {selectedCondominio.nombre}. Se guardará para el mes y año actual.
                 </CardDescription>
               )}
             </CardHeader>
-            <CardContent>
+            <CardContent className={cn(isPrecioCardCompact ? "py-3 px-4" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? (
-                <div className="flex items-center justify-center h-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                <div className="flex items-center justify-center h-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {(isEditingPrecioM3 || !isPrecioM3Establecido) ? (
                     <div className="space-y-1">
-                      <Label htmlFor="precio-m3-input">Precio por m³ (S/.)</Label>
+                      <Label htmlFor="precio-m3-input" className="text-sm">Precio por m³ (S/.)</Label>
                       <Input
                         id="precio-m3-input" type="number" step="any" placeholder="Ej: 3.4 o 3.582"
                         value={inputPrecioM3}
                         onChange={(e) => setInputPrecioM3(e.target.value)}
                         disabled={isGuardandoPrecioM3}
+                        className="h-9 text-sm"
                       />
                     </div>
                   ) : (
                      isPrecioM3Establecido && precioM3 !== null && (
-                        <p className="text-md text-muted-foreground">
+                        <p className="text-sm text-muted-foreground">
                           Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toString()} por m³</span>
                         </p>
                      )
@@ -382,31 +386,31 @@ export default function RegistroContometroPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end">
+            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "py-3 px-4" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? null : 
                 isEditingPrecioM3 ? (
                   <>
-                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto">
+                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto h-9 text-sm">
                       {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                       {isPrecioM3Establecido ? "Guardar Cambios" : "Guardar Precio"}
                     </Button>
                     {isPrecioM3Establecido && ( 
-                      <Button variant="outline" onClick={handleCancelEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
+                      <Button variant="outline" onClick={handleCancelEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
                         <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
                       </Button>
                     )}
                   </>
                 ) : isPrecioM3Establecido ? (
                   <>
-                    <Button variant="outline" onClick={handleEliminarPrecioM3} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
+                    <Button variant="outline" onClick={handleEliminarPrecioM3} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
                       <Trash2 className="mr-2 h-4 w-4" /> Eliminar Precio
                     </Button>
-                    <Button onClick={handleEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
+                    <Button onClick={handleEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
                       <Edit className="mr-2 h-4 w-4" /> Editar Precio
                     </Button>
                   </>
                 ) : ( 
-                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto">
+                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto h-9 text-sm">
                         {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                         Guardar Precio
                     </Button>
@@ -420,8 +424,8 @@ export default function RegistroContometroPage() {
             'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado || isLoadingPrecioM3
           })}>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Settings className="h-6 w-6 text-primary"/>Registrar Lectura de Contómetro</CardTitle>
-              <CardDescription>
+              <CardTitle className="flex items-center gap-2 text-lg"><Settings className="h-5 w-5 text-primary"/>Registrar Lectura de Contómetro</CardTitle>
+              <CardDescription className="text-sm">
                 {!isPrecioM3Establecido && !isLoadingPrecioM3 ? "Debes establecer el precio por m³ antes de registrar lecturas." :
                  isEditingPrecioM3 && !isLoadingPrecioM3 ? "Guarda o cancela la edición del precio para registrar lecturas." :
                   "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
