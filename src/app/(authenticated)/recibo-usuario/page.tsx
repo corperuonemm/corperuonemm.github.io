@@ -338,7 +338,7 @@ export default function ReciboUsuarioPage() {
       const themeBorderRgb = getThemeColorRgb('--border');
       const themePrimaryForegroundRgb = getThemeColorRgb('--primary-foreground');
       const themeCardRgb = getThemeColorRgb('--card'); 
-      const themeMutedRgb = getThemeColorRgb('--muted');
+      // const themeMutedRgb = getThemeColorRgb('--muted'); // Not directly used for 'Datos para pago' anymore, but kept for reference
       const themeAccentForegroundRgb = getThemeColorRgb('--accent-foreground');
       
       const primaryHsl = parseHslString(rootStyles.getPropertyValue('--primary').trim()) || {h: 222, s: 47, l: 11};
@@ -353,7 +353,7 @@ export default function ReciboUsuarioPage() {
       let columnGap = 10;
       let photoBoxWidth = (contentAreaWidth - columnGap) / 2;
       let colWidth = photoBoxWidth;
-      let photoBoxHeight = 115;
+      let photoBoxHeight = 180; // Changed from 150 to 180
 
       const drawPageFrameAndFooter = (docInstance: jsPDF) => {
         const originalFontName = docInstance.getFont().fontName;
@@ -409,7 +409,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 2, { align: 'right', baseline: 'middle' });
       
-      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; // Aumentado para más espacio
+      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; 
 
       const clientInfoColX = pageMargin;
       const detailsColX = pageMargin + colWidth + columnGap;
@@ -448,7 +448,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; // Espacio adicional
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; 
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -486,7 +486,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 3); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentStartY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 8 });
       }
-      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; // Espacio adicional encima de los títulos de las tablas
+      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10;
       
       let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
@@ -522,7 +522,7 @@ export default function ReciboUsuarioPage() {
         footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}} },
       });
       const consumoTableFinalY = (doc as any).lastAutoTable.finalY;
-      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10; // Espacio adicional encima de Unidades
+      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10; 
       
       const unidadesSectionTitleY = yPosLeftTableContent; 
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(tablesTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -570,7 +570,7 @@ export default function ReciboUsuarioPage() {
       doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY, { baseline: 'middle' });
       doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right', baseline: 'middle' });
       
-      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; // Espacio adicional sobre la sección de pagos
+      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; 
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
 
       const paymentInfoSectionTitleY = yPosition;
@@ -609,34 +609,35 @@ export default function ReciboUsuarioPage() {
         const fontSize = line.isTitle ? paymentTitleFontSize : smallFontSize;
         doc.setFontSize(fontSize);
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
-        datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85); 
-        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5); 
+        datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? (lineSpacing * 0.9) : (lineSpacing * 0.85)); 
+        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 2); // Adjusted space after title
       });
       
-      doc.setFillColor(themeMutedRgb[0], themeMutedRgb[1], themeMutedRgb[2]); 
-      doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.setFillColor(themePrimaryLighterRgb[0], themePrimaryLighterRgb[1], themePrimaryLighterRgb[2]); 
+      doc.setDrawColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]); doc.setLineWidth(0.7);
       doc.roundedRect(detailsColX, datosPagoBoxStartY, colWidth, datosPagoBoxHeight, cornerRadius, cornerRadius, 'FD');
 
-      let currentTextYInBox = datosPagoBoxStartY + datosPagoBoxPadding + (sectionSpacing - 5); // Initial space for title
+      let currentTextYInBox = datosPagoBoxStartY + datosPagoBoxPadding + (sectionSpacing - 5); 
       
       datosPagoLines.forEach((line, index) => {
         if (line.isTitle) {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold");
           doc.setFontSize(paymentTitleFontSize);
           doc.setTextColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
+          currentTextYInBox += (sectionSpacing - 5); // Space for title itself
         } else {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal");
           doc.setFontSize(smallFontSize);
           doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
-          if(index > 0 && !datosPagoLines[index-1].isTitle) currentTextYInBox += 2; // Small extra space between detail lines
+          if(index > 0 && !datosPagoLines[index-1].isTitle) currentTextYInBox += 2; 
         }
         
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
         doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center', baseline: 'middle' });
         
-        const textBlockHeight = linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85);
+        const textBlockHeight = linesSplitted.length * (line.isTitle ? (lineSpacing * 0.9) : (lineSpacing * 0.85));
         currentTextYInBox += textBlockHeight;
-        if(line.isTitle) currentTextYInBox += (sectionSpacing -5); // Space after title
+        if(line.isTitle) currentTextYInBox += (sectionSpacing - 5); 
       });
       
       doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
@@ -807,6 +808,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
