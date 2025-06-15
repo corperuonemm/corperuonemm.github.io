@@ -11,7 +11,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import { ref as storageRefFirebase, uploadBytes, getDownloadURL, deleteObject, refFromURL } from 'firebase/storage'; // Added refFromURL
+import { ref as storageRefFirebase, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 
 interface ReciboLogoUploaderProps {}
 
@@ -66,7 +66,7 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
 
       if (selectedCondominio.logoReciboUrl) {
         try {
-          const oldLogoRef = refFromURL(storage, selectedCondominio.logoReciboUrl);
+          const oldLogoRef = storageRefFirebase(storage, selectedCondominio.logoReciboUrl);
           await deleteObject(oldLogoRef);
         } catch (deleteError: any) {
           if (deleteError.code !== 'storage/object-not-found') {
@@ -105,7 +105,7 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
 
     setIsDeleting(true);
     try {
-      const logoToDeleteRef = refFromURL(storage, selectedCondominio.logoReciboUrl);
+      const logoToDeleteRef = storageRefFirebase(storage, selectedCondominio.logoReciboUrl);
       await deleteObject(logoToDeleteRef);
 
       const condominioDocRef = doc(db, "condominios", selectedCondominio.id);
