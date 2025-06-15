@@ -52,12 +52,12 @@ interface FacturacionAguaFormProps {
 
 const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
   const colorClass = tieneLectura ? 'bg-green-500' : 'bg-red-500';
-  const triangleBorderColor = tieneLectura ? '#22c55e' : '#ef4444'; // Direct hex for simplicity
+  const triangleBorderColor = tieneLectura ? '#22c55e' : '#ef4444';
 
   if (tipo === 'actual') {
-    return <span className={cn("mr-1.5 h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
+    return <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
   } else { // anterior
-    return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="mr-1.5 inline-block flex-shrink-0" />;
+    return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
   }
 };
 
@@ -120,9 +120,9 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
             <SelectContent>
               {registeredDepartamentos.map((depto) => (
                 <SelectItem key={depto.id} value={depto.id}>
-                  <div className="flex items-center">
-                    <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
+                  <div className="flex items-center gap-1.5"> {/* Added gap for spacing between indicators */}
                     <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
+                    <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
                     <span className="ml-1">{depto.nombreCompleto}</span>
                   </div>
                 </SelectItem>
@@ -130,7 +130,13 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
             </SelectContent>
           </Select>
            <p className="text-xs text-muted-foreground mt-1">
-            Leyenda: <span className="inline-block mr-0.5 h-2 w-2 rounded-full bg-green-500"></span><span className="inline-block mr-1.5" style={{width:0,height:0,borderLeft:'3px solid transparent',borderRight:'3px solid transparent',borderBottom:'5px solid #22c55e'}}></span> Registrada. <span className="inline-block mr-0.5 h-2 w-2 rounded-full bg-red-500"></span><span className="inline-block" style={{width:0,height:0,borderLeft:'3px solid transparent',borderRight:'3px solid transparent',borderBottom:'5px solid #ef4444'}}></span> Pendiente. (Círculo: Actual, Triángulo: Anterior)
+            Leyenda:
+            <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #22c55e' }} className="inline-block mx-0.5" />
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500 mr-1 align-middle" />
+             Registrada.
+            <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #ef4444' }} className="inline-block ml-2 mx-0.5" />
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 mr-1 align-middle" />
+             Pendiente. (Triángulo: Anterior, Círculo: Actual)
           </p>
         </div>
 
@@ -196,3 +202,4 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
 };
 export default FacturacionAguaForm;
 
+    
