@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -23,6 +23,8 @@ import {
   DialogClose
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+
 
 interface PendingAdmin {
   id: string;
@@ -40,9 +42,10 @@ interface DashboardCardProps {
   className?: string;
   action?: () => void;
   buttonVariant?: "default" | "outline" | "secondary" | "ghost" | "link" | "destructive";
+  disabled?: boolean;
 }
 
-const DashboardCard: React.FC<DashboardCardProps> = ({ title, description, icon: Icon, link, buttonText, className, action, buttonVariant = "outline" }) => (
+const DashboardCard: React.FC<DashboardCardProps> = ({ title, description, icon: Icon, link, buttonText, className, action, buttonVariant = "outline", disabled = false }) => (
   <Card className={cn("shadow-lg rounded-xl hover:shadow-2xl transition-shadow duration-300 flex flex-col", className)}>
     <CardHeader className="flex flex-row items-center justify-between pb-3 pt-4 px-4">
       <CardTitle className="text-base font-semibold text-foreground">{title}</CardTitle>
@@ -55,12 +58,12 @@ const DashboardCard: React.FC<DashboardCardProps> = ({ title, description, icon:
       <CardFooter className="px-4 pb-4 pt-0 mt-auto">
         {link && !action ? (
           <Link href={link} className="w-full">
-            <Button variant={buttonVariant} size="sm" className="w-full rounded-lg text-xs py-1 h-auto">
+            <Button variant={buttonVariant} size="sm" className="w-full rounded-lg text-xs py-1 h-auto" disabled={disabled}>
               {buttonText || "Ir a la sección"}
             </Button>
           </Link>
         ) : action ? (
-          <Button variant={buttonVariant} size="sm" className="w-full rounded-lg text-xs py-1 h-auto" onClick={action}>
+          <Button variant={buttonVariant} size="sm" className="w-full rounded-lg text-xs py-1 h-auto" onClick={action} disabled={disabled}>
             {buttonText || "Realizar acción"}
           </Button>
         ) : null}
@@ -150,6 +153,8 @@ export default function ManagerDashboardPage() {
     }
   };
 
+  const isAnyFunctionDisabled = !selectedCondominio;
+
   return (
     <ProtectedRouteClient expectedRole="manager">
       <div className="flex flex-col gap-6">
@@ -237,8 +242,8 @@ export default function ManagerDashboardPage() {
                         <li>
                           <strong>Crear un Condominio:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>Ve a <Link href="/condominio" className="text-primary hover:underline">Gestión de Condominios</Link>.</li>
-                            <li>Haz clic en <Link href="/condominio/crear" className="text-primary hover:underline">Crear Nuevo Condominio</Link>.</li>
+                            <li>Ve a <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>.</li>
+                            <li>Haz clic en <Link href="/condominio/crear" className="text-primary hover:underline text-[0.9rem]">Crear Nuevo Condominio</Link>.</li>
                             <li>Completa los detalles: nombre (único), dirección. Opcionalmente: datos bancarios, email del admin, opciones de cálculo.</li>
                             <li>Guarda. El condominio recién creado se volverá el activo.</li>
                           </ul>
@@ -249,13 +254,13 @@ export default function ManagerDashboardPage() {
                           
                           <p className="text-sm text-foreground/90 mt-2 mb-1"><strong>Opción A: Configuración Manual</strong></p>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>En <Link href="/condominio" className="text-primary hover:underline">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong>.</li>
+                            <li>En <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong> (disponible como un link en cada tarjeta de condominio).</li>
                             <li><strong>Crear Etapa:</strong> Ingresa un identificador (ej: "1"). Haz clic en <strong className="text-foreground/80">Añadir Etapa</strong>.</li>
-                            <li><strong>Crear Torres:</strong> En la lista de etapas, haz clic en <strong className="text-foreground/80">Gestionar Torres</strong>. Ingresa un identificador para la torre. Haz clic en <strong className="text-foreground/80">Añadir Torre</strong>.</li>
+                            <li><strong>Crear Torres:</strong> En la lista de etapas, haz clic en <strong className="text-foreground/80">Gestionar Torres</strong>. Ingresa un identificador para la torre (ej: "A"). Haz clic en <strong className="text-foreground/80">Añadir Torre</strong>.</li>
                             <li><strong>Crear Departamentos:</strong> En la lista de torres, haz clic en <strong className="text-foreground/80">Gestionar Departamentos</strong>.
                               <ul className="list-circle list-inside pl-4 mt-1 space-y-0.5">
-                                <li>Ingresa número de depto, datos del propietario, etc.</li>
-                                <li><strong className="text-foreground/80">Importante:</strong> Registra el área del depto. principal como una "Unidad Adicional" de tipo "departamento".</li>
+                                <li>Ingresa número de depto (ej: "101"), datos del propietario, etc.</li>
+                                <li><strong className="text-foreground/80">Importante:</strong> Registra el área del depto. principal como una "Unidad Adicional" de tipo "departamento". También puedes añadir estacionamientos o depósitos.</li>
                                 <li>Guarda. Repite para todos los deptos.</li>
                               </ul>
                             </li>
@@ -263,9 +268,9 @@ export default function ManagerDashboardPage() {
                           
                           <p className="text-sm text-foreground/90 mt-3 mb-1"><strong>Opción B: Carga Masiva con Excel</strong></p>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>En la sección "Gestionar Etapas" (accesible desde <Link href="/condominio" className="text-primary hover:underline">Gestión de Condominios</Link>), descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
-                            <li>Completa la plantilla. Recuerda que el área del depto. principal va como una unidad de tipo "departamento".</li>
-                            <li>Sube el archivo y procesa. El sistema creará la estructura.</li>
+                            <li>En la sección "Gestionar Etapas" (accesible desde <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>), descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
+                            <li>Completa la plantilla. Recuerda que el área del depto. principal va como una unidad de tipo "departamento". Los identificadores de Etapa y Torre son los que definas (Ej: Etapa '1', Torre 'A').</li>
+                            <li>Sube el archivo y procesa. El sistema creará/omitirá la estructura según la data.</li>
                           </ul>
                         </li>
                       </ol>
@@ -277,22 +282,22 @@ export default function ManagerDashboardPage() {
                         <li>
                           <strong>Configurar Días de Facturación:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/mi-edificio" className="text-primary hover:underline">Mi Condominio</Link>.</li>
-                            <li>Establece los días de emisión, vencimiento, morosidad y plazo de corte. Esto es crucial.</li>
+                            <li>Ve a <Link href="/mi-edificio" className="text-primary hover:underline text-[0.9rem]">Mi Condominio</Link>.</li>
+                            <li>Establece los días de emisión, vencimiento, inicio de morosidad y plazo de corte de servicios. Esto es crucial para las fechas estimadas de los conceptos de gasto.</li>
                           </ul>
                         </li>
                         <li>
                           <strong>Registro de Contómetro (Consumo de Agua):</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/facturacion-agua" className="text-primary hover:underline">Registro Contómetro</Link>.</li>
-                            <li>Selecciona departamento, ingresa lectura actual y/o anterior, y adjunta fotos.</li>
+                            <li>Ve a <Link href="/facturacion-agua" className="text-primary hover:underline text-[0.9rem]">Registro Contómetro</Link>.</li>
+                            <li>Selecciona el departamento, ingresa la lectura actual y/o la anterior, y adjunta las fotos correspondientes.</li>
                           </ul>
                         </li>
                         <li>
                           <strong>Facturación Individual (Conceptos de Gasto):</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/facturacion-individual" className="text-primary hover:underline">Facturación Individual</Link>.</li>
-                            <li>Crea nuevos conceptos: nombre, tipo, alcance (condominio, etapa, torre), monto total, N° deptos para división (o dejar vacío si el monto es por depto), y frecuencia (único o mensual). La fecha estimada de procesamiento se basa en la configuración de "Mi Condominio".</li>
+                            <li>Ve a <Link href="/facturacion-individual" className="text-primary hover:underline text-[0.9rem]">Facturación Individual</Link>.</li>
+                            <li>Crea nuevos conceptos: nombre, tipo (suministro, cuota, otros), alcance (condominio, etapa específica, torre específica), monto total del gasto, y opcionalmente el número de departamentos entre los que se dividirá este monto. Define la frecuencia (eliminar al facturar o renovar mensual). La fecha estimada de procesamiento se basa en el día de emisión configurado en "Mi Condominio".</li>
                           </ul>
                         </li>
                       </ol>
@@ -304,14 +309,14 @@ export default function ManagerDashboardPage() {
                         <li>
                           <strong>Procesar Recibos / Emisión:</strong>
                            <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                              <li>(Funcionalidad futura)</li>
+                              <li>(Funcionalidad futura) La generación y envío automático de recibos masivos se implementará próximamente.</li>
                            </ul>
                         </li>
                         <li>
                           <strong>Visualización y Descarga de Recibo (jsPDF):</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/recibo-usuario" className="text-primary hover:underline">Recibo Usuario</Link>.</li>
-                            <li>Selecciona el departamento. Visualiza y descarga el PDF.</li>
+                            <li>Ve a <Link href="/recibo-usuario" className="text-primary hover:underline text-[0.9rem]">Recibo Usuario</Link>.</li>
+                            <li>Selecciona el departamento. Visualiza el recibo y luego descárgalo en formato PDF. También puedes abrir tu cliente de correo para enviarlo.</li>
                           </ul>
                         </li>
                       </ol>
@@ -323,23 +328,23 @@ export default function ManagerDashboardPage() {
                         <li>
                           <strong>Cambiar Tema (Claro/Oscuro/Sistema):</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Usa el botón de sol/luna en la parte inferior de la barra lateral.</li>
+                            <li>Usa el botón de sol/luna en la parte inferior de la barra lateral (el menú a la izquierda).</li>
                           </ul>
                         </li>
                         <li>
                           <strong>Ajustes de Menú (<Settings2 className="inline h-3.5 w-3.5 text-muted-foreground"/>):</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
                             <li>Haz clic en "Ajustes Menú" en la barra lateral.</li>
-                            <li><strong>Paletas de Colores:</strong> Selecciona tu preferida.</li>
-                            <li><strong>Ancho de Barra Lateral:</strong> Ajusta los anchos expandido y colapsado.</li>
-                            <li><strong>Subir Logo para Recibos:</strong> Sube o elimina el logo que aparecerá en los PDF de los recibos (asegúrate de tener un condominio activo seleccionado).</li>
-                            <li>Aplica los ajustes.</li>
+                            <li><strong>Paletas de Colores:</strong> Selecciona tu preferida para cambiar el esquema de colores de toda la aplicación.</li>
+                            <li><strong>Ancho de Barra Lateral:</strong> Ajusta los anchos de la barra lateral cuando está expandida y colapsada.</li>
+                            <li><strong>Subir Logo para Recibos:</strong> Sube o elimina el logo que aparecerá en los PDF de los recibos (asegúrate de tener un condominio activo seleccionado en <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>).</li>
+                            <li>Aplica los ajustes. Los cambios se guardarán.</li>
                           </ul>
                         </li>
                       </ol>
                     </section>
                      <p className="text-xs text-center text-muted-foreground pt-4">
-                      ¡Explora las demás secciones a medida que se completen sus funcionalidades!
+                      ¡Explora las demás secciones a medida que se completen sus funcionalidades! La sección de "Proceso de Facturación" (Otros Abonos) y "Pago Recibos" (Mis Recibos) están en desarrollo.
                     </p>
                   </div>
                 </ScrollArea>
@@ -365,6 +370,7 @@ export default function ManagerDashboardPage() {
             icon={Layers}
             link={selectedCondominio ? `/condominio/${encodeURIComponent(selectedCondominio.id || selectedCondominio.nombre)}/etapas` : "/condominio"}
             buttonText="Gestionar Etapas"
+            disabled={isAnyFunctionDisabled}
           />
           <DashboardCard
             title="Configuración de Recibos"
@@ -372,6 +378,7 @@ export default function ManagerDashboardPage() {
             icon={FileCog}
             link="/mi-edificio"
             buttonText="Configurar Ciclo de Facturación"
+            disabled={isAnyFunctionDisabled}
           />
           <DashboardCard
             title="Registro de Consumos"
@@ -379,6 +386,7 @@ export default function ManagerDashboardPage() {
             icon={Droplets}
             link="/facturacion-agua"
             buttonText="Registrar Lecturas"
+            disabled={isAnyFunctionDisabled}
           />
           <DashboardCard
             title="Conceptos de Gasto"
@@ -386,13 +394,15 @@ export default function ManagerDashboardPage() {
             icon={Coins}
             link="/facturacion-individual"
             buttonText="Gestionar Conceptos"
+            disabled={isAnyFunctionDisabled}
           />
            <DashboardCard
             title="Emitir y Ver Recibos"
             description="Genera, visualiza y descarga los recibos de los residentes."
-            icon={Settings2} 
+            icon={Scroll} 
             link="/recibo-usuario" 
             buttonText="Procesar Recibos"
+            disabled={isAnyFunctionDisabled}
           />
         </div>
         
@@ -403,6 +413,7 @@ export default function ManagerDashboardPage() {
               icon={BarChart3}
               buttonText="Ver Reportes"
               buttonVariant="outline"
+              disabled={true}
             />
             <DashboardCard
               title="Comunicados"
@@ -410,6 +421,7 @@ export default function ManagerDashboardPage() {
               icon={Megaphone}
               buttonText="Gestionar Comunicados"
               buttonVariant="outline"
+              disabled={true}
             />
         </div>
 
@@ -459,13 +471,3 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
-
-// Helper cn function if not already globally available
-// You can put this in your lib/utils.ts
-import { type ClassValue, clsx } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-
