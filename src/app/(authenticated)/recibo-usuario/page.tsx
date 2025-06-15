@@ -16,7 +16,7 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable'; 
+import autoTable from 'jspdf-autotable';
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -352,7 +352,7 @@ export default function ReciboUsuarioPage() {
       let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
       let columnGap = 10;
       let colWidth = (contentAreaWidth - columnGap) / 2;
-      let photoBoxWidth = colWidth; 
+      let photoBoxWidth = colWidth;
       let photoBoxHeight = 115;
 
       const drawPageFrameAndFooter = (docInstance: jsPDF) => {
@@ -409,7 +409,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 3, { align: 'right' });
       
-      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; 
+      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; // Espacio adicional después del header
 
       const clientInfoColX = pageMargin;
       const detailsColX = pageMargin + colWidth + columnGap;
@@ -448,7 +448,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; 
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; // Espacio adicional después de cliente/detalles
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -486,7 +486,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 3); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentStartY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 8 });
       }
-      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing;
+      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; // Espacio adicional encima de los títulos de las tablas
       
       let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
@@ -792,6 +792,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
