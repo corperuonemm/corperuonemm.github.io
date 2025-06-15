@@ -42,7 +42,7 @@ export interface CondominioInfoPDF {
   cuentaRecaudacion?: string;
   cci?: string; 
   direccion?: string;
-  logoReciboUrl?: string; // Added logo URL
+  logoReciboUrl?: string;
 }
 
 export interface CalculatedReceiptDates {
@@ -62,6 +62,7 @@ export interface CargoItem {
 }
 
 export interface ReciboPreviewProps {
+  id?: string; // Added id prop for html2canvas
   selectedCondominio: CondominioInfoPDF | null;
   currentDepartamento: DepartamentoInfoPDF | undefined;
   calculatedReceiptDates: CalculatedReceiptDates | null;
@@ -75,6 +76,7 @@ export interface ReciboPreviewProps {
 }
 
 const ReciboPreview: React.FC<ReciboPreviewProps> = ({
+  id, // Destructure id
   selectedCondominio,
   currentDepartamento,
   calculatedReceiptDates,
@@ -87,7 +89,10 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   verificacionImagenUrlAnterior,
 }) => {
   return (
-    <div className="border-2 border-foreground/20 bg-card text-card-foreground shadow-xl rounded-lg text-sm leading-relaxed print:border-none print:shadow-none print:p-0 overflow-hidden">
+    <div 
+      id={id} // Use the id here
+      className="border-2 border-foreground/20 bg-card text-card-foreground shadow-xl rounded-lg text-sm leading-relaxed print:border-none print:shadow-none print:p-0 overflow-hidden"
+    >
       <CabeceraRecibo 
         condominio={selectedCondominio} 
         logoUrl={selectedCondominio?.logoReciboUrl} 

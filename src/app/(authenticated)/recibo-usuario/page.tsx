@@ -3,7 +3,7 @@
 "use client";
 import * as React from 'react';
 import Link from 'next/link';
-import { ScrollText, AlertTriangle, Building, Loader2, Download } from "lucide-react"; // FileDown no se usa aquí directamente
+import { ScrollText, AlertTriangle, Building, Loader2, Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,14 +14,14 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query, doc, getDoc, Timestamp } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
-import ReciboPreview from '@/components/recibo/ReciboPreview'; // Importamos el ensamblador
+import ReciboPreview from '@/components/recibo/ReciboPreview';
 
-// Importaciones para la generación del PDF
-import { pdf, Font } from '@react-pdf/renderer';
-import { ReciboDocument } from '@/components/ReciboDocument';
+// Importaciones para la generación del PDF con jspdf y html2canvas
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
 
 // Definición de interfaces para mantener la claridad del código
-// Estas interfaces se usarán para las props de ReciboPreview y ReciboDocument
 interface UnidadInmobiliariaPDF {
   tipo: string;
   numero: string;
@@ -47,7 +47,7 @@ interface CondominioInfoPDF {
   cuentaRecaudacion?: string;
   cci?: string; 
   direccion?: string;
-  logoReciboUrl?: string; // Ensure logoReciboUrl is here for PDF data
+  logoReciboUrl?: string;
 }
 
 interface BillingConfigFromDB {
@@ -66,7 +66,6 @@ interface CalculatedReceiptDates {
     currentMonthDueDate?: string;
 }
 
-// Placeholder data types for new components
 interface ConsumoData {
   anterior: string;
   actual: string;
@@ -247,86 +246,71 @@ export default function ReciboUsuarioPage() {
   const handleDownloadPdf = async () => {
     setIsGenerating(true);
     
-    if (!selectedCondominio || typeof selectedCondominio.nombre !== 'string' ||
-        !currentDepartamento || typeof currentDepartamento.nombreCliente !== 'string' || typeof currentDepartamento.id !== 'string'
-    ) {
-      toast({ 
-        title: "Datos Incompletos para PDF", 
-        description: "Asegúrate de que el condominio y el departamento estén seleccionados y tengan datos válidos.",
-        variant: "destructive",
-        duration: 7000 
-      });
-      setIsGenerating(false);
-      return;
+    const receiptElement = document.getElementById('recibo-para-pdf');
+
+    if (!receiptElement) {
+        toast({ title: "Error", description: "No se encontró el elemento del recibo para generar el PDF.", variant: "destructive" });
+        setIsGenerating(false);
+        return;
     }
-    if (!calculatedReceiptDates?.currentMonthEmissionDate || !calculatedReceiptDates?.currentMonthDueDate) {
-      toast({ 
-        title: "Fechas no Calculadas", 
-        description: "No se pudieron calcular las fechas de emisión y vencimiento. Verifica la configuración de facturación del condominio.",
-        variant: "destructive",
-        duration: 7000 
-      });
-      setIsGenerating(false);
-      return;
+    if (!selectedCondominio || !currentDepartamento) {
+        toast({ title: "Datos incompletos", description: "Selecciona condominio y departamento.", variant: "destructive" });
+        setIsGenerating(false);
+        return;
     }
 
     toast({ title: "Generando PDF...", description: "Esto puede tardar unos momentos." });
 
     try {
-      // Font.register se eliminó de aquí, debe estar en ReciboDocument.tsx o ser manejado globalmente si es necesario
-      
-      const pdfCondominioData: CondominioInfoPDF = {
-        nombre: selectedCondominio.nombre,
-        nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
-        bancoRecaudacion: selectedCondominio.bancoRecaudacion,
-        cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
-        cci: selectedCondominio.cci,
-        direccion: selectedCondominio.direccion,
-        logoReciboUrl: selectedCondominio.logoReciboUrl, // Pass logo URL to PDF data
-      };
-      
-      const pdfDepartamentoData: DepartamentoInfoPDF & { url_foto_lectura_actual?: string; url_foto_lectura_anterior?: string } = {
-        id: currentDepartamento.id,
-        nombreCliente: currentDepartamento.nombreCliente,
-        numeroDepto: currentDepartamento.numeroDepto,
-        unidades: currentDepartamento.unidades,
-        etapaNombre: currentDepartamento.etapaNombre,
-        torreNombre: currentDepartamento.torreNombre,
-        correo: currentDepartamento.correo,
-        celular: currentDepartamento.celular,
-        participacion: currentDepartamento.participacion,
-        url_foto_lectura_actual: currentDepartamento.url_foto_lectura_actual,
-        url_foto_lectura_anterior: currentDepartamento.url_foto_lectura_anterior,
-      };
+        // Ensure images are loaded before capturing. This is a common issue.
+        // A simple delay might work for simple cases, but a robust solution involves waiting for image.onload.
+        await new Promise(resolve => setTimeout(resolve, 500)); // Small delay for images
 
-      const docInstance = (
-        <ReciboDocument 
-          condominio={pdfCondominioData} 
-          departamento={pdfDepartamentoData} 
-          totalArea={totalAreaPropiedadesCliente}
-          receiptEmissionDate={calculatedReceiptDates.currentMonthEmissionDate}
-          receiptDueDate={calculatedReceiptDates.currentMonthDueDate}
-        />
-      );
+        const canvas = await html2canvas(receiptElement, { 
+            scale: 2, // Increase scale for better quality
+            useCORS: true, // Important if you have external images like logos
+            logging: true, 
+            onclone: (document) => {
+                // You can modify the cloned document here before rendering if needed
+                // For example, to ensure all styles are applied or hide elements not needed in PDF
+            }
+        });
+        const imgData = canvas.toDataURL('image/png');
+        
+        const pdf = new jsPDF({
+            orientation: 'portrait',
+            unit: 'pt', // Use points for better control over dimensions from HTML/CSS
+            format: 'a4'
+        });
 
-      const blob = await pdf(docInstance).toBlob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      const fileName = `Recibo_${selectedCondominio.nombre.replace(/\s+/g, '_')}_Depto_${currentDepartamento.id.replace(/\s+/g, '_')}.pdf`;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = pdf.internal.pageSize.getHeight();
+        
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgWidth = imgProps.width;
+        const imgHeight = imgProps.height;
 
-      toast({ title: "PDF descargado con éxito." });
+        // Calculate aspect ratio to fit image within PDF page
+        const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
+        const newImgWidth = imgWidth * ratio;
+        const newImgHeight = imgHeight * ratio;
+
+        // Center the image on the page (optional)
+        const xOffset = (pdfWidth - newImgWidth) / 2;
+        const yOffset = (pdfHeight - newImgHeight) / 2;
+
+        pdf.addImage(imgData, 'PNG', xOffset, yOffset, newImgWidth, newImgHeight);
+        
+        const fileName = `Recibo_${selectedCondominio.nombre.replace(/\s+/g, '_')}_Depto_${currentDepartamento.id.replace(/\s+/g, '_')}.pdf`;
+        pdf.save(fileName);
+
+        toast({ title: "PDF descargado con éxito." });
+
     } catch (error: any) {
-      console.error("Error al generar el PDF:", error);
-      toast({ title: "Ocurrió un error inesperado al generar el PDF.", variant: "destructive", description: error.message || String(error) });
+        console.error("Error al generar el PDF con jspdf:", error);
+        toast({ title: "Error al Generar PDF", variant: "destructive", description: error.message || String(error) });
     } finally {
-      setIsGenerating(false);
+        setIsGenerating(false);
     }
   };
 
@@ -339,7 +323,7 @@ export default function ReciboUsuarioPage() {
     cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
     cci: selectedCondominio.cci,
     direccion: selectedCondominio.direccion,
-    logoReciboUrl: selectedCondominio.logoReciboUrl, // Pass logo URL to preview
+    logoReciboUrl: selectedCondominio.logoReciboUrl,
   } : null;
 
 
@@ -414,6 +398,7 @@ export default function ReciboUsuarioPage() {
                 </div>
               ) : currentDepartamento && selectedCondominio ? (
                  <ReciboPreview
+                    id="recibo-para-pdf" // Added ID for html2canvas
                     selectedCondominio={condominioParaPreview}
                     currentDepartamento={currentDepartamento}
                     calculatedReceiptDates={calculatedReceiptDates}
