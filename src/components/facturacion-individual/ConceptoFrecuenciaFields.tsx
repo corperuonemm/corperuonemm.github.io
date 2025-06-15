@@ -1,3 +1,4 @@
+
 "use client";
 
 import type React from 'react';
@@ -15,6 +16,23 @@ interface ConceptoFrecuenciaFieldsProps {
 const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ proximaFechaEmisionEstimada, isLoadingBillingDayConfig }) => {
   const { control, watch } = useFormContext<ConceptoGastoFormValues>();
   const watchedFrecuencia = watch("frecuencia");
+
+  const renderFechaEstimada = (accionTexto: string) => {
+    return (
+      <div className="mt-3 p-3 bg-muted/50 rounded-lg border border-border text-sm">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <CalendarClock className="h-5 w-5 text-primary" />
+          {isLoadingBillingDayConfig ? (
+            <span className="italic flex items-center gap-1"><Loader2 className="h-4 w-4 animate-spin" /> Calculando fecha estimada...</span>
+          ) : proximaFechaEmisionEstimada ? (
+            <span>Este concepto se {accionTexto} en la facturación del: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
+          ) : (
+            <span className="italic">No se pudo determinar la fecha de {accionTexto.split(' ')[0]} (configuración de emisión no disponible).</span>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-6 p-4 border rounded-2xl shadow-sm bg-card">
@@ -44,20 +62,8 @@ const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ pro
           </FormItem>
         )}
       />
-      {watchedFrecuencia === 'eliminar_al_facturar' && (
-        <div className="mt-3 p-3 bg-muted/50 rounded-lg border border-border text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <CalendarClock className="h-5 w-5 text-primary" />
-            {isLoadingBillingDayConfig ? (
-              <span className="italic flex items-center gap-1"><Loader2 className="h-4 w-4 animate-spin" /> Calculando fecha estimada...</span>
-            ) : proximaFechaEmisionEstimada ? (
-              <span>Este concepto se procesará y eliminará en la facturación del: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
-            ) : (
-              <span className="italic">No se pudo determinar la fecha de eliminación (configuración de emisión no disponible).</span>
-            )}
-          </div>
-        </div>
-      )}
+      {watchedFrecuencia === 'eliminar_al_facturar' && renderFechaEstimada("procesará y eliminará")}
+      {watchedFrecuencia === 'renovar_mensual' && renderFechaEstimada("renovará")}
     </div>
   );
 };
