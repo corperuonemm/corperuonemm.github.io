@@ -284,14 +284,14 @@ export default function ReciboUsuarioPage() {
       const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
       let fontsRegistered = false; 
 
-      const A4_WIDTH_PT = doc.internal.pageSize.getWidth();
-      const A4_HEIGHT_PT = doc.internal.pageSize.getHeight();
+      const A4_WIDTH_PT = doc.internal.pageSize.getWidth(); // 595.28
+      const A4_HEIGHT_PT = doc.internal.pageSize.getHeight(); // 841.89
       
       let pageMargin = 55; 
-      let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
+      let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin); 
       let columnGap = 10; 
       let colWidth = (contentAreaWidth - columnGap) / 2; 
-      let photoBoxWidth = 237.64;
+      let photoBoxWidth = 237.64; // (485.28 - 10) / 2
       let photoBoxHeight = 115; 
 
       let defaultFontSize = 10;
@@ -307,7 +307,7 @@ export default function ReciboUsuarioPage() {
 
       let lineSpacing = 12.5;
       let sectionSpacing = 7; 
-      let smallSectionSpacing = 3; 
+      let smallSectionSpacing = 8; // Increased this for more space
       let lineBelowTitleYOffset = 3;
       
       let yPosition = 0; 
@@ -447,7 +447,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; // Added 10pt extra space here
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; 
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -791,6 +791,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
