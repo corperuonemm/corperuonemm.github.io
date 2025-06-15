@@ -25,7 +25,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
               <Input 
                 placeholder="Ej: Mantenimiento de Ascensores Mensual" 
                 {...field} 
-                className="text-base p-2 h-auto border-input focus:border-primary" // Reduced padding and height
+                className="text-base p-2 h-auto border-input focus:border-primary" 
               />
             </FormControl>
             <FormMessage />
@@ -47,8 +47,8 @@ const ConceptoNombreTipoFields: React.FC = () => {
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
                 }}
-                defaultValue={field.value}
-                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3" // Reduced spacing
+                value={field.value} // Cambiado de defaultValue a value
+                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3" 
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0"> 
                   <FormControl><RadioGroupItem value="suministro" id="tipo-suministro" /></FormControl>
@@ -89,3 +89,4 @@ const ConceptoNombreTipoFields: React.FC = () => {
 };
 
 export default ConceptoNombreTipoFields;
+
