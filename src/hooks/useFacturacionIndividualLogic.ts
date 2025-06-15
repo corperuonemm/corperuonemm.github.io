@@ -290,8 +290,6 @@ export function useFacturacionIndividualLogic() {
     const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
-    const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia } = data;
-
     let montoPorDepartamentoCalculado: number | undefined = undefined;
     if (typeof data.montoGasto === 'number' && typeof data.numeroDepartamentosParaDivision === 'number' && data.numeroDepartamentosParaDivision > 0) {
       montoPorDepartamentoCalculado = parseFloat((data.montoGasto / data.numeroDepartamentosParaDivision).toFixed(2));
@@ -299,30 +297,34 @@ export function useFacturacionIndividualLogic() {
         montoPorDepartamentoCalculado = data.montoGasto;
     }
 
-    const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> & { fechaCreacion: Timestamp } = {
-      conceptoGeneral,
-      tipoConcepto,
-      aplicableA,
-      frecuencia,
+    const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
       fechaCreacion: Timestamp.now(),
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
+      conceptoGeneral: data.conceptoGeneral,
+      tipoConcepto: data.tipoConcepto,
+      tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
+        ? data.tipoConceptoPersonalizado.trim()
+        : undefined,
+      aplicableA: data.aplicableA,
+      etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
+        ? data.etapaSeleccionadaId
+        : undefined,
+      nombreEtapaAplicable: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
+        ? etapaSel.nombre
+        : undefined,
+      torreSeleccionadaId: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
+        ? data.torreSeleccionadaId
+        : undefined,
+      nombreTorreAplicable: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
+        ? torreSel.nombre
+        : undefined,
+      montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
+      numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
+      montoPorDepartamentoCalculado: typeof montoPorDepartamentoCalculado === 'number' ? montoPorDepartamentoCalculado : undefined,
+      frecuencia: data.frecuencia,
       estado: 'pendiente',
     };
-
-    if (typeof data.montoGasto === 'number') conceptoFinalParaGuardar.montoGasto = data.montoGasto;
-    if (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) conceptoFinalParaGuardar.tipoConceptoPersonalizado = data.tipoConceptoPersonalizado.trim();
-    if ((data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel) {
-        conceptoFinalParaGuardar.etapaSeleccionadaId = data.etapaSeleccionadaId;
-        conceptoFinalParaGuardar.nombreEtapaAplicable = etapaSel.nombre;
-    }
-    if (data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel) {
-        conceptoFinalParaGuardar.torreSeleccionadaId = data.torreSeleccionadaId;
-        conceptoFinalParaGuardar.nombreTorreAplicable = torreSel.nombre;
-    }
-    if (typeof data.numeroDepartamentosParaDivision === 'number') conceptoFinalParaGuardar.numeroDepartamentosParaDivision = data.numeroDepartamentosParaDivision;
-    if (typeof montoPorDepartamentoCalculado === 'number') conceptoFinalParaGuardar.montoPorDepartamentoCalculado = montoPorDepartamentoCalculado;
-
 
     const today = new Date();
     const year = today.getFullYear();
@@ -372,8 +374,8 @@ export function useFacturacionIndividualLogic() {
     setIsEditDialogOpen(true);
   };
 
-  const fetchEtapasForDialog = fetchEtapas; // Alias for clarity if needed
-  const fetchTorresForDialog = fetchTorres; // Alias
+  const fetchEtapasForDialog = fetchEtapas; 
+  const fetchTorresForDialog = fetchTorres; 
 
   const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id || !conceptoToEdit?.id) {
@@ -399,13 +401,13 @@ export function useFacturacionIndividualLogic() {
         tipoConcepto,
         aplicableA,
         frecuencia,
+        tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
+            ? data.tipoConceptoPersonalizado.trim()
+            : "", 
+        montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
+        numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
+        montoPorDepartamentoCalculado: typeof montoPorDepartamentoCalculado === 'number' ? montoPorDepartamentoCalculado : undefined,
     };
-
-    if (typeof data.montoGasto === 'number') conceptoActualizado.montoGasto = data.montoGasto;
-    else conceptoActualizado.montoGasto = undefined;
-
-    if (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) conceptoActualizado.tipoConceptoPersonalizado = data.tipoConceptoPersonalizado.trim();
-    else conceptoActualizado.tipoConceptoPersonalizado = "";
 
     if ((data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel) {
         conceptoActualizado.etapaSeleccionadaId = data.etapaSeleccionadaId;
@@ -422,10 +424,6 @@ export function useFacturacionIndividualLogic() {
         conceptoActualizado.torreSeleccionadaId = undefined;
         conceptoActualizado.nombreTorreAplicable = undefined;
     }
-    if (typeof data.numeroDepartamentosParaDivision === 'number') conceptoActualizado.numeroDepartamentosParaDivision = data.numeroDepartamentosParaDivision;
-    else conceptoActualizado.numeroDepartamentosParaDivision = undefined;
-    if (typeof montoPorDepartamentoCalculado === 'number') conceptoActualizado.montoPorDepartamentoCalculado = montoPorDepartamentoCalculado;
-    else conceptoActualizado.montoPorDepartamentoCalculado = undefined;
 
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
     const year = fechaCreacionConcepto.getFullYear();
@@ -516,7 +514,9 @@ export function useFacturacionIndividualLogic() {
     handleEditConcepto,
     handleOpenDeleteDialog,
     confirmDeleteConcepto,
-    fetchEtapasForDialog, // Expose aliased functions
-    fetchTorresForDialog,  // Expose aliased functions
+    fetchEtapasForDialog, 
+    fetchTorresForDialog,  
   };
 }
+
+    
