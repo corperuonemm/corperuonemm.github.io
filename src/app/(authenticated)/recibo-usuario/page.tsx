@@ -15,17 +15,18 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 
-// Importaciones para la generación del PDF con @react-pdf/renderer
-import { pdf, Font } from '@react-pdf/renderer'; // Added Font
-import { ReciboDocument } from '@/components/ReciboDocument'; // Import the PDF document component
+// Importaciones para la generación del PDF con jspdf y html2canvas
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
 
 // Definición de interfaces para mantener la claridad del código
-export interface UnidadInmobiliariaPDF { // Exported
+export interface UnidadInmobiliariaPDF { 
   tipo: string;
   numero: string;
   area: number;
 }
-export interface DepartamentoInfoPDF { // Exported
+export interface DepartamentoInfoPDF { 
   id: string;
   nombreCliente: string;
   numeroDepto: string;
@@ -38,7 +39,7 @@ export interface DepartamentoInfoPDF { // Exported
   url_foto_lectura_anterior?: string; 
   participacion?: string; 
 }
-export interface CondominioInfoPDF { // Exported
+export interface CondominioInfoPDF { 
   nombre: string;
   nombreTitularCuenta?: string; 
   bancoRecaudacion?: string;
@@ -59,18 +60,18 @@ interface BillingConfig {
     diaVencimiento?: number;
 }
 
-export interface CalculatedReceiptDates { // Exported
+export interface CalculatedReceiptDates { 
     currentMonthEmissionDate?: string;
     currentMonthDueDate?: string;
 }
 
-export interface ConsumoData { // Exported
+export interface ConsumoData { 
   anterior: string;
   actual: string;
   total: string;
 }
 
-export interface CargoItem { // Exported
+export interface CargoItem { 
   concepto: string;
   monto: string;
 }
@@ -262,45 +263,63 @@ export default function ReciboUsuarioPage() {
 
     toast({ title: "Generando PDF...", description: "Esto puede tardar unos momentos." });
 
+    const reciboElement = document.getElementById('recibo-para-pdf-preview');
+    if (!reciboElement) {
+      toast({ title: "Error", description: "No se encontró el elemento del recibo para generar el PDF.", variant: "destructive" });
+      setIsGenerating(false);
+      return;
+    }
+
     try {
-      const condominioParaPDF: CondominioInfoPDF = {
-        nombre: selectedCondominio.nombre,
-        nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
-        bancoRecaudacion: selectedCondominio.bancoRecaudacion,
-        cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
-        cci: selectedCondominio.cci,
-        direccion: selectedCondominio.direccion,
-        logoReciboUrl: selectedCondominio.logoReciboUrl,
-      };
+      // Ensure images are loaded before capturing. This is a simple delay, more robust solutions might be needed.
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      const docInstance = (
-        <ReciboDocument
-          condominio={condominioParaPDF}
-          departamento={currentDepartamento}
-          receiptDates={calculatedReceiptDates}
-          totalArea={totalAreaPropiedadesCliente}
-          consumo={consumoDataEjemplo}
-          cargos={cargosDataEjemplo}
-          totalAPagar={totalAPagarDataEjemplo}
-        />
-      );
-
-      const blob = await pdf(docInstance).toBlob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      const fileName = `Recibo_${selectedCondominio.nombre.replace(/\s+/g, '_')}_Depto_${currentDepartamento.id.replace(/\s+/g, '_')}.pdf`;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
+      const canvas = await html2canvas(reciboElement, {
+        scale: 2, // Increase scale for better quality
+        useCORS: true, // Important for external images like logos
+        logging: true, // Enable logging for debugging
+        onclone: (documentClone) => {
+            // Remove print:hidden elements from the clone so they are rendered
+            const printHiddenElements = documentClone.querySelectorAll('.print\\:hidden');
+            printHiddenElements.forEach(el => el.style.display = 'none');
+            // Conversely, ensure print:visible (or elements without print:hidden) are properly displayed
+            // You might need to adjust styles in the cloned document if html2canvas has issues
+        }
+      });
       
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'p', // portrait
+        unit: 'pt', // points
+        format: 'a4', // A4 size
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const canvasWidth = canvas.width;
+      const canvasHeight = canvas.height;
+      
+      const ratio = canvasWidth / canvasHeight;
+      let imgWidth = pdfWidth - 20; // With some margin
+      let imgHeight = imgWidth / ratio;
+
+      if (imgHeight > pdfHeight - 20) {
+        imgHeight = pdfHeight - 20;
+        imgWidth = imgHeight * ratio;
+      }
+      
+      const x = (pdfWidth - imgWidth) / 2;
+      const y = 10; // Margin from top
+
+      pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
+      
+      const fileName = `Recibo_${selectedCondominio.nombre.replace(/\s+/g, '_')}_Depto_${currentDepartamento.id.replace(/\s+/g, '_')}.pdf`;
+      pdf.save(fileName);
 
       toast({ title: "PDF descargado con éxito." });
 
     } catch (error: any) {
-        console.error("Error al generar el PDF con @react-pdf/renderer:", error);
+        console.error("Error al generar el PDF con jspdf/html2canvas:", error);
         toast({ title: "Error al Generar PDF", variant: "destructive", description: error.message || String(error) });
     } finally {
         setIsGenerating(false);
@@ -334,6 +353,7 @@ export default function ReciboUsuarioPage() {
             <CardTitle>Visualización y Descarga de Recibo</CardTitle>
             <CardDescription>
                 Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF.
+                Asegúrate de que tus fuentes personalizadas (si las usas) estén aplicadas vía CSS en `globals.css` para que se reflejen en el PDF.
             </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -391,7 +411,7 @@ export default function ReciboUsuarioPage() {
                 </div>
               ) : currentDepartamento && selectedCondominio ? (
                  <ReciboPreview
-                    id="recibo-para-pdf-preview" // Changed ID as it's a preview, not the direct PDF source
+                    id="recibo-para-pdf-preview" // ID para html2canvas
                     selectedCondominio={condominioParaPreview}
                     currentDepartamento={currentDepartamento}
                     calculatedReceiptDates={calculatedReceiptDates}
