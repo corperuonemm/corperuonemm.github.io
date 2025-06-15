@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, doc, getDoc, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
@@ -302,7 +302,7 @@ export default function ReciboUsuarioPage() {
 
       let lineSpacing = 12.5;
       let sectionSpacing = 7; 
-      let smallSectionSpacing = 12; 
+      let smallSectionSpacing = 3; 
       let lineBelowTitleYOffset = 3;
       
       let yPosition = 0; 
@@ -351,8 +351,8 @@ export default function ReciboUsuarioPage() {
 
       let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
       let columnGap = 10;
-      let colWidth = (contentAreaWidth - columnGap) / 2;
-      let photoBoxWidth = colWidth;
+      let photoBoxWidth = (contentAreaWidth - columnGap) / 2;
+      let colWidth = photoBoxWidth;
       let photoBoxHeight = 115;
 
       const drawPageFrameAndFooter = (docInstance: jsPDF) => {
@@ -409,7 +409,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 3, { align: 'right' });
       
-      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15 + 15; // Espacio adicional después del header
+      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15 + 15;
 
       const clientInfoColX = pageMargin;
       const detailsColX = pageMargin + colWidth + columnGap;
@@ -424,8 +424,8 @@ export default function ReciboUsuarioPage() {
       doc.text("DETALLES DEL RECIBO", detailsColX + colWidth, clientDetailsSectionTitleY, {align: 'right'});
       doc.line(detailsColX, clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset, detailsColX + colWidth, clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset);   
       
-      let currentYLeftCol = clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset + smallSectionSpacing;
-      let currentYRightCol = clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset + smallSectionSpacing;
+      let currentYLeftCol = clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset + smallSectionSpacing + 12; // Aumentado smallSectionSpacing
+      let currentYRightCol = clientDetailsSectionTitleY + titleTextHeight * 0.3 + lineBelowTitleYOffset + smallSectionSpacing + 12; // Aumentado smallSectionSpacing
 
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       
@@ -448,7 +448,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10 + 10; // Espacio adicional después de cliente/detalles
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10 + 17; 
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -486,7 +486,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 3); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentStartY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 8 });
       }
-      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; 
+      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 17; // Espacio adicional encima de los títulos de las tablas
       
       let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
@@ -567,7 +567,7 @@ export default function ReciboUsuarioPage() {
       const totalBarTextY = totalBarY + totalBarHeight / 2 + ((titleFontSize -1) / 4.5); 
       doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY);
       doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right' });
-      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; // Espacio adicional sobre la sección de pagos
+      yPosition = totalBarY + totalBarHeight + sectionSpacing + 17; // Espacio adicional sobre la sección de pagos
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
 
       const paymentInfoSectionTitleY = yPosition;
@@ -590,38 +590,51 @@ export default function ReciboUsuarioPage() {
           currentYPagosLeft += lines.length * (lineSpacing * 0.85); 
       });
       
-      const datosPagoTitleY = paymentInfoSectionTitleY;
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(paymentTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("DATOS PARA PAGO", detailsColX + colWidth, datosPagoTitleY, {align: 'right'});
-      doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(detailsColX, datosPagoTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset, detailsColX + colWidth, datosPagoTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset);   
-      
-      const datosPagoContentBoxStartY = datosPagoTitleY + paymentTitleFontSize * 0.3 + lineBelowTitleYOffset + smallSectionSpacing;
+      // --- DATOS PARA PAGO (Boxed and Centered) ---
+      const datosPagoBoxStartY = paymentInfoSectionTitleY; // Align with "LUGARES DE PAGO" title
       const datosPagoLines = [
-        `Titular: ${selectedCondominio.nombreTitularCuenta || "N/A"}`,
-        `Banco: ${selectedCondominio.bancoRecaudacion || "N/A"}`,
-        `Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`,
-        `CCI: ${selectedCondominio.cci || "N/A"}`
+        { text: "DATOS PARA PAGO", isTitle: true },
+        { text: `Titular: ${selectedCondominio.nombreTitularCuenta || "N/A"}`, isTitle: false },
+        { text: `Banco: ${selectedCondominio.bancoRecaudacion || "N/A"}`, isTitle: false },
+        { text: `Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`, isTitle: false },
+        { text: `CCI: ${selectedCondominio.cci || "N/A"}`, isTitle: false }
       ];
-      const datosPagoBoxPadding = 5; 
-      let textBlockHeight = 0;
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
+      
+      const datosPagoBoxPadding = 8; 
+      let datosPagoBoxHeight = datosPagoBoxPadding * 2; // Initial padding top/bottom
+
+      // Calculate height needed for text
       datosPagoLines.forEach(line => {
-          const lines = doc.splitTextToSize(line, colWidth - (datosPagoBoxPadding * 2));
-          textBlockHeight += lines.length * (lineSpacing * 0.85); 
+        const fontSize = line.isTitle ? paymentTitleFontSize : smallFontSize;
+        doc.setFontSize(fontSize);
+        const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
+        datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85); // Slightly tighter for details
+        if(line.isTitle) datosPagoBoxHeight += 2; // Extra space after title
       });
-      const datosPagoBoxHeight = textBlockHeight + (datosPagoBoxPadding * 2) + 4; 
       
       doc.setFillColor(themeMutedRgb[0], themeMutedRgb[1], themeMutedRgb[2]); 
       doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.roundedRect(detailsColX, datosPagoContentBoxStartY, colWidth, datosPagoBoxHeight, cornerRadius, cornerRadius, 'FD');
+      doc.roundedRect(detailsColX, datosPagoBoxStartY, colWidth, datosPagoBoxHeight, cornerRadius, cornerRadius, 'FD');
 
-      let currentTextYInBox = datosPagoContentBoxStartY + datosPagoBoxPadding + 2; 
-      doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
-      datosPagoLines.forEach(line => {
-          const lines = doc.splitTextToSize(line, colWidth - (datosPagoBoxPadding * 2));
-          doc.text(lines, detailsColX + datosPagoBoxPadding, currentTextYInBox);
-          currentTextYInBox += lines.length * (lineSpacing * 0.85); 
+      let currentTextYInBox = datosPagoBoxStartY + datosPagoBoxPadding; 
+      
+      datosPagoLines.forEach((line, index) => {
+        if (line.isTitle) {
+          doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold");
+          doc.setFontSize(paymentTitleFontSize);
+          doc.setTextColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
+          currentTextYInBox += (paymentTitleFontSize / 2) * 0.85; // Adjust Y for title baseline
+        } else {
+          doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal");
+          doc.setFontSize(smallFontSize);
+          doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
+          if(index > 0) currentTextYInBox += 2; // Small gap between lines
+        }
+        
+        const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
+        doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center' });
+        currentTextYInBox += linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85);
+        if(line.isTitle) currentTextYInBox += 2; // Extra space after title
       });
       
       doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
@@ -792,6 +805,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
