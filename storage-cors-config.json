@@ -1,0 +1,7 @@
+[
+  {
+    "origin": ["http://localhost:9002", "https://app.corperuone.com"],
+    "method": ["GET"],
+    "maxAgeSeconds": 3600
+  }
+]
