@@ -74,6 +74,7 @@ export default function FacturacionIndividualPage() {
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
   const watchedTipoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
+  const watchedNumeroSuministro = methodsCreate.watch("numeroSuministro");
   const watchedAplicableA = methodsCreate.watch("aplicableA");
   const watchedEtapaId = methodsCreate.watch("etapaSeleccionadaId");
   const watchedTorreId = methodsCreate.watch("torreSeleccionadaId");
@@ -81,10 +82,12 @@ export default function FacturacionIndividualPage() {
   const watchedFrecuencia = methodsCreate.watch("frecuencia");
 
   // Enablement flags
-  const isNombreTipoSectionValid = !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto);
-  const isTipoOtrosEspecificado = watchedTipoConcepto === 'otros' ? !!(watchedTipoPersonalizado && watchedTipoPersonalizado.trim()) : true;
-  
-  const enableAlcanceSection = isNombreTipoSectionValid && isTipoOtrosEspecificado;
+  const isNombreTipoSectionValid = 
+    !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto) &&
+    (watchedTipoConcepto !== 'otros' || (!!watchedTipoPersonalizado && watchedTipoPersonalizado.trim().length > 0)) &&
+    (watchedTipoConcepto !== 'suministro' || (!!watchedNumeroSuministro && watchedNumeroSuministro.trim().length > 0));
+
+  const enableAlcanceSection = isNombreTipoSectionValid;
 
   const isAlcanceSelectionValid = 
     (watchedAplicableA === 'condominio') ||
@@ -97,7 +100,7 @@ export default function FacturacionIndividualPage() {
   
   const enableFrecuenciaSection = enableMontoSection && isMontoGastoValid;
 
-  const isSubmitEnabled = methodsCreate.formState.isValid;
+  const isSubmitEnabled = enableFrecuenciaSection && !!watchedFrecuencia && methodsCreate.formState.isValid;
 
 
   if (isLoadingCondominio) {
@@ -150,11 +153,11 @@ export default function FacturacionIndividualPage() {
               <Form {...methodsCreate} key={formKey}> {/* Apply key here */}
                 <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
                   
-                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
+                  <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
                     <ConceptoNombreTipoFields />
                   </fieldset>
 
-                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
+                  <fieldset key="fieldset-alcance" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
                     <ConceptoAlcanceFields
                       etapasDisponibles={etapasDisponibles}
                       torresDisponibles={torresDisponibles}
@@ -164,11 +167,11 @@ export default function FacturacionIndividualPage() {
                     />
                   </fieldset>
                   
-                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
+                  <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
                     <ConceptoMontoFields />
                   </fieldset>
 
-                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
+                  <fieldset key="fieldset-frecuencia" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
                     <ConceptoFrecuenciaFields
                         proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
                         isLoadingBillingDayConfig={isLoadingBillingDayConfig}
