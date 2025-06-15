@@ -78,7 +78,7 @@ interface TutorialPage {
 
 const tutorialPages: TutorialPage[] = [
   {
-    title: "1. Configuración Inicial del Condominio (Parte 1)",
+    title: "1. Configuración Inicial del Condominio",
     content: (
       <section>
         <ol className="list-decimal list-inside space-y-3 pl-4">
@@ -92,12 +92,10 @@ const tutorialPages: TutorialPage[] = [
             </ul>
           </li>
           <li>
-            <strong className="text-[0.9rem] underline text-primary hover:text-primary/80"><Link href="/condominio">Definir Estructura (Etapas, Torres, Departamentos) - Manual</Link>:</strong>
-            <p className="text-xs text-muted-foreground mt-1 mb-1">Puedes configurar manualmente o usar la carga masiva por Excel (siguiente página).</p>
-            
-            <p className="text-sm text-foreground/90 mt-2 mb-1"><strong>Configuración Manual:</strong></p>
+            <strong className="text-[0.9rem] underline text-primary hover:text-primary/80">Definir Estructura (Etapas, Torres, Departamentos)</strong>:
+            <p className="text-sm text-foreground/90 mt-2 mb-1"><strong>Opción A: Configuración Manual</strong></p>
             <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-              <li>En <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong>.</li>
+               <li>En <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong>.</li>
               <li><strong className="text-foreground/80">Crear Etapa:</strong> Ingresa un identificador (ej: "1"). Haz clic en <strong className="text-foreground/80">Añadir Etapa</strong>.</li>
               <li><strong className="text-foreground/80">Crear Torres:</strong> En la lista de etapas, haz clic en <strong className="text-foreground/80">Gestionar Torres</strong>. Ingresa un identificador para la torre (ej: "A"). El nombre final será "Torre A". Haz clic en <strong className="text-foreground/80">Añadir Torre</strong>.</li>
               <li><strong className="text-foreground/80">Crear Departamentos:</strong> En la lista de torres, haz clic en <strong className="text-foreground/80">Gestionar Departamentos</strong>.
@@ -109,24 +107,17 @@ const tutorialPages: TutorialPage[] = [
                 </ul>
               </li>
             </ul>
+             <p className="text-sm text-foreground/90 mt-3 mb-1"><strong>Opción B: Carga Masiva con Excel</strong></p>
+            <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
+              <li>En la sección <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestionar Etapas</Link>, descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
+              <li>Completa la plantilla. <strong className="text-foreground/80">Columnas clave</strong>: Etapa, Torre, Numero de departamento, Propietario, Correo, Celular, Tipo Unidad 1, Numero Unidad 1, m2 Unidad 1 (y así para unidades 2 y 3).</li>
+              <li>El área del depto. principal debe ir como una unidad (Ej: Tipo: "departamento", Numero: "101", m2: "75.5").</li>
+              <li>Los identificadores de Etapa y Torre en el Excel son solo los números o letras (Ej: Etapa '1', Torre 'A'). El sistema añadirá "Etapa " y "Torre " automáticamente.</li>
+              <li>El "Numero de departamento" en el Excel será el ID del departamento dentro de la torre.</li>
+              <li>Sube el archivo y procesa. El sistema creará/omitirá la estructura según la data (etapas, torres y departamentos).</li>
+            </ul>
           </li>
         </ol>
-      </section>
-    )
-  },
-  {
-    title: "1. Configuración Inicial del Condominio (Parte 2 - Excel)",
-    content: (
-      <section>
-        <p className="text-sm text-foreground/90 mt-2 mb-1"><strong>Opción B: Carga Masiva con Excel</strong></p>
-        <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-          <li>En la sección <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestionar Etapas</Link> (accesible desde <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>), descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
-          <li>Completa la plantilla. <strong className="text-foreground/80">Columnas clave</strong>: Etapa, Torre, Numero de departamento, Propietario, Correo, Celular, Tipo Unidad 1, Numero Unidad 1, m2 Unidad 1 (y así para unidades 2 y 3).</li>
-          <li>El área del depto. principal debe ir como una unidad (Ej: Tipo: "departamento", Numero: "101", m2: "75.5").</li>
-          <li>Los identificadores de Etapa y Torre en el Excel son solo los números o letras (Ej: Etapa '1', Torre 'A'). El sistema añadirá "Etapa " y "Torre " automáticamente.</li>
-          <li>El "Numero de departamento" en el Excel será el ID del departamento dentro de la torre.</li>
-          <li>Sube el archivo y procesa. El sistema creará/omitirá la estructura según la data (etapas, torres y departamentos).</li>
-        </ul>
       </section>
     )
   },
@@ -161,11 +152,11 @@ const tutorialPages: TutorialPage[] = [
     )
   },
   {
-    title: "3. Generación y Envío de Recibos",
+    title: "3. Generación de Recibos y Personalización",
     content: (
       <section>
         <ol className="list-decimal list-inside space-y-3 pl-4">
-          <li>
+           <li>
             <strong>Procesar Recibos / Emisión:</strong>
              <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
                 <li>(Funcionalidad futura) La generación y envío automático de recibos masivos se implementará próximamente.</li>
@@ -178,29 +169,17 @@ const tutorialPages: TutorialPage[] = [
               <li>Selecciona el departamento. Visualiza el recibo y luego descárgalo en formato PDF. También puedes abrir tu cliente de correo para enviarlo.</li>
             </ul>
           </li>
-        </ol>
-      </section>
-    )
-  },
-  {
-    title: "4. Personalización de la Aplicación",
-    content: (
-       <section>
-         <ol className="list-decimal list-inside space-y-3 pl-4">
           <li>
-            <strong>Cambiar Tema (Claro/Oscuro/Sistema):</strong>
+            <strong>Personalización de la Aplicación:</strong>
             <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-              <li>Usa el botón de sol/luna en la parte inferior de la barra lateral (el menú a la izquierda).</li>
-            </ul>
-          </li>
-          <li>
-            <strong>Ajustes de Menú (<Settings2 className="inline h-3.5 w-3.5 text-muted-foreground"/>):</strong>
-            <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-              <li>Haz clic en "Ajustes Menú" en la barra lateral.</li>
-              <li><strong className="text-foreground/80">Paletas de Colores:</strong> Selecciona tu preferida para cambiar el esquema de colores de toda la aplicación.</li>
-              <li><strong className="text-foreground/80">Ancho de Barra Lateral:</strong> Ajusta los anchos de la barra lateral cuando está expandida y colapsada.</li>
-              <li><strong className="text-foreground/80">Subir Logo para Recibos:</strong> Sube o elimina el logo que aparecerá en los PDF de los recibos (asegúrate de tener un condominio activo seleccionado en <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>).</li>
-              <li>Aplica los ajustes. Los cambios se guardarán.</li>
+              <li><strong>Cambiar Tema (Claro/Oscuro/Sistema):</strong> Usa el botón de sol/luna en la parte inferior de la barra lateral.</li>
+              <li><strong>Ajustes de Menú (<Settings2 className="inline h-3.5 w-3.5 text-muted-foreground"/>):</strong> Haz clic en "Ajustes Menú" en la barra lateral.
+                <ul className="list-circle list-inside pl-4 mt-1">
+                  <li><strong className="text-foreground/80">Paletas de Colores:</strong> Selecciona tu preferida.</li>
+                  <li><strong className="text-foreground/80">Ancho de Barra Lateral:</strong> Ajusta los anchos.</li>
+                  <li><strong className="text-foreground/80">Subir Logo para Recibos:</strong> Sube o elimina el logo para los PDF (requiere un condominio activo).</li>
+                </ul>
+              </li>
             </ul>
           </li>
         </ol>
@@ -381,8 +360,8 @@ export default function ManagerDashboardPage() {
         <Dialog open={isTutorialOpen} onOpenChange={setIsTutorialOpen}>
             <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
                 <DialogHeader>
-                    <DialogTitle className="text-2xl">Guía Rápida de CorperuOne: Página {currentTutorialPage + 1} de {tutorialPages.length}</DialogTitle>
-                    <DialogDescription>{tutorialPages[currentTutorialPage].title}</DialogDescription>
+                    <DialogTitle className="text-2xl">Guía Rápida: {tutorialPages[currentTutorialPage].title}</DialogTitle>
+                    <DialogDescription>Página {currentTutorialPage + 1} de {tutorialPages.length}</DialogDescription>
                 </DialogHeader>
                 
                 <div className="flex-1 min-h-0 overflow-y-auto p-4">
@@ -529,3 +508,4 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
+
