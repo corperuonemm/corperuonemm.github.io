@@ -234,27 +234,27 @@ export default function ManagerDashboardPage() {
                     <DialogTitle className="text-2xl">Guía Rápida de CorperuOne</DialogTitle>
                     <DialogDescription>Sigue estos pasos para gestionar tu condominio eficientemente.</DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="flex-1 min-h-0 pr-4 -mr-2">
-                  <div className="space-y-6 text-sm text-foreground/90 py-4">
+                <ScrollArea className="flex-1 min-h-0">
+                  <div className="space-y-6 text-sm text-foreground/90 p-4">
                     <section>
                       <h3 className="text-lg font-semibold text-primary mb-2">1. Configuración Inicial del Condominio</h3>
                       <ol className="list-decimal list-inside space-y-3 pl-4">
                         <li>
-                          <strong>Crear un Condominio:</strong>
+                          <strong className="text-[0.9rem] underline text-primary hover:text-primary/80"><Link href="/condominio/crear">Crear un Condominio</Link>:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>Ve a <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>.</li>
-                            <li>Haz clic en <Link href="/condominio/crear" className="text-primary hover:underline text-[0.9rem]">Crear Nuevo Condominio</Link>.</li>
+                            <li>Ve a <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>.</li>
+                            <li>Haz clic en <Link href="/condominio/crear" className="text-[0.9rem] underline text-primary hover:text-primary/80">Crear Nuevo Condominio</Link>.</li>
                             <li>Completa los detalles: nombre (único), dirección. Opcionalmente: datos bancarios, email del admin, opciones de cálculo.</li>
                             <li>Guarda. El condominio recién creado se volverá el activo.</li>
                           </ul>
                         </li>
                         <li>
-                          <strong>Definir Estructura (Etapas, Torres, Departamentos):</strong>
+                          <strong className="text-[0.9rem] underline text-primary hover:text-primary/80"><Link href="/condominio">Definir Estructura (Etapas, Torres, Departamentos)</Link>:</strong>
                           <p className="text-xs text-muted-foreground mt-1 mb-1">Puedes configurar manualmente o usar la carga masiva por Excel.</p>
                           
                           <p className="text-sm text-foreground/90 mt-2 mb-1"><strong>Opción A: Configuración Manual</strong></p>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>En <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong> (disponible como un link en cada tarjeta de condominio).</li>
+                            <li>En <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>, para el condominio activo, haz clic en el botón que te lleva a <strong className="text-foreground/80">Gestionar Etapas</strong> (disponible como un link en cada tarjeta de condominio).</li>
                             <li><strong>Crear Etapa:</strong> Ingresa un identificador (ej: "1"). Haz clic en <strong className="text-foreground/80">Añadir Etapa</strong>.</li>
                             <li><strong>Crear Torres:</strong> En la lista de etapas, haz clic en <strong className="text-foreground/80">Gestionar Torres</strong>. Ingresa un identificador para la torre (ej: "A"). Haz clic en <strong className="text-foreground/80">Añadir Torre</strong>.</li>
                             <li><strong>Crear Departamentos:</strong> En la lista de torres, haz clic en <strong className="text-foreground/80">Gestionar Departamentos</strong>.
@@ -268,7 +268,7 @@ export default function ManagerDashboardPage() {
                           
                           <p className="text-sm text-foreground/90 mt-3 mb-1"><strong>Opción B: Carga Masiva con Excel</strong></p>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground space-y-0.5">
-                            <li>En la sección "Gestionar Etapas" (accesible desde <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>), descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
+                            <li>En la sección "Gestionar Etapas" (accesible desde <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>), descarga la <strong className="text-foreground/80">Plantilla Excel (Estructura Completa)</strong>.</li>
                             <li>Completa la plantilla. Recuerda que el área del depto. principal va como una unidad de tipo "departamento". Los identificadores de Etapa y Torre son los que definas (Ej: Etapa '1', Torre 'A').</li>
                             <li>Sube el archivo y procesa. El sistema creará/omitirá la estructura según la data.</li>
                           </ul>
@@ -280,23 +280,23 @@ export default function ManagerDashboardPage() {
                       <h3 className="text-lg font-semibold text-primary mb-2">2. Registro de Consumos y Facturación</h3>
                       <ol className="list-decimal list-inside space-y-3 pl-4">
                         <li>
-                          <strong>Configurar Días de Facturación:</strong>
+                          <strong><Link href="/mi-edificio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Configurar Días de Facturación</Link>:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/mi-edificio" className="text-primary hover:underline text-[0.9rem]">Mi Condominio</Link>.</li>
+                            <li>Ve a <Link href="/mi-edificio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Mi Condominio</Link>.</li>
                             <li>Establece los días de emisión, vencimiento, inicio de morosidad y plazo de corte de servicios. Esto es crucial para las fechas estimadas de los conceptos de gasto.</li>
                           </ul>
                         </li>
                         <li>
-                          <strong>Registro de Contómetro (Consumo de Agua):</strong>
+                          <strong><Link href="/facturacion-agua" className="text-[0.9rem] underline text-primary hover:text-primary/80">Registro de Contómetro (Consumo de Agua)</Link>:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/facturacion-agua" className="text-primary hover:underline text-[0.9rem]">Registro Contómetro</Link>.</li>
+                            <li>Ve a <Link href="/facturacion-agua" className="text-[0.9rem] underline text-primary hover:text-primary/80">Registro Contómetro</Link>.</li>
                             <li>Selecciona el departamento, ingresa la lectura actual y/o la anterior, y adjunta las fotos correspondientes.</li>
                           </ul>
                         </li>
                         <li>
-                          <strong>Facturación Individual (Conceptos de Gasto):</strong>
+                          <strong><Link href="/facturacion-individual" className="text-[0.9rem] underline text-primary hover:text-primary/80">Facturación Individual (Conceptos de Gasto)</Link>:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/facturacion-individual" className="text-primary hover:underline text-[0.9rem]">Facturación Individual</Link>.</li>
+                            <li>Ve a <Link href="/facturacion-individual" className="text-[0.9rem] underline text-primary hover:text-primary/80">Facturación Individual</Link>.</li>
                             <li>Crea nuevos conceptos: nombre, tipo (suministro, cuota, otros), alcance (condominio, etapa específica, torre específica), monto total del gasto, y opcionalmente el número de departamentos entre los que se dividirá este monto. Define la frecuencia (eliminar al facturar o renovar mensual). La fecha estimada de procesamiento se basa en el día de emisión configurado en "Mi Condominio".</li>
                           </ul>
                         </li>
@@ -313,9 +313,9 @@ export default function ManagerDashboardPage() {
                            </ul>
                         </li>
                         <li>
-                          <strong>Visualización y Descarga de Recibo (jsPDF):</strong>
+                          <strong><Link href="/recibo-usuario" className="text-[0.9rem] underline text-primary hover:text-primary/80">Visualización y Descarga de Recibo (jsPDF)</Link>:</strong>
                           <ul className="list-disc list-inside pl-4 mt-1 text-xs text-muted-foreground">
-                            <li>Ve a <Link href="/recibo-usuario" className="text-primary hover:underline text-[0.9rem]">Recibo Usuario</Link>.</li>
+                            <li>Ve a <Link href="/recibo-usuario" className="text-[0.9rem] underline text-primary hover:text-primary/80">Recibo Usuario</Link>.</li>
                             <li>Selecciona el departamento. Visualiza el recibo y luego descárgalo en formato PDF. También puedes abrir tu cliente de correo para enviarlo.</li>
                           </ul>
                         </li>
@@ -337,7 +337,7 @@ export default function ManagerDashboardPage() {
                             <li>Haz clic en "Ajustes Menú" en la barra lateral.</li>
                             <li><strong>Paletas de Colores:</strong> Selecciona tu preferida para cambiar el esquema de colores de toda la aplicación.</li>
                             <li><strong>Ancho de Barra Lateral:</strong> Ajusta los anchos de la barra lateral cuando está expandida y colapsada.</li>
-                            <li><strong>Subir Logo para Recibos:</strong> Sube o elimina el logo que aparecerá en los PDF de los recibos (asegúrate de tener un condominio activo seleccionado en <Link href="/condominio" className="text-primary hover:underline text-[0.9rem]">Gestión de Condominios</Link>).</li>
+                            <li><strong>Subir Logo para Recibos:</strong> Sube o elimina el logo que aparecerá en los PDF de los recibos (asegúrate de tener un condominio activo seleccionado en <Link href="/condominio" className="text-[0.9rem] underline text-primary hover:text-primary/80">Gestión de Condominios</Link>).</li>
                             <li>Aplica los ajustes. Los cambios se guardarán.</li>
                           </ul>
                         </li>
@@ -471,3 +471,4 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
+
