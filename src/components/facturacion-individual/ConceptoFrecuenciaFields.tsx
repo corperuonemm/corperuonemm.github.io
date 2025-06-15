@@ -19,15 +19,15 @@ const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ pro
 
   const renderFechaEstimada = (accionTexto: string) => {
     return (
-      <div className="mt-3 p-3 bg-muted/50 rounded-lg border border-border text-sm">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <CalendarClock className="h-5 w-5 text-primary" />
+      <div className="mt-2 p-2 bg-muted/50 rounded-lg border border-border text-sm">
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <CalendarClock className="h-4 w-4 text-primary flex-shrink-0" />
           {isLoadingBillingDayConfig ? (
-            <span className="italic flex items-center gap-1"><Loader2 className="h-4 w-4 animate-spin" /> Calculando fecha estimada...</span>
+            <span className="italic flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Calculando fecha...</span>
           ) : proximaFechaEmisionEstimada ? (
-            <span>Este concepto se {accionTexto} en la facturación del: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
+            <span>Este concepto se {accionTexto} el: <strong className="text-foreground">{proximaFechaEmisionEstimada}</strong>.</span>
           ) : (
-            <span className="italic">No se pudo determinar la fecha de {accionTexto.split(' ')[0]} (configuración de emisión no disponible).</span>
+            <span className="italic">Fecha de {accionTexto.split(' ')[0]} no disponible (configurar emisión).</span>
           )}
         </div>
       </div>
@@ -35,12 +35,12 @@ const ConceptoFrecuenciaFields: React.FC<ConceptoFrecuenciaFieldsProps> = ({ pro
   };
 
   return (
-    <div className="space-y-6 p-4 border rounded-2xl shadow-sm bg-card">
+    <div className="space-y-3 p-3 border rounded-2xl shadow-sm bg-card">
       <FormField
         control={control}
         name="frecuencia"
         render={({ field }) => (
-          <FormItem className="space-y-3">
+          <FormItem className="space-y-2">
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><Repeat className="h-5 w-5 text-primary" />Frecuencia del Concepto</FormLabel>
             <FormControl>
               <RadioGroup

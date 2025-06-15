@@ -6,7 +6,7 @@ import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Tr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FormProvider, useForm } from "react-hook-form";
-import { Form } from "@/components/ui/form"; // <--- Added this import
+import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -75,18 +75,26 @@ export const conceptoGastoSchema = z.object({
 
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 
-export interface ConceptoHistorialItem extends ConceptoGastoFormValues {
-  id: string;
+export interface ConceptoHistorialItem {
+  id: string; // Firestore document ID
   fechaCreacion: Timestamp;
   condominioIdAplicable: string;
   nombreCondominioAplicable: string;
+  conceptoGeneral: string;
+  tipoConcepto: 'suministro' | 'cuota' | 'otros';
+  tipoConceptoPersonalizado?: string;
+  aplicableA: 'condominio' | 'etapa' | 'torre';
+  etapaSeleccionadaId?: string;
   nombreEtapaAplicable?: string;
+  torreSeleccionadaId?: string;
   nombreTorreAplicable?: string;
-  estado: 'pendiente' | 'activo' | 'facturado';
   montoGasto?: number;
   numeroDepartamentosParaDivision?: number;
   montoPorDepartamentoCalculado?: number;
+  frecuencia: 'eliminar_al_facturar' | 'renovar_mensual';
+  estado: 'pendiente' | 'activo' | 'facturado';
 }
+
 
 export interface EtapaInfo { id: string; nombre: string; }
 export interface TorreInfo { id: string; nombre: string; }
@@ -133,6 +141,17 @@ export default function FacturacionIndividualPage() {
 
   const methodsEdit = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
+    defaultValues: { // Default values for edit form can be set when opening dialog
+      conceptoGeneral: "",
+      tipoConcepto: undefined,
+      tipoConceptoPersonalizado: "",
+      aplicableA: "condominio",
+      etapaSeleccionadaId: undefined,
+      torreSeleccionadaId: undefined,
+      montoGasto: 0,
+      numeroDepartamentosParaDivision: undefined,
+      frecuencia: undefined,
+    },
   });
 
   const watchedAplicableACreate = methodsCreate.watch("aplicableA");
@@ -174,8 +193,8 @@ export default function FacturacionIndividualPage() {
   
     const calculateSafeDateInMonth = (year: number, month: number, day: number): Date => {
       let dt = new Date(year, month, day);
-      if (dt.getMonth() !== month) { // Day was too high for the month, rolled over
-        dt = new Date(year, month + 1, 0); // Get last day of intended month
+      if (dt.getMonth() !== month) { 
+        dt = new Date(year, month + 1, 0); 
       }
       return dt;
     };
@@ -365,19 +384,20 @@ export default function FacturacionIndividualPage() {
   
   const handleEditConcepto = async (concepto: ConceptoHistorialItem) => {
     setConceptoToEdit(concepto);
-    methodsEdit.reset({
+    methodsEdit.reset({ // Reset form with values from concept to edit
         ...concepto,
         montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : (concepto.montoGasto === undefined ? undefined : 0),
         numeroDepartamentosParaDivision: concepto.numeroDepartamentosParaDivision,
-        etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
+        etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined, // Ensure undefined if not present
         torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
 
+    // Fetch etapas and torres if needed for the dialog's dropdowns
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas(); 
+        await fetchEtapas(); // Uses selectedCondominio.id implicitly from context or state
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
-        await fetchTorres(concepto.etapaSeleccionadaId); 
+        await fetchTorres(concepto.etapaSeleccionadaId); // Pass the specific etapaId
     }
     setIsEditDialogOpen(true);
   };
@@ -401,6 +421,7 @@ export default function FacturacionIndividualPage() {
         montoPorDepartamentoCalculado = montoGasto;
     }
 
+    // Create an object with only the fields to be updated
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
         tipoConcepto,
@@ -410,19 +431,22 @@ export default function FacturacionIndividualPage() {
     if (typeof montoGasto === 'number') {
       conceptoActualizado.montoGasto = montoGasto;
     } else {
-      conceptoActualizado.montoGasto = undefined;
+      // If montoGasto becomes undefined (e.g., field cleared), ensure it's set to undefined in Firestore
+      conceptoActualizado.montoGasto = undefined; 
     }
 
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
       conceptoActualizado.tipoConceptoPersonalizado = tipoConceptoPersonalizado;
     } else {
-      conceptoActualizado.tipoConceptoPersonalizado = ""; 
+      conceptoActualizado.tipoConceptoPersonalizado = ""; // Store empty string if not 'otros' or empty
     }
 
+    // Handle aplicableA specific fields
     if ((aplicableA === 'etapa' || aplicableA === 'torre') && etapaSeleccionadaId) {
         conceptoActualizado.etapaSeleccionadaId = etapaSeleccionadaId;
         conceptoActualizado.nombreEtapaAplicable = etapaSel?.nombre;
     } else {
+        // If not applicable to etapa/torre, ensure these fields are undefined or explicitly removed if needed
         conceptoActualizado.etapaSeleccionadaId = undefined;
         conceptoActualizado.nombreEtapaAplicable = undefined;
     }
@@ -446,6 +470,7 @@ export default function FacturacionIndividualPage() {
     }
 
 
+    // Determine the path based on the original concept's creation date
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
     const year = fechaCreacionConcepto.getFullYear();
     const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
@@ -457,7 +482,7 @@ export default function FacturacionIndividualPage() {
         await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
         toast({ title: "Concepto Actualizado", description: `"${data.conceptoGeneral}" ha sido actualizado.` });
         setIsEditDialogOpen(false);
-        fetchHistorialConceptos();
+        fetchHistorialConceptos(); // Refresh the list
     } catch (error) {
         console.error("Error updating concepto:", error);
         toast({ title: "Error al Actualizar", description: "No se pudo actualizar el concepto.", variant: "destructive"});
@@ -482,6 +507,7 @@ export default function FacturacionIndividualPage() {
     }
 
     setIsDeleting(true);
+    // Find the full concept data to get its creation month/year for the path
     const fullConceptoToDelete = historialConceptos.find(c => c.id === conceptoAEliminar.id);
     if (!fullConceptoToDelete) {
         toast({ title: "Error", description: "No se encontró el concepto para eliminar.", variant: "destructive"});
@@ -559,8 +585,8 @@ export default function FacturacionIndividualPage() {
           ) : (
             <FormProvider {...methodsCreate}>
               <Form {...methodsCreate}>
-                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-8">
-                  <div className="space-y-6">
+                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-6">
+                  <div className="space-y-4">
                     <ConceptoNombreTipoFields />
                     <ConceptoAlcanceFields
                       etapasDisponibles={etapasDisponibles}
@@ -661,6 +687,4 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
-
-
     

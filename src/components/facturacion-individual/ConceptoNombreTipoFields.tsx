@@ -14,7 +14,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
   const watchedTipoConcepto = watch("tipoConcepto");
 
   return (
-    <div className="space-y-6 p-4 border rounded-2xl shadow-sm bg-card">
+    <div className="space-y-4 p-3 border rounded-2xl shadow-sm bg-card">
       <FormField
         control={control}
         name="conceptoGeneral"

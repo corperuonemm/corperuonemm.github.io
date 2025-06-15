@@ -25,8 +25,8 @@ const ConceptoMontoFields: React.FC = () => {
 
 
   return (
-    <div className="space-y-6 p-4 border rounded-2xl shadow-sm bg-card">
-      <h3 className="text-lg font-semibold text-primary mb-3">Detalles del Monto del Gasto</h3>
+    <div className="space-y-4 p-3 border rounded-2xl shadow-sm bg-card">
+      <h3 className="text-lg font-semibold text-primary mb-2">Detalles del Monto del Gasto</h3>
       <FormField
         control={control}
         name="montoGasto"
@@ -75,7 +75,7 @@ const ConceptoMontoFields: React.FC = () => {
           </FormItem>
         )}
       />
-      <div className="space-y-2">
+      <div className="space-y-1">
         <FormLabel className="flex items-center gap-2 text-base font-semibold">
           <DivideCircle className="h-5 w-5 text-primary" />
           Monto por Departamento (Calculado S/.)
@@ -86,7 +86,7 @@ const ConceptoMontoFields: React.FC = () => {
           readOnly
           className="text-base font-bold bg-muted text-foreground"
         />
-         <p className="text-xs text-muted-foreground">
+         <p className="text-xs text-muted-foreground pt-1">
             Este monto es calculado. Si el N° de Departamentos es 0 o vacío, se muestra el monto total del gasto.
           </p>
       </div>
