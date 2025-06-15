@@ -287,24 +287,23 @@ export default function ReciboUsuarioPage() {
       const A4_WIDTH_PT = doc.internal.pageSize.getWidth();
       const A4_HEIGHT_PT = doc.internal.pageSize.getHeight();
       
-      let pageMargin = 55; // Maintained from previous "good size"
+      let pageMargin = 55; 
       let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
-      let columnGap = 10; // Maintained
-      let colWidth = (contentAreaWidth - columnGap) / 2; // Recalculate based on current margin & gap
-      let photoBoxWidth = colWidth; // Make photo boxes take full column width
-      let photoBoxHeight = 115; // Maintained from previous "good size"
+      let columnGap = 10; 
+      let colWidth = (contentAreaWidth - columnGap) / 2; 
+      let photoBoxWidth = 237.64;
+      let photoBoxHeight = 115; 
 
-      // Font sizes from previous "good size"
       let defaultFontSize = 10;
       let smallFontSize = 8;
       let titleFontSize = 12; 
-      let sectionTitleFontSize = titleFontSize - 1; // 11pt
-      let photoTitleFontSize = titleFontSize - 2; // 10pt
-      let tablesTitleFontSize = titleFontSize - 2; // 10pt
-      let paymentTitleFontSize = titleFontSize - 2; // 10pt
+      let sectionTitleFontSize = titleFontSize - 1; 
+      let photoTitleFontSize = titleFontSize - 2; 
+      let tablesTitleFontSize = titleFontSize - 2; 
+      let paymentTitleFontSize = titleFontSize - 2; 
       let tableFontSize = 8.5;
       let tableHeadFontSize = 9;
-      let cellPadding = 3.5; 
+      let cellPadding = 4.5; 
 
       let lineSpacing = 12.5;
       let sectionSpacing = 7; 
@@ -409,7 +408,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 3, { align: 'right' });
       
-      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; // Added 15pt extra space here
+      yPosition = headerRectY + headerRectHeight + sectionSpacing + 15; 
 
       const clientInfoColX = pageMargin;
       const detailsColX = pageMargin + colWidth + columnGap;
@@ -448,7 +447,7 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX + colWidth, currentYRightCol, {align: 'right'}); currentYRightCol += lineSpacing;
       
-      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing;
+      yPosition = Math.max(currentYLeftCol, currentYRightCol) + sectionSpacing + 10; // Added 10pt extra space here
             
       const photosSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(photoTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -503,8 +502,8 @@ export default function ReciboUsuarioPage() {
       const commonAutoTableOptionsLocal = {
         theme: 'grid' as const,
         styles: { font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableFontSize, cellPadding: cellPadding, lineColor: themeBorderRgb, lineWidth: 0.5, textColor: themeForegroundRgb },
-        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: cellPadding + 0.5 },
-        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: cellPadding + 0.5 },
+        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: cellPadding },
+        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: cellPadding },
         didDrawPage: (data: any) => { drawPageFrameAndFooter(doc); } 
       };
       const tableAccentHeadStyles = { ...commonAutoTableOptionsLocal.headStyles, fillColor: themeAccentLighterRgb, textColor: themeAccentForegroundRgb };
@@ -792,6 +791,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
