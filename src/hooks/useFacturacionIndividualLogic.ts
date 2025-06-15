@@ -77,7 +77,7 @@ export interface TorreInfo { id: string; nombre: string; }
 interface BillingDayConfig { diaEmision?: number; }
 
 
-export function useFacturacionIndividualLogic() {
+export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.SetStateAction<number>>) { // Accept setFormKey
   const { selectedCondominio } = useCondominio();
   const { toast } = useToast();
 
@@ -102,14 +102,14 @@ export function useFacturacionIndividualLogic() {
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: undefined,
+    tipoConcepto: undefined, 
     tipoConceptoPersonalizado: "",
-    aplicableA: undefined,
+    aplicableA: undefined, 
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    frecuencia: undefined,
+    frecuencia: undefined, 
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
@@ -125,7 +125,7 @@ export function useFacturacionIndividualLogic() {
       conceptoGeneral: "",
       tipoConcepto: undefined,
       tipoConceptoPersonalizado: "",
-      aplicableA: "condominio",
+      aplicableA: undefined,
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
       montoGasto: undefined,
@@ -305,15 +305,17 @@ export function useFacturacionIndividualLogic() {
     }
 
     let numeroDepartamentosParaDivisionFinal: number | null = null;
-    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision > 0) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
     
     let montoPorDepartamentoCalculado: number | null = null;
-    if (montoGastoFinal !== null && numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
-      montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
-    } else if (montoGastoFinal !== null) {
-        montoPorDepartamentoCalculado = montoGastoFinal;
+    if (montoGastoFinal !== null) {
+        if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
+            montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+        } else {
+            montoPorDepartamentoCalculado = montoGastoFinal;
+        }
     }
 
     const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
@@ -348,7 +350,8 @@ export function useFacturacionIndividualLogic() {
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
-      methodsCreate.reset(initialFormValues); // Reset to initial blank state
+      methodsCreate.reset(initialFormValues); 
+      setFormKey(Date.now()); // Trigger form re-mount
       fetchHistorialConceptos();
     } catch (error) {
         console.error("Error saving concepto to Firestore:", error);
@@ -368,10 +371,10 @@ export function useFacturacionIndividualLogic() {
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas();
+        await fetchEtapas(); // Re-fetch for dialog context
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
-        await fetchTorres(concepto.etapaSeleccionadaId);
+        await fetchTorres(concepto.etapaSeleccionadaId); // Re-fetch for dialog context
     }
     setIsEditDialogOpen(true);
   };
@@ -397,17 +400,19 @@ export function useFacturacionIndividualLogic() {
     }
     
     let numeroDepartamentosParaDivisionFinal: number | null = null;
-    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision > 0) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
 
     let montoPorDepartamentoCalculado: number | null = null;
-    if (montoGastoFinal !== null && numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
-      montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
-    } else if (montoGastoFinal !== null) {
-        montoPorDepartamentoCalculado = montoGastoFinal;
+    if (montoGastoFinal !== null) {
+        if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
+            montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+        } else {
+            montoPorDepartamentoCalculado = montoGastoFinal;
+        }
     }
-
+    
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
         tipoConcepto,
@@ -432,6 +437,7 @@ export function useFacturacionIndividualLogic() {
         conceptoActualizado.torreSeleccionadaId = data.torreSeleccionadaId;
         conceptoActualizado.nombreTorreAplicable = torreSel.nombre;
     }
+
 
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
     const year = fechaCreacionConcepto.getFullYear();

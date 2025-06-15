@@ -1,6 +1,6 @@
 
 "use client";
-import React from 'react'; 
+import React, { useState } from 'react'; // Import useState
 import Link from 'next/link';
 import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { cn } from '@/lib/utils'; // Import cn utility
+import { cn } from '@/lib/utils'; 
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
@@ -33,11 +33,12 @@ import EditConceptoDialog from '@/components/facturacion-individual/EditConcepto
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic'; 
 
 
-export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; // Re-export types for child components if needed
+export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; 
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
+  const [formKey, setFormKey] = useState(Date.now()); // State for re-mounting form
 
   const {
     methodsCreate,
@@ -67,7 +68,7 @@ export default function FacturacionIndividualPage() {
     confirmDeleteConcepto,
     fetchEtapasForDialog,
     fetchTorresForDialog,
-  } = useFacturacionIndividualLogic();
+  } = useFacturacionIndividualLogic(setFormKey); // Pass setFormKey to the hook
 
   // Watch fields for progressive enablement
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
@@ -96,7 +97,6 @@ export default function FacturacionIndividualPage() {
   
   const enableFrecuenciaSection = enableMontoSection && isMontoGastoValid;
 
-  // The submit button relies on the overall form validity which Zod handles based on schema requirements
   const isSubmitEnabled = methodsCreate.formState.isValid;
 
 
@@ -147,7 +147,7 @@ export default function FacturacionIndividualPage() {
             </div>
           ) : (
             <FormProvider {...methodsCreate}>
-              <Form {...methodsCreate}>
+              <Form {...methodsCreate} key={formKey}> {/* Apply key here */}
                 <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
                   
                   <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
