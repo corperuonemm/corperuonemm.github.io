@@ -360,12 +360,28 @@ export default function RegistroContometroPage() {
                 </CardDescription>
               )}
             </CardHeader>
-            <CardContent className={cn(isPrecioCardCompact ? "px-4 pt-2 pb-1" : "py-4 px-6")}>
+            <CardContent className={cn(isPrecioCardCompact ? "px-4 pt-2 pb-3" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? (
                 <div className="flex items-center justify-center h-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
               ) : (
                 <div className="space-y-3">
-                  {(isEditingPrecioM3 || !isPrecioM3Establecido) ? (
+                  {isPrecioCardCompact ? (
+                     isPrecioM3Establecido && precioM3 !== null && (
+                        <div className="flex items-center justify-between">
+                            <p className="text-sm text-muted-foreground mb-0">
+                            Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toString()} por m³</span>
+                            </p>
+                            <div className="flex gap-2">
+                                <Button variant="outline" onClick={handleEliminarPrecioM3} disabled={isGuardandoPrecioM3} className="h-8 px-3 text-xs">
+                                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar
+                                </Button>
+                                <Button onClick={handleEditPrecio} disabled={isGuardandoPrecioM3} className="h-8 px-3 text-xs">
+                                    <Edit className="mr-1.5 h-3.5 w-3.5" /> Editar
+                                </Button>
+                            </div>
+                        </div>
+                     )
+                  ) : (isEditingPrecioM3 || !isPrecioM3Establecido) ? (
                     <div className="space-y-1">
                       <Label htmlFor="precio-m3-input" className="text-sm">Precio por m³ (S/.)</Label>
                       <Input
@@ -378,7 +394,7 @@ export default function RegistroContometroPage() {
                     </div>
                   ) : (
                      isPrecioM3Establecido && precioM3 !== null && (
-                        <p className={cn("text-sm text-muted-foreground", isPrecioCardCompact ? "mb-0" : "")}>
+                        <p className="text-sm text-muted-foreground mb-0">
                           Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toString()} por m³</span>
                         </p>
                      )
@@ -386,35 +402,21 @@ export default function RegistroContometroPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "px-4 pt-2 pb-3" : "py-4 px-6")}>
+            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "hidden" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? null : 
-                isEditingPrecioM3 ? (
+                (isEditingPrecioM3 || !isPrecioM3Establecido) ? (
                   <>
                     <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto h-9 text-sm">
                       {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                      {isPrecioM3Establecido ? "Guardar Cambios" : "Guardar Precio"}
+                      {isPrecioM3Establecido && isEditingPrecioM3 ? "Guardar Cambios" : "Guardar Precio"}
                     </Button>
-                    {isPrecioM3Establecido && ( 
+                    {isPrecioM3Establecido && isEditingPrecioM3 && ( 
                       <Button variant="outline" onClick={handleCancelEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
                         <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
                       </Button>
                     )}
                   </>
-                ) : isPrecioM3Establecido ? (
-                  <>
-                    <Button variant="outline" onClick={handleEliminarPrecioM3} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
-                      <Trash2 className="mr-2 h-4 w-4" /> Eliminar Precio
-                    </Button>
-                    <Button onClick={handleEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto h-9 text-sm">
-                      <Edit className="mr-2 h-4 w-4" /> Editar Precio
-                    </Button>
-                  </>
-                ) : ( 
-                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto h-9 text-sm">
-                        {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        Guardar Precio
-                    </Button>
-                )
+                ) : null
               }
             </CardFooter>
           </Card>
