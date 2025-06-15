@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
 
@@ -97,6 +97,9 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead>Concepto General</TableHead>
                   <TableHead>Tipo</TableHead>
                   <TableHead>Aplicable A</TableHead>
+                  <TableHead className="text-right">Monto Gasto (S/.)</TableHead>
+                  <TableHead className="text-center">N° Deptos.</TableHead>
+                  <TableHead className="text-right">S/. por Depto.</TableHead>
                   <TableHead>Frecuencia</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-center">Fecha Creación</TableHead>
@@ -109,6 +112,9 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
                     <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
                     <TableCell>{getAplicableADisplay(concepto)}</TableCell>
+                    <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
+                    <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision || '-'}</TableCell>
+                    <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
                     <TableCell className="capitalize">{concepto.estado}</TableCell>
                     <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
@@ -136,5 +142,3 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 };
 
 export default HistorialConceptosTable;
-
-

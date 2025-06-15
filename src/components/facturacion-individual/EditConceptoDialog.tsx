@@ -20,6 +20,7 @@ import type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreIn
 // Import modular form field components
 import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from './ConceptoAlcanceFields';
+import ConceptoMontoFields from './ConceptoMontoFields'; // Importado
 import ConceptoFrecuenciaFields from './ConceptoFrecuenciaFields';
 
 interface EditConceptoDialogProps {
@@ -95,19 +96,22 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                   isLoadingTorres={isLoadingTorres}
                   condominioNombre={condominioNombre}
                 />
+                <ConceptoMontoFields /> {/* Añadido */}
                 <ConceptoFrecuenciaFields />
               </div>
 
               {/* Placeholder for the dynamic amount table */}
               <div className="mt-6 pt-6 border-t">
-                <h4 className="text-lg font-semibold mb-2">Detalle de Montos (Próximamente)</h4>
+                <h4 className="text-lg font-semibold mb-2">Detalle de Montos por Departamento (Próximamente)</h4>
                 <p className="text-sm text-muted-foreground">
-                  Funcionalidad para tabla dinámica de montos (
-                  {conceptoToEdit.tipoConcepto === 'otros' && "N°, Departamento, Monto"}
-                  {conceptoToEdit.tipoConcepto === 'suministro' && "N°, Suministro, Monto, Departamento"}
-                  {conceptoToEdit.tipoConcepto === 'cuota' && "N°, Departamento, Monto"}
-                  ) se implementará en un siguiente paso.
+                  Esta sección permitirá asignar montos específicos a cada departamento si no se usa la división automática.
+                  Las columnas variarán según el "Tipo de Concepto":
                 </p>
+                <ul className="list-disc list-inside text-xs text-muted-foreground pl-4 mt-1">
+                    {conceptoToEdit.tipoConcepto === 'otros' && <li>N°, Departamento, Monto</li>}
+                    {conceptoToEdit.tipoConcepto === 'suministro' && <li>N°, Suministro, Monto, Departamento</li>}
+                    {conceptoToEdit.tipoConcepto === 'cuota' && <li>N°, Departamento, Monto</li>}
+                </ul>
               </div>
 
               <DialogFooter className="pt-4">
@@ -127,5 +131,3 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
 };
 
 export default EditConceptoDialog;
-
-    
