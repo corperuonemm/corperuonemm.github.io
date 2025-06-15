@@ -152,8 +152,10 @@ export default function CreateCondominioPage() {
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
-        metrajeCondominio: data.porcentaje && data.metrajeCondominio ? parseFloat(data.metrajeCondominio) : undefined,
-        numeroUnidades: 0, // Defaulting to 0, adjust as needed or add to form
+        metrajeCondominio: data.porcentaje && data.metrajeCondominio ? parseFloat(data.metrajeCondominio) : null, // Use null for undefined
+        numeroEtapas: 0, // Initialized to 0
+        numeroTorres: 0, // Initialized to 0
+        numeroUnidades: 0, 
         createdAt: Timestamp.fromDate(new Date()),
         updatedAt: Timestamp.fromDate(new Date()),
       };
