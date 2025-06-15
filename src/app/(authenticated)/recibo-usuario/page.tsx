@@ -239,7 +239,7 @@ export default function ReciboUsuarioPage() {
 
   const totalAPagarDataEjemplo = cargosDataEjemplo.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0).toFixed(2);
 
-  async function getImageAsBase64(url: string): Promise<string | null> {
+async function getImageAsBase64(url: string): Promise<string | null> {
     if (!url) return null;
 
     try {
@@ -247,23 +247,31 @@ export default function ReciboUsuarioPage() {
 
         if (!response.ok) {
             const errorData = await response.json();
-            throw new Error(errorData.error || `Failed to fetch image via proxy with status ${response.status}`);
+            let detail = `Proxy status: ${response.status}.`;
+            if (errorData.error) detail += ` Proxy error: ${errorData.error}.`;
+            if (errorData.detail) detail += ` Detail: ${errorData.detail}.`;
+            throw new Error(detail);
         }
 
         const data = await response.json();
         return data.dataUrl;
 
     } catch (error: any) {
-        console.error(`jsPDF: Error fetching image via proxy for url ${url}:`, error.message);
+        let errorMessage = `Error fetching image via proxy for url ${url}.`;
+        if (error && typeof error === 'object' && 'message' in error) {
+            errorMessage += ` Message: ${error.message}`;
+        }
+        console.error("jsPDF: ", errorMessage, "Raw error object:", error);
+
         toast({
             title: "Advertencia Imagen",
-            description: `No se pudo cargar una imagen del recibo (${url.substring(url.lastIndexOf('/') + 1)}) para el PDF. Se usará un placeholder.`,
+            description: `No se pudo cargar una imagen del recibo (${url.substring(url.lastIndexOf('/') + 1)}) para el PDF. Se usará un placeholder. Error: ${error.message || 'Desconocido'}`,
             variant: "default",
             duration: 7000
         });
         return null;
     }
-  }
+}
 
   const handleDownloadPdf = async () => {
     if (!selectedCondominio || !currentDepartamento || !calculatedReceiptDates?.currentMonthEmissionDate || !calculatedReceiptDates?.currentMonthDueDate) {
@@ -384,8 +392,8 @@ export default function ReciboUsuarioPage() {
       doc.setFillColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
       doc.roundedRect(pageMargin, headerRectY, contentAreaWidth, headerRectHeight, cornerRadius, cornerRadius, 'F');
 
-      const logoBase64 = await getImageAsBase64(selectedCondominio.logoReciboUrl || 'https://placehold.co/80x40.png?text=Logo');
-      const logoWidth = 40, logoHeight = 20;
+      const logoBase64 = await getImageAsBase64(selectedCondominio.logoReciboUrl || 'https://placehold.co/80x50.png?text=Logo'); // Adjusted placeholder
+      const logoWidth = 40, logoHeight = 25; // Adjusted logoHeight
       const logoX = pageMargin + 8;
       const logoY = headerRectY + (headerRectHeight - logoHeight) / 2;
       if (logoBase64) {
@@ -799,3 +807,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
