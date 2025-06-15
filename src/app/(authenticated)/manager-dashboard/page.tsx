@@ -166,11 +166,7 @@ export default function ManagerDashboardPage() {
                 {selectedCondominio.direccion}. Actualmente gestionando este condominio.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-              <p><span className="font-semibold text-primary/90">Etapas:</span> {selectedCondominio.numeroEtapas || 0}</p>
-              <p><span className="font-semibold text-primary/90">Torres:</span> {selectedCondominio.numeroTorres || 0}</p>
-              <p><span className="font-semibold text-primary/90">Unidades:</span> {selectedCondominio.numeroUnidades || 0}</p>
-            </CardContent>
+            {/* CardContent with Etapas, Torres, Unidades removed */}
             <CardFooter>
                <Link href="/condominio">
                  <Button variant="outline" size="sm" className="rounded-lg border-primary/50 text-primary hover:bg-primary/10">Cambiar / Ver Detalles</Button>
