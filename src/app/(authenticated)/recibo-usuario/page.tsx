@@ -249,20 +249,15 @@ async function getImageAsBase64(url: string): Promise<string | null> {
             const errorData = await response.json();
             let detail = `Proxy status: ${response.status}.`;
             if (errorData.error) detail += ` Proxy error: ${errorData.error}.`;
-            if (errorData.detail) detail += ` Detail: ${errorData.detail}.`;
-            throw new Error(detail);
+            if (errorData.detail) detail += ` Detail: ${errorData.detail}.`; // Attempt to get more details
+            throw new Error(errorData.error || `Failed to fetch image via proxy with status ${response.status}. ${detail}`);
         }
 
         const data = await response.json();
         return data.dataUrl;
 
     } catch (error: any) {
-        let errorMessage = `Error fetching image via proxy for url ${url}.`;
-        if (error && typeof error === 'object' && 'message' in error) {
-            errorMessage += ` Message: ${error.message}`;
-        }
-        console.error("jsPDF: ", errorMessage, "Raw error object:", error);
-
+        console.error(`jsPDF: Error fetching image via proxy for url ${url}:`, error.message, "Raw error object:", error);
         toast({
             title: "Advertencia Imagen",
             description: `No se pudo cargar una imagen del recibo (${url.substring(url.lastIndexOf('/') + 1)}) para el PDF. Se usará un placeholder. Error: ${error.message || 'Desconocido'}`,
@@ -392,8 +387,9 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       doc.setFillColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
       doc.roundedRect(pageMargin, headerRectY, contentAreaWidth, headerRectHeight, cornerRadius, cornerRadius, 'F');
 
-      const logoBase64 = await getImageAsBase64(selectedCondominio.logoReciboUrl || 'https://placehold.co/80x50.png?text=Logo'); // Adjusted placeholder
-      const logoWidth = 40, logoHeight = 25; // Adjusted logoHeight
+      const logoBase64 = await getImageAsBase64(selectedCondominio.logoReciboUrl || 'https://placehold.co/80x50.png?text=Logo');
+      const logoWidth = 40; 
+      const logoHeight = 40; 
       const logoX = pageMargin + 8;
       const logoY = headerRectY + (headerRectHeight - logoHeight) / 2;
       if (logoBase64) {
