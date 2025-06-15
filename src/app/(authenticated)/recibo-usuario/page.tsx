@@ -275,23 +275,20 @@ export default function ReciboUsuarioPage() {
       await new Promise(resolve => setTimeout(resolve, 500));
 
       const canvas = await html2canvas(reciboElement, {
-        scale: 2, // Increase scale for better quality
-        useCORS: true, // Important for external images like logos
-        logging: true, // Enable logging for debugging
+        scale: 2, 
+        useCORS: true, 
+        logging: true, 
         onclone: (documentClone) => {
-            // Remove print:hidden elements from the clone so they are rendered
             const printHiddenElements = documentClone.querySelectorAll('.print\\:hidden');
-            printHiddenElements.forEach(el => el.style.display = 'none');
-            // Conversely, ensure print:visible (or elements without print:hidden) are properly displayed
-            // You might need to adjust styles in the cloned document if html2canvas has issues
+            printHiddenElements.forEach(el => (el as HTMLElement).style.display = 'none');
         }
       });
       
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
-        orientation: 'p', // portrait
-        unit: 'pt', // points
-        format: 'a4', // A4 size
+        orientation: 'p', 
+        unit: 'pt', 
+        format: 'a4', 
       });
 
       const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -300,16 +297,16 @@ export default function ReciboUsuarioPage() {
       const canvasHeight = canvas.height;
       
       const ratio = canvasWidth / canvasHeight;
-      let imgWidth = pdfWidth - 20; // With some margin
+      let imgWidth = pdfWidth - 20; 
       let imgHeight = imgWidth / ratio;
 
       if (imgHeight > pdfHeight - 20) {
-        imgHeight = pdfHeight - 20;
+        imgHeight = pdfHeight - 20; 
         imgWidth = imgHeight * ratio;
       }
       
-      const x = (pdfWidth - imgWidth) / 2;
-      const y = 10; // Margin from top
+      const x = (pdfWidth - imgWidth) / 2; 
+      const y = 10; 
 
       pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
       
@@ -411,7 +408,7 @@ export default function ReciboUsuarioPage() {
                 </div>
               ) : currentDepartamento && selectedCondominio ? (
                  <ReciboPreview
-                    id="recibo-para-pdf-preview" // ID para html2canvas
+                    id="recibo-para-pdf-preview" 
                     selectedCondominio={condominioParaPreview}
                     currentDepartamento={currentDepartamento}
                     calculatedReceiptDates={calculatedReceiptDates}
