@@ -1,12 +1,12 @@
 
 "use client";
 import * as React from 'react';
-import { Loader2 } from "lucide-react";
+import { Loader2, Save, Settings, DollarSign } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase'; 
-import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage'; 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
@@ -14,7 +14,11 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 export interface DepartamentoInfo {
   id: string; 
@@ -27,6 +31,11 @@ export interface DepartamentoInfo {
   propietarioNombre?: string;
 }
 
+interface PrecioAguaConfig {
+  precio: number;
+  updatedAt: Timestamp;
+}
+
 export default function RegistroContometroPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
@@ -36,6 +45,13 @@ export default function RegistroContometroPage() {
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
   const [selectedDepartamentoId, setSelectedDepartamentoId] = React.useState<string | undefined>();
   
+  // Estados para el precio del agua
+  const [precioM3, setPrecioM3] = React.useState<number | null>(null);
+  const [inputPrecioM3, setInputPrecioM3] = React.useState<string>("");
+  const [isPrecioM3Establecido, setIsPrecioM3Establecido] = React.useState<boolean>(false);
+  const [isLoadingPrecioM3, setIsLoadingPrecioM3] = React.useState<boolean>(true);
+  const [isGuardandoPrecioM3, setIsGuardandoPrecioM3] = React.useState<boolean>(false);
+
   // Estados para lectura actual
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
@@ -61,6 +77,44 @@ export default function RegistroContometroPage() {
     registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
   );
+
+  const fetchPrecioAgua = React.useCallback(async () => {
+    if (!selectedCondominio?.id) {
+      setPrecioM3(null);
+      setInputPrecioM3("");
+      setIsPrecioM3Establecido(false);
+      setIsLoadingPrecioM3(false);
+      return;
+    }
+    setIsLoadingPrecioM3(true);
+    try {
+      const precioDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/precio_agua`);
+      const docSnap = await getDoc(precioDocRef);
+      if (docSnap.exists()) {
+        const data = docSnap.data() as PrecioAguaConfig;
+        setPrecioM3(data.precio);
+        setInputPrecioM3(data.precio.toString());
+        setIsPrecioM3Establecido(true);
+      } else {
+        setPrecioM3(null);
+        setInputPrecioM3("");
+        setIsPrecioM3Establecido(false);
+      }
+    } catch (error) {
+      console.error("Error fetching precio del agua:", error);
+      toast({ title: "Error al Cargar Precio del Agua", variant: "destructive" });
+      setPrecioM3(null);
+      setInputPrecioM3("");
+      setIsPrecioM3Establecido(false);
+    } finally {
+      setIsLoadingPrecioM3(false);
+    }
+  }, [selectedCondominio?.id, toast]);
+
+  React.useEffect(() => {
+    fetchPrecioAgua();
+  }, [fetchPrecioAgua]);
+
 
   React.useEffect(() => {
     if (!selectedCondominio || !selectedCondominio.id) {
@@ -219,7 +273,7 @@ export default function RegistroContometroPage() {
   const handleToggleLecturaAnterior = () => {
     setShowLecturaAnterior(prev => {
       const newState = !prev;
-      if (!newState) { // Si se va a ocultar
+      if (!newState) { 
         setMeterReadingAnterior("");
         handleRetakeOrReuploadAnterior();
         setFechaLecturaAnteriorSeleccionada(undefined);
@@ -228,9 +282,42 @@ export default function RegistroContometroPage() {
     });
   };
 
+  const handleGuardarPrecioM3 = async () => {
+    if (!selectedCondominio?.id) {
+      toast({ title: "Error", description: "Selecciona un condominio primero.", variant: "destructive" });
+      return;
+    }
+    const precioNum = parseFloat(inputPrecioM3);
+    if (isNaN(precioNum) || precioNum <= 0) {
+      toast({ title: "Precio Inválido", description: "El precio debe ser un número positivo.", variant: "destructive" });
+      return;
+    }
+
+    setIsGuardandoPrecioM3(true);
+    try {
+      const precioDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/precio_agua`);
+      await setDoc(precioDocRef, {
+        precio: precioNum,
+        updatedAt: Timestamp.now()
+      });
+      setPrecioM3(precioNum);
+      setIsPrecioM3Establecido(true);
+      toast({ title: "Precio Guardado", description: `Precio por m³ establecido a S/ ${precioNum.toFixed(3)}` });
+    } catch (error: any) {
+      console.error("Error guardando precio del agua:", error);
+      toast({ title: "Error al Guardar Precio", description: error.message, variant: "destructive" });
+    } finally {
+      setIsGuardandoPrecioM3(false);
+    }
+  };
+
   const handleSubmitReading = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) {
       toast({ title: "Error", description: "Selecciona un condominio y departamento.", variant: "destructive" });
+      return;
+    }
+    if (!isPrecioM3Establecido) {
+      toast({ title: "Error", description: "Primero establece el precio por m³ de agua.", variant: "destructive" });
       return;
     }
     if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) {
@@ -287,9 +374,9 @@ export default function RegistroContometroPage() {
           const uploadTask = uploadBytesResumable(storageRef, fileToUploadActual);
           await new Promise<void>((resolve, reject) => {
             uploadTask.on('state_changed', 
-              () => {}, // Progress observer (optional)
-              reject, // Error observer
-              async () => { // Completion observer
+              () => {}, 
+              reject, 
+              async () => { 
                 try {
                   dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref);
                   dataToSave.fecha_foto_lectura_actual = Timestamp.now();
@@ -301,7 +388,7 @@ export default function RegistroContometroPage() {
         }
       }
 
-      // Lectura Anterior (only if shown and has data)
+      // Lectura Anterior 
       if (showLecturaAnterior && meterReadingAnterior.trim()) {
         dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
         dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada 
@@ -336,8 +423,8 @@ export default function RegistroContometroPage() {
               });
             });
         }
-      } else if (!showLecturaAnterior) { // If section is hidden, ensure fields are cleared in Firestore if they exist
-        dataToSave.lectura_anterior_contometro = null as any; // Or use deleteField() if appropriate
+      } else if (!showLecturaAnterior) { 
+        dataToSave.lectura_anterior_contometro = null as any; 
         dataToSave.fecha_lectura_anterior = null as any;
         dataToSave.url_foto_lectura_anterior = null as any;
         dataToSave.fecha_foto_lectura_anterior = null as any;
@@ -352,12 +439,11 @@ export default function RegistroContometroPage() {
       
       setMeterReading("");
       handleRetakeOrReupload();
-      if (!showLecturaAnterior) { // Keep anterior fields if section was shown and submitted
+      if (!showLecturaAnterior) { 
         setMeterReadingAnterior("");
         handleRetakeOrReuploadAnterior();
         setFechaLecturaAnteriorSeleccionada(undefined);
       }
-      // setShowLecturaAnterior(false); // Optionally hide anterior section after submit
     } catch (error: any) {
       console.error("Error saving reading to Firestore:", error);
       toast({ title: "Error al Guardar Lectura(s)", description: `Error: ${error.message}`, variant: "destructive" });
@@ -369,58 +455,107 @@ export default function RegistroContometroPage() {
   return (
     <div className="flex flex-col gap-6">
       <FacturacionAguaHeader />
-      <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-        <CardHeader>
-          <CardTitle>Registrar Lectura de Contómetro</CardTitle>
-          <CardDescription>
-            Selecciona el departamento, ingresa las lecturas (actual y/o anterior) y adjunta las fotos correspondientes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoadingCondominioContext ? (
-            <div className="flex items-center justify-center h-32"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-          ) : !selectedCondominio || !selectedCondominio.id ? (
-            <CondominioNotSelectedView role={role} />
-          ) : (
-            <FacturacionAguaForm
-              registeredDepartamentos={registeredDepartamentos}
-              isLoadingDepartamentos={isLoadingDepartamentos}
-              selectedDepartamentoId={selectedDepartamentoId}
-              setSelectedDepartamentoId={setSelectedDepartamentoId}
-              
-              meterReading={meterReading}
-              setMeterReading={setMeterReading}
-              previewUrl={previewUrl}
-              selectedFile={selectedFile}
-              handleFileChange={handleFileChange}
-              fileInputRef={fileInputRef}
-              isCameraActive={isCameraActive}
-              handleActivateCamera={handleActivateCamera}
-              hasCameraPermission={hasCameraPermission}
-              videoRef={videoRef}
-              handleTakePhoto={handleTakePhoto}
-              handleRetakeOrReupload={handleRetakeOrReupload}
-              
-              showLecturaAnterior={showLecturaAnterior}
-              handleToggleLecturaAnterior={handleToggleLecturaAnterior}
-              meterReadingAnterior={meterReadingAnterior}
-              setMeterReadingAnterior={setMeterReadingAnterior}
-              previewUrlAnterior={previewUrlAnterior}
-              selectedFileAnterior={selectedFileAnterior}
-              handleFileChangeAnterior={handleFileChangeAnterior}
-              fileInputRefAnterior={fileInputRefAnterior}
-              handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
-              fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
-              setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
-              
-              handleSubmitReading={handleSubmitReading}
-              isSubmitting={isSubmitting}
-              condominioNombre={selectedCondominio.nombre}
-              condominioId={selectedCondominio.id}
-            />
-          )}
-        </CardContent>
-      </Card>
+      
+      {isLoadingCondominioContext ? (
+        <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
+      ) : !selectedCondominio || !selectedCondominio.id ? (
+        <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><CondominioNotSelectedView role={role} /></CardContent></Card>
+      ) : (
+        <>
+          <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6 text-primary"/>Establecer Precio por m³ de Agua</CardTitle>
+              <CardDescription>
+                Define el costo por metro cúbico de agua para {selectedCondominio.nombre}. Este precio se usará en los cálculos de facturación.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoadingPrecioM3 ? (
+                <div className="flex items-center justify-center h-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <Label htmlFor="precio-m3-input">Precio Actual por m³ (S/.)</Label>
+                    <Input
+                      id="precio-m3-input"
+                      type="number"
+                      step="0.001"
+                      placeholder="Ej: 3.500"
+                      value={inputPrecioM3}
+                      onChange={(e) => setInputPrecioM3(e.target.value)}
+                      disabled={isGuardandoPrecioM3}
+                    />
+                  </div>
+                  {isPrecioM3Establecido && precioM3 !== null && (
+                    <p className="text-sm text-muted-foreground">
+                      Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toFixed(3)} / m³</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </CardContent>
+            <CardFooter>
+              <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || isLoadingPrecioM3} className="w-full sm:w-auto">
+                {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                {isPrecioM3Establecido ? "Actualizar Precio" : "Guardar Precio"}
+              </Button>
+            </CardFooter>
+          </Card>
+
+          <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
+            'opacity-50 pointer-events-none': !isPrecioM3Establecido && !isLoadingPrecioM3
+          })}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Settings className="h-6 w-6 text-primary"/>Registrar Lectura de Contómetro</CardTitle>
+              <CardDescription>
+                {!isPrecioM3Establecido && !isLoadingPrecioM3 ? 
+                  "Debes establecer el precio por m³ antes de registrar lecturas." :
+                  "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
+                }
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FacturacionAguaForm
+                registeredDepartamentos={registeredDepartamentos}
+                isLoadingDepartamentos={isLoadingDepartamentos}
+                selectedDepartamentoId={selectedDepartamentoId}
+                setSelectedDepartamentoId={setSelectedDepartamentoId}
+                
+                meterReading={meterReading}
+                setMeterReading={setMeterReading}
+                previewUrl={previewUrl}
+                selectedFile={selectedFile}
+                handleFileChange={handleFileChange}
+                fileInputRef={fileInputRef}
+                isCameraActive={isCameraActive}
+                handleActivateCamera={handleActivateCamera}
+                hasCameraPermission={hasCameraPermission}
+                videoRef={videoRef}
+                handleTakePhoto={handleTakePhoto}
+                handleRetakeOrReupload={handleRetakeOrReupload}
+                
+                showLecturaAnterior={showLecturaAnterior}
+                handleToggleLecturaAnterior={handleToggleLecturaAnterior}
+                meterReadingAnterior={meterReadingAnterior}
+                setMeterReadingAnterior={setMeterReadingAnterior}
+                previewUrlAnterior={previewUrlAnterior}
+                selectedFileAnterior={selectedFileAnterior}
+                handleFileChangeAnterior={handleFileChangeAnterior}
+                fileInputRefAnterior={fileInputRefAnterior}
+                handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+                fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
+                setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
+                
+                handleSubmitReading={handleSubmitReading}
+                isSubmitting={isSubmitting}
+                condominioNombre={selectedCondominio.nombre}
+                condominioId={selectedCondominio.id}
+                isFormularioHabilitado={isPrecioM3Establecido}
+              />
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
