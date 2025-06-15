@@ -59,12 +59,12 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado: string;
+  tipoConceptoPersonalizado: string; // Will be "" if not 'otros' or if custom value is empty
   aplicableA: 'condominio' | 'etapa' | 'torre';
-  etapaSeleccionadaId?: string;
-  nombreEtapaAplicable?: string;
-  torreSeleccionadaId?: string;
-  nombreTorreAplicable?: string;
+  etapaSeleccionadaId?: string | null;
+  nombreEtapaAplicable?: string | null;
+  torreSeleccionadaId?: string | null;
+  nombreTorreAplicable?: string | null;
   montoGasto?: number | null;
   numeroDepartamentosParaDivision?: number | null;
   montoPorDepartamentoCalculado?: number | null;
@@ -266,6 +266,10 @@ export function useFacturacionIndividualLogic() {
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
           numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
           montoPorDepartamentoCalculado: (typeof data.montoPorDepartamentoCalculado === 'number' && !isNaN(data.montoPorDepartamentoCalculado)) ? data.montoPorDepartamentoCalculado : null,
+          etapaSeleccionadaId: data.etapaSeleccionadaId || null,
+          nombreEtapaAplicable: data.nombreEtapaAplicable || null,
+          torreSeleccionadaId: data.torreSeleccionadaId || null,
+          nombreTorreAplicable: data.nombreTorreAplicable || null,
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -312,16 +316,16 @@ export function useFacturacionIndividualLogic() {
       aplicableA: data.aplicableA,
       etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
         ? data.etapaSeleccionadaId
-        : undefined,
+        : null,
       nombreEtapaAplicable: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
         ? etapaSel.nombre
-        : undefined,
+        : null,
       torreSeleccionadaId: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
         ? data.torreSeleccionadaId
-        : undefined,
+        : null,
       nombreTorreAplicable: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
         ? torreSel.nombre
-        : undefined,
+        : null,
       montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
       numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
@@ -413,22 +417,20 @@ export function useFacturacionIndividualLogic() {
         montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
         numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
+        etapaSeleccionadaId: null, 
+        nombreEtapaAplicable: null,
+        torreSeleccionadaId: null,
+        nombreTorreAplicable: null,
     };
 
     if ((data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel) {
         conceptoActualizado.etapaSeleccionadaId = data.etapaSeleccionadaId;
         conceptoActualizado.nombreEtapaAplicable = etapaSel.nombre;
-    } else {
-        conceptoActualizado.etapaSeleccionadaId = undefined;
-        conceptoActualizado.nombreEtapaAplicable = undefined;
     }
 
     if (data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel) {
         conceptoActualizado.torreSeleccionadaId = data.torreSeleccionadaId;
         conceptoActualizado.nombreTorreAplicable = torreSel.nombre;
-    } else {
-        conceptoActualizado.torreSeleccionadaId = undefined;
-        conceptoActualizado.nombreTorreAplicable = undefined;
     }
 
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
@@ -524,3 +526,4 @@ export function useFacturacionIndividualLogic() {
     fetchTorresForDialog,  
   };
 }
+
