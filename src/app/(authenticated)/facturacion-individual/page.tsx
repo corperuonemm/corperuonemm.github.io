@@ -1,23 +1,16 @@
 
 "use client";
-import React from 'react'; // Removed unused useState, useEffect, useCallback, useMemo
+import React from 'react'; 
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider } from "react-hook-form"; // FormProvider is from react-hook-form
-import { Form } from "@/components/ui/form"; // Form is from shadcn
+import { FormProvider } from "react-hook-form"; 
+import { Form } from "@/components/ui/form"; 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-// import { zodResolver } from "@hookform/resolvers/zod"; // Moved to hook
-// import * as z from "zod"; // Moved to hook
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
-// import { useToast } from '@/hooks/use-toast'; // Used within the hook
-// import { db } from '@/lib/firebase'; // Used within the hook
-// import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc } from 'firebase/firestore'; // Used within hook
-// import { format, addMonths, isPast, getDate as dfnsGetDate } from 'date-fns'; // Used within hook
-// import { es } from 'date-fns/locale'; // Used within hook
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ShieldAlert, Trash2 as TrashIcon, Edit as EditIcon } from "lucide-react";
+import { cn } from '@/lib/utils'; // Import cn utility
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
@@ -37,8 +30,10 @@ import ConceptoFrecuenciaFields from '@/components/facturacion-individual/Concep
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
-import { useFacturacionIndividualLogic, type ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic'; // Import the custom hook and type
+import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic'; 
 
+
+export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; // Re-export types for child components if needed
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
@@ -74,6 +69,36 @@ export default function FacturacionIndividualPage() {
     fetchTorresForDialog,
   } = useFacturacionIndividualLogic();
 
+  // Watch fields for progressive enablement
+  const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
+  const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
+  const watchedTipoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
+  const watchedAplicableA = methodsCreate.watch("aplicableA");
+  const watchedEtapaId = methodsCreate.watch("etapaSeleccionadaId");
+  const watchedTorreId = methodsCreate.watch("torreSeleccionadaId");
+  const watchedMontoGasto = methodsCreate.watch("montoGasto");
+  const watchedFrecuencia = methodsCreate.watch("frecuencia");
+
+  // Enablement flags
+  const isNombreTipoSectionValid = !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto);
+  const isTipoOtrosEspecificado = watchedTipoConcepto === 'otros' ? !!(watchedTipoPersonalizado && watchedTipoPersonalizado.trim()) : true;
+  
+  const enableAlcanceSection = isNombreTipoSectionValid && isTipoOtrosEspecificado;
+
+  const isAlcanceSelectionValid = 
+    (watchedAplicableA === 'condominio') ||
+    (watchedAplicableA === 'etapa' && !!watchedEtapaId) ||
+    (watchedAplicableA === 'torre' && !!watchedEtapaId && !!watchedTorreId);
+  
+  const enableMontoSection = enableAlcanceSection && isAlcanceSelectionValid;
+  
+  const isMontoGastoValid = typeof watchedMontoGasto === 'number' && !isNaN(watchedMontoGasto) && watchedMontoGasto >= 0;
+  
+  const enableFrecuenciaSection = enableMontoSection && isMontoGastoValid;
+
+  // The submit button relies on the overall form validity which Zod handles based on schema requirements
+  const isSubmitEnabled = methodsCreate.formState.isValid;
+
 
   if (isLoadingCondominio) {
     return (
@@ -85,36 +110,36 @@ export default function FacturacionIndividualPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5 items-center"> {/* Reduced gap */}
-      <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl"> {/* Reduced padding */}
-        <div className="flex items-center gap-2"> {/* Reduced gap */}
-          <FileText className="h-6 w-6 text-primary" /> {/* Slightly smaller icon */}
-          <h1 className="text-xl font-bold text-foreground"> {/* Slightly smaller title */}
+    <div className="flex flex-col gap-5 items-center"> 
+      <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl"> 
+        <div className="flex items-center gap-2"> 
+          <FileText className="h-6 w-6 text-primary" /> 
+          <h1 className="text-xl font-bold text-foreground"> 
             Facturación Individual y Conceptos de Gasto
           </h1>
         </div>
       </div>
 
       <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-        <CardHeader className="p-4"> {/* Reduced padding */}
-          <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle> {/* Slightly smaller title */}
-          <CardDescription className="text-sm"> {/* Ensure text-sm for consistency */}
+        <CardHeader className="p-4"> 
+          <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle> 
+          <CardDescription className="text-sm"> 
             Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
             Los conceptos creados se guardarán en Firestore para el mes actual.
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-4"> {/* Reduced padding */}
+        <CardContent className="p-4"> 
           {!selectedCondominio ? (
-            <div className="flex flex-col items-center text-center gap-3 py-6"> {/* Reduced gap and padding */}
-              <AlertTriangle className="h-10 w-10 text-amber-500" /> {/* Slightly smaller icon */}
-              <p className="text-md font-semibold">No has seleccionado un condominio</p> {/* Slightly smaller text */}
-              <p className="text-sm text-muted-foreground px-4"> {/* Slightly smaller text */}
+            <div className="flex flex-col items-center text-center gap-3 py-6"> 
+              <AlertTriangle className="h-10 w-10 text-amber-500" /> 
+              <p className="text-md font-semibold">No has seleccionado un condominio</p> 
+              <p className="text-sm text-muted-foreground px-4"> 
                 Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
                 {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
               </p>
               {role === 'manager' && (
                 <Link href="/condominio" passHref>
-                  <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto"> {/* Smaller button */}
+                  <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto"> 
                     <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
                   </Button>
                 </Link>
@@ -123,9 +148,13 @@ export default function FacturacionIndividualPage() {
           ) : (
             <FormProvider {...methodsCreate}>
               <Form {...methodsCreate}>
-                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> {/* Reduced space-y */}
-                  <div className="space-y-3"> {/* Reduced space-y */}
+                <form onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
+                  
+                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
                     <ConceptoNombreTipoFields />
+                  </fieldset>
+
+                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
                     <ConceptoAlcanceFields
                       etapasDisponibles={etapasDisponibles}
                       torresDisponibles={torresDisponibles}
@@ -133,13 +162,20 @@ export default function FacturacionIndividualPage() {
                       isLoadingTorres={isLoadingTorres}
                       condominioNombre={selectedCondominio.nombre}
                     />
+                  </fieldset>
+                  
+                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
                     <ConceptoMontoFields />
+                  </fieldset>
+
+                  <fieldset className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
                     <ConceptoFrecuenciaFields
                         proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
                         isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                     />
-                  </div>
-                  <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={methodsCreate.formState.isSubmitting}> {/* Smaller button */}
+                  </fieldset>
+
+                  <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}> 
                     {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
                     Crear Concepto
                   </Button>
@@ -166,7 +202,7 @@ export default function FacturacionIndividualPage() {
             onOpenChange={setIsEditDialogOpen}
             editForm={methodsEdit}
             onSubmitEdit={onSubmitEditConcepto}
-            conceptoToEdit={conceptoToEdit as ConceptoHistorialItem} // Type assertion
+            conceptoToEdit={conceptoToEdit as ConceptoHistorialItem} 
             etapasDisponibles={etapasDisponibles}
             torresDisponibles={torresDisponibles}
             isLoadingEtapas={isLoadingEtapas}
@@ -225,3 +261,4 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
+

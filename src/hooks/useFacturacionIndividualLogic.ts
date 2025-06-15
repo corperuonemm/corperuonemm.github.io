@@ -59,7 +59,7 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado: string;
+  tipoConceptoPersonalizado: string; // No longer optional, will be "" if not 'otros' or empty
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string | null | undefined;
   nombreEtapaAplicable?: string | null | undefined;
@@ -102,22 +102,24 @@ export function useFacturacionIndividualLogic() {
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    defaultValues: {
+    mode: "onChange", // Validate on change for progressive enablement
+    defaultValues: { // No default values for radio/selects that are part of progressive flow
       conceptoGeneral: "",
-      tipoConcepto: "suministro", // Preseleccionado
+      tipoConcepto: undefined, // User must select
       tipoConceptoPersonalizado: "",
-      aplicableA: "condominio",
+      aplicableA: undefined, // User must select
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
       montoGasto: undefined,
       numeroDepartamentosParaDivision: undefined,
-      frecuencia: "eliminar_al_facturar", // Preseleccionado
+      frecuencia: undefined, // User must select
     },
   });
 
   const methodsEdit = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    defaultValues: { // Estos se sobrescriben en handleEditConcepto
+    mode: "onChange",
+    defaultValues: { 
       conceptoGeneral: "",
       tipoConcepto: undefined,
       tipoConceptoPersonalizado: "",
@@ -296,12 +298,12 @@ export function useFacturacionIndividualLogic() {
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
     let montoGastoFinal: number | null = null;
-    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
+    if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
 
     let numeroDepartamentosParaDivisionFinal: number | null = null;
-    if (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
     
@@ -311,7 +313,6 @@ export function useFacturacionIndividualLogic() {
     } else if (montoGastoFinal !== null) {
         montoPorDepartamentoCalculado = montoGastoFinal;
     }
-
 
     const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
       fechaCreacion: Timestamp.now(),
@@ -345,16 +346,16 @@ export function useFacturacionIndividualLogic() {
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
-      methodsCreate.reset({ // Restablecer a los nuevos valores predeterminados
+      methodsCreate.reset({ 
         conceptoGeneral: "",
-        tipoConcepto: "suministro",
+        tipoConcepto: undefined,
         tipoConceptoPersonalizado: "",
-        aplicableA: "condominio",
+        aplicableA: undefined,
         etapaSeleccionadaId: undefined,
         torreSeleccionadaId: undefined,
         montoGasto: undefined,
         numeroDepartamentosParaDivision: undefined,
-        frecuencia: "eliminar_al_facturar",
+        frecuencia: undefined,
       });
       fetchHistorialConceptos();
     } catch (error) {
@@ -399,12 +400,12 @@ export function useFacturacionIndividualLogic() {
     const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia } = data;
 
     let montoGastoFinal: number | null = null;
-    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
+    if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
     
     let numeroDepartamentosParaDivisionFinal: number | null = null;
-    if (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+    if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
 
