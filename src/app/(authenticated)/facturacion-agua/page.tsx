@@ -28,13 +28,12 @@ export interface DepartamentoInfo {
   torreNombre?: string;
   numeroDepto?: string;
   propietarioNombre?: string;
-  tieneLecturaActual?: boolean; // Nuevo campo
+  tieneLecturaActual?: boolean; 
 }
 
 interface DocumentoMesConceptos {
   precioAguaM3?: number | null;
   precioAguaUpdatedAt?: Timestamp;
-  // otros campos podrían existir aquí o una subcolección "items"
 }
 
 
@@ -243,7 +242,7 @@ export default function RegistroContometroPage() {
       setPrecioM3(precioNum); 
       setIsPrecioM3Establecido(true); 
       setIsEditingPrecioM3(false);
-      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${precioNum.toString()}` }); 
+      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${precioNum.toString()} por m³` }); 
     } catch (error: any) {
       console.error("Error guardando precio del agua:", error);
       toast({ title: "Error al Guardar Precio", description: error.message, variant: "destructive" });
@@ -280,7 +279,7 @@ export default function RegistroContometroPage() {
     }
   };
   
-  const isFormularioLecturasHabilitado = isPrecioM3Establecido && !isEditingPrecioM3;
+  const isFormularioLecturasHabilitado = isPrecioM3Establecido && !isEditingPrecioM3 && !isLoadingPrecioM3;
 
   const handleSubmitReading = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona condominio y depto.", variant: "destructive" }); return; }
@@ -326,11 +325,30 @@ export default function RegistroContometroPage() {
         dataToSave.url_foto_lectura_anterior = null as any; dataToSave.fecha_foto_lectura_anterior = null as any;
       }
       
-      if (Object.keys(dataToSave).length > 0) { await updateDoc(departamentoDocRef, dataToSave); toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
-      } else { toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos.", variant: "default" }); }
-      
-      setMeterReading(""); handleRetakeOrReupload();
-      if (!showLecturaAnterior) { setMeterReadingAnterior(""); handleRetakeOrReuploadAnterior(); setFechaLecturaAnteriorSeleccionada(undefined); }
+      if (Object.keys(dataToSave).length > 0) { 
+        await updateDoc(departamentoDocRef, dataToSave); 
+        toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
+        
+        // Limpiar el formulario
+        setMeterReading(""); 
+        handleRetakeOrReupload();
+        setMeterReadingAnterior(""); 
+        handleRetakeOrReuploadAnterior(); 
+        setFechaLecturaAnteriorSeleccionada(undefined);
+        // Opcional: Limpiar departamento seleccionado si se desea
+        // setSelectedDepartamentoId(undefined); 
+        // Opcional: Resetear el switch de lectura anterior
+        // setShowLecturaAnterior(false);
+
+        // Actualizar la lista de departamentos para reflejar el cambio de estado de lectura
+        setRegisteredDepartamentos(prev => prev.map(dep => 
+            dep.id === selectedDepartamentoId ? { ...dep, tieneLecturaActual: true } : dep
+        ));
+
+
+      } else { 
+        toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos.", variant: "default" }); 
+      }
     } catch (error: any) {
       console.error("Error saving reading:", error); toast({ title: "Error al Guardar Lectura(s)", description: `Error: ${error.message}`, variant: "destructive" });
     } finally {
