@@ -402,12 +402,12 @@ export default function ReciboUsuarioPage() {
       } else { doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 2); doc.setTextColor(themePrimaryForegroundRgb[0], themePrimaryForegroundRgb[1], themePrimaryForegroundRgb[2]); doc.text("LOGO", logoX + logoWidth/2, logoY + logoHeight/2 + 3, {align: 'center'}); }
       
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryForegroundRgb[0], themePrimaryForegroundRgb[1], themePrimaryForegroundRgb[2]);
-      doc.text(selectedCondominio.nombre || "Nombre Condominio", logoX + logoWidth + 10, headerRectY + (headerRectHeight/2) + (titleFontSize/4), { maxWidth: contentAreaWidth / 2 - logoWidth - 15, baseline: 'middle' });
+      doc.text(selectedCondominio.nombre || "Nombre Condominio", logoX + logoWidth + 10, headerRectY + (headerRectHeight/2), { maxWidth: contentAreaWidth / 2 - logoWidth - 15, baseline: 'middle' });
       
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize - 0.5); 
-      doc.text("RECIBO DE SERVICIOS", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) - (smallFontSize/2) , { align: 'right' });
+      doc.text("RECIBO DE SERVICIOS", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) - (smallFontSize/2) - 2 , { align: 'right', baseline: 'middle' });
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
-      doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 3, { align: 'right' });
+      doc.text("Corperuone S.G. S.a.C.S.", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) + (smallFontSize/2) + 2, { align: 'right', baseline: 'middle' });
       
       yPosition = headerRectY + headerRectHeight + sectionSpacing + 15;
 
@@ -486,7 +486,7 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 3); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentStartY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 8 });
       }
-      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; // Espacio adicional encima de los títulos de las tablas
+      yPosition = photosContentStartY + photoBoxHeight + sectionSpacing + 10; 
       
       let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
@@ -558,16 +558,19 @@ export default function ReciboUsuarioPage() {
       
       yPosition = Math.max(finalYLeftCol, finalYRightCol) + sectionSpacing;
 
-      const totalBarHeight = 22; 
+      let totalBarHeight = 30; 
       const totalBarY = yPosition;
       doc.setFillColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
       doc.roundedRect(pageMargin, totalBarY, contentAreaWidth, totalBarHeight, cornerRadius, cornerRadius, 'F');
       doc.setTextColor(themePrimaryForegroundRgb[0],themePrimaryForegroundRgb[1],themePrimaryForegroundRgb[2]); 
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize - 1); 
-      const totalBarTextY = totalBarY + totalBarHeight / 2 + ((titleFontSize -1) / 4.5); 
-      doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY);
-      doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right' });
-      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; // Espacio adicional sobre la sección de pagos
+      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); 
+      const totalAPagarFontSize = titleFontSize -1;
+      doc.setFontSize(totalAPagarFontSize); 
+      const totalBarTextY = totalBarY + totalBarHeight / 2; 
+      doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY, { baseline: 'middle' });
+      doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right', baseline: 'middle' });
+      
+      yPosition = totalBarY + totalBarHeight + sectionSpacing + 10; 
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
 
       const paymentInfoSectionTitleY = yPosition;
@@ -607,7 +610,7 @@ export default function ReciboUsuarioPage() {
         doc.setFontSize(fontSize);
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
         datosPagoBoxHeight += linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85); 
-        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5); // Space after title, per user request
+        if(line.isTitle) datosPagoBoxHeight += (sectionSpacing - 5); 
       });
       
       doc.setFillColor(themeMutedRgb[0], themeMutedRgb[1], themeMutedRgb[2]); 
@@ -626,12 +629,14 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal");
           doc.setFontSize(smallFontSize);
           doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
-          if(index > 0) currentTextYInBox += 2; 
+          if(index > 0 && !datosPagoLines[index-1].isTitle) currentTextYInBox += 2; 
         }
         
         const linesSplitted = doc.splitTextToSize(line.text, colWidth - (datosPagoBoxPadding * 2));
-        doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center' });
-        currentTextYInBox += linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85);
+        doc.text(linesSplitted, detailsColX + colWidth / 2, currentTextYInBox, { align: 'center', baseline: 'middle' });
+        
+        const textBlockHeight = linesSplitted.length * (line.isTitle ? lineSpacing * 0.9 : lineSpacing * 0.85);
+        currentTextYInBox += textBlockHeight;
         if(line.isTitle) currentTextYInBox += (sectionSpacing - 5); 
       });
       
@@ -803,6 +808,7 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
 
 
