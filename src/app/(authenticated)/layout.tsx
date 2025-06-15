@@ -19,7 +19,7 @@ import {
   PersonStanding,
   LayoutDashboard,
   ScrollText,
-  TestTube // Importa el nuevo ícono
+  TestTube
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
@@ -61,12 +61,12 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
       groupLabel: "Principal",
       items: [
         { href: "/mi-edificio", icon: Building2, label: "Mi Condominio", tooltip: "Mi Condominio" },
-        { href: "/mis-recibos", icon: Receipt, label: "Mis Recibos", tooltip: "Mis Recibos" },
+        { href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos" },
         { href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registro Contómetro" },
         { href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual" },
         { href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario" },
         { href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación" },
-        { href: "/prueba", icon: TestTube, label: "Prueba", tooltip: "Página de Prueba" }, // Nuevo ítem de menú
+        { href: "/prueba", icon: TestTube, label: "Prueba", tooltip: "Página de Prueba" },
       ]
     },
     {
@@ -145,3 +145,4 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     </ProtectedRouteClient>
   );
 }
+
