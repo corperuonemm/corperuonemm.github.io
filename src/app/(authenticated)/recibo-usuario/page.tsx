@@ -282,35 +282,35 @@ export default function ReciboUsuarioPage() {
 
     try {
       const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-      let fontsRegistered = false; // Set to true if you register fonts
+      let fontsRegistered = false; 
 
-      // --- VARIABLES DE DISEÑO ---
-      const A4_WIDTH_PT = 595.28;
-      const A4_HEIGHT_PT = 841.89;
-      const pageMargin = 55; 
-      const contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin); // 485.28
-      const columnGap = 10; 
-      const colWidth = (contentAreaWidth - columnGap) / 2; // approx 237.64
-      const photoBoxWidth = colWidth; 
-      const photoBoxHeight = 115; 
-
-      const defaultFontSize = 10;
-      const smallFontSize = 8;
-      const titleFontSize = 12;
-      const sectionTitleFontSize = titleFontSize - 1; 
-      const photoTitleFontSize = titleFontSize - 2; 
-      const tablesTitleFontSize = titleFontSize - 2; 
-      const paymentTitleFontSize = titleFontSize - 2; 
-      const tableFontSize = 8.5;
-      const tableHeadFontSize = 9;
-      const cellPadding = 4.5; // Increased from 3.5
-
-      const lineSpacing = 12.5;
-      const sectionSpacing = 7;
-      const smallSectionSpacing = 3;
-      const lineBelowTitleYOffset = 3;
+      const A4_WIDTH_PT = doc.internal.pageSize.getWidth();
+      const A4_HEIGHT_PT = doc.internal.pageSize.getHeight();
       
-      let yPosition = 0; // Initialize with 0 or margin depending on first element.
+      let pageMargin = 55;
+      let contentAreaWidth = A4_WIDTH_PT - (2 * pageMargin);
+      let columnGap = 10; 
+      let colWidth = (contentAreaWidth - columnGap) / 2; 
+      let photoBoxWidth = 237.64; 
+      let photoBoxHeight = 115; 
+
+      let defaultFontSize = 10;
+      let smallFontSize = 8;
+      let titleFontSize = 12; 
+      let sectionTitleFontSize = titleFontSize - 1; 
+      let photoTitleFontSize = titleFontSize - 2; 
+      let tablesTitleFontSize = titleFontSize - 2; 
+      let paymentTitleFontSize = titleFontSize - 2; 
+      let tableFontSize = 8.5;
+      let tableHeadFontSize = 9;
+      let cellPadding = 4.5; // Aumentado de 3.5 a 4.5
+
+      let lineSpacing = 12.5;
+      let sectionSpacing = 7; 
+      let smallSectionSpacing = 3; 
+      let lineBelowTitleYOffset = 3;
+      
+      let yPosition = 0; 
       
       const rootStyles = window.getComputedStyle(document.documentElement);
       const parseHslString = (hslStr: string): { h: number; s: number; l: number } | null => {
@@ -383,7 +383,7 @@ export default function ReciboUsuarioPage() {
       };
       
       drawPageFrameAndFooter(doc);
-      yPosition = pageMargin; // Reset yPosition after drawing frame for the first time.
+      yPosition = pageMargin; 
 
 
       const headerRectY = yPosition;
@@ -501,14 +501,14 @@ export default function ReciboUsuarioPage() {
       const commonAutoTableOptionsLocal = {
         theme: 'grid' as const,
         styles: { font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableFontSize, cellPadding: cellPadding, lineColor: themeBorderRgb, lineWidth: 0.5, textColor: themeForegroundRgb },
-        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: 4.5 },
-        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: 4.5 },
+        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: cellPadding },
+        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: cellPadding },
         didDrawPage: (data: any) => { drawPageFrameAndFooter(doc); } 
       };
       const tableAccentHeadStyles = { ...commonAutoTableOptionsLocal.headStyles, fillColor: themeAccentLighterRgb, textColor: themeAccentForegroundRgb };
 
       let yPosLeftTableContent = currentTablesContentStartY;
-      (doc as any).autoTable({
+      autoTable(doc, {
         ...commonAutoTableOptionsLocal,
         startY: yPosLeftTableContent, 
         head: [['Concepto', 'Valor']],
@@ -529,7 +529,7 @@ export default function ReciboUsuarioPage() {
       doc.line(clientInfoColX, unidadesSectionTitleY + tablesTitleFontSize * 0.3 + lineBelowTitleYOffset, clientInfoColX + colWidth, unidadesSectionTitleY + tablesTitleFontSize * 0.3 + lineBelowTitleYOffset);
       yPosLeftTableContent = unidadesSectionTitleY + tablesTitleFontSize * 0.3 + lineBelowTitleYOffset + smallSectionSpacing; 
       
-      (doc as any).autoTable({
+      autoTable(doc, {
         ...commonAutoTableOptionsLocal,
         startY: yPosLeftTableContent,
         head: [['Tipo', 'Número', 'Área (m²)']],
@@ -543,7 +543,7 @@ export default function ReciboUsuarioPage() {
       const finalYLeftCol = (doc as any).lastAutoTable.finalY;
 
       let yPosRightTableContent = currentTablesContentStartY; 
-      (doc as any).autoTable({
+      autoTable(doc, {
         ...commonAutoTableOptionsLocal,
         startY: yPosRightTableContent, 
         head: [['Concepto', 'Monto (S/.)']],
@@ -608,7 +608,7 @@ export default function ReciboUsuarioPage() {
           const lines = doc.splitTextToSize(line, colWidth - (datosPagoBoxPadding * 2));
           textBlockHeight += lines.length * (lineSpacing * 0.85); 
       });
-      const datosPagoBoxHeight = textBlockHeight + (datosPagoBoxPadding * 2) + 4; // Added a bit more padding
+      const datosPagoBoxHeight = textBlockHeight + (datosPagoBoxPadding * 2) + 4; 
       
       doc.setFillColor(themeMutedRgb[0], themeMutedRgb[1], themeMutedRgb[2]); 
       doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
@@ -621,10 +621,6 @@ export default function ReciboUsuarioPage() {
           doc.text(lines, detailsColX + datosPagoBoxPadding, currentTextYInBox);
           currentTextYInBox += lines.length * (lineSpacing * 0.85); 
       });
-      
-      // Footer is drawn once per page by didDrawPage, no need to call it again here unless it's the very end.
-      // If this is the absolute end, and no more autoTable calls are made, call it.
-      // For a single page, it's already drawn once.
       
       doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
       toast({ title: "PDF Generado", description: "El recibo se ha descargado." });
@@ -794,4 +790,5 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
