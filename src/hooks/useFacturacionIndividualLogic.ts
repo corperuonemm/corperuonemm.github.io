@@ -59,15 +59,15 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado: string; // No longer optional, will be "" if not 'otros' or empty
+  tipoConceptoPersonalizado: string;
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string | null | undefined;
   nombreEtapaAplicable?: string | null | undefined;
   torreSeleccionadaId?: string | null | undefined;
   nombreTorreAplicable?: string | null | undefined;
-  montoGasto?: number | null;
-  numeroDepartamentosParaDivision?: number | null;
-  montoPorDepartamentoCalculado?: number | null;
+  montoGasto: number | null;
+  numeroDepartamentosParaDivision: number | null;
+  montoPorDepartamentoCalculado: number | null;
   frecuencia: 'eliminar_al_facturar' | 'renovar_mensual';
   estado: 'pendiente' | 'activo' | 'facturado';
 }
@@ -100,20 +100,22 @@ export function useFacturacionIndividualLogic() {
   const [billingDayConfig, setBillingDayConfig] = useState<BillingDayConfig | null>(null);
   const [isLoadingBillingDayConfig, setIsLoadingBillingDayConfig] = useState(false);
 
+  const initialFormValues: ConceptoGastoFormValues = {
+    conceptoGeneral: "",
+    tipoConcepto: undefined,
+    tipoConceptoPersonalizado: "",
+    aplicableA: undefined,
+    etapaSeleccionadaId: undefined,
+    torreSeleccionadaId: undefined,
+    montoGasto: undefined,
+    numeroDepartamentosParaDivision: undefined,
+    frecuencia: undefined,
+  };
+
   const methodsCreate = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    mode: "onChange", // Validate on change for progressive enablement
-    defaultValues: { // No default values for radio/selects that are part of progressive flow
-      conceptoGeneral: "",
-      tipoConcepto: undefined, // User must select
-      tipoConceptoPersonalizado: "",
-      aplicableA: undefined, // User must select
-      etapaSeleccionadaId: undefined,
-      torreSeleccionadaId: undefined,
-      montoGasto: undefined,
-      numeroDepartamentosParaDivision: undefined,
-      frecuencia: undefined, // User must select
-    },
+    mode: "onChange",
+    defaultValues: initialFormValues,
   });
 
   const methodsEdit = useForm<ConceptoGastoFormValues>({
@@ -346,17 +348,7 @@ export function useFacturacionIndividualLogic() {
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
-      methodsCreate.reset({ 
-        conceptoGeneral: "",
-        tipoConcepto: undefined,
-        tipoConceptoPersonalizado: "",
-        aplicableA: undefined,
-        etapaSeleccionadaId: undefined,
-        torreSeleccionadaId: undefined,
-        montoGasto: undefined,
-        numeroDepartamentosParaDivision: undefined,
-        frecuencia: undefined,
-      });
+      methodsCreate.reset(initialFormValues); // Reset to initial blank state
       fetchHistorialConceptos();
     } catch (error) {
         console.error("Error saving concepto to Firestore:", error);
