@@ -15,11 +15,6 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 
-// Importaciones para la generación del PDF con jspdf y html2canvas
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-
-
 // Definición de interfaces para mantener la claridad del código
 export interface UnidadInmobiliariaPDF { 
   tipo: string;
@@ -85,7 +80,7 @@ export default function ReciboUsuarioPage() {
   const [registeredDepartamentos, setRegisteredDepartamentos] = React.useState<DepartamentoInfoPDF[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
   const [selectedDepartamentoId, setSelectedDepartamentoId] = React.useState<string | undefined>();
-  const [isGenerating, setIsGenerating] = React.useState(false);
+  // const [isGenerating, setIsGenerating] = React.useState(false); // No longer needed for now
 
   const [billingConfig, setBillingConfig] = React.useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = React.useState(true);
@@ -243,11 +238,11 @@ export default function ReciboUsuarioPage() {
 
 
   const handleDownloadPdf = async () => {
-    setIsGenerating(true);
+    // setIsGenerating(true); // No longer needed for now
     
     if (!selectedCondominio || !currentDepartamento) {
         toast({ title: "Datos incompletos", description: "Selecciona condominio y departamento.", variant: "destructive" });
-        setIsGenerating(false);
+        // setIsGenerating(false);
         return;
     }
      if (!calculatedReceiptDates?.currentMonthEmissionDate || !calculatedReceiptDates?.currentMonthDueDate) {
@@ -257,73 +252,15 @@ export default function ReciboUsuarioPage() {
         variant: "destructive",
         duration: 7000 
       });
-      setIsGenerating(false);
+      // setIsGenerating(false);
       return;
     }
 
-    toast({ title: "Generando PDF...", description: "Esto puede tardar unos momentos." });
-
-    const reciboElement = document.getElementById('recibo-para-pdf-preview');
-    if (!reciboElement) {
-      toast({ title: "Error", description: "No se encontró el elemento del recibo para generar el PDF.", variant: "destructive" });
-      setIsGenerating(false);
-      return;
-    }
-
-    try {
-      // Ensure images are loaded before capturing. This is a simple delay, more robust solutions might be needed.
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      const canvas = await html2canvas(reciboElement, {
-        scale: 2, 
-        useCORS: true, 
-        logging: true, 
-        onclone: (documentClone) => {
-            const printHiddenElements = documentClone.querySelectorAll('.print\\:hidden');
-            printHiddenElements.forEach(el => (el as HTMLElement).style.display = 'none');
-        }
-      });
-      
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'p', 
-        unit: 'pt', 
-        format: 'a4', 
-      });
-
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      const canvasWidth = canvas.width;
-      const canvasHeight = canvas.height;
-      
-      const ratio = canvasWidth / canvasHeight;
-      let imgWidth = pdfWidth - 20; 
-      let imgHeight = imgWidth / ratio;
-
-      if (imgHeight > pdfHeight - 20) {
-        imgHeight = pdfHeight - 20; 
-        imgWidth = imgHeight * ratio;
-      }
-      
-      const x = (pdfWidth - imgWidth) / 2; 
-      const y = 10; 
-
-      pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
-      
-      const fileName = `Recibo_${selectedCondominio.nombre.replace(/\s+/g, '_')}_Depto_${currentDepartamento.id.replace(/\s+/g, '_')}.pdf`;
-      pdf.save(fileName);
-
-      toast({ title: "PDF descargado con éxito." });
-
-    } catch (error: any) {
-        console.error("Error al generar el PDF con jspdf/html2canvas:", error);
-        toast({ title: "Error al Generar PDF", variant: "destructive", description: error.message || String(error) });
-    } finally {
-        setIsGenerating(false);
-    }
+    toast({ title: "En Desarrollo", description: "La generación de PDF se implementará aquí." });
+    // setIsGenerating(false); // No longer needed for now
   };
 
-  const canDownload = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isGenerating && !isLoadingBillingConfig && calculatedReceiptDates;
+  const canDownload = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates;
   
   const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
     nombre: selectedCondominio.nombre,
@@ -350,7 +287,6 @@ export default function ReciboUsuarioPage() {
             <CardTitle>Visualización y Descarga de Recibo</CardTitle>
             <CardDescription>
                 Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF.
-                Asegúrate de que tus fuentes personalizadas (si las usas) estén aplicadas vía CSS en `globals.css` para que se reflejen en el PDF.
             </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -431,8 +367,8 @@ export default function ReciboUsuarioPage() {
               {currentDepartamento && selectedCondominio && (
                  <CardFooter className="pt-8 flex justify-end print:hidden">
                     <Button onClick={handleDownloadPdf} disabled={!canDownload} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
-                    {isGenerating ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />}
-                    {isGenerating ? 'Generando PDF...' : 'Descargar PDF del Recibo'}
+                     <Download className="mr-2 h-5 w-5" />
+                      Descargar PDF (En desarrollo)
                     </Button>
                 </CardFooter>
               )}
