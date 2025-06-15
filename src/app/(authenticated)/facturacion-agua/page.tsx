@@ -28,6 +28,7 @@ export interface DepartamentoInfo {
   torreNombre?: string;
   numeroDepto?: string;
   propietarioNombre?: string;
+  tieneLecturaActual?: boolean; // Nuevo campo
 }
 
 interface DocumentoMesConceptos {
@@ -142,7 +143,8 @@ export default function RegistroContometroPage() {
               allDepts.push({
                 id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, etapaNombre: etapaDisplay, torreNombre: torreDisplay,
                 numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
-                nombreCompleto: `Etapa ${etapaDisplay} - Torre ${torreDisplay} - Depto ${data.numero} (${data.propietarioNombre})`
+                nombreCompleto: `Etapa ${etapaDisplay} - Torre ${torreDisplay} - Depto ${data.numero} (${data.propietarioNombre})`,
+                tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
               });
             });
           }
@@ -360,7 +362,7 @@ export default function RegistroContometroPage() {
                 </CardDescription>
               )}
             </CardHeader>
-            <CardContent className={cn(isPrecioCardCompact ? "px-4 pt-2 pb-3" : "py-4 px-6")}>
+            <CardContent className={cn(isPrecioCardCompact ? "px-4 pt-2 pb-1" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? (
                 <div className="flex items-center justify-center h-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
               ) : (
@@ -402,7 +404,7 @@ export default function RegistroContometroPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "hidden" : "py-4 px-6")}>
+             <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "hidden" : "py-3 px-6")}>
               {isLoadingPrecioM3 ? null : 
                 (isEditingPrecioM3 || !isPrecioM3Establecido) ? (
                   <>

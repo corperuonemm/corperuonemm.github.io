@@ -110,7 +110,19 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
             <SelectContent>
               {registeredDepartamentos.map((depto) => (
                 <SelectItem key={depto.id} value={depto.id}>
-                  {depto.nombreCompleto}
+                  <div className="flex items-center">
+                    {depto.tieneLecturaActual === true && (
+                      <span className="mr-2 h-2 w-2 rounded-full bg-green-500 flex-shrink-0"></span>
+                    )}
+                    {depto.tieneLecturaActual === false && (
+                      <span className="mr-2 h-2 w-2 rounded-full bg-red-500 flex-shrink-0"></span>
+                    )}
+                    {/* Opcional: Indicador para estado desconocido/no cargado */}
+                    {/* {depto.tieneLecturaActual === undefined && (
+                      <span className="mr-2 h-2 w-2 rounded-full bg-gray-300"></span>
+                    )} */}
+                    <span>{depto.nombreCompleto}</span>
+                  </div>
                 </SelectItem>
               ))}
             </SelectContent>
