@@ -46,6 +46,7 @@ export default function RegistroContometroPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   // Estados para lectura anterior
+  const [showLecturaAnterior, setShowLecturaAnterior] = React.useState<boolean>(false);
   const [meterReadingAnterior, setMeterReadingAnterior] = React.useState<string>("");
   const [selectedFileAnterior, setSelectedFileAnterior] = React.useState<File | null>(null);
   const [previewUrlAnterior, setPreviewUrlAnterior] = React.useState<string | null>(null);
@@ -215,13 +216,25 @@ export default function RegistroContometroPage() {
     }
   };
 
+  const handleToggleLecturaAnterior = () => {
+    setShowLecturaAnterior(prev => {
+      const newState = !prev;
+      if (!newState) { // Si se va a ocultar
+        setMeterReadingAnterior("");
+        handleRetakeOrReuploadAnterior();
+        setFechaLecturaAnteriorSeleccionada(undefined);
+      }
+      return newState;
+    });
+  };
+
   const handleSubmitReading = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) {
       toast({ title: "Error", description: "Selecciona un condominio y departamento.", variant: "destructive" });
       return;
     }
-    if (!meterReading.trim() && !meterReadingAnterior.trim()) {
-      toast({ title: "Error", description: "Ingresa al menos una lectura (actual o anterior).", variant: "destructive" });
+    if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) {
+      toast({ title: "Error", description: "Ingresa al menos la lectura actual o activa y completa la lectura anterior.", variant: "destructive" });
       return;
     }
 
@@ -288,41 +301,46 @@ export default function RegistroContometroPage() {
         }
       }
 
-      // Lectura Anterior
-      if (meterReadingAnterior.trim()) {
+      // Lectura Anterior (only if shown and has data)
+      if (showLecturaAnterior && meterReadingAnterior.trim()) {
         dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
         dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada 
             ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) 
-            : Timestamp.now(); // Default to now if no date picked, or could be omitted
-      }
+            : Timestamp.now(); 
 
-      if (selectedFileAnterior) {
-        let fileNameAnterior = '';
-        let fileExtensionAnterior = '.jpg'; // Default extension
-        const namePartsAnterior = selectedFileAnterior.name.split('.');
-        if (namePartsAnterior.length > 1) {
-            const ext = namePartsAnterior.pop()?.toLowerCase();
-            if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
-              fileExtensionAnterior = `.${ext}`;
-            }
-        }
-        fileNameAnterior = `${selectedCondominio.id}_${selectedDepartamentoId}_anterior_${Date.now()}${fileExtensionAnterior}`;
-        
-        const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${selectedDepartamentoId}/${fileNameAnterior}`;
-        const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
-        const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
+        if (selectedFileAnterior) {
+          let fileNameAnterior = '';
+          let fileExtensionAnterior = '.jpg'; 
+          const namePartsAnterior = selectedFileAnterior.name.split('.');
+          if (namePartsAnterior.length > 1) {
+              const ext = namePartsAnterior.pop()?.toLowerCase();
+              if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+                fileExtensionAnterior = `.${ext}`;
+              }
+          }
+          fileNameAnterior = `${selectedCondominio.id}_${selectedDepartamentoId}_anterior_${Date.now()}${fileExtensionAnterior}`;
+          
+          const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${selectedDepartamentoId}/${fileNameAnterior}`;
+          const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
+          const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
 
-        await new Promise<void>((resolve, reject) => {
-            uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
-              try {
-                dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
-                dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada 
-                    ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) // Use selected date for photo timestamp too if available
-                    : Timestamp.now();
-                resolve();
-              } catch (error) { reject(error); }
+          await new Promise<void>((resolve, reject) => {
+              uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
+                try {
+                  dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
+                  dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada 
+                      ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) 
+                      : Timestamp.now();
+                  resolve();
+                } catch (error) { reject(error); }
+              });
             });
-          });
+        }
+      } else if (!showLecturaAnterior) { // If section is hidden, ensure fields are cleared in Firestore if they exist
+        dataToSave.lectura_anterior_contometro = null as any; // Or use deleteField() if appropriate
+        dataToSave.fecha_lectura_anterior = null as any;
+        dataToSave.url_foto_lectura_anterior = null as any;
+        dataToSave.fecha_foto_lectura_anterior = null as any;
       }
       
       if (Object.keys(dataToSave).length > 0) {
@@ -334,10 +352,12 @@ export default function RegistroContometroPage() {
       
       setMeterReading("");
       handleRetakeOrReupload();
-      setMeterReadingAnterior("");
-      handleRetakeOrReuploadAnterior();
-      setFechaLecturaAnteriorSeleccionada(undefined);
-      // setSelectedDepartamentoId(undefined); // Comentado para permitir múltiples registros para el mismo depto.
+      if (!showLecturaAnterior) { // Keep anterior fields if section was shown and submitted
+        setMeterReadingAnterior("");
+        handleRetakeOrReuploadAnterior();
+        setFechaLecturaAnteriorSeleccionada(undefined);
+      }
+      // setShowLecturaAnterior(false); // Optionally hide anterior section after submit
     } catch (error: any) {
       console.error("Error saving reading to Firestore:", error);
       toast({ title: "Error al Guardar Lectura(s)", description: `Error: ${error.message}`, variant: "destructive" });
@@ -381,6 +401,8 @@ export default function RegistroContometroPage() {
               handleTakePhoto={handleTakePhoto}
               handleRetakeOrReupload={handleRetakeOrReupload}
               
+              showLecturaAnterior={showLecturaAnterior}
+              handleToggleLecturaAnterior={handleToggleLecturaAnterior}
               meterReadingAnterior={meterReadingAnterior}
               setMeterReadingAnterior={setMeterReadingAnterior}
               previewUrlAnterior={previewUrlAnterior}

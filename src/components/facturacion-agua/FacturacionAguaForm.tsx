@@ -1,14 +1,15 @@
 
 "use client";
 import type React from 'react';
-import { Loader2, Save } from "lucide-react"; 
+import { Loader2, Save, Edit3 } from "lucide-react"; 
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import type { DepartamentoInfo } from '@/app/(authenticated)/facturacion-agua/page';
 import { Separator } from '@/components/ui/separator';
 import LecturaActualSection from './LecturaActualSection'; 
-import LecturaAnteriorSection from './LecturaAnteriorSection'; // Import the new component
+import LecturaAnteriorSection from './LecturaAnteriorSection';
+import { Switch } from "@/components/ui/switch"; // Import Switch
 
 interface FacturacionAguaFormProps {
   registeredDepartamentos: DepartamentoInfo[];
@@ -30,7 +31,9 @@ interface FacturacionAguaFormProps {
   handleTakePhoto: () => void;
   handleRetakeOrReupload: () => void;
 
-  // Props para lectura anterior
+  // Props para control de visibilidad y lectura anterior
+  showLecturaAnterior: boolean;
+  handleToggleLecturaAnterior: () => void;
   meterReadingAnterior: string;
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
@@ -66,6 +69,8 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   handleTakePhoto,
   handleRetakeOrReupload,
 
+  showLecturaAnterior,
+  handleToggleLecturaAnterior,
   meterReadingAnterior,
   setMeterReadingAnterior,
   previewUrlAnterior,
@@ -120,26 +125,41 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
         isDepartamentoSelected={!!selectedDepartamentoId}
       />
 
-      <Separator />
+      <div className="flex items-center space-x-2 py-3">
+        <Switch
+          id="toggle-lectura-anterior"
+          checked={showLecturaAnterior}
+          onCheckedChange={handleToggleLecturaAnterior}
+          disabled={!selectedDepartamentoId || isSubmitting}
+        />
+        <Label htmlFor="toggle-lectura-anterior" className="text-sm">
+          {showLecturaAnterior ? "Ocultar Lectura Anterior" : "Registrar Lectura Anterior (Opcional)"}
+        </Label>
+      </div>
 
-      <LecturaAnteriorSection
-        meterReadingAnterior={meterReadingAnterior}
-        setMeterReadingAnterior={setMeterReadingAnterior}
-        previewUrlAnterior={previewUrlAnterior}
-        selectedFileAnterior={selectedFileAnterior}
-        handleFileChangeAnterior={handleFileChangeAnterior}
-        fileInputRefAnterior={fileInputRefAnterior}
-        handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
-        fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
-        setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
-        isSubmitting={isSubmitting}
-        isDepartamentoSelected={!!selectedDepartamentoId}
-      />
+      {showLecturaAnterior && (
+        <>
+          <Separator />
+          <LecturaAnteriorSection
+            meterReadingAnterior={meterReadingAnterior}
+            setMeterReadingAnterior={setMeterReadingAnterior}
+            previewUrlAnterior={previewUrlAnterior}
+            selectedFileAnterior={selectedFileAnterior}
+            handleFileChangeAnterior={handleFileChangeAnterior}
+            fileInputRefAnterior={fileInputRefAnterior}
+            handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+            fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
+            setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
+            isSubmitting={isSubmitting}
+            isDepartamentoSelected={!!selectedDepartamentoId}
+          />
+        </>
+      )}
       
       <Button 
         type="submit" 
         className="w-full mt-8" 
-        disabled={!selectedDepartamentoId || (!meterReading.trim() && !meterReadingAnterior.trim()) || isSubmitting}
+        disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting}
       >
         {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
         {isSubmitting ? "Guardando Lectura(s)..." : "Guardar Lectura(s)"}
