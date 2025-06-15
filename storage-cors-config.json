@@ -2,7 +2,6 @@
   {
     "origin": ["http://localhost:9002", "https://app.corperuone.com"],
     "method": ["GET"],
-    "responseHeader": ["Content-Type"],
     "maxAgeSeconds": 3600
   }
 ]
