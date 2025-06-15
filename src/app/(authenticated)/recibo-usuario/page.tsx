@@ -245,7 +245,7 @@ export default function ReciboUsuarioPage() {
     return new Promise(async (resolve) => {
       try {
         const img = new Image();
-        img.crossOrigin = "Anonymous"; // Important for CORS
+        img.crossOrigin = "Anonymous"; 
         img.onload = () => {
           const canvas = document.createElement('canvas');
           canvas.width = img.width;
@@ -253,7 +253,7 @@ export default function ReciboUsuarioPage() {
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.drawImage(img, 0, 0);
-            resolve(canvas.toDataURL('image/png')); // Or image/jpeg
+            resolve(canvas.toDataURL('image/png')); 
           } else {
             resolve(null);
           }
@@ -318,12 +318,12 @@ export default function ReciboUsuarioPage() {
 
       const A4_WIDTH_PT = 595.28;
       const A4_HEIGHT_PT = 841.89;
-      const pageMargin = 45; // Increased margin
+      const pageMargin = 45; 
       const contentAreaWidth = A4_WIDTH_PT - 2 * pageMargin;
       
       let yPosition = pageMargin;
       let currentPage = 1;
-      let totalPages = 1; 
+      const totalPagesPlaceholder = '{totalPagesPlaceholder}'; // Placeholder for total pages
 
       const rootStyles = window.getComputedStyle(document.documentElement);
       const hslStringToRgbArray = (hslStr: string): [number, number, number] => {
@@ -351,20 +351,24 @@ export default function ReciboUsuarioPage() {
       
       const defaultFontSize = 10; 
       const smallFontSize = 8;   
-      const titleFontSize = 11;
+      const titleFontSize = 11; 
       const tableFontSize = 9;   
       const tableHeadFontSize = 9;
-      const cornerRadius = 8; // Increased corner radius
+      const cornerRadius = 10; 
 
       const lineSpacing = 12; 
       const sectionSpacing = 18; 
-      const smallSectionSpacing = 10; 
-      const columnGap = 15; 
+      const smallSectionSpacing = 8; 
+      const columnGap = 15;
+      const titleLineSpacing = titleFontSize * 0.5; // Space between title and its underline
+      const lineBelowTitleYOffset = titleFontSize * 0.4;
 
-      const drawPageFrameAndFooter = (docInstance: jsPDF, pageNum: number, totalNumPages: number) => {
+
+      const drawPageFrameAndFooter = (docInstance: jsPDF, pageNum: number, totalNumPages: string | number) => {
         docInstance.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]);
         docInstance.setLineWidth(0.7);
         docInstance.roundedRect(pageMargin / 2, pageMargin / 2, A4_WIDTH_PT - pageMargin, A4_HEIGHT_PT - pageMargin, cornerRadius, cornerRadius, 'S');
+        
         docInstance.setFont(fontsRegistered ? "Inter" : "helvetica", "normal");
         docInstance.setFontSize(smallFontSize); 
         docInstance.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
@@ -372,17 +376,16 @@ export default function ReciboUsuarioPage() {
       };
       
       const addPageIfNeeded = (estimatedHeight: number) => {
-        if (yPosition + estimatedHeight > A4_HEIGHT_PT - pageMargin - 15) { 
-          drawPageFrameAndFooter(doc, currentPage, totalPages); 
+        if (yPosition + estimatedHeight > A4_HEIGHT_PT - pageMargin - 20) { // 20 for footer room
+          drawPageFrameAndFooter(doc, currentPage, totalPagesPlaceholder); 
           doc.addPage();
           currentPage++;
-          totalPages = Math.max(totalPages, currentPage);
           yPosition = pageMargin;
-          drawPageFrameAndFooter(doc, currentPage, totalPages); 
+          drawPageFrameAndFooter(doc, currentPage, totalPagesPlaceholder); 
         }
       };
       
-      drawPageFrameAndFooter(doc, currentPage, totalPages); 
+      drawPageFrameAndFooter(doc, currentPage, totalPagesPlaceholder); 
 
       // --- HEADER SECTION ---
       addPageIfNeeded(65); 
@@ -407,24 +410,34 @@ export default function ReciboUsuarioPage() {
       doc.text("RECIBO DE SERVICIOS", A4_WIDTH_PT - pageMargin - 10, headerRectY + 20, { align: 'right' });
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone Servicios Generales S.a.C.S.", A4_WIDTH_PT - pageMargin - 10, headerRectY + 32, { align: 'right' });
-      yPosition = headerRectY + headerRectHeight + sectionSpacing;
+      yPosition = headerRectY + headerRectHeight + smallSectionSpacing;
 
-      // --- Separator Line ---
-      addPageIfNeeded(smallSectionSpacing + 2); 
+      // --- Separator Line (Full width) ---
+      addPageIfNeeded(2); 
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += smallSectionSpacing;
+      yPosition += sectionSpacing;
+
 
       // --- CLIENTE y DETALLES DEL RECIBO (Two Columns) ---
       addPageIfNeeded(70); 
-      const clientInfoColX = pageMargin + 5;
+      const clientInfoColX = pageMargin;
       const detailsColX = pageMargin + contentAreaWidth / 2 + columnGap / 2;
-      const colWidth = (contentAreaWidth - columnGap) / 2 - 5; 
+      const colWidth = (contentAreaWidth - columnGap) / 2;
+      
+      const clientDetailsTitleY = yPosition;
+      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
+      doc.text("CLIENTE", clientInfoColX, clientDetailsTitleY);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, clientDetailsTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, clientDetailsTitleY + lineBelowTitleYOffset);
+      
+      doc.text("DETALLES DEL RECIBO", detailsColX, clientDetailsTitleY, {align: 'left'});
+      doc.line(detailsColX, clientDetailsTitleY + lineBelowTitleYOffset, detailsColX + colWidth, clientDetailsTitleY + lineBelowTitleYOffset);
+      
+      yPosition = clientDetailsTitleY + lineBelowTitleYOffset + smallSectionSpacing;
       let tempYCliente = yPosition;
       let tempYDetalles = yPosition;
 
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("CLIENTE", clientInfoColX, tempYCliente); tempYCliente += lineSpacing * 1.3;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Nombre: ${currentDepartamento.nombreCliente || "N/A"}`, clientInfoColX, tempYCliente, { maxWidth: colWidth }); tempYCliente += lineSpacing;
       const ubicacionParts: string[] = [];
@@ -433,89 +446,78 @@ export default function ReciboUsuarioPage() {
       doc.text(`Ubicación: ${ubicacionParts.join(' / ') || "N/A"}`, clientInfoColX, tempYCliente, { maxWidth: colWidth }); tempYCliente += lineSpacing;
       doc.text(`Dpto: ${currentDepartamento.numeroDepto || "N/A"}`, clientInfoColX, tempYCliente, { maxWidth: colWidth }); tempYCliente += lineSpacing;
 
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("DETALLES DEL RECIBO", detailsColX, tempYDetalles, {align: 'left'}); tempYDetalles += lineSpacing * 1.3;
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Fecha Emisión: ${calculatedReceiptDates.currentMonthEmissionDate}`, detailsColX, tempYDetalles, { maxWidth: colWidth }); tempYDetalles += lineSpacing;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setTextColor(themeDestructiveRgb[0],themeDestructiveRgb[1],themeDestructiveRgb[2]);
       doc.text(`Vence: ${calculatedReceiptDates.currentMonthDueDate}`, detailsColX, tempYDetalles, { maxWidth: colWidth }); tempYDetalles += lineSpacing;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX, tempYDetalles, { maxWidth: colWidth }); tempYDetalles += lineSpacing;
-      yPosition = Math.max(tempYCliente, tempYDetalles) + sectionSpacing;
+      
+      yPosition = Math.max(tempYCliente, tempYDetalles) + smallSectionSpacing;
+      
+      // --- Separator Line (Full width) ---
+      addPageIfNeeded(2); 
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
+      yPosition += sectionSpacing;
+
 
       // --- LECTURAS (Fotos en Dos Columnas) ---
-      const photoBoxWidth = 240; // Reduced width
-      const photoBoxHeight = 150; 
-      const photoSectionTitleYOffset = lineSpacing * 0.8;
-      const photoSectionSubtitleYOffset = lineSpacing * 0.8;
-      const photoBoxRadius = 6;
+      const photoBoxWidth = colWidth * 0.9; // Adjusted to fit better with some padding
+      const photoBoxHeight = (photoBoxWidth * 3) / 4; // Maintain 4:3 ratio
+      const photoSectionTitleYOffset = titleFontSize * 1.2;
+      const photoBoxRadius = 8; 
 
       addPageIfNeeded(photoBoxHeight + sectionSpacing + 30); 
       
-      const photoCol1X = pageMargin + (colWidth - photoBoxWidth) / 2;
+      const photoCol1X = clientInfoColX + (colWidth - photoBoxWidth) / 2;
       const photoCol2X = detailsColX + (colWidth - photoBoxWidth) / 2;
+      const photosTitleY = yPosition;
 
-      // LECTURA ANTERIOR (Columna 1)
-      let photoTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       const lecturaAnteriorTitle = "LECTURA ANTERIOR";
       const lecturaAnteriorTitleWidth = doc.getStringUnitWidth(lecturaAnteriorTitle) * (titleFontSize -1) / doc.internal.scaleFactor;
-      doc.text(lecturaAnteriorTitle, photoCol1X + (photoBoxWidth - lecturaAnteriorTitleWidth) / 2, photoTitleY);
-      photoTitleY += photoSectionTitleYOffset;
+      doc.text(lecturaAnteriorTitle, photoCol1X + (photoBoxWidth - lecturaAnteriorTitleWidth) / 2, photosTitleY);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(photoCol1X, photosTitleY + lineBelowTitleYOffset, photoCol1X + photoBoxWidth, photosTitleY + lineBelowTitleYOffset);
+      
+      const lecturaActualTitle = "LECTURA ACTUAL";
+      const lecturaActualTitleWidth = doc.getStringUnitWidth(lecturaActualTitle) * (titleFontSize-1) / doc.internal.scaleFactor;
+      doc.text(lecturaActualTitle, photoCol2X + (photoBoxWidth - lecturaActualTitleWidth) / 2, photosTitleY);
+      doc.line(photoCol2X, photosTitleY + lineBelowTitleYOffset, photoCol2X + photoBoxWidth, photosTitleY + lineBelowTitleYOffset);
 
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
-      const lecturaAnteriorSubtitle = "Foto contómetro mes anterior";
-      const lecturaAnteriorSubtitleWidth = doc.getStringUnitWidth(lecturaAnteriorSubtitle) * smallFontSize / doc.internal.scaleFactor;
-      doc.text(lecturaAnteriorSubtitle, photoCol1X + (photoBoxWidth - lecturaAnteriorSubtitleWidth) / 2, photoTitleY);
-      photoTitleY += photoSectionSubtitleYOffset;
+      yPosition = photosTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      let photosContentY = yPosition;
 
       doc.setFillColor(themeCardRgb[0], themeCardRgb[1], themeCardRgb[2]);
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.roundedRect(photoCol1X, photoTitleY, photoBoxWidth, photoBoxHeight, photoBoxRadius, photoBoxRadius, 'FD');
+      doc.roundedRect(photoCol1X, photosContentY, photoBoxWidth, photoBoxHeight, photoBoxRadius, photoBoxRadius, 'FD');
       
       const fotoAnteriorBase64 = await getImageAsBase64(currentDepartamento.url_foto_lectura_anterior || '');
       if (fotoAnteriorBase64) {
-          try { doc.addImage(fotoAnteriorBase64, 'PNG', photoCol1X + 5, photoTitleY + 5, photoBoxWidth - 10, photoBoxHeight - 10); }
-          catch(e){ doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]); doc.text("[FOTO ANTERIOR]", photoCol1X + photoBoxWidth / 2, photoTitleY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 }); }
+          try { doc.addImage(fotoAnteriorBase64, 'PNG', photoCol1X + 5, photosContentY + 5, photoBoxWidth - 10, photoBoxHeight - 10); }
+          catch(e){ doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]); doc.text("[FOTO ANTERIOR]", photoCol1X + photoBoxWidth / 2, photosContentY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 }); }
       } else {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
-          doc.text(currentDepartamento.url_foto_lectura_anterior ? "[Error Foto Ant.]" : "[SIN FOTO ANT.]", photoCol1X + photoBoxWidth / 2, photoTitleY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });
+          doc.text(currentDepartamento.url_foto_lectura_anterior ? "[Error Foto Ant.]" : "[SIN FOTO ANT.]", photoCol1X + photoBoxWidth / 2, photosContentY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });
       }
-      const yAfterPhoto1 = photoTitleY + photoBoxHeight;
-
-      // LECTURA ACTUAL (Columna 2)
-      photoTitleY = yPosition; // Reset Y for the second column title
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      const lecturaActualTitle = "LECTURA ACTUAL";
-      const lecturaActualTitleWidth = doc.getStringUnitWidth(lecturaActualTitle) * (titleFontSize-1) / doc.internal.scaleFactor;
-      doc.text(lecturaActualTitle, photoCol2X + (photoBoxWidth - lecturaActualTitleWidth) / 2, photoTitleY);
-      photoTitleY += photoSectionTitleYOffset;
-
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
-      const lecturaActualSubtitle = "Foto contómetro mes actual";
-      const lecturaActualSubtitleWidth = doc.getStringUnitWidth(lecturaActualSubtitle) * smallFontSize / doc.internal.scaleFactor;
-      doc.text(lecturaActualSubtitle, photoCol2X + (photoBoxWidth - lecturaActualSubtitleWidth) / 2, photoTitleY);
-      photoTitleY += photoSectionSubtitleYOffset;
-
-      doc.roundedRect(photoCol2X, photoTitleY, photoBoxWidth, photoBoxHeight, photoBoxRadius, photoBoxRadius, 'FD');
+      
+      doc.roundedRect(photoCol2X, photosContentY, photoBoxWidth, photoBoxHeight, photoBoxRadius, photoBoxRadius, 'FD');
       const fotoActualBase64 = await getImageAsBase64(currentDepartamento.url_foto_lectura_actual || '');
       if (fotoActualBase64) {
-          try { doc.addImage(fotoActualBase64, 'PNG', photoCol2X + 5, photoTitleY + 5, photoBoxWidth - 10, photoBoxHeight - 10); }
-          catch(e){ doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]); doc.text("[FOTO ACTUAL]", photoCol2X + photoBoxWidth / 2, photoTitleY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });}
+          try { doc.addImage(fotoActualBase64, 'PNG', photoCol2X + 5, photosContentY + 5, photoBoxWidth - 10, photoBoxHeight - 10); }
+          catch(e){ doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]); doc.text("[FOTO ACTUAL]", photoCol2X + photoBoxWidth / 2, photosContentY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });}
       } else {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize-1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
-          doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photoTitleY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });
+          doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });
       }
-      const yAfterPhoto2 = photoTitleY + photoBoxHeight;
-      yPosition = Math.max(yAfterPhoto1, yAfterPhoto2) + sectionSpacing;
-
-      doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
-
-      // --- Separator Line ---
-      addPageIfNeeded(smallSectionSpacing + 2);
+      yPosition = photosContentY + photoBoxHeight + smallSectionSpacing;
+      
+      // --- Separator Line (Full width) ---
+      addPageIfNeeded(2);
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += smallSectionSpacing;
+      yPosition += sectionSpacing;
+
 
       // --- TABLES SECTION (Two Columns) ---
       const tableSectionStartY = yPosition;
@@ -527,10 +529,19 @@ export default function ReciboUsuarioPage() {
       const tableAccentHeadStyles = { fillColor: themeAccentRgb, textColor: themeAccentForegroundRgb, fontStyle: 'bold' as const, font: tableFont, fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: 4 };
       const tableFootStyles = { fillColor: themePrimaryRgb, textColor: themePrimaryForegroundRgb, fontStyle: 'bold' as const, font: tableFont, fontSize: tableHeadFontSize, cellPadding: 4 };
       
-      addPageIfNeeded(35); 
+      const tablesTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("DETALLE DE CONSUMO (AGUA)", clientInfoColX, leftColTableY);
-      leftColTableY += lineSpacing * 1.3;
+      doc.text("DETALLE DE CONSUMO (AGUA)", clientInfoColX, tablesTitleY);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, tablesTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, tablesTitleY + lineBelowTitleYOffset);
+      
+      doc.text("DETALLE DE CARGOS", detailsColX, tablesTitleY);
+      doc.line(detailsColX, tablesTitleY + lineBelowTitleYOffset, detailsColX + colWidth, tablesTitleY + lineBelowTitleYOffset);
+
+      leftColTableY = tablesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      rightColTableY = tablesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+
+
       (doc as any).autoTable({
         startY: leftColTableY,
         head: [['Concepto', 'Valor']],
@@ -539,14 +550,17 @@ export default function ReciboUsuarioPage() {
         theme: 'grid', tableWidth: colWidth, margin: { left: clientInfoColX },
         styles: tableStyles, headStyles: tableHeadStyles, footStyles: tableFootStyles,
         columnStyles: { 0: { cellWidth: colWidth * 0.6}, 1: { halign: 'right' as const, cellWidth: colWidth * 0.4 }},
-        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPages); yPosition = pageMargin; leftColTableY = pageMargin; }
+        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; leftColTableY = pageMargin; rightColTableY = pageMargin; } // Reset both yPositions on new page
       });
-      leftColTableY = (doc as any).lastAutoTable.finalY + sectionSpacing;
-
-      addPageIfNeeded(35); 
+      leftColTableY = (doc as any).lastAutoTable.finalY + smallSectionSpacing;
+      
+      const unidadesTitleY = leftColTableY;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("UNIDADES INMOBILIARIAS", clientInfoColX, leftColTableY);
-      leftColTableY += lineSpacing * 1.3;
+      doc.text("UNIDADES INMOBILIARIAS", clientInfoColX, unidadesTitleY);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, unidadesTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, unidadesTitleY + lineBelowTitleYOffset);
+      leftColTableY = unidadesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+
       (doc as any).autoTable({
         startY: leftColTableY,
         head: [['Tipo', 'Número', 'Área (m²)']],
@@ -555,15 +569,10 @@ export default function ReciboUsuarioPage() {
         theme: 'grid', tableWidth: colWidth, margin: { left: clientInfoColX },
         styles: tableStyles, headStyles: tableHeadStyles, footStyles: tableFootStyles,
         columnStyles: { 0: {cellWidth: colWidth * 0.4}, 1: {cellWidth: colWidth * 0.3}, 2: { halign: 'right' as const, cellWidth: colWidth * 0.3 } },
-        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPages); yPosition = pageMargin; leftColTableY = pageMargin;}
+        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; leftColTableY = pageMargin; rightColTableY = pageMargin; }
       });
       leftColTableY = (doc as any).lastAutoTable.finalY;
 
-      addPageIfNeeded(35); 
-      rightColTableY = tableSectionStartY; 
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("DETALLE DE CARGOS", detailsColX, rightColTableY);
-      rightColTableY += lineSpacing * 1.3;
       (doc as any).autoTable({
         startY: rightColTableY,
         head: [['Concepto', 'Monto (S/.)']],
@@ -571,20 +580,21 @@ export default function ReciboUsuarioPage() {
         theme: 'grid', tableWidth: colWidth, margin: { left: detailsColX },
         styles: tableStyles, headStyles: tableAccentHeadStyles, 
         columnStyles: { 0: { cellWidth: colWidth * 0.65 }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.35 } },
-        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPages); yPosition = pageMargin; rightColTableY = pageMargin;}
+        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; rightColTableY = pageMargin; leftColTableY = pageMargin; }
       });
       rightColTableY = (doc as any).lastAutoTable.finalY;
       
-      yPosition = Math.max(leftColTableY, rightColTableY) + sectionSpacing;
+      yPosition = Math.max(leftColTableY, rightColTableY) + smallSectionSpacing;
 
-      // --- Separator Line ---
-      addPageIfNeeded(smallSectionSpacing + 2);
+      // --- Separator Line (Full width) ---
+      addPageIfNeeded(2);
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += smallSectionSpacing;
+      yPosition += sectionSpacing;
+
 
       // --- TOTAL A PAGAR ---
-      addPageIfNeeded(30);
+      addPageIfNeeded(30 + sectionSpacing);
       const totalBarHeight = 30; 
       doc.setFillColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
       doc.roundedRect(pageMargin, yPosition, contentAreaWidth, totalBarHeight, cornerRadius, cornerRadius, 'F');
@@ -596,22 +606,33 @@ export default function ReciboUsuarioPage() {
       yPosition += totalBarHeight + sectionSpacing;
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
 
+      // --- Separator Line (Full width) ---
+      addPageIfNeeded(2);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
+      yPosition += sectionSpacing;
+
+
       // --- INFORMACIÓN DE PAGO (Two Columns) ---
       addPageIfNeeded(70);
-      const paymentInfoYStart = yPosition;
-      let tempYPagosLeft = paymentInfoYStart;
-      let tempYPagosRight = paymentInfoYStart;
-
+      const paymentInfoTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("LUGARES DE PAGO", clientInfoColX, tempYPagosLeft); tempYPagosLeft += lineSpacing * 1.3;
+      doc.text("LUGARES DE PAGO", clientInfoColX, paymentInfoTitleY);
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, paymentInfoTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, paymentInfoTitleY + lineBelowTitleYOffset);
+
+      doc.text("DATOS PARA PAGO", detailsColX, paymentInfoTitleY);
+      doc.line(detailsColX, paymentInfoTitleY + lineBelowTitleYOffset, detailsColX + colWidth, paymentInfoTitleY + lineBelowTitleYOffset);
+      
+      yPosition = paymentInfoTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      let tempYPagosLeft = yPosition;
+      let tempYPagosRight = yPosition;
+
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize -1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
       doc.text("• Administración del Condominio", clientInfoColX, tempYPagosLeft, {maxWidth: colWidth}); tempYPagosLeft += lineSpacing * 0.9;
       doc.text("• Banca por Internet (BCP, Interbank, etc.)", clientInfoColX, tempYPagosLeft, {maxWidth: colWidth}); tempYPagosLeft += lineSpacing * 0.9;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Conserva este recibo para cualquier reclamo.", clientInfoColX, tempYPagosLeft, {maxWidth: colWidth});
-      
-      doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
-      doc.text("DATOS PARA PAGO", detailsColX, tempYPagosRight); tempYPagosRight += lineSpacing * 1.3;
       
       const datosPagoBoxY = tempYPagosRight - 7; 
       const datosPagoLines = [
@@ -620,7 +641,7 @@ export default function ReciboUsuarioPage() {
         `Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`,
         `CCI: ${selectedCondominio.cci || "N/A"}`
       ];
-      const datosPagoBoxHeight = datosPagoLines.length * (lineSpacing * 0.9) + 10; 
+      const datosPagoBoxHeight = datosPagoLines.length * (lineSpacing * 0.9) + 15; 
       doc.setFillColor(themeCardRgb[0], themeCardRgb[1], themeCardRgb[2]); 
       doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.roundedRect(detailsColX - 5, datosPagoBoxY - 5, colWidth + 5, datosPagoBoxHeight, cornerRadius, cornerRadius, 'FD');
@@ -632,8 +653,13 @@ export default function ReciboUsuarioPage() {
       });
       yPosition = Math.max(tempYPagosLeft, tempYPagosRight + 5) + sectionSpacing; 
 
-      // --- Final Footer ---
-      addPageIfNeeded(30); 
+      // --- Final Footer Separator ---
+      addPageIfNeeded(20); // Ensure space for the final separator and footer text
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
+      yPosition += smallSectionSpacing;
+
+
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.setTextColor(themeMutedForegroundRgb[0], themeMutedForegroundRgb[1], themeMutedForegroundRgb[2]);
       doc.text(
@@ -646,11 +672,7 @@ export default function ReciboUsuarioPage() {
       const finalTotalPages = (doc as any).internal.getNumberOfPages();
       for (let i = 1; i <= finalTotalPages; i++) {
         doc.setPage(i);
-        if (i < finalTotalPages || yPosition < A4_HEIGHT_PT - pageMargin -15) { 
-             drawPageFrameAndFooter(doc, i, finalTotalPages);
-        } else if (i === finalTotalPages) { 
-             drawPageFrameAndFooter(doc, i, finalTotalPages);
-        }
+        drawPageFrameAndFooter(doc, i, finalTotalPages);
       }
 
 
@@ -829,4 +851,5 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
 
