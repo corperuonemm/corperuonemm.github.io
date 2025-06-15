@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { TextIcon, Package, Edit2 } from 'lucide-react'; 
+import { TextIcon, Package, Edit2, Hash } from 'lucide-react';
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 
 const ConceptoNombreTipoFields: React.FC = () => {
@@ -22,10 +22,10 @@ const ConceptoNombreTipoFields: React.FC = () => {
           <FormItem>
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><TextIcon className="h-5 w-5 text-primary" />Nombre del Concepto General</FormLabel>
             <FormControl>
-              <Input 
-                placeholder="Ej: Mantenimiento de Ascensores Mensual" 
-                {...field} 
-                className="text-base p-2 h-auto border-input focus:border-primary" 
+              <Input
+                placeholder="Ej: Mantenimiento de Ascensores Mensual"
+                {...field}
+                className="text-base p-2 h-auto border-input focus:border-primary"
               />
             </FormControl>
             <FormMessage />
@@ -37,7 +37,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
         control={control}
         name="tipoConcepto"
         render={({ field }) => (
-          <FormItem className="space-y-1.5"> 
+          <FormItem className="space-y-1.5">
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><Package className="h-5 w-5 text-primary" />Tipo de Concepto</FormLabel>
             <FormControl>
               <RadioGroup
@@ -46,11 +46,14 @@ const ConceptoNombreTipoFields: React.FC = () => {
                   if (value !== 'otros') {
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
+                  if (value !== 'suministro') {
+                    setValue('numeroSuministro', '', { shouldValidate: false });
+                  }
                 }}
-                value={field.value} // Cambiado de defaultValue a value
-                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3" 
+                value={field.value}
+                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
               >
-                <FormItem className="flex items-center space-x-1.5 space-y-0"> 
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="suministro" id="tipo-suministro" /></FormControl>
                   <FormLabel htmlFor="tipo-suministro" className="font-normal text-sm">Suministro</FormLabel>
                 </FormItem>
@@ -68,6 +71,22 @@ const ConceptoNombreTipoFields: React.FC = () => {
           </FormItem>
         )}
       />
+
+      {watchedTipoConcepto === 'suministro' && (
+        <FormField
+          control={control}
+          name="numeroSuministro"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="flex items-center gap-2 text-sm font-semibold"><Hash className="h-4 w-4 text-primary" />Número de Suministro</FormLabel>
+              <FormControl>
+                <Input placeholder="Ej: 1234567" {...field} className="text-sm p-2 h-auto"/>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
 
       {watchedTipoConcepto === 'otros' && (
         <FormField

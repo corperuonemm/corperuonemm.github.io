@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
 
@@ -50,13 +50,15 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
     }
     return <span className="flex items-center gap-1 text-green-600"><Repeat className="h-4 w-4"/> Renovar Mensual</span>;
   };
-  
+
   const getTipoConceptoDisplay = (concepto: ConceptoHistorialItem) => {
+    if (concepto.tipoConcepto === 'suministro') {
+        return 'Suministro';
+    }
     if (concepto.tipoConcepto === 'otros' && concepto.tipoConceptoPersonalizado && concepto.tipoConceptoPersonalizado.trim() !== "") {
       return <span className="flex items-center gap-1"><Edit2 className="h-4 w-4 text-blue-600"/> {concepto.tipoConceptoPersonalizado}</span>;
     }
     switch (concepto.tipoConcepto) {
-        case 'suministro': return 'Suministro';
         case 'cuota': return 'Cuota';
         case 'otros': return 'Otros (Sin especificar)';
         default: return 'N/A';
@@ -96,6 +98,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                 <TableRow>
                   <TableHead>Concepto General</TableHead>
                   <TableHead>Tipo</TableHead>
+                  <TableHead>N° Suministro</TableHead>
                   <TableHead>Aplicable A</TableHead>
                   <TableHead className="text-right">Monto Gasto (S/.)</TableHead>
                   <TableHead className="text-center">N° Deptos.</TableHead>
@@ -111,6 +114,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableRow key={concepto.id}>
                     <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
                     <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
+                    <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
                     <TableCell>{getAplicableADisplay(concepto)}</TableCell>
                     <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
                     <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision || '-'}</TableCell>
@@ -142,3 +146,4 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 };
 
 export default HistorialConceptosTable;
+

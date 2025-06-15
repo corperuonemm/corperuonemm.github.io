@@ -21,6 +21,7 @@ export const conceptoGastoSchema = z.object({
   tipoConcepto: z.enum(["suministro", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
+  numeroSuministro: z.string().max(50, "El número de suministro no debe exceder los 50 caracteres.").optional().or(z.literal('')),
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
   aplicableA: z.enum(["condominio", "etapa", "torre"], {
     required_error: "Debes seleccionar a quién aplica el concepto.",
@@ -48,6 +49,15 @@ export const conceptoGastoSchema = z.object({
 }, {
     message: "Si seleccionas 'Otros', debes especificar el tipo de concepto personalizado.",
     path: ["tipoConceptoPersonalizado"],
+})
+.refine(data => {
+    if (data.tipoConcepto === 'suministro' && (!data.numeroSuministro || data.numeroSuministro.trim() === "")) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Si seleccionas 'Suministro', debes ingresar el número de suministro.",
+    path: ["numeroSuministro"],
 });
 
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
@@ -59,12 +69,13 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
+  numeroSuministro?: string | null;
   tipoConceptoPersonalizado: string;
   aplicableA: 'condominio' | 'etapa' | 'torre';
-  etapaSeleccionadaId?: string | null | undefined;
-  nombreEtapaAplicable?: string | null | undefined;
-  torreSeleccionadaId?: string | null | undefined;
-  nombreTorreAplicable?: string | null | undefined;
+  etapaSeleccionadaId?: string | null;
+  nombreEtapaAplicable?: string | null;
+  torreSeleccionadaId?: string | null;
+  nombreTorreAplicable?: string | null;
   montoGasto: number | null;
   numeroDepartamentosParaDivision: number | null;
   montoPorDepartamentoCalculado: number | null;
@@ -77,7 +88,7 @@ export interface TorreInfo { id: string; nombre: string; }
 interface BillingDayConfig { diaEmision?: number; }
 
 
-export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.SetStateAction<number>>) { // Accept setFormKey
+export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.SetStateAction<number>>) {
   const { selectedCondominio } = useCondominio();
   const { toast } = useToast();
 
@@ -102,14 +113,15 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: undefined, 
+    tipoConcepto: undefined,
+    numeroSuministro: "",
     tipoConceptoPersonalizado: "",
-    aplicableA: undefined, 
+    aplicableA: undefined,
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    frecuencia: undefined, 
+    frecuencia: undefined,
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
@@ -121,9 +133,10 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   const methodsEdit = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
     mode: "onChange",
-    defaultValues: { 
+    defaultValues: {
       conceptoGeneral: "",
       tipoConcepto: undefined,
+      numeroSuministro: "",
       tipoConceptoPersonalizado: "",
       aplicableA: undefined,
       etapaSeleccionadaId: undefined,
@@ -266,6 +279,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         fetchedConceptos.push({
           id: docSnap.id,
           ...data,
+          numeroSuministro: data.numeroSuministro || null,
           tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
           numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
@@ -308,7 +322,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision > 0) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
-    
+
     let montoPorDepartamentoCalculado: number | null = null;
     if (montoGastoFinal !== null) {
         if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
@@ -324,6 +338,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       nombreCondominioAplicable: selectedCondominio.nombre,
       conceptoGeneral: data.conceptoGeneral,
       tipoConcepto: data.tipoConcepto,
+      numeroSuministro: data.tipoConcepto === 'suministro' ? (data.numeroSuministro?.trim() || null) : null,
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
         : "",
@@ -350,8 +365,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
-      methodsCreate.reset(initialFormValues); 
-      setFormKey(Date.now()); // Trigger form re-mount
+      methodsCreate.reset(initialFormValues);
+      setFormKey(Date.now());
       fetchHistorialConceptos();
     } catch (error) {
         console.error("Error saving concepto to Firestore:", error);
@@ -363,7 +378,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setConceptoToEdit(concepto);
     methodsEdit.reset({
         ...concepto,
-        tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "", 
+        numeroSuministro: concepto.numeroSuministro || "",
+        tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "",
         montoGasto: (typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) ? concepto.montoGasto : undefined,
         numeroDepartamentosParaDivision: (typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
         etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
@@ -371,16 +387,16 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas(); // Re-fetch for dialog context
+        await fetchEtapas();
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
-        await fetchTorres(concepto.etapaSeleccionadaId); // Re-fetch for dialog context
+        await fetchTorres(concepto.etapaSeleccionadaId);
     }
     setIsEditDialogOpen(true);
   };
 
-  const fetchEtapasForDialog = fetchEtapas; 
-  const fetchTorresForDialog = fetchTorres; 
+  const fetchEtapasForDialog = fetchEtapas;
+  const fetchTorresForDialog = fetchTorres;
 
   const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id || !conceptoToEdit?.id) {
@@ -398,7 +414,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
-    
+
     let numeroDepartamentosParaDivisionFinal: number | null = null;
     if (data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision > 0) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
@@ -412,17 +428,18 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
             montoPorDepartamentoCalculado = montoGastoFinal;
         }
     }
-    
+
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
         tipoConcepto,
+        numeroSuministro: data.tipoConcepto === 'suministro' ? (data.numeroSuministro?.trim() || null) : null,
         aplicableA,
         frecuencia,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: numeroDepartamentosParaDivisionFinal,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
-        etapaSeleccionadaId: null, 
+        etapaSeleccionadaId: null,
         nombreEtapaAplicable: null,
         torreSeleccionadaId: null,
         nombreTorreAplicable: null,
@@ -528,8 +545,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     handleEditConcepto,
     handleOpenDeleteDialog,
     confirmDeleteConcepto,
-    fetchEtapasForDialog, 
-    fetchTorresForDialog,  
+    fetchEtapasForDialog,
+    fetchTorresForDialog,
   };
 }
 
