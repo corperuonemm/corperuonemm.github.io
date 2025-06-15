@@ -1,10 +1,12 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { FileText, AlertTriangle, Building, Loader2, PlusCircle, ShieldAlert, Trash2 as TrashIcon, Edit as EditIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider, useForm } from "react-hook-form"; // Corrected import
+import { FormProvider, useForm } from "react-hook-form";
+import { Form } from "@/components/ui/form"; // <--- Added this import
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -300,7 +302,7 @@ export default function FacturacionIndividualPage() {
         montoPorDepartamentoCalculado = montoGasto;
     }
 
-    const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
+    const conceptoFinalParaGuardar: Partial<ConceptoHistorialItem> & { fechaCreacion: Timestamp; condominioIdAplicable: string; nombreCondominioAplicable: string; estado: 'pendiente' | 'activo' | 'facturado' } = {
       conceptoGeneral,
       tipoConcepto,
       aplicableA,
@@ -408,7 +410,7 @@ export default function FacturacionIndividualPage() {
     if (typeof montoGasto === 'number') {
       conceptoActualizado.montoGasto = montoGasto;
     } else {
-      conceptoActualizado.montoGasto = undefined; // o 0, según la lógica de negocio
+      conceptoActualizado.montoGasto = undefined;
     }
 
     if (tipoConcepto === 'otros' && tipoConceptoPersonalizado && tipoConceptoPersonalizado.trim() !== "") {
@@ -568,7 +570,10 @@ export default function FacturacionIndividualPage() {
                       condominioNombre={selectedCondominio.nombre}
                     />
                     <ConceptoMontoFields />
-                    <ConceptoFrecuenciaFields proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig} />
+                    <ConceptoFrecuenciaFields 
+                        proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
+                        isLoadingBillingDayConfig={isLoadingBillingDayConfig} 
+                    />
                   </div>
                   <Button type="submit" className="w-full sm:w-auto rounded-xl" disabled={methodsCreate.formState.isSubmitting}>
                     {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
@@ -656,3 +661,6 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
+
+
+    
