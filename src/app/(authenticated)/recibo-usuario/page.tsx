@@ -388,7 +388,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       doc.roundedRect(pageMargin, headerRectY, contentAreaWidth, headerRectHeight, cornerRadius, cornerRadius, 'F');
 
       const logoBase64 = await getImageAsBase64(selectedCondominio.logoReciboUrl || 'https://placehold.co/80x50.png?text=Logo');
-      const logoWidth = 40; 
+      const logoWidth = 45; 
       const logoHeight = 40; 
       const logoX = pageMargin + 8;
       const logoY = headerRectY + (headerRectHeight - logoHeight) / 2;
