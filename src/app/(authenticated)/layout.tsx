@@ -19,7 +19,8 @@ import {
   PersonStanding,
   LayoutDashboard,
   ScrollText,
-  TestTube
+  TestTube,
+  CalendarDays // Added for Fecha Facturación if needed, or keep Building2
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
@@ -60,7 +61,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
     {
       groupLabel: "Principal",
       items: [
-        { href: "/mi-edificio", icon: Building2, label: "Mi Condominio", tooltip: "Mi Condominio" },
+        { href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Fecha Facturación" },
         { href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registro Contómetro" },
         { href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual" },
         { href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario" },
