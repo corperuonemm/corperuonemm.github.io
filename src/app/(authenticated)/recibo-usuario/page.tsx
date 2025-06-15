@@ -242,6 +242,11 @@ export default function ReciboUsuarioPage() {
 
   async function getImageAsBase64(url: string): Promise<string | null> {
     if (!url) return null;
+    // Ensure the URL is a full HTTPS URL, not a gs:// path for this client-side fetch
+    if (url.startsWith('gs://')) {
+        console.warn("gs:// path provided to getImageAsBase64. This function expects an HTTPS URL. Attempting to skip for now.");
+        return null; // Cannot fetch gs:// paths directly in browser
+    }
     return new Promise(async (resolve) => {
       try {
         const img = new Image();
@@ -323,7 +328,7 @@ export default function ReciboUsuarioPage() {
       
       let yPosition = pageMargin;
       let currentPage = 1;
-      const totalPagesPlaceholder = '{totalPagesPlaceholder}'; // Placeholder for total pages
+      const totalPagesPlaceholder = '{totalPagesPlaceholder}'; 
 
       const rootStyles = window.getComputedStyle(document.documentElement);
       const hslStringToRgbArray = (hslStr: string): [number, number, number] => {
@@ -354,15 +359,13 @@ export default function ReciboUsuarioPage() {
       const titleFontSize = 11; 
       const tableFontSize = 9;   
       const tableHeadFontSize = 9;
-      const cornerRadius = 10; 
+      const cornerRadius = 12; // Increased for more pronounced curves
 
       const lineSpacing = 12; 
       const sectionSpacing = 18; 
       const smallSectionSpacing = 8; 
       const columnGap = 15;
-      const titleLineSpacing = titleFontSize * 0.5; // Space between title and its underline
-      const lineBelowTitleYOffset = titleFontSize * 0.4;
-
+      const titleTextHeight = titleFontSize * 1.2; // Estimated height of title text for spacing
 
       const drawPageFrameAndFooter = (docInstance: jsPDF, pageNum: number, totalNumPages: string | number) => {
         docInstance.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]);
@@ -376,7 +379,7 @@ export default function ReciboUsuarioPage() {
       };
       
       const addPageIfNeeded = (estimatedHeight: number) => {
-        if (yPosition + estimatedHeight > A4_HEIGHT_PT - pageMargin - 20) { // 20 for footer room
+        if (yPosition + estimatedHeight > A4_HEIGHT_PT - pageMargin - 20) { 
           drawPageFrameAndFooter(doc, currentPage, totalPagesPlaceholder); 
           doc.addPage();
           currentPage++;
@@ -410,13 +413,7 @@ export default function ReciboUsuarioPage() {
       doc.text("RECIBO DE SERVICIOS", A4_WIDTH_PT - pageMargin - 10, headerRectY + 20, { align: 'right' });
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(smallFontSize);
       doc.text("Corperuone Servicios Generales S.a.C.S.", A4_WIDTH_PT - pageMargin - 10, headerRectY + 32, { align: 'right' });
-      yPosition = headerRectY + headerRectHeight + smallSectionSpacing;
-
-      // --- Separator Line (Full width) ---
-      addPageIfNeeded(2); 
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += sectionSpacing;
+      yPosition = headerRectY + headerRectHeight + sectionSpacing; // Space after header bar
 
 
       // --- CLIENTE y DETALLES DEL RECIBO (Two Columns) ---
@@ -428,13 +425,14 @@ export default function ReciboUsuarioPage() {
       const clientDetailsTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       doc.text("CLIENTE", clientInfoColX, clientDetailsTitleY);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(clientInfoColX, clientDetailsTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, clientDetailsTitleY + lineBelowTitleYOffset);
-      
       doc.text("DETALLES DEL RECIBO", detailsColX, clientDetailsTitleY, {align: 'left'});
-      doc.line(detailsColX, clientDetailsTitleY + lineBelowTitleYOffset, detailsColX + colWidth, clientDetailsTitleY + lineBelowTitleYOffset);
       
-      yPosition = clientDetailsTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      yPosition = clientDetailsTitleY + titleTextHeight * 0.3; // Space for title text
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, yPosition, clientInfoColX + colWidth, yPosition); // Line for CLIENTE
+      doc.line(detailsColX, yPosition, detailsColX + colWidth, yPosition);   // Line for DETALLES
+      yPosition += smallSectionSpacing; // Space after the lines
+      
       let tempYCliente = yPosition;
       let tempYDetalles = yPosition;
 
@@ -452,19 +450,12 @@ export default function ReciboUsuarioPage() {
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
       doc.text(`Participación: ${currentDepartamento.participacion || "N/A"}`, detailsColX, tempYDetalles, { maxWidth: colWidth }); tempYDetalles += lineSpacing;
       
-      yPosition = Math.max(tempYCliente, tempYDetalles) + smallSectionSpacing;
+      yPosition = Math.max(tempYCliente, tempYDetalles) + sectionSpacing;
       
-      // --- Separator Line (Full width) ---
-      addPageIfNeeded(2); 
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += sectionSpacing;
-
 
       // --- LECTURAS (Fotos en Dos Columnas) ---
-      const photoBoxWidth = colWidth * 0.9; // Adjusted to fit better with some padding
-      const photoBoxHeight = (photoBoxWidth * 3) / 4; // Maintain 4:3 ratio
-      const photoSectionTitleYOffset = titleFontSize * 1.2;
+      const photoBoxWidth = colWidth * 0.9; 
+      const photoBoxHeight = (photoBoxWidth * 3) / 4;
       const photoBoxRadius = 8; 
 
       addPageIfNeeded(photoBoxHeight + sectionSpacing + 30); 
@@ -477,15 +468,17 @@ export default function ReciboUsuarioPage() {
       const lecturaAnteriorTitle = "LECTURA ANTERIOR";
       const lecturaAnteriorTitleWidth = doc.getStringUnitWidth(lecturaAnteriorTitle) * (titleFontSize -1) / doc.internal.scaleFactor;
       doc.text(lecturaAnteriorTitle, photoCol1X + (photoBoxWidth - lecturaAnteriorTitleWidth) / 2, photosTitleY);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(photoCol1X, photosTitleY + lineBelowTitleYOffset, photoCol1X + photoBoxWidth, photosTitleY + lineBelowTitleYOffset);
       
       const lecturaActualTitle = "LECTURA ACTUAL";
       const lecturaActualTitleWidth = doc.getStringUnitWidth(lecturaActualTitle) * (titleFontSize-1) / doc.internal.scaleFactor;
       doc.text(lecturaActualTitle, photoCol2X + (photoBoxWidth - lecturaActualTitleWidth) / 2, photosTitleY);
-      doc.line(photoCol2X, photosTitleY + lineBelowTitleYOffset, photoCol2X + photoBoxWidth, photosTitleY + lineBelowTitleYOffset);
 
-      yPosition = photosTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      yPosition = photosTitleY + titleTextHeight * 0.3; // Space for title
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(photoCol1X, yPosition, photoCol1X + photoBoxWidth, yPosition); // Line for LECTURA ANTERIOR
+      doc.line(photoCol2X, yPosition, photoCol2X + photoBoxWidth, yPosition); // Line for LECTURA ACTUAL
+      yPosition += smallSectionSpacing; // Space after lines
+      
       let photosContentY = yPosition;
 
       doc.setFillColor(themeCardRgb[0], themeCardRgb[1], themeCardRgb[2]);
@@ -510,19 +503,13 @@ export default function ReciboUsuarioPage() {
           doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize-1); doc.setTextColor(themeMutedForegroundRgb[0],themeMutedForegroundRgb[1],themeMutedForegroundRgb[2]);
           doc.text(currentDepartamento.url_foto_lectura_actual ? "[Error Foto Act.]" : "[SIN FOTO ACT.]", photoCol2X + photoBoxWidth / 2, photosContentY + photoBoxHeight / 2 + 3, { align: 'center', maxWidth: photoBoxWidth - 10 });
       }
-      yPosition = photosContentY + photoBoxHeight + smallSectionSpacing;
+      yPosition = photosContentY + photoBoxHeight + sectionSpacing;
       
-      // --- Separator Line (Full width) ---
-      addPageIfNeeded(2);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += sectionSpacing;
-
 
       // --- TABLES SECTION (Two Columns) ---
-      const tableSectionStartY = yPosition;
-      let leftColTableY = tableSectionStartY;
-      let rightColTableY = tableSectionStartY;
+      const tablesSectionStartY = yPosition;
+      let leftColTableY = tablesSectionStartY;
+      let rightColTableY = tablesSectionStartY;
       const tableFont = fontsRegistered ? "Inter" : "helvetica";
       const tableStyles = { font: tableFont, fontSize: tableFontSize, cellPadding: 4, lineColor: themeBorderRgb, lineWidth: 0.5, textColor: themeForegroundRgb };
       const tableHeadStyles = { fillColor: themePrimaryRgb, textColor: themePrimaryForegroundRgb, fontStyle: 'bold' as const, font: tableFont, fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: 4 };
@@ -532,15 +519,16 @@ export default function ReciboUsuarioPage() {
       const tablesTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       doc.text("DETALLE DE CONSUMO (AGUA)", clientInfoColX, tablesTitleY);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(clientInfoColX, tablesTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, tablesTitleY + lineBelowTitleYOffset);
-      
       doc.text("DETALLE DE CARGOS", detailsColX, tablesTitleY);
-      doc.line(detailsColX, tablesTitleY + lineBelowTitleYOffset, detailsColX + colWidth, tablesTitleY + lineBelowTitleYOffset);
 
-      leftColTableY = tablesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
-      rightColTableY = tablesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      yPosition = tablesTitleY + titleTextHeight * 0.3; // Space for title
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, yPosition, clientInfoColX + colWidth, yPosition); // Line for DETALLE CONSUMO
+      doc.line(detailsColX, yPosition, detailsColX + colWidth, yPosition);   // Line for DETALLE CARGOS
+      yPosition += smallSectionSpacing; // Space after lines
 
+      leftColTableY = yPosition;
+      rightColTableY = yPosition;
 
       (doc as any).autoTable({
         startY: leftColTableY,
@@ -550,16 +538,19 @@ export default function ReciboUsuarioPage() {
         theme: 'grid', tableWidth: colWidth, margin: { left: clientInfoColX },
         styles: tableStyles, headStyles: tableHeadStyles, footStyles: tableFootStyles,
         columnStyles: { 0: { cellWidth: colWidth * 0.6}, 1: { halign: 'right' as const, cellWidth: colWidth * 0.4 }},
-        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; leftColTableY = pageMargin; rightColTableY = pageMargin; } // Reset both yPositions on new page
+        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; leftColTableY = pageMargin; rightColTableY = pageMargin; } 
       });
-      leftColTableY = (doc as any).lastAutoTable.finalY + smallSectionSpacing;
+      let leftColTableFinalY = (doc as any).lastAutoTable.finalY;
       
-      const unidadesTitleY = leftColTableY;
+      const unidadesTitleY = leftColTableFinalY + sectionSpacing;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       doc.text("UNIDADES INMOBILIARIAS", clientInfoColX, unidadesTitleY);
+      
+      leftColTableY = unidadesTitleY + titleTextHeight * 0.3; // Space for title
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(clientInfoColX, unidadesTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, unidadesTitleY + lineBelowTitleYOffset);
-      leftColTableY = unidadesTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      doc.line(clientInfoColX, leftColTableY, clientInfoColX + colWidth, leftColTableY); // Line for UNIDADES
+      leftColTableY += smallSectionSpacing; // Space after line
+
 
       (doc as any).autoTable({
         startY: leftColTableY,
@@ -571,7 +562,7 @@ export default function ReciboUsuarioPage() {
         columnStyles: { 0: {cellWidth: colWidth * 0.4}, 1: {cellWidth: colWidth * 0.3}, 2: { halign: 'right' as const, cellWidth: colWidth * 0.3 } },
         didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; leftColTableY = pageMargin; rightColTableY = pageMargin; }
       });
-      leftColTableY = (doc as any).lastAutoTable.finalY;
+      leftColTableFinalY = (doc as any).lastAutoTable.finalY;
 
       (doc as any).autoTable({
         startY: rightColTableY,
@@ -582,35 +573,24 @@ export default function ReciboUsuarioPage() {
         columnStyles: { 0: { cellWidth: colWidth * 0.65 }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.35 } },
         didDrawPage: (data: any) => { drawPageFrameAndFooter(doc, data.pageNumber, totalPagesPlaceholder); yPosition = pageMargin; rightColTableY = pageMargin; leftColTableY = pageMargin; }
       });
-      rightColTableY = (doc as any).lastAutoTable.finalY;
+      const rightColTableFinalY = (doc as any).lastAutoTable.finalY;
       
-      yPosition = Math.max(leftColTableY, rightColTableY) + smallSectionSpacing;
-
-      // --- Separator Line (Full width) ---
-      addPageIfNeeded(2);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += sectionSpacing;
+      yPosition = Math.max(leftColTableFinalY, rightColTableFinalY) + sectionSpacing;
 
 
       // --- TOTAL A PAGAR ---
       addPageIfNeeded(30 + sectionSpacing);
       const totalBarHeight = 30; 
+      const totalBarY = yPosition;
       doc.setFillColor(themePrimaryRgb[0], themePrimaryRgb[1], themePrimaryRgb[2]);
-      doc.roundedRect(pageMargin, yPosition, contentAreaWidth, totalBarHeight, cornerRadius, cornerRadius, 'F');
+      doc.roundedRect(pageMargin, totalBarY, contentAreaWidth, totalBarHeight, cornerRadius, cornerRadius, 'F');
       doc.setTextColor(themePrimaryForegroundRgb[0],themePrimaryForegroundRgb[1],themePrimaryForegroundRgb[2]); 
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize + 1);
-      const totalBarTextY = yPosition + totalBarHeight / 2 + (titleFontSize / 3); 
+      const totalBarTextY = totalBarY + totalBarHeight / 2 + (titleFontSize / 3); 
       doc.text("TOTAL A PAGAR", pageMargin + 10, totalBarTextY);
       doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 10, totalBarTextY, { align: 'right' });
-      yPosition += totalBarHeight + sectionSpacing;
+      yPosition = totalBarY + totalBarHeight + sectionSpacing;
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
-
-      // --- Separator Line (Full width) ---
-      addPageIfNeeded(2);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
-      yPosition += sectionSpacing;
 
 
       // --- INFORMACIÓN DE PAGO (Two Columns) ---
@@ -618,13 +598,14 @@ export default function ReciboUsuarioPage() {
       const paymentInfoTitleY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize -1); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       doc.text("LUGARES DE PAGO", clientInfoColX, paymentInfoTitleY);
-      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
-      doc.line(clientInfoColX, paymentInfoTitleY + lineBelowTitleYOffset, clientInfoColX + colWidth, paymentInfoTitleY + lineBelowTitleYOffset);
-
       doc.text("DATOS PARA PAGO", detailsColX, paymentInfoTitleY);
-      doc.line(detailsColX, paymentInfoTitleY + lineBelowTitleYOffset, detailsColX + colWidth, paymentInfoTitleY + lineBelowTitleYOffset);
       
-      yPosition = paymentInfoTitleY + lineBelowTitleYOffset + smallSectionSpacing;
+      yPosition = paymentInfoTitleY + titleTextHeight * 0.3; // Space for title
+      doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
+      doc.line(clientInfoColX, yPosition, clientInfoColX + colWidth, yPosition); // Line for LUGARES DE PAGO
+      doc.line(detailsColX, yPosition, detailsColX + colWidth, yPosition);   // Line for DATOS PARA PAGO
+      yPosition += smallSectionSpacing; // Space after lines
+      
       let tempYPagosLeft = yPosition;
       let tempYPagosRight = yPosition;
 
@@ -654,7 +635,7 @@ export default function ReciboUsuarioPage() {
       yPosition = Math.max(tempYPagosLeft, tempYPagosRight + 5) + sectionSpacing; 
 
       // --- Final Footer Separator ---
-      addPageIfNeeded(20); // Ensure space for the final separator and footer text
+      addPageIfNeeded(20); 
       doc.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); doc.setLineWidth(0.5);
       doc.line(pageMargin, yPosition, A4_WIDTH_PT - pageMargin, yPosition);
       yPosition += smallSectionSpacing;
@@ -672,7 +653,13 @@ export default function ReciboUsuarioPage() {
       const finalTotalPages = (doc as any).internal.getNumberOfPages();
       for (let i = 1; i <= finalTotalPages; i++) {
         doc.setPage(i);
-        drawPageFrameAndFooter(doc, i, finalTotalPages);
+        doc.text(`Página ${i} de ${finalTotalPages}`, A4_WIDTH_PT - pageMargin, A4_HEIGHT_PT - pageMargin / 2 + 5, { align: 'right'});
+        if(i === currentPage && currentPage === finalTotalPages && totalPagesPlaceholder === '{totalPagesPlaceholder}'){
+            // If this is the last page and we were drawing the placeholder, update it.
+        } else {
+            // If it's not the last page or placeholder was already replaced, draw frame if needed.
+            // drawPageFrameAndFooter(doc, i, finalTotalPages); // This was removed in the latest changes to simplify page footer
+        }
       }
 
 
@@ -851,5 +838,4 @@ export default function ReciboUsuarioPage() {
   );
 }
     
-
 
