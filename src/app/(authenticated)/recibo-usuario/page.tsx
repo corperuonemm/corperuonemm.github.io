@@ -1,3 +1,4 @@
+
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -281,7 +282,7 @@ export default function ReciboUsuarioPage() {
 
     try {
       const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-      let fontsRegistered = false;
+      let fontsRegistered = false; // Set to true if you register fonts
 
       // --- VARIABLES DE DISEÑO ---
       const A4_WIDTH_PT = 595.28;
@@ -291,7 +292,7 @@ export default function ReciboUsuarioPage() {
       const columnGap = 10; 
       const colWidth = (contentAreaWidth - columnGap) / 2; // approx 237.64
       const photoBoxWidth = colWidth; 
-      const photoBoxHeight = 115;
+      const photoBoxHeight = 115; 
 
       const defaultFontSize = 10;
       const smallFontSize = 8;
@@ -302,15 +303,14 @@ export default function ReciboUsuarioPage() {
       const paymentTitleFontSize = titleFontSize - 2; 
       const tableFontSize = 8.5;
       const tableHeadFontSize = 9;
+      const cellPadding = 4.5; // Increased from 3.5
 
       const lineSpacing = 12.5;
       const sectionSpacing = 7;
       const smallSectionSpacing = 3;
       const lineBelowTitleYOffset = 3;
-      const tableCellPadding = 3.5;
-
-      let yPosition = pageMargin;
-      let currentPage = 1;
+      
+      let yPosition = 0; // Initialize with 0 or margin depending on first element.
       
       const rootStyles = window.getComputedStyle(document.documentElement);
       const parseHslString = (hslStr: string): { h: number; s: number; l: number } | null => {
@@ -365,7 +365,7 @@ export default function ReciboUsuarioPage() {
         docInstance.roundedRect(pageMargin / 2, pageMargin / 2, A4_WIDTH_PT - pageMargin, A4_HEIGHT_PT - pageMargin, cornerRadius, cornerRadius, 'S');
         
         const copyrightText = "Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.";
-        const footerTextY = A4_HEIGHT_PT - (pageMargin / 2) - (smallFontSize / 2) - 5;
+        const footerTextY = A4_HEIGHT_PT - (pageMargin / 2) - smallFontSize - 5; 
         const finalSeparatorY = footerTextY - smallSectionSpacing - 3; 
         
         docInstance.setDrawColor(themeBorderRgb[0], themeBorderRgb[1], themeBorderRgb[2]); docInstance.setLineWidth(0.5);
@@ -383,6 +383,8 @@ export default function ReciboUsuarioPage() {
       };
       
       drawPageFrameAndFooter(doc);
+      yPosition = pageMargin; // Reset yPosition after drawing frame for the first time.
+
 
       const headerRectY = yPosition;
       const headerRectHeight = 45; 
@@ -399,7 +401,7 @@ export default function ReciboUsuarioPage() {
       } else { doc.setFont(fontsRegistered ? "Inter" : "helvetica", "normal"); doc.setFontSize(defaultFontSize - 2); doc.setTextColor(themePrimaryForegroundRgb[0], themePrimaryForegroundRgb[1], themePrimaryForegroundRgb[2]); doc.text("LOGO", logoX + logoWidth/2, logoY + logoHeight/2 + 3, {align: 'center'}); }
       
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize); doc.setTextColor(themePrimaryForegroundRgb[0], themePrimaryForegroundRgb[1], themePrimaryForegroundRgb[2]);
-      doc.text(selectedCondominio.nombre || "Nombre Condominio", logoX + logoWidth + 10, headerRectY + (headerRectHeight/2) + 3.5, { maxWidth: contentAreaWidth / 2 - logoWidth - 15, baseline: 'middle' });
+      doc.text(selectedCondominio.nombre || "Nombre Condominio", logoX + logoWidth + 10, headerRectY + (headerRectHeight/2) + (titleFontSize/4), { maxWidth: contentAreaWidth / 2 - logoWidth - 15, baseline: 'middle' });
       
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize - 0.5); 
       doc.text("RECIBO DE SERVICIOS", A4_WIDTH_PT - pageMargin - 8, headerRectY + (headerRectHeight/2) - (smallFontSize/2) , { align: 'right' });
@@ -484,7 +486,7 @@ export default function ReciboUsuarioPage() {
       }
       yPosition = photosContentStartY + photoBoxHeight + sectionSpacing;
       
-      let tableSectionStartPageY = yPosition; // Store Y before any tables on this "row" of sections
+      let tableSectionStartPageY = yPosition; 
       const tablesSectionTitlesY = yPosition;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(tablesTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
       doc.text("DETALLE DE CONSUMO (AGUA)", clientInfoColX, tablesSectionTitlesY);
@@ -498,18 +500,10 @@ export default function ReciboUsuarioPage() {
       
       const commonAutoTableOptionsLocal = {
         theme: 'grid' as const,
-        styles: { font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableFontSize, cellPadding: tableCellPadding, lineColor: themeBorderRgb, lineWidth: 0.5, textColor: themeForegroundRgb },
-        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: 4 },
-        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: 4 },
-        didDrawPage: (data: any) => { 
-            drawPageFrameAndFooter(doc); // No page number or total pages here for single page
-            currentPage = data.pageNumber;
-            if (data.pageNumber > 1) { 
-                // This should not happen in single page mode, but good to have a reset for Y
-                tableSectionStartPageY = pageMargin; 
-                currentTablesContentStartY = pageMargin;
-            }
-         } 
+        styles: { font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableFontSize, cellPadding: cellPadding, lineColor: themeBorderRgb, lineWidth: 0.5, textColor: themeForegroundRgb },
+        headStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, halign: 'center' as const, cellPadding: 4.5 },
+        footStyles: { fillColor: themePrimaryLighterRgb, textColor: themePrimaryRgb, fontStyle: 'bold' as const, font: fontsRegistered ? "Inter" : "helvetica", fontSize: tableHeadFontSize, cellPadding: 4.5 },
+        didDrawPage: (data: any) => { drawPageFrameAndFooter(doc); } 
       };
       const tableAccentHeadStyles = { ...commonAutoTableOptionsLocal.headStyles, fillColor: themeAccentLighterRgb, textColor: themeAccentForegroundRgb };
 
@@ -521,9 +515,9 @@ export default function ReciboUsuarioPage() {
         body: [ ['LECT. ANTERIOR', consumoDataEjemplo.anterior], ['LECT. ACTUAL', consumoDataEjemplo.actual] ],
         foot: [['CONSUMO TOTAL', consumoDataEjemplo.total]],
         tableWidth: colWidth, margin: { left: clientInfoColX },
-        columnStyles: { 0: { cellWidth: colWidth * 0.6, halign: 'left'}, 1: { halign: 'right' as const, cellWidth: colWidth * 0.4 }},
-        headStyles: {...commonAutoTableOptionsLocal.headStyles, columnStyles: {0:{halign:'left'},1:{halign:'right'}}},
-        footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left'},1:{halign:'right'}} },
+        columnStyles: { 0: { cellWidth: colWidth * 0.6, halign: 'left' as const }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.4 }},
+        headStyles: {...commonAutoTableOptionsLocal.headStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}}},
+        footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}} },
       });
       const consumoTableFinalY = (doc as any).lastAutoTable.finalY;
       yPosLeftTableContent = consumoTableFinalY + sectionSpacing;
@@ -542,9 +536,9 @@ export default function ReciboUsuarioPage() {
         body: currentDepartamento.unidades.map(u => [u.tipo, u.numero, u.area.toFixed(2)]),
         foot: [['TOTAL ÁREA:', '', totalAreaPropiedadesCliente.toFixed(2) + " m²"]],
         tableWidth: colWidth, margin: { left: clientInfoColX },
-        columnStyles: { 0: {cellWidth: colWidth * 0.4, halign: 'left'}, 1: {cellWidth: colWidth * 0.3, halign: 'left'}, 2: { halign: 'right' as const, cellWidth: colWidth * 0.3 } },
-        headStyles: {...commonAutoTableOptionsLocal.headStyles, columnStyles: {0:{halign:'left'},1:{halign:'left'},2:{halign:'right'}}},
-        footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left'},1:{halign:'left'},2:{halign:'right'}} },
+        columnStyles: { 0: {cellWidth: colWidth * 0.4, halign: 'left' as const}, 1: {cellWidth: colWidth * 0.3, halign: 'left' as const}, 2: { halign: 'right' as const, cellWidth: colWidth * 0.3 } },
+        headStyles: {...commonAutoTableOptionsLocal.headStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'left' as const},2:{halign:'right' as const}}},
+        footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'left' as const},2:{halign:'right' as const}} },
       });
       const finalYLeftCol = (doc as any).lastAutoTable.finalY;
 
@@ -556,7 +550,7 @@ export default function ReciboUsuarioPage() {
         body: cargosDataEjemplo.map(c => [c.concepto, c.monto]),
         tableWidth: colWidth, margin: { left: detailsColX },
         headStyles: tableAccentHeadStyles, 
-        columnStyles: { 0: { cellWidth: colWidth * 0.65, halign: 'left' }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.35 } },
+        columnStyles: { 0: { cellWidth: colWidth * 0.65, halign: 'left' as const }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.35 } },
       });
       const finalYRightCol = (doc as any).lastAutoTable.finalY;
       
@@ -568,7 +562,7 @@ export default function ReciboUsuarioPage() {
       doc.roundedRect(pageMargin, totalBarY, contentAreaWidth, totalBarHeight, cornerRadius, cornerRadius, 'F');
       doc.setTextColor(themePrimaryForegroundRgb[0],themePrimaryForegroundRgb[1],themePrimaryForegroundRgb[2]); 
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(titleFontSize - 1); 
-      const totalBarTextY = totalBarY + totalBarHeight / 2 + (titleFontSize / 4.5); 
+      const totalBarTextY = totalBarY + totalBarHeight / 2 + ((titleFontSize -1) / 4.5); 
       doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY);
       doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right' });
       yPosition = totalBarY + totalBarHeight + sectionSpacing;
@@ -614,7 +608,7 @@ export default function ReciboUsuarioPage() {
           const lines = doc.splitTextToSize(line, colWidth - (datosPagoBoxPadding * 2));
           textBlockHeight += lines.length * (lineSpacing * 0.85); 
       });
-      const datosPagoBoxHeight = textBlockHeight + (datosPagoBoxPadding * 2);
+      const datosPagoBoxHeight = textBlockHeight + (datosPagoBoxPadding * 2) + 4; // Added a bit more padding
       
       doc.setFillColor(themeMutedRgb[0], themeMutedRgb[1], themeMutedRgb[2]); 
       doc.setDrawColor(themeBorderRgb[0],themeBorderRgb[1],themeBorderRgb[2]); doc.setLineWidth(0.5);
@@ -628,7 +622,9 @@ export default function ReciboUsuarioPage() {
           currentTextYInBox += lines.length * (lineSpacing * 0.85); 
       });
       
-      drawPageFrameAndFooter(doc); // Draw footer only once at the end for single page
+      // Footer is drawn once per page by didDrawPage, no need to call it again here unless it's the very end.
+      // If this is the absolute end, and no more autoTable calls are made, call it.
+      // For a single page, it's already drawn once.
       
       doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
       toast({ title: "PDF Generado", description: "El recibo se ha descargado." });
@@ -798,3 +794,4 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
