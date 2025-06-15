@@ -28,7 +28,8 @@ export interface DepartamentoInfo {
   torreNombre?: string;
   numeroDepto?: string;
   propietarioNombre?: string;
-  tieneLecturaActual?: boolean; 
+  tieneLecturaActual?: boolean;
+  tieneLecturaAnterior?: boolean; 
 }
 
 interface DocumentoMesConceptos {
@@ -144,6 +145,7 @@ export default function RegistroContometroPage() {
                 numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
                 nombreCompleto: `Etapa ${etapaDisplay} - Torre ${torreDisplay} - Depto ${data.numero} (${data.propietarioNombre})`,
                 tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
+                tieneLecturaAnterior: data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null,
               });
             });
           }
@@ -291,10 +293,11 @@ export default function RegistroContometroPage() {
       const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", selectedDepartamentoId);
       const dataToSave: Partial<FirestoreDepartamentoData> = {};
       let actualReadingWasSavedInThisOperation = false;
+      let anteriorReadingWasSavedInThisOperation = false;
 
       if (meterReading.trim()) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading); dataToSave.fecha_lectura_actual = Timestamp.now();
-        actualReadingWasSavedInThisOperation = true; // Mark that actual reading is being saved
+        actualReadingWasSavedInThisOperation = true;
         let fileToUploadActual: File | Blob | null = null; let fileNameActual = ''; let fileExtensionActual = '.jpg';
         if (selectedFile) {
           fileToUploadActual = selectedFile; const nameParts = selectedFile.name.split('.');
@@ -314,6 +317,7 @@ export default function RegistroContometroPage() {
 
       if (showLecturaAnterior && meterReadingAnterior.trim()) {
         dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior); dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now(); 
+        anteriorReadingWasSavedInThisOperation = true;
         if (selectedFileAnterior) {
           let fileNameAnterior = ''; let fileExtensionAnterior = '.jpg'; const namePartsAnterior = selectedFileAnterior.name.split('.');
           if (namePartsAnterior.length > 1) { const ext = namePartsAnterior.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionAnterior = `.${ext}`; }
@@ -325,6 +329,7 @@ export default function RegistroContometroPage() {
       } else if (!showLecturaAnterior) { 
         dataToSave.lectura_anterior_contometro = null as any; dataToSave.fecha_lectura_anterior = null as any;
         dataToSave.url_foto_lectura_anterior = null as any; dataToSave.fecha_foto_lectura_anterior = null as any;
+        anteriorReadingWasSavedInThisOperation = false; // Explicitly false if not shown
       }
       
       if (Object.keys(dataToSave).length > 0) { 
@@ -340,7 +345,11 @@ export default function RegistroContometroPage() {
 
         setRegisteredDepartamentos(prev => prev.map(dep => 
             dep.id === selectedDepartamentoId 
-              ? { ...dep, tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual } 
+              ? { 
+                  ...dep, 
+                  tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual,
+                  tieneLecturaAnterior: anteriorReadingWasSavedInThisOperation ? true : dep.tieneLecturaAnterior,
+                } 
               : dep
         ));
 

@@ -4,7 +4,7 @@ import type React from 'react';
 import { Loader2, Save } from "lucide-react"; 
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import { Label } from '@/components/ui/label';
 import type { DepartamentoInfo } from '@/app/(authenticated)/facturacion-agua/page';
 import { Separator } from '@/components/ui/separator';
 import LecturaActualSection from './LecturaActualSection'; 
@@ -18,7 +18,6 @@ interface FacturacionAguaFormProps {
   selectedDepartamentoId: string | undefined;
   setSelectedDepartamentoId: (value: string | undefined) => void;
   
-  // Props para lectura actual
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
@@ -32,7 +31,6 @@ interface FacturacionAguaFormProps {
   handleTakePhoto: () => void;
   handleRetakeOrReupload: () => void;
 
-  // Props para control de visibilidad y lectura anterior
   showLecturaAnterior: boolean;
   handleToggleLecturaAnterior: () => void;
   meterReadingAnterior: string;
@@ -49,8 +47,20 @@ interface FacturacionAguaFormProps {
   isSubmitting: boolean;
   condominioNombre: string;
   condominioId: string | undefined; 
-  isFormularioHabilitado: boolean; // Nueva prop
+  isFormularioHabilitado: boolean; 
 }
+
+const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
+  const colorClass = tieneLectura ? 'bg-green-500' : 'bg-red-500';
+  const triangleBorderColor = tieneLectura ? '#22c55e' : '#ef4444'; // Direct hex for simplicity
+
+  if (tipo === 'actual') {
+    return <span className={cn("mr-1.5 h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
+  } else { // anterior
+    return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="mr-1.5 inline-block flex-shrink-0" />;
+  }
+};
+
 
 const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   registeredDepartamentos,
@@ -111,22 +121,17 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               {registeredDepartamentos.map((depto) => (
                 <SelectItem key={depto.id} value={depto.id}>
                   <div className="flex items-center">
-                    {depto.tieneLecturaActual === true && (
-                      <span className="mr-2 h-2 w-2 rounded-full bg-green-500 flex-shrink-0"></span>
-                    )}
-                    {depto.tieneLecturaActual === false && (
-                      <span className="mr-2 h-2 w-2 rounded-full bg-red-500 flex-shrink-0"></span>
-                    )}
-                    {/* Opcional: Indicador para estado desconocido/no cargado */}
-                    {/* {depto.tieneLecturaActual === undefined && (
-                      <span className="mr-2 h-2 w-2 rounded-full bg-gray-300"></span>
-                    )} */}
-                    <span>{depto.nombreCompleto}</span>
+                    <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
+                    <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
+                    <span className="ml-1">{depto.nombreCompleto}</span>
                   </div>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+           <p className="text-xs text-muted-foreground mt-1">
+            Leyenda: <span className="inline-block mr-0.5 h-2 w-2 rounded-full bg-green-500"></span><span className="inline-block mr-1.5" style={{width:0,height:0,borderLeft:'3px solid transparent',borderRight:'3px solid transparent',borderBottom:'5px solid #22c55e'}}></span> Registrada. <span className="inline-block mr-0.5 h-2 w-2 rounded-full bg-red-500"></span><span className="inline-block" style={{width:0,height:0,borderLeft:'3px solid transparent',borderRight:'3px solid transparent',borderBottom:'5px solid #ef4444'}}></span> Pendiente. (Círculo: Actual, Triángulo: Anterior)
+          </p>
         </div>
 
         <LecturaActualSection
