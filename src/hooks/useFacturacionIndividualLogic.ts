@@ -59,12 +59,12 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado: string; // Will be "" if not 'otros' or if custom value is empty
+  tipoConceptoPersonalizado: string;
   aplicableA: 'condominio' | 'etapa' | 'torre';
-  etapaSeleccionadaId?: string | null;
-  nombreEtapaAplicable?: string | null;
-  torreSeleccionadaId?: string | null;
-  nombreTorreAplicable?: string | null;
+  etapaSeleccionadaId?: string | null | undefined;
+  nombreEtapaAplicable?: string | null | undefined;
+  torreSeleccionadaId?: string | null | undefined;
+  nombreTorreAplicable?: string | null | undefined;
   montoGasto?: number | null;
   numeroDepartamentosParaDivision?: number | null;
   montoPorDepartamentoCalculado?: number | null;
@@ -104,20 +104,20 @@ export function useFacturacionIndividualLogic() {
     resolver: zodResolver(conceptoGastoSchema),
     defaultValues: {
       conceptoGeneral: "",
-      tipoConcepto: undefined,
+      tipoConcepto: "suministro", // Preseleccionado
       tipoConceptoPersonalizado: "",
       aplicableA: "condominio",
       etapaSeleccionadaId: undefined,
       torreSeleccionadaId: undefined,
       montoGasto: undefined,
       numeroDepartamentosParaDivision: undefined,
-      frecuencia: undefined,
+      frecuencia: "eliminar_al_facturar", // Preseleccionado
     },
   });
 
   const methodsEdit = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    defaultValues: {
+    defaultValues: { // Estos se sobrescriben en handleEditConcepto
       conceptoGeneral: "",
       tipoConcepto: undefined,
       tipoConceptoPersonalizado: "",
@@ -147,7 +147,7 @@ export function useFacturacionIndividualLogic() {
         setBillingDayConfig(docSnap.data() as BillingDayConfig);
       } else {
         setBillingDayConfig(null);
-        toast({ title: "Configuración Faltante", description: "El día de emisión no está configurado para este condominio. Algunas fechas podrían no mostrarse.", variant: "default" });
+        toast({ title: "Configuración Faltante", description: "El día de emisión no está configurado. Algunas fechas podrían no mostrarse.", variant: "default" });
       }
     } catch (error) {
       console.error("Error fetching billing day config:", error);
@@ -295,14 +295,23 @@ export function useFacturacionIndividualLogic() {
     const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
-    let montoPorDepartamentoCalculado: number | null = null;
-    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto) && 
-        typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && 
-        data.numeroDepartamentosParaDivision > 0) {
-      montoPorDepartamentoCalculado = parseFloat((data.montoGasto / data.numeroDepartamentosParaDivision).toFixed(2));
-    } else if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
-        montoPorDepartamentoCalculado = data.montoGasto;
+    let montoGastoFinal: number | null = null;
+    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
+        montoGastoFinal = data.montoGasto;
     }
+
+    let numeroDepartamentosParaDivisionFinal: number | null = null;
+    if (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+        numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
+    }
+    
+    let montoPorDepartamentoCalculado: number | null = null;
+    if (montoGastoFinal !== null && numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
+      montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+    } else if (montoGastoFinal !== null) {
+        montoPorDepartamentoCalculado = montoGastoFinal;
+    }
+
 
     const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
       fechaCreacion: Timestamp.now(),
@@ -314,20 +323,12 @@ export function useFacturacionIndividualLogic() {
         ? data.tipoConceptoPersonalizado.trim()
         : "",
       aplicableA: data.aplicableA,
-      etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
-        ? data.etapaSeleccionadaId
-        : null,
-      nombreEtapaAplicable: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
-        ? etapaSel.nombre
-        : null,
-      torreSeleccionadaId: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
-        ? data.torreSeleccionadaId
-        : null,
-      nombreTorreAplicable: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
-        ? torreSel.nombre
-        : null,
-      montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
-      numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
+      etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel ? data.etapaSeleccionadaId : null,
+      nombreEtapaAplicable: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel ? etapaSel.nombre : null,
+      torreSeleccionadaId: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel ? data.torreSeleccionadaId : null,
+      nombreTorreAplicable: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel ? torreSel.nombre : null,
+      montoGasto: montoGastoFinal,
+      numeroDepartamentosParaDivision: numeroDepartamentosParaDivisionFinal,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
       frecuencia: data.frecuencia,
       estado: 'pendiente',
@@ -344,16 +345,16 @@ export function useFacturacionIndividualLogic() {
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
       toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
-      methodsCreate.reset({
+      methodsCreate.reset({ // Restablecer a los nuevos valores predeterminados
         conceptoGeneral: "",
-        tipoConcepto: undefined,
+        tipoConcepto: "suministro",
         tipoConceptoPersonalizado: "",
         aplicableA: "condominio",
         etapaSeleccionadaId: undefined,
         torreSeleccionadaId: undefined,
         montoGasto: undefined,
         numeroDepartamentosParaDivision: undefined,
-        frecuencia: undefined,
+        frecuencia: "eliminar_al_facturar",
       });
       fetchHistorialConceptos();
     } catch (error) {
@@ -397,13 +398,21 @@ export function useFacturacionIndividualLogic() {
 
     const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia } = data;
 
+    let montoGastoFinal: number | null = null;
+    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
+        montoGastoFinal = data.montoGasto;
+    }
+    
+    let numeroDepartamentosParaDivisionFinal: number | null = null;
+    if (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) {
+        numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
+    }
+
     let montoPorDepartamentoCalculado: number | null = null;
-    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto) && 
-        typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && 
-        data.numeroDepartamentosParaDivision > 0) {
-      montoPorDepartamentoCalculado = parseFloat((data.montoGasto / data.numeroDepartamentosParaDivision).toFixed(2));
-    } else if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
-        montoPorDepartamentoCalculado = data.montoGasto;
+    if (montoGastoFinal !== null && numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
+      montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+    } else if (montoGastoFinal !== null) {
+        montoPorDepartamentoCalculado = montoGastoFinal;
     }
 
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
@@ -411,11 +420,9 @@ export function useFacturacionIndividualLogic() {
         tipoConcepto,
         aplicableA,
         frecuencia,
-        tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
-            ? data.tipoConceptoPersonalizado.trim()
-            : "",
-        montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
-        numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
+        tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
+        montoGasto: montoGastoFinal,
+        numeroDepartamentosParaDivision: numeroDepartamentosParaDivisionFinal,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
         etapaSeleccionadaId: null, 
         nombreEtapaAplicable: null,
