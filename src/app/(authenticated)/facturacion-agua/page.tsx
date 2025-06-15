@@ -241,7 +241,7 @@ export default function RegistroContometroPage() {
       setPrecioM3(precioNum); 
       setIsPrecioM3Establecido(true); 
       setIsEditingPrecioM3(false);
-      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${inputPrecioM3}` }); 
+      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${precioNum.toString()}` }); 
     } catch (error: any) {
       console.error("Error guardando precio del agua:", error);
       toast({ title: "Error al Guardar Precio", description: error.message, variant: "destructive" });
@@ -336,8 +336,8 @@ export default function RegistroContometroPage() {
     }
   };
 
-  const cardTitle = isPrecioM3Establecido && !isEditingPrecioM3 ? "PRECIO por m³ ESTABLECIDO" : "Establecer Precio por m³ de Agua (Mes Actual)";
   const isPrecioCardCompact = isPrecioM3Establecido && !isEditingPrecioM3 && !isLoadingPrecioM3;
+  const cardTitle = isPrecioCardCompact ? "PRECIO por m³ ESTABLECIDO" : "Establecer Precio por m³ de Agua (Mes Actual)";
 
   return (
     <div className="flex flex-col gap-6">
@@ -360,7 +360,7 @@ export default function RegistroContometroPage() {
                 </CardDescription>
               )}
             </CardHeader>
-            <CardContent className={cn(isPrecioCardCompact ? "py-3 px-4" : "py-4 px-6")}>
+            <CardContent className={cn(isPrecioCardCompact ? "px-4 pt-2 pb-1" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? (
                 <div className="flex items-center justify-center h-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
               ) : (
@@ -378,7 +378,7 @@ export default function RegistroContometroPage() {
                     </div>
                   ) : (
                      isPrecioM3Establecido && precioM3 !== null && (
-                        <p className="text-sm text-muted-foreground">
+                        <p className={cn("text-sm text-muted-foreground", isPrecioCardCompact ? "mb-0" : "")}>
                           Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toString()} por m³</span>
                         </p>
                      )
@@ -386,7 +386,7 @@ export default function RegistroContometroPage() {
                 </div>
               )}
             </CardContent>
-            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "py-3 px-4" : "py-4 px-6")}>
+            <CardFooter className={cn("flex flex-col sm:flex-row gap-2 justify-end", isPrecioCardCompact ? "px-4 pt-2 pb-3" : "py-4 px-6")}>
               {isLoadingPrecioM3 ? null : 
                 isEditingPrecioM3 ? (
                   <>
