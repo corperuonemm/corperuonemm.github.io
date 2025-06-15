@@ -59,15 +59,15 @@ export interface ConceptoHistorialItem {
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
   tipoConcepto: 'suministro' | 'cuota' | 'otros';
-  tipoConceptoPersonalizado: string; // Changed from optional to non-optional string
+  tipoConceptoPersonalizado: string;
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string;
   nombreEtapaAplicable?: string;
   torreSeleccionadaId?: string;
   nombreTorreAplicable?: string;
-  montoGasto?: number;
-  numeroDepartamentosParaDivision?: number;
-  montoPorDepartamentoCalculado?: number;
+  montoGasto?: number | null;
+  numeroDepartamentosParaDivision?: number | null;
+  montoPorDepartamentoCalculado?: number | null;
   frecuencia: 'eliminar_al_facturar' | 'renovar_mensual';
   estado: 'pendiente' | 'activo' | 'facturado';
 }
@@ -262,10 +262,10 @@ export function useFacturacionIndividualLogic() {
         fetchedConceptos.push({
           id: docSnap.id,
           ...data,
-          tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "", // Ensure it's a string
-          montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
-          numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
-          montoPorDepartamentoCalculado: typeof data.montoPorDepartamentoCalculado === 'number' ? data.montoPorDepartamentoCalculado : undefined,
+          tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
+          montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
+          numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
+          montoPorDepartamentoCalculado: (typeof data.montoPorDepartamentoCalculado === 'number' && !isNaN(data.montoPorDepartamentoCalculado)) ? data.montoPorDepartamentoCalculado : null,
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -291,10 +291,12 @@ export function useFacturacionIndividualLogic() {
     const etapaSel = etapasDisponibles.find(e => e.id === data.etapaSeleccionadaId);
     const torreSel = torresDisponibles.find(t => t.id === data.torreSeleccionadaId);
 
-    let montoPorDepartamentoCalculado: number | undefined = undefined;
-    if (typeof data.montoGasto === 'number' && typeof data.numeroDepartamentosParaDivision === 'number' && data.numeroDepartamentosParaDivision > 0) {
+    let montoPorDepartamentoCalculado: number | null = null;
+    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto) && 
+        typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && 
+        data.numeroDepartamentosParaDivision > 0) {
       montoPorDepartamentoCalculado = parseFloat((data.montoGasto / data.numeroDepartamentosParaDivision).toFixed(2));
-    } else if (typeof data.montoGasto === 'number') {
+    } else if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoPorDepartamentoCalculado = data.montoGasto;
     }
 
@@ -306,7 +308,7 @@ export function useFacturacionIndividualLogic() {
       tipoConcepto: data.tipoConcepto,
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
-        : "", // Save as empty string if not applicable
+        : "",
       aplicableA: data.aplicableA,
       etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel
         ? data.etapaSeleccionadaId
@@ -320,9 +322,9 @@ export function useFacturacionIndividualLogic() {
       nombreTorreAplicable: data.aplicableA === 'torre' && data.etapaSeleccionadaId && data.torreSeleccionadaId && torreSel
         ? torreSel.nombre
         : undefined,
-      montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
-      numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
-      montoPorDepartamentoCalculado: typeof montoPorDepartamentoCalculado === 'number' ? montoPorDepartamentoCalculado : undefined,
+      montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
+      numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
+      montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
       frecuencia: data.frecuencia,
       estado: 'pendiente',
     };
@@ -360,9 +362,9 @@ export function useFacturacionIndividualLogic() {
     setConceptoToEdit(concepto);
     methodsEdit.reset({
         ...concepto,
-        tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "", // Ensure it's a string for the form
-        montoGasto: typeof concepto.montoGasto === 'number' ? concepto.montoGasto : undefined,
-        numeroDepartamentosParaDivision: typeof concepto.numeroDepartamentosParaDivision === 'number' ? concepto.numeroDepartamentosParaDivision : undefined,
+        tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "", 
+        montoGasto: (typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) ? concepto.montoGasto : undefined,
+        numeroDepartamentosParaDivision: (typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
         etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
         torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
@@ -391,10 +393,12 @@ export function useFacturacionIndividualLogic() {
 
     const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia } = data;
 
-    let montoPorDepartamentoCalculado: number | undefined = undefined;
-    if (typeof data.montoGasto === 'number' && typeof data.numeroDepartamentosParaDivision === 'number' && data.numeroDepartamentosParaDivision > 0) {
+    let montoPorDepartamentoCalculado: number | null = null;
+    if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto) && 
+        typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && 
+        data.numeroDepartamentosParaDivision > 0) {
       montoPorDepartamentoCalculado = parseFloat((data.montoGasto / data.numeroDepartamentosParaDivision).toFixed(2));
-    } else if (typeof data.montoGasto === 'number') {
+    } else if (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoPorDepartamentoCalculado = data.montoGasto;
     }
 
@@ -405,10 +409,10 @@ export function useFacturacionIndividualLogic() {
         frecuencia,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
             ? data.tipoConceptoPersonalizado.trim()
-            : "", // Save as empty string if not applicable
-        montoGasto: typeof data.montoGasto === 'number' ? data.montoGasto : undefined,
-        numeroDepartamentosParaDivision: typeof data.numeroDepartamentosParaDivision === 'number' ? data.numeroDepartamentosParaDivision : undefined,
-        montoPorDepartamentoCalculado: typeof montoPorDepartamentoCalculado === 'number' ? montoPorDepartamentoCalculado : undefined,
+            : "",
+        montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
+        numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
+        montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
     };
 
     if ((data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel) {
@@ -520,5 +524,3 @@ export function useFacturacionIndividualLogic() {
     fetchTorresForDialog,  
   };
 }
-
-    
