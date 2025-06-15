@@ -1,7 +1,7 @@
 
 "use client";
 import * as React from 'react';
-import { Loader2, Save, Settings, DollarSign, Edit, Trash2, XCircle } from "lucide-react"; // Added Edit, Trash2, XCircle
+import { Loader2, Save, Settings, DollarSign, Edit, Trash2, XCircle } from "lucide-react"; 
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -46,12 +46,12 @@ export default function RegistroContometroPage() {
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
   const [selectedDepartamentoId, setSelectedDepartamentoId] = React.useState<string | undefined>();
   
-  const [precioM3, setPrecioM3] = React.useState<number | null>(null);
-  const [inputPrecioM3, setInputPrecioM3] = React.useState<string>("");
+  const [precioM3, setPrecioM3] = React.useState<number | null>(null); // Almacena el valor numérico
+  const [inputPrecioM3, setInputPrecioM3] = React.useState<string>(""); // Almacena el string del input
   const [isPrecioM3Establecido, setIsPrecioM3Establecido] = React.useState<boolean>(false);
   const [isLoadingPrecioM3, setIsLoadingPrecioM3] = React.useState<boolean>(true);
   const [isGuardandoPrecioM3, setIsGuardandoPrecioM3] = React.useState<boolean>(false);
-  const [isEditingPrecioM3, setIsEditingPrecioM3] = React.useState<boolean>(false); // Nuevo estado
+  const [isEditingPrecioM3, setIsEditingPrecioM3] = React.useState<boolean>(false);
 
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
@@ -77,7 +77,7 @@ export default function RegistroContometroPage() {
 
   const fetchPrecioAgua = React.useCallback(async () => {
     if (!selectedCondominio?.id) {
-      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsLoadingPrecioM3(false); setIsEditingPrecioM3(true);
+      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsLoadingPrecioM3(false); setIsEditingPrecioM3(true); // Habilitar edición si no hay condominio
       return;
     }
     setIsLoadingPrecioM3(true);
@@ -92,9 +92,9 @@ export default function RegistroContometroPage() {
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
         const data = docSnap.data() as DocumentoMesConceptos;
-        if (data.precioAguaM3 !== undefined && data.precioAguaM3 !== null) {
+        if (data.precioAguaM3 !== undefined && data.precioAguaM3 !== null && !isNaN(data.precioAguaM3)) {
           setPrecioM3(data.precioAguaM3);
-          setInputPrecioM3(data.precioAguaM3.toString());
+          setInputPrecioM3(data.precioAguaM3.toString()); // Usar .toString() para respetar decimales originales
           setIsPrecioM3Establecido(true);
           setIsEditingPrecioM3(false);
         } else {
@@ -228,8 +228,8 @@ export default function RegistroContometroPage() {
 
   const handleGuardarPrecioM3 = async () => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona un condominio.", variant: "destructive" }); return; }
-    const precioNum = parseFloat(inputPrecioM3);
-    if (isNaN(precioNum) || precioNum <= 0) { toast({ title: "Precio Inválido", description: "Debe ser número positivo.", variant: "destructive" }); return; }
+    const precioNum = parseFloat(inputPrecioM3); // Parsear el string del input
+    if (isNaN(precioNum) || precioNum <= 0) { toast({ title: "Precio Inválido", description: "El precio por m³ debe ser un número positivo.", variant: "destructive" }); return; }
 
     setIsGuardandoPrecioM3(true);
     const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
@@ -238,8 +238,11 @@ export default function RegistroContometroPage() {
     
     try {
       await setDoc(doc(db, precioDocPath), { precioAguaM3: precioNum, precioAguaUpdatedAt: Timestamp.now() }, { merge: true });
-      setPrecioM3(precioNum); setIsPrecioM3Establecido(true); setIsEditingPrecioM3(false);
-      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${precioNum.toFixed(3)}` });
+      setPrecioM3(precioNum); // Guardar el valor numérico
+      // inputPrecioM3 ya está actualizado por el usuario
+      setIsPrecioM3Establecido(true); 
+      setIsEditingPrecioM3(false);
+      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${inputPrecioM3}` }); // Mostrar el string del input
     } catch (error: any) {
       console.error("Error guardando precio del agua:", error);
       toast({ title: "Error al Guardar Precio", description: error.message, variant: "destructive" });
@@ -250,24 +253,24 @@ export default function RegistroContometroPage() {
 
   const handleEditPrecio = () => {
     setIsEditingPrecioM3(true);
-    setInputPrecioM3(precioM3 ? precioM3.toString() : "");
+    setInputPrecioM3(precioM3 ? precioM3.toString() : ""); // Cargar valor numérico como string al input
   };
 
   const handleCancelEditPrecio = () => {
     setIsEditingPrecioM3(false);
-    setInputPrecioM3(precioM3 ? precioM3.toString() : "");
+    setInputPrecioM3(precioM3 ? precioM3.toString() : ""); // Revertir a valor guardado
   };
 
   const handleEliminarPrecioM3 = async () => {
     if (!selectedCondominio?.id) return;
-    setIsGuardandoPrecioM3(true); // Re-use for deleting state
+    setIsGuardandoPrecioM3(true); 
     const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
     const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
     try {
       await setDoc(doc(db, precioDocPath), { precioAguaM3: null, precioAguaUpdatedAt: Timestamp.now() }, { merge: true });
-      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true);
-      toast({ title: "Precio Eliminado", description: "El precio por m³ ha sido eliminado." });
+      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true); // Habilitar edición para nuevo precio
+      toast({ title: "Precio Eliminado", description: "El precio por m³ ha sido eliminado. Puedes ingresar uno nuevo." });
     } catch (error: any) {
       console.error("Error eliminando precio del agua:", error);
       toast({ title: "Error al Eliminar Precio", description: error.message, variant: "destructive" });
@@ -334,6 +337,8 @@ export default function RegistroContometroPage() {
     }
   };
 
+  const cardTitle = isPrecioM3Establecido && !isEditingPrecioM3 ? "PRECIO por m³ ESTABLECIDO" : "Establecer Precio por m³ de Agua (Mes Actual)";
+
   return (
     <div className="flex flex-col gap-6">
       <FacturacionAguaHeader />
@@ -346,31 +351,34 @@ export default function RegistroContometroPage() {
         <>
           <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6 text-primary"/>Establecer Precio por m³ de Agua (Mes Actual)</CardTitle>
-              <CardDescription>
-                Define el costo por metro cúbico de agua para {selectedCondominio.nombre}. Se guardará para el mes y año actual.
-              </CardDescription>
+              <CardTitle className="flex items-center gap-2"><DollarSign className="h-6 w-6 text-primary"/>{cardTitle}</CardTitle>
+              {! (isPrecioM3Establecido && !isEditingPrecioM3) && (
+                <CardDescription>
+                  Define el costo por metro cúbico de agua para {selectedCondominio.nombre}. Se guardará para el mes y año actual.
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
               {isLoadingPrecioM3 ? (
                 <div className="flex items-center justify-center h-20"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
               ) : (
                 <div className="space-y-4">
-                  <div className="space-y-1">
-                    <Label htmlFor="precio-m3-input">
-                      {isPrecioM3Establecido && !isEditingPrecioM3 ? "Precio Actual por m³ (S/.)" : "Precio por m³ (S/.)"}
-                    </Label>
-                    <Input
-                      id="precio-m3-input" type="number" step="0.001" placeholder="Ej: 3.500"
-                      value={inputPrecioM3}
-                      onChange={(e) => setInputPrecioM3(e.target.value)}
-                      disabled={isGuardandoPrecioM3 || (isPrecioM3Establecido && !isEditingPrecioM3)}
-                    />
-                  </div>
-                  {isPrecioM3Establecido && !isEditingPrecioM3 && precioM3 !== null && (
-                    <p className="text-sm text-muted-foreground">
-                      Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toFixed(3)} / m³</span>
-                    </p>
+                  {(isEditingPrecioM3 || !isPrecioM3Establecido) ? (
+                    <div className="space-y-1">
+                      <Label htmlFor="precio-m3-input">Precio por m³ (S/.)</Label>
+                      <Input
+                        id="precio-m3-input" type="number" step="any" placeholder="Ej: 3.4 o 3.582"
+                        value={inputPrecioM3}
+                        onChange={(e) => setInputPrecioM3(e.target.value)}
+                        disabled={isGuardandoPrecioM3}
+                      />
+                    </div>
+                  ) : (
+                     isPrecioM3Establecido && precioM3 !== null && (
+                        <p className="text-md text-muted-foreground">
+                          Precio actual guardado: <span className="font-semibold text-primary">S/ {precioM3.toString()} / m³</span>
+                        </p>
+                     )
                   )}
                 </div>
               )}
@@ -379,11 +387,11 @@ export default function RegistroContometroPage() {
               {isLoadingPrecioM3 ? null : 
                 isEditingPrecioM3 ? (
                   <>
-                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
+                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto">
                       {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                       {isPrecioM3Establecido ? "Guardar Cambios" : "Guardar Precio"}
                     </Button>
-                    {isPrecioM3Establecido && (
+                    {isPrecioM3Establecido && ( // Solo mostrar cancelar si había un precio antes de editar
                       <Button variant="outline" onClick={handleCancelEditPrecio} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
                         <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
                       </Button>
@@ -398,8 +406,8 @@ export default function RegistroContometroPage() {
                       <Edit className="mr-2 h-4 w-4" /> Editar Precio
                     </Button>
                   </>
-                ) : ( // No establecido y no editando (caso inicial si no hay precio)
-                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3} className="w-full sm:w-auto">
+                ) : ( // Caso inicial si no hay precio y no se está "editando" formalmente sino creando
+                    <Button onClick={handleGuardarPrecioM3} disabled={isGuardandoPrecioM3 || !inputPrecioM3.trim()} className="w-full sm:w-auto">
                         {isGuardandoPrecioM3 ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                         Guardar Precio
                     </Button>
