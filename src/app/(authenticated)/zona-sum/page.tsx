@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture } from "lucide-react"; // Changed Grill to Flame
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -38,6 +38,7 @@ const ZONAS_COMUNES = {
   PARRILLAS: "Zona Parrillas",
   GIMNASIO: "Gimnasio",
   YOGA: "Yoga",
+  OTRO: "Otro (Especificar)", // Nueva opción
 } as const;
 
 type ZonaComunKey = keyof typeof ZONAS_COMUNES;
@@ -45,12 +46,22 @@ type ZonaComunValue = (typeof ZONAS_COMUNES)[ZonaComunKey];
 
 const alquilerSumSchema = z.object({
   tipoZona: z.nativeEnum(ZONAS_COMUNES, { required_error: "Debes seleccionar una zona." }),
+  tipoZonaPersonalizado: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   departamentoId: z.string({ required_error: "Debes seleccionar un departamento." }).min(1, "Debes seleccionar un departamento."),
   fecha: z.date({ required_error: "Debes seleccionar una fecha." }),
   montoAlquiler: z.coerce.number().min(0.01, "El monto de alquiler debe ser mayor a cero.").positive("El monto debe ser positivo."),
   montoGarantia: z.coerce.number().min(0, "La garantía no puede ser negativa.").optional().or(z.literal('')), 
   notas: z.string().max(200, "Las notas no deben exceder los 200 caracteres.").optional(),
+}).refine(data => {
+    if (data.tipoZona === ZONAS_COMUNES.OTRO && (!data.tipoZonaPersonalizado || data.tipoZonaPersonalizado.trim() === "")) {
+        return false;
+    }
+    return true;
+}, {
+    message: "Si seleccionas 'Otro', debes especificar el tipo de zona personalizado.",
+    path: ["tipoZonaPersonalizado"],
 });
+
 
 type AlquilerSumFormValues = z.infer<typeof alquilerSumSchema>;
 
@@ -62,13 +73,14 @@ interface DepartamentoInfoSelect {
 interface AlquilerSUM {
   id: string;
   tipoZona: ZonaComunValue; 
+  tipoZonaPersonalizado?: string; // Nuevo campo
   departamentoId: string;
   departamentoNombre: string;
   fecha: string; // YYYY-MM-DD
   montoAlquiler: number;
   montoGarantia?: number;
   notas?: string;
-  createdAt: number; // Timestamp for sorting
+  createdAt: number; 
 }
 
 export default function ZonaSUMPage() {
@@ -92,7 +104,8 @@ export default function ZonaSUMPage() {
   const [editingAlquiler, setEditingAlquiler] = useState<AlquilerSUM | null>(null);
 
   const defaultFormValues: AlquilerSumFormValues = {
-    tipoZona: ZONAS_COMUNES.SUM, // Default to Zona SUM
+    tipoZona: ZONAS_COMUNES.SUM,
+    tipoZonaPersonalizado: "",
     departamentoId: undefined,
     fecha: selectedDate || new Date(),
     montoAlquiler: undefined,
@@ -104,10 +117,13 @@ export default function ZonaSUMPage() {
     resolver: zodResolver(alquilerSumSchema),
     defaultValues: defaultFormValues,
   });
+  
+  const watchedTipoZona = form.watch("tipoZona");
 
   useEffect(() => {
     form.reset({
         tipoZona: editingAlquiler?.tipoZona || ZONAS_COMUNES.SUM,
+        tipoZonaPersonalizado: editingAlquiler?.tipoZonaPersonalizado || "",
         departamentoId: editingAlquiler?.departamentoId || undefined,
         fecha: editingAlquiler?.fecha ? parseISO(editingAlquiler.fecha) : (selectedDate || new Date()),
         montoAlquiler: editingAlquiler?.montoAlquiler,
@@ -158,6 +174,8 @@ export default function ZonaSUMPage() {
     setAlquileresSUM([
       {id: 'sum1', tipoZona: ZONAS_COMUNES.SUM, departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Mock Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 100, montoGarantia: 50, notas: 'Evento familiar', createdAt: Date.now() - 100000},
       {id: 'parrilla1', tipoZona: ZONAS_COMUNES.PARRILLAS, departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Mock Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 2), 'yyyy-MM-dd'), montoAlquiler: 120, notas: 'Cumpleaños', createdAt: Date.now()},
+      {id: 'otro1', tipoZona: ZONAS_COMUNES.OTRO, tipoZonaPersonalizado: "Cancha de Tenis", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Mock Rodríguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 75, createdAt: Date.now() - 50000},
+
     ].sort((a,b) => b.createdAt - a.createdAt));
   }, [selectedCondominio, fetchDepartamentos]);
 
@@ -189,6 +207,7 @@ export default function ZonaSUMPage() {
     const newAlquiler: AlquilerSUM = {
       id: editingAlquiler?.id || `alq-${Date.now()}`,
       tipoZona: values.tipoZona,
+      tipoZonaPersonalizado: values.tipoZona === ZONAS_COMUNES.OTRO ? values.tipoZonaPersonalizado : undefined,
       departamentoId: values.departamentoId,
       departamentoNombre: deptoSeleccionado.nombreCompleto,
       fecha: format(values.fecha, 'yyyy-MM-dd'),
@@ -198,15 +217,19 @@ export default function ZonaSUMPage() {
       createdAt: editingAlquiler?.createdAt || Date.now(),
     };
 
+    const successMessage = values.tipoZona === ZONAS_COMUNES.OTRO 
+        ? (values.tipoZonaPersonalizado || 'Zona personalizada') 
+        : newAlquiler.tipoZona;
+
     if (editingAlquiler) {
       setAlquileresSUM(prev => prev.map(a => a.id === newAlquiler.id ? newAlquiler : a).sort((a,b) => b.createdAt - a.createdAt));
-      toast({ title: "Alquiler Actualizado", description: `Alquiler de ${newAlquiler.tipoZona} para ${newAlquiler.departamentoNombre} actualizado.` });
+      toast({ title: "Alquiler Actualizado", description: `Alquiler de ${successMessage} para ${newAlquiler.departamentoNombre} actualizado.` });
     } else {
       setAlquileresSUM(prev => [newAlquiler, ...prev].sort((a,b) => b.createdAt - a.createdAt));
-      toast({ title: "Alquiler Registrado", description: `Alquiler de ${newAlquiler.tipoZona} para ${newAlquiler.departamentoNombre} guardado.` });
+      toast({ title: "Alquiler Registrado", description: `Alquiler de ${successMessage} para ${newAlquiler.departamentoNombre} guardado.` });
     }
     form.reset(defaultFormValues);
-    setSelectedDate(new Date()); // Reset calendar to today or default
+    setSelectedDate(new Date()); 
     setEditingAlquiler(null);
   };
 
@@ -253,12 +276,20 @@ export default function ZonaSUMPage() {
     if (!zona) return Aperture;
     switch (zona) {
         case ZONAS_COMUNES.SUM: return Users;
-        case ZONAS_COMUNES.PARRILLAS: return Flame; // Corrected from Grill
+        case ZONAS_COMUNES.PARRILLAS: return Flame;
         case ZONAS_COMUNES.GIMNASIO: return Dumbbell;
         case ZONAS_COMUNES.YOGA: return PersonStanding;
+        case ZONAS_COMUNES.OTRO: return Edit2Icon;
         default: return Aperture;
     }
   };
+
+  const zonaComunOptions = Object.entries(ZONAS_COMUNES).map(([key, value]) => ({
+    value,
+    label: value,
+    icon: getIconForZona(value as ZonaComunValue),
+  }));
+
 
   if (isLoadingCondominio) {
     return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
@@ -280,8 +311,8 @@ export default function ZonaSUMPage() {
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                    <div className="space-y-4"> {/* Columna Izquierda para campos */}
-                       <FormField
+                    <div className="space-y-4"> 
+                      <FormField
                         control={form.control} name="tipoZona"
                         render={({ field }) => (
                           <FormItem>
@@ -289,14 +320,31 @@ export default function ZonaSUMPage() {
                             <Select onValueChange={field.onChange} value={field.value}>
                               <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar zona" /></SelectTrigger></FormControl>
                               <SelectContent>
-                                {Object.values(ZONAS_COMUNES).map(zona => (
-                                  <SelectItem key={zona} value={zona}>{zona}</SelectItem>
+                                {zonaComunOptions.map(zona => (
+                                  <SelectItem key={zona.value} value={zona.value}>
+                                    <span className="flex items-center gap-2"><zona.icon className="h-4 w-4 text-muted-foreground"/>{zona.label}</span>
+                                  </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select><FormMessage />
                           </FormItem>
                         )}
                       />
+                      {watchedTipoZona === ZONAS_COMUNES.OTRO && (
+                         <FormField
+                            control={form.control}
+                            name="tipoZonaPersonalizado"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Especificar Zona</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="Ej: Sala de Juegos, Cancha de Squash" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                      )}
                       <FormField
                           control={form.control} name="departamentoId"
                           render={({ field }) => (
@@ -328,7 +376,7 @@ export default function ZonaSUMPage() {
                           )}
                         />
                     </div>
-                    <div className="flex flex-col items-center md:items-start"> {/* Columna Derecha para Calendario */}
+                    <div className="flex flex-col items-center md:items-start"> 
                        <FormField
                           control={form.control} name="fecha"
                           render={({ field }) => (
@@ -384,10 +432,11 @@ export default function ZonaSUMPage() {
                         <TableBody>
                             {filteredAlquileres.map(alq => {
                                 const IconoZona = getIconForZona(alq.tipoZona);
+                                const zonaDisplay = alq.tipoZona === ZONAS_COMUNES.OTRO ? (alq.tipoZonaPersonalizado || alq.tipoZona) : alq.tipoZona;
                                 return (
                                 <TableRow key={alq.id}>
                                     <TableCell className="font-medium">
-                                       <span className="flex items-center gap-1.5"><IconoZona className="h-4 w-4 text-muted-foreground"/> {alq.tipoZona}</span>
+                                       <span className="flex items-center gap-1.5"><IconoZona className="h-4 w-4 text-muted-foreground"/> {zonaDisplay}</span>
                                     </TableCell>
                                     <TableCell className="font-medium truncate max-w-xs" title={alq.departamentoNombre}>{alq.departamentoNombre}</TableCell>
                                     <TableCell>{format(parseISO(alq.fecha), 'PPP', {locale:es})}</TableCell>
