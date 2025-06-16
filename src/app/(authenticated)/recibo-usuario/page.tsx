@@ -15,10 +15,8 @@ import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, o
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
-
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { generateReciboPDF } from '@/lib/pdfGenerator'; // Import the new generator
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -308,18 +306,6 @@ export default function ReciboUsuarioPage() {
   }, [cargosDataDinamicos]);
 
 
-async function getImageAsBase64(url: string): Promise<string | null> {
-    if (!url) return null;
-    try {
-        const response = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
-        if (!response.ok) { throw new Error(`Proxy status: ${response.status}`); }
-        const data = await response.json(); return data.dataUrl;
-    } catch (error: any) { console.error(`jsPDF: Error fetching image via proxy for url ${url}:`, error.message);
-        toast({ title: "Advertencia Imagen", description: `No se pudo cargar una imagen para el PDF. Error: ${error.message}`, variant: "default", duration: 7000 });
-        return null;
-    }
-}
-
   const handleDownloadPdf = async () => {
     if (!selectedCondominio || !currentDepartamento || !calculatedReceiptDates?.currentMonthEmissionDate || !calculatedReceiptDates?.currentMonthDueDate) {
       toast({ title: "Datos incompletos", description: "No se pueden generar el PDF sin todos los datos necesarios.", variant: "destructive" }); return;
@@ -327,274 +313,28 @@ async function getImageAsBase64(url: string): Promise<string | null> {
     setIsGeneratingPdf(true); toast({ title: "Generando PDF..." });
 
     try {
-        const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-        const pageHeight = doc.internal.pageSize.getHeight();
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const margin = 30;
-        let currentY = margin;
-        const columnGap = 20;
-        const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
+      const doc = await generateReciboPDF({
+        condominio: selectedCondominio,
+        departamento: currentDepartamento,
+        receiptDates: calculatedReceiptDates,
+        totalArea: totalAreaPropiedadesCliente,
+        consumo: consumoDataCalculado,
+        cargos: cargosDataDinamicos,
+        totalAPagar: totalAPagarDataDinamico,
+      });
 
-        // --- COLORES ---
-        const headerBgColor = [75, 55, 40]; // Dark Brownish
-        const sectionTitleBgColor = [50, 50, 50]; // Dark Gray
-        const totalBarBgColor = [75, 55, 40]; // Dark Brownish (same as header)
-        const paymentBoxBgColor = [65, 65, 65]; // Medium Dark Gray
-        const textOnDarkColor = [255, 255, 255]; // White
-        const textOnLightColor = [30, 30, 30]; // Dark Gray / Near Black
-        const lineColor = [100, 100, 100]; // Medium Gray for lines
-        const placeholderBgColor = [230, 230, 230];
-        const placeholderTextColor = [150, 150, 150];
-
-        // --- FUENTES (pt) ---
-        const fontSizeTitle = 16;
-        const fontSizeCondoName = 14;
-        const fontSizeSubtitle = 8;
-        const fontSizeSectionTitle = 10;
-        const fontSizeRegular = 9;
-        const fontSizeSmall = 8;
-        const fontSizeTable = 8;
-        const fontSizeTotal = 12;
-        const fontSizeFooter = 7;
-
-        // --- CABECERA ---
-        doc.setFillColor(headerBgColor[0], headerBgColor[1], headerBgColor[2]);
-        doc.rect(0, 0, pageWidth, 60, 'F'); // Full width header background
-
-        const logoBase64 = selectedCondominio.logoReciboUrl ? await getImageAsBase64(selectedCondominio.logoReciboUrl) : null;
-        const logoBoxSize = 40;
-        const logoX = margin;
-        const logoY = margin / 2 + (60 - logoBoxSize) / 2;
-        if (logoBase64) {
-            const imgProps = doc.getImageProperties(logoBase64);
-            const aspectRatio = imgProps.width / imgProps.height;
-            let logoWidth = logoBoxSize, logoHeight = logoBoxSize;
-            if (aspectRatio > 1) logoHeight = logoBoxSize / aspectRatio; else logoWidth = logoBoxSize * aspectRatio;
-            const logoRenderX = logoX + (logoBoxSize - logoWidth) / 2;
-            const logoRenderY = logoY + (logoBoxSize - logoHeight) / 2;
-            doc.addImage(logoBase64, 'PNG', logoRenderX, logoRenderY, logoWidth, logoHeight);
-        } else {
-            doc.setFillColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-            doc.setFontSize(fontSizeSubtitle).setFont(undefined, 'bold').text("Peru", logoX + logoBoxSize/2 - doc.getTextWidth("Peru")/2 , logoY + logoBoxSize/2 - 5, {align: 'center'});
-            doc.setFontSize(fontSizeSubtitle).setFont(undefined, 'bold').text("One", logoX + logoBoxSize/2 - doc.getTextWidth("One")/2 , logoY + logoBoxSize/2 + 5, {align: 'center'});
-        }
-
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeCondoName).setFont(undefined, 'bold').text(selectedCondominio.nombre || "Condominio", logoX + logoBoxSize + 10, logoY + 18);
-        doc.setFontSize(fontSizeSubtitle).setFont(undefined, 'normal').text("Corperuone Servicios Generales S.a.C.S.", logoX + logoBoxSize + 10, logoY + 30);
-
-        doc.setFontSize(fontSizeTitle).setFont(undefined, 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, logoY + 25, { align: 'right' });
-        currentY = 60 + 10; // After header + small gap
-
-        // --- INFO CLIENTE Y DETALLES RECIBO (2 columnas) ---
-        const clientDetailsStartY = currentY;
-        // Columna Izquierda: Cliente
-        doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-        doc.rect(margin, currentY, mainColumnWidth, 15, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("CLIENTE", margin + 5, currentY + 10.5);
-        currentY += 15 + 5; // Title bar height + gap
-        doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
-        doc.setFontSize(fontSizeRegular).setFont(undefined, 'normal');
-        doc.text(`Nombre: ${currentDepartamento.nombreCliente || "N/A"}`, margin, currentY); currentY += 12;
-        let ubicacionString = "";
-        if (currentDepartamento.etapaNombre && currentDepartamento.etapaNombre !== 'N/A') ubicacionString += `Etapa - ${currentDepartamento.etapaNombre} `;
-        if (currentDepartamento.torreNombre && currentDepartamento.torreNombre !== 'N/A') ubicacionString += `/ Torre - ${currentDepartamento.torreNombre} `;
-        doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, currentY); currentY += 12;
-        doc.text(`Dpto: ${currentDepartamento.numeroDepto || "N/A"}`, margin, currentY);
-        
-        const leftColumnEndY = currentY;
-        currentY = clientDetailsStartY; // Reset Y for right column
-
-        // Columna Derecha: Detalles del Recibo
-        doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-        doc.rect(margin + mainColumnWidth + columnGap, currentY, mainColumnWidth, 15, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("DETALLES DEL RECIBO", margin + mainColumnWidth + columnGap + 5, currentY + 10.5);
-        currentY += 15 + 5;
-        doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
-        doc.setFontSize(fontSizeRegular).setFont(undefined, 'normal');
-        doc.text(`Fecha Emisión: ${calculatedReceiptDates.currentMonthEmissionDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 12;
-        doc.text(`Vence: ${calculatedReceiptDates.currentMonthDueDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 12;
-        let participacionNum = "0.00";
-        if (currentDepartamento.participacion) {
-            const num = parseFloat(currentDepartamento.participacion);
-            if (!isNaN(num)) participacionNum = num.toFixed(2);
-        }
-        doc.text(`Participación: ${participacionNum}`, margin + mainColumnWidth + columnGap, currentY);
-        currentY = Math.max(leftColumnEndY, currentY) + 20; // Ensure Y is below the taller of the two previous columns
-
-        // --- LECTURAS (2 columnas) ---
-        const imagePlaceholderWidth = mainColumnWidth;
-        const imagePlaceholderHeight = imagePlaceholderWidth * (3 / 4);
-
-        // Lectura Anterior
-        doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-        doc.rect(margin, currentY, imagePlaceholderWidth, 15, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("LECTURA ANTERIOR", margin + 5, currentY + 10.5);
-        currentY += 15 + 3;
-        doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
-        doc.setFontSize(fontSizeSmall).setFont(undefined, 'normal').text("Foto contómetro mes anterior", margin, currentY);
-        currentY += 10;
-        if (currentDepartamento.url_foto_lectura_anterior) {
-            const imgAnteriorBase64 = await getImageAsBase64(currentDepartamento.url_foto_lectura_anterior);
-            if (imgAnteriorBase64) doc.addImage(imgAnteriorBase64, 'JPEG', margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight);
-            else {
-                doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-                doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).text("FOTO ANTERIOR NO DISPONIBLE", margin + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-            }
-        } else {
-            doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-            doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).text("FOTO ANTERIOR NO PROVISTA", margin + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-        }
-        const lectAntEndY = currentY + imagePlaceholderHeight;
-        
-        currentY -= (10 + 15 + 3); // Reset Y to align with "LECTURA ANTERIOR" title bar for the right column
-
-        // Lectura Actual
-        doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-        doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 15, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("LECTURA ACTUAL", margin + mainColumnWidth + columnGap + 5, currentY + 10.5);
-        currentY += 15 + 3;
-        doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
-        doc.setFontSize(fontSizeSmall).setFont(undefined, 'normal').text("Foto contómetro mes Actual", margin + mainColumnWidth + columnGap, currentY);
-        currentY += 10;
-        if (currentDepartamento.url_foto_lectura_actual) {
-            const imgActualBase64 = await getImageAsBase64(currentDepartamento.url_foto_lectura_actual);
-            if (imgActualBase64) doc.addImage(imgActualBase64, 'JPEG', margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight);
-            else {
-                doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-                doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).text("FOTO ACTUAL NO DISPONIBLE", margin + mainColumnWidth + columnGap + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-            }
-        } else {
-            doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-            doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).text("FOTO ACTUAL NO PROVISTA", margin + mainColumnWidth + columnGap + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-        }
-        const lectActEndY = currentY + imagePlaceholderHeight;
-        currentY = Math.max(lectAntEndY, lectActEndY) + 20;
-
-        // --- DETALLE CONSUMO Y DETALLE CARGOS (Tablas) ---
-        const consumoTableY = currentY;
-        // Tabla Consumo
-        autoTable(doc, {
-            startY: currentY,
-            head: [['DETALLE DE CONSUMO (AGUA)', 'Valor']],
-            body: [
-                ['LECT. ANTERIOR', consumoDataCalculado.anterior],
-                ['LECT. ACTUAL', consumoDataCalculado.actual],
-                ['CONSUMO TOTAL', consumoDataCalculado.total],
-            ],
-            theme: 'grid',
-            tableWidth: mainColumnWidth,
-            margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-            styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-            headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
-            columnStyles: { 1: { halign: 'right' } },
-            didDrawPage: (data) => { currentY = data.cursor?.y || currentY; }
-        });
-        const consumoTableEndY = (doc as any).lastAutoTable.finalY;
-
-        // Tabla Cargos
-        currentY = consumoTableY; // Reset Y to align with start of consumo table
-        autoTable(doc, {
-            startY: currentY,
-            head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
-            body: cargosDataDinamicos.map(cargo => [cargo.concepto, cargo.monto]),
-            theme: 'grid',
-            tableWidth: mainColumnWidth,
-            margin: { left: margin + mainColumnWidth + columnGap, right: margin },
-            styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-            headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
-            columnStyles: { 1: { halign: 'right' } },
-            didDrawPage: (data) => { currentY = data.cursor?.y || currentY; }
-        });
-        const cargosTableEndY = (doc as any).lastAutoTable.finalY;
-        currentY = Math.max(consumoTableEndY, cargosTableEndY); // Use the Y of the taller table
-
-        // --- UNIDADES INMOBILIARIAS (Tabla debajo de consumo) ---
-        currentY = consumoTableEndY + 10; // Gap after consumo table
-        const unidadesData = currentDepartamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
-        unidadesData.push([{content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold'}}, '', {content: totalAreaPropiedadesCliente.toFixed(2) + ' m²', styles: {halign: 'right', fontStyle: 'bold'}}]);
-        unidadesData.push([{content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold'}}, '', {content: `${currentDepartamento.participacion || "0.0000"}%`, styles: {halign: 'right', fontStyle: 'bold'}}]);
-
-        autoTable(doc, {
-            startY: currentY,
-            head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
-            body: unidadesData,
-            theme: 'grid',
-            tableWidth: mainColumnWidth,
-            margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-            styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-            headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
-            columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
-            didParseCell: function (data) { // To make specific rows bold in body for totals
-                if ((data.row.index === currentDepartamento.unidades.length || data.row.index === currentDepartamento.unidades.length + 1) && data.cell.raw) {
-                     if(typeof data.cell.raw === 'object' && data.cell.raw !== null && 'styles' in data.cell.raw){
-                        // Already handled by cell content styles
-                     } else {
-                        data.cell.styles.fontStyle = 'bold';
-                     }
-                }
-            },
-            didDrawPage: (data) => { currentY = data.cursor?.y || currentY; }
-        });
-        currentY = Math.max(currentY, cargosTableEndY) + 20; // Ensure Y is below the taller of the two previous right-most elements.
-
-        // --- BARRA TOTAL A PAGAR ---
-        doc.setFillColor(totalBarBgColor[0], totalBarBgColor[1], totalBarBgColor[2]);
-        doc.rect(margin, currentY, pageWidth - 2 * margin, 25, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeTotal).setFont(undefined, 'bold').text("TOTAL A PAGAR", margin + 10, currentY + 17);
-        doc.text(`S/. ${totalAPagarDataDinamico}`, pageWidth - margin - 10, currentY + 17, { align: 'right' });
-        currentY += 25 + 15;
-
-        // --- LUGARES DE PAGO Y DATOS PARA PAGO ---
-        const paymentInfoStartY = currentY;
-        // Columna Izquierda: Lugares de Pago
-        doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-        doc.rect(margin, currentY, mainColumnWidth, 15, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("LUGARES DE PAGO", margin + 5, currentY + 10.5);
-        currentY += 15 + 5;
-        doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
-        doc.setFontSize(fontSizeSmall).setFont(undefined, 'normal');
-        doc.text("- Administración del Condominio", margin + 5, currentY); currentY += 10;
-        doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 5, currentY); currentY += 12;
-        doc.text("Conserva este recibo para cualquier reclamo.", margin + 5, currentY);
-        const paymentPlacesEndY = currentY;
-
-        // Columna Derecha: Datos para Pago
-        currentY = paymentInfoStartY; // Reset Y for right column
-        doc.setFillColor(paymentBoxBgColor[0], paymentBoxBgColor[1], paymentBoxBgColor[2]);
-        const datosPagoBoxX = margin + mainColumnWidth + columnGap;
-        const datosPagoBoxY = currentY;
-        const datosPagoBoxHeight = 60; 
-        doc.rect(datosPagoBoxX, datosPagoBoxY, mainColumnWidth, datosPagoBoxHeight, 'F');
-        doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-        doc.setFontSize(fontSizeSectionTitle).setFont(undefined, 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 12);
-        currentY = datosPagoBoxY + 12 + 5;
-        doc.setFontSize(fontSizeSmall).setFont(undefined, 'normal');
-        doc.text(`Titular: ${selectedCondominio.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
-        doc.text(`Banco: ${selectedCondominio.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
-        doc.text(`Cuenta: ${selectedCondominio.cuentaRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
-        doc.text(`CCI: ${selectedCondominio.cci || "N/A"}`, datosPagoBoxX + 5, currentY);
-        currentY = Math.max(paymentPlacesEndY, datosPagoBoxY + datosPagoBoxHeight) + 20;
-
-        // --- FOOTER ---
-        doc.setTextColor(lineColor[0], lineColor[1], lineColor[2]);
-        doc.setFontSize(fontSizeFooter).setFont(undefined, 'normal');
-        const footerText1 = "Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.";
-        const footerText2 = "Este es un recibo de ejemplo. Los montos y conceptos son ilustrativos.";
-        doc.text(footerText1, pageWidth / 2, pageHeight - margin + 10, { align: 'center' });
-        doc.text(footerText2, pageWidth / 2, pageHeight - margin + 10 + fontSizeFooter + 2, { align: 'center' });
-
-
-      doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
-      toast({ title: "PDF Generado" });
-    } catch (error: any) { console.error("Error al generar PDF:", error); toast({ title: "Error al Generar PDF", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
-    } finally { setIsGeneratingPdf(false); }
+      if (doc) {
+        doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
+        toast({ title: "PDF Generado" });
+      } else {
+        toast({ title: "Error al Generar PDF", description: "No se pudo crear el documento PDF.", variant: "destructive" });
+      }
+    } catch (error: any) { 
+        console.error("Error al generar PDF:", error); 
+        toast({ title: "Error al Generar PDF", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
+    } finally { 
+        setIsGeneratingPdf(false); 
+    }
   };
 
 
