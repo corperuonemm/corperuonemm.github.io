@@ -78,7 +78,7 @@ export interface DepartamentoData {
 
 const unidadAdicionalSchema = z.object({
   id: z.string().optional(), 
-  tipo: z.enum(["departamento", "estacionamiento", "deposito"], {
+  tipo: z.enum(["departamento", "estacionamiento", "deposito", ""], { // Added empty string to allow initial unselected state
     errorMap: () => ({ message: "Selecciona un tipo válido." }),
   }),
   numero: z.string().min(1, "El número es obligatorio.").max(20, "Máximo 20 caracteres."),
@@ -230,13 +230,13 @@ export default function AgregarDepartamentoPage() {
 
   React.useEffect(() => {
     if (condominio?.porcentaje && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
-      unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 as any });
+      unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
     }
   }, [condominio?.porcentaje, form, unidadesFieldArray]);
 
   React.useEffect(() => {
      if (currentEditingDepartamento && condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
-        editAppendUnidad({ tipo: 'departamento', numero: '', metrosCuadrados: 0 as any });
+        editAppendUnidad({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
      }
   }, [currentEditingDepartamento, condominio?.porcentaje, editForm, editUnidadesFields, editAppendUnidad]);
 
@@ -412,7 +412,7 @@ export default function AgregarDepartamentoPage() {
       toast({ title: "Departamento Guardado", description: `El departamento N° ${firestoreDocumentId} ha sido registrado exitosamente.` });
       form.reset(); 
        if (condominio?.porcentaje) {
-         form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 as any }]);
+         form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
       }
       fetchDepartamentos(); 
 
@@ -429,7 +429,7 @@ export default function AgregarDepartamentoPage() {
       : [];
 
     if (condominio?.porcentaje && unidadesParaForm.length === 0) {
-        unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 as any }];
+        unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 }];
     }
     
     const deptoForForm = {
@@ -513,8 +513,8 @@ export default function AgregarDepartamentoPage() {
 
 
   const watchedNumeroDepto = form.watch("numero");
-  const watchedUnidades = form.watch("unidadesAdicionales");
-  const editWatchedUnidades = editForm.watch("unidadesAdicionales");
+  const watchedUnidadesRaw = form.watch("unidadesAdicionales");
+  const editWatchedUnidadesRaw = editForm.watch("unidadesAdicionales");
   
   const previewText = watchedNumeroDepto
     ? (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-${watchedNumeroDepto}` : watchedNumeroDepto)
@@ -530,8 +530,8 @@ export default function AgregarDepartamentoPage() {
     return `${percentage.toFixed(4)}%`;
   }, [condominio?.porcentaje, condominio?.metrajeCondominio]);
 
-  const participacionActualForm = React.useMemo(() => calcularParticipacion(watchedUnidades), [watchedUnidades, calcularParticipacion]);
-  const participacionEditForm = React.useMemo(() => calcularParticipacion(editWatchedUnidades), [editWatchedUnidades, calcularParticipacion]);
+  const participacionActualForm = React.useMemo(() => calcularParticipacion(watchedUnidadesRaw), [JSON.stringify(watchedUnidadesRaw), calcularParticipacion]);
+  const participacionEditForm = React.useMemo(() => calcularParticipacion(editWatchedUnidadesRaw), [JSON.stringify(editWatchedUnidadesRaw), calcularParticipacion]);
 
 
   if (isLoading) {
@@ -704,7 +704,7 @@ export default function AgregarDepartamentoPage() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: '' as any })}
+                      onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
                     >
                       <PlusCircle className="mr-2 h-4 w-4" />
                       Agregar Unidad
@@ -763,7 +763,7 @@ export default function AgregarDepartamentoPage() {
                                   type="number" 
                                   placeholder="Ej: 12.5" 
                                   {...m2Field}
-                                  onChange={e => m2Field.onChange(parseFloat(e.target.value) || '')} 
+                                  onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
                                 />
                               </FormControl>
                               <FormMessage />
