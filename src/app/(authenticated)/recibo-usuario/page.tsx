@@ -1,4 +1,3 @@
-
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -69,7 +68,7 @@ export interface CalculatedReceiptDates {
 export interface ConsumoData {
   anterior: string;
   actual: string;
-  total: string; // e.g., "15.000 m³" or "N/A"
+  total: string; // e.g., "15 m³" or "N/A"
 }
 
 export interface CargoItem {
@@ -266,25 +265,25 @@ export default function ReciboUsuarioPage() {
 
   const consumoDataCalculado = React.useMemo<ConsumoData>(() => {
     if (!currentDepartamento) {
-      return { anterior: "Sin Lectura", actual: "Sin Lectura", total: "0.000 m³" };
+      return { anterior: "Sin Lectura", actual: "Sin Lectura", total: "0 m³" };
     }
 
     const lecturaActualNum = currentDepartamento.lectura_actual_contometro;
     const lecturaAnteriorNum = currentDepartamento.lectura_anterior_contometro;
 
     const actualStr = (typeof lecturaActualNum === 'number' && !isNaN(lecturaActualNum))
-      ? `${lecturaActualNum.toFixed(3)} m³`
+      ? `${String(Number(lecturaActualNum.toFixed(3)))} m³`
       : "Sin Lectura";
 
     const anteriorStr = (typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaAnteriorNum))
-      ? `${lecturaAnteriorNum.toFixed(3)} m³`
+      ? `${String(Number(lecturaAnteriorNum.toFixed(3)))} m³`
       : "Sin Lectura";
 
-    let totalStr = "0.000 m³";
+    let totalStr = "0 m³";
     if (typeof lecturaActualNum === 'number' && typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaActualNum) && !isNaN(lecturaAnteriorNum)) {
       const consumo = lecturaActualNum - lecturaAnteriorNum;
       if (consumo >= 0) {
-        totalStr = `${consumo.toFixed(3)} m³`;
+        totalStr = `${String(Number(consumo.toFixed(3)))} m³`;
       } else {
         totalStr = "Inválido"; 
       }
@@ -298,7 +297,7 @@ export default function ReciboUsuarioPage() {
 
   const cargosDataDinamicos = React.useMemo<CargoItem[]>(() => {
     let totalConsumoNumerico = 0;
-    if (consumoDataCalculado.total !== "N/A" && consumoDataCalculado.total !== "Inválido" && consumoDataCalculado.total !== "0.000 m³") {
+    if (consumoDataCalculado.total !== "N/A" && consumoDataCalculado.total !== "Inválido" && consumoDataCalculado.total !== "0 m³") {
         const match = consumoDataCalculado.total.match(/(\d+\.?\d*)/);
         if (match) totalConsumoNumerico = parseFloat(match[0]);
     }
@@ -306,7 +305,7 @@ export default function ReciboUsuarioPage() {
     const precioM3Actual = precioAguaM3 !== null && precioAguaM3 > 0 ? precioAguaM3 : 0;
     const montoConsumoAgua = totalConsumoNumerico * precioM3Actual;
 
-    const conceptoAgua = `Consumo de agua (${totalConsumoNumerico.toFixed(3)} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
+    const conceptoAgua = `Consumo de agua (${String(Number(totalConsumoNumerico.toFixed(3)))} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
 
     const otrosCargosBase: CargoItem[] = [
         { concepto: "Servicios de administracion", monto: "80.00" },
