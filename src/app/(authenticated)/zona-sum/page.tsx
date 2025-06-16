@@ -311,7 +311,7 @@ export default function ZonaSUMPage() {
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-                    {/* Left column for form fields */}
+                    {/* Columna Izquierda: Campos */}
                     <div className="space-y-2">
                       <FormField
                         control={form.control} name="tipoZona"
@@ -377,17 +377,16 @@ export default function ZonaSUMPage() {
                           )}
                         />
                     </div>
-                    {/* Right column for Calendar */}
-                    <div className="flex flex-col md:items-start">
+                    {/* Columna Derecha: Calendario */}
+                    <div className="flex flex-col items-start">
                        <FormField
                           control={form.control}
                           name="fecha"
                           render={({ field }) => (
-                            <FormItem className="flex flex-col items-start w-full flex-1">
+                            <FormItem className="flex flex-col items-center sm:items-start w-full">
                                 <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
-                                <FormControl className="flex-1 w-full">
-                                  {/* Wrap Calendar in a div for Slot to pass props to */}
-                                  <div className="h-full w-full">
+                                <FormControl>
+                                   <div> {/* Wrapper div for FormControl's Slot */}
                                     <Calendar
                                         mode="single"
                                         selected={field.value}
@@ -397,7 +396,7 @@ export default function ZonaSUMPage() {
                                         locale={es}
                                         disabled={(date) => startOfDay(date) < startOfDay(new Date())}
                                         footer={footerCalendar}
-                                        className="rounded-md border p-0 shadow-sm self-start w-full h-full"
+                                        className="rounded-md border shadow-sm self-center sm:self-start"
                                     />
                                   </div>
                                 </FormControl>
