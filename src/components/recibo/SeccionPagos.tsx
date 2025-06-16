@@ -38,3 +38,4 @@ const SeccionPagos: React.FC<SeccionPagosProps> = ({ condominio }) => {
 };
 
 export default SeccionPagos;
+
