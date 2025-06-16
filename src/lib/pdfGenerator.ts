@@ -1,5 +1,5 @@
 
-// "use server"; // Removed to make it a client-side function
+// "use server"; // Removed as per user request for client-side generation
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -76,17 +76,18 @@ export async function generateReciboPDF({
     const placeholderBgColor = [230, 230, 230];
     const placeholderTextColor = [150, 150, 150];
 
-    // --- FUENTES (pt) ---
-    const fontSizeTitle = 16;
-    const fontSizeCondoName = 14;
-    const fontSizeSubtitle = 8;
-    const fontSizeSectionTitle = 10;
-    const fontSizeRegular = 9;
-    const fontSizeSmall = 8;
-    const fontSizeTable = 8;
-    const fontSizeTotal = 12;
-    const fontSizeFooter = 7;
-    
+    // --- FUENTES (pt) --- Adjusted Sizes
+    const fontSizeTitle = 18;
+    const fontSizeCondoName = 16;
+    const fontSizeSubtitle = 9;
+    const fontSizeSectionTitle = 11;
+    const fontSizeRegular = 10;
+    const fontSizeSmall = 9;
+    const fontSizeTable = 9.5; // Increased table font size
+    const fontSizeTotal = 13;
+    const fontSizeFooter = 8;
+    const tableCellPadding = 4; // Increased cell padding
+
     doc.setFont('helvetica', 'normal');
 
     // --- CABECERA ---
@@ -100,10 +101,10 @@ export async function generateReciboPDF({
     if (logoBase64) {
       try {
         const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
-        const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG'; // Default to PNG
+        const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG'; 
         const img = new Image();
         img.src = logoBase64;
-        await new Promise(resolve => { img.onload = resolve; }); // Wait for image to load to get natural dimensions
+        await new Promise(resolve => { img.onload = resolve; }); 
         const aspectRatio = img.naturalWidth / img.naturalHeight;
         let logoWidth = logoBoxSize, logoHeight = logoBoxSize;
         if (aspectRatio > 1) logoHeight = logoBoxSize / aspectRatio; else logoWidth = logoBoxSize * aspectRatio;
@@ -126,42 +127,42 @@ export async function generateReciboPDF({
     doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", logoX + logoBoxSize + 10, logoY + 30);
 
     doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, logoY + 25, { align: 'right' });
-    currentY = 60 + 10;
+    currentY = 60 + 15; // Increased top margin after header
 
     // --- INFO CLIENTE Y DETALLES RECIBO ---
     const clientDetailsStartY = currentY;
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-    doc.rect(margin, currentY, mainColumnWidth, 15, 'F');
+    doc.rect(margin, currentY, mainColumnWidth, 18, 'F'); // Increased header strip height
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, currentY + 10.5);
-    currentY += 15 + 5;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, currentY + 12.5); // Adjusted Y for centering
+    currentY += 18 + 7; // Increased spacing
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, currentY); currentY += 12;
+    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, currentY); currentY += 14; // Increased line height
     let ubicacionString = "";
     if (departamento.etapaNombre && departamento.etapaNombre !== 'N/A') ubicacionString += `Etapa - ${departamento.etapaNombre} `;
     if (departamento.torreNombre && departamento.torreNombre !== 'N/A') ubicacionString += `/ Torre - ${departamento.torreNombre} `;
-    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, currentY); currentY += 12;
+    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, currentY); currentY += 14;
     doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, currentY);
     const leftColumnEndY = currentY;
     currentY = clientDetailsStartY;
 
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-    doc.rect(margin + mainColumnWidth + columnGap, currentY, mainColumnWidth, 15, 'F');
+    doc.rect(margin + mainColumnWidth + columnGap, currentY, mainColumnWidth, 18, 'F'); // Increased header strip height
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", margin + mainColumnWidth + columnGap + 5, currentY + 10.5);
-    currentY += 15 + 5;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", margin + mainColumnWidth + columnGap + 5, currentY + 12.5); // Adjusted Y
+    currentY += 18 + 7; // Increased spacing
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 12;
-    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 12;
+    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
+    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
     let participacionNum = "0.0000";
     if (departamento.participacion) {
         const num = parseFloat(departamento.participacion);
         if (!isNaN(num)) participacionNum = num.toFixed(4);
     }
     doc.text(`Participación: ${participacionNum}%`, margin + mainColumnWidth + columnGap, currentY);
-    currentY = Math.max(leftColumnEndY, currentY) + 20;
+    currentY = Math.max(leftColumnEndY, currentY) + 25; // Increased spacing
 
     // --- LECTURAS ---
     const imagePlaceholderWidth = mainColumnWidth;
@@ -186,30 +187,30 @@ export async function generateReciboPDF({
     };
 
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-    doc.rect(margin, currentY, imagePlaceholderWidth, 15, 'F');
+    doc.rect(margin, currentY, imagePlaceholderWidth, 18, 'F'); // Increased
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ANTERIOR", margin + 5, currentY + 10.5);
-    currentY += 15 + 3;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ANTERIOR", margin + 5, currentY + 12.5); // Adjusted
+    currentY += 18 + 4; // Adjusted
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes anterior", margin, currentY);
-    currentY += 10;
+    currentY += 12; // Adjusted
     const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
     await drawImageOrPlaceholder(imgAnteriorBase64, margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ANTERIOR");
     const lectAntEndY = currentY + imagePlaceholderHeight;
     currentY = lecturasStartY; 
 
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-    doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 15, 'F');
+    doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 18, 'F'); // Increased
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ACTUAL", margin + mainColumnWidth + columnGap + 5, currentY + 10.5);
-    currentY += 15 + 3;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ACTUAL", margin + mainColumnWidth + columnGap + 5, currentY + 12.5); // Adjusted
+    currentY += 18 + 4; // Adjusted
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes Actual", margin + mainColumnWidth + columnGap, currentY);
-    currentY += 10;
+    currentY += 12; // Adjusted
     const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
     await drawImageOrPlaceholder(imgActualBase64, margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ACTUAL");
     const lectActEndY = currentY + imagePlaceholderHeight;
-    currentY = Math.max(lectAntEndY, lectActEndY) + 20;
+    currentY = Math.max(lectAntEndY, lectActEndY) + 25; // Increased spacing
 
     // --- DETALLE CONSUMO Y DETALLE CARGOS ---
     const tablesStartY = currentY;
@@ -223,8 +224,8 @@ export async function generateReciboPDF({
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
+      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
       columnStyles: { 1: { halign: 'right' } }
     });
     const consumoTableEndY = (doc as any).lastAutoTable.finalY;
@@ -235,15 +236,15 @@ export async function generateReciboPDF({
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin + mainColumnWidth + columnGap, right: margin },
-      styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
+      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
       columnStyles: { 1: { halign: 'right' } }
     });
     const cargosTableEndY = (doc as any).lastAutoTable.finalY;
-    currentY = Math.max(consumoTableEndY, cargosTableEndY) + 10; // Adjusted spacing
+    currentY = Math.max(consumoTableEndY, cargosTableEndY) + 15; 
 
     // --- UNIDADES INMOBILIARIAS ---
-    const unidadesTableStartY = consumoTableEndY + 10; 
+    const unidadesTableStartY = consumoTableEndY + 15; 
     const unidadesData = departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
     
     let participacionDisplayUnidades = "0.0000";
@@ -270,32 +271,32 @@ export async function generateReciboPDF({
       foot: [totalAreaFooterRow, participacionFooterRow],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
-      footStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold' },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
+      headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      footStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', fontSize: fontSizeTable },
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
     });
-    currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 20;
+    currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 25; // Increased spacing
 
     // --- BARRA TOTAL A PAGAR ---
     doc.setFillColor(totalBarBgColor[0], totalBarBgColor[1], totalBarBgColor[2]);
-    doc.rect(margin, currentY, pageWidth - 2 * margin, 25, 'F');
+    doc.rect(margin, currentY, pageWidth - 2 * margin, 30, 'F'); // Increased height
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold').text("TOTAL A PAGAR", margin + 10, currentY + 17);
-    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + 17, { align: 'right' });
-    currentY += 25 + 15;
+    doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold').text("TOTAL A PAGAR", margin + 10, currentY + 20); // Adjusted Y
+    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + 20, { align: 'right' }); // Adjusted Y
+    currentY += 30 + 20; // Increased spacing
 
     // --- LUGARES DE PAGO Y DATOS PARA PAGO ---
     const paymentInfoStartY = currentY;
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
-    doc.rect(margin, currentY, mainColumnWidth, 15, 'F');
+    doc.rect(margin, currentY, mainColumnWidth, 18, 'F'); // Increased
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LUGARES DE PAGO", margin + 5, currentY + 10.5);
-    currentY += 15 + 5;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LUGARES DE PAGO", margin + 5, currentY + 12.5); // Adjusted
+    currentY += 18 + 7; // Adjusted
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
-    doc.text("- Administración del Condominio", margin + 5, currentY); currentY += 10;
-    doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 5, currentY); currentY += 12;
+    doc.text("- Administración del Condominio", margin + 5, currentY); currentY += 11; // Adjusted
+    doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 5, currentY); currentY += 13; // Adjusted
     doc.text("Conserva este recibo para cualquier reclamo.", margin + 5, currentY);
     const paymentPlacesEndY = currentY;
     currentY = paymentInfoStartY;
@@ -303,25 +304,25 @@ export async function generateReciboPDF({
     doc.setFillColor(paymentBoxBgColor[0], paymentBoxBgColor[1], paymentBoxBgColor[2]);
     const datosPagoBoxX = margin + mainColumnWidth + columnGap;
     const datosPagoBoxY = currentY;
-    const datosPagoBoxHeight = 60; 
+    const datosPagoBoxHeight = 70; // Increased height
     doc.rect(datosPagoBoxX, datosPagoBoxY, mainColumnWidth, datosPagoBoxHeight, 'F');
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 12);
-    currentY = datosPagoBoxY + 12 + 5; 
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 14); // Adjusted
+    currentY = datosPagoBoxY + 14 + 7; // Adjusted
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
-    doc.text(`Titular: ${condominio.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
-    doc.text(`Banco: ${condominio.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
-    doc.text(`Cuenta: ${condominio.cuentaRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
+    doc.text(`Titular: ${condominio.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10; // Adjusted
+    doc.text(`Banco: ${condominio.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10; // Adjusted
+    doc.text(`Cuenta: ${condominio.cuentaRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10; // Adjusted
     doc.text(`CCI: ${condominio.cci || "N/A"}`, datosPagoBoxX + 5, currentY);
-    currentY = Math.max(paymentPlacesEndY, datosPagoBoxY + datosPagoBoxHeight) + 20;
+    currentY = Math.max(paymentPlacesEndY, datosPagoBoxY + datosPagoBoxHeight) + 25; // Increased spacing
 
     // --- FOOTER ---
     doc.setTextColor(lineColor[0], lineColor[1], lineColor[2]);
     doc.setFontSize(fontSizeFooter).setFont('helvetica', 'normal');
     const footerText1 = "Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.";
     const footerText2 = "Este es un recibo. Los montos y conceptos son para el periodo indicado.";
-    doc.text(footerText1, pageWidth / 2, pageHeight - margin + 10, { align: 'center' });
-    doc.text(footerText2, pageWidth / 2, pageHeight - margin + 10 + fontSizeFooter + 2, { align: 'center' });
+    doc.text(footerText1, pageWidth / 2, pageHeight - margin + 12, { align: 'center' }); // Adjusted
+    doc.text(footerText2, pageWidth / 2, pageHeight - margin + 12 + fontSizeFooter + 3, { align: 'center' }); // Adjusted
 
     return doc;
 
@@ -330,3 +331,4 @@ export async function generateReciboPDF({
     return null;
   }
 }
+
