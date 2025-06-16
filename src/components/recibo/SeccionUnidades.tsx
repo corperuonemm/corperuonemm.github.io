@@ -12,9 +12,12 @@ interface UnidadInmobiliariaPDF {
 interface SeccionUnidadesProps {
   unidades: UnidadInmobiliariaPDF[] | undefined;
   totalArea: number;
+  participacion?: string; // Added participacion prop
 }
 
-const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea }) => {
+const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, participacion }) => {
+  const displayParticipacion = participacion ? `${parseFloat(participacion).toFixed(4)}%` : "N/A";
+
   return (
     <div className="space-y-1 min-w-0"> 
       <div>
@@ -48,6 +51,10 @@ const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea }
                   <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">TOTAL ÁREA PROPIEDADES:</td>
                   <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{totalArea.toFixed(2)} m²</td>
                 </tr>
+                <tr>
+                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">PORCENTAJE DE PARTICIPACIÓN:</td>
+                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayParticipacion}</td>
+                </tr>
               </tfoot>
             )}
           </table>
@@ -58,3 +65,4 @@ const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea }
 };
 
 export default SeccionUnidades;
+

@@ -33,8 +33,8 @@ export interface DepartamentoInfoPDF {
   participacion?: string; 
   url_foto_lectura_actual?: string; 
   url_foto_lectura_anterior?: string; 
-  lectura_actual_contometro?: number | null;   // Ensured this
-  lectura_anterior_contometro?: number | null; // Ensured this
+  lectura_actual_contometro?: number | null;
+  lectura_anterior_contometro?: number | null;
 }
 
 export interface CondominioInfoPDF {
@@ -64,7 +64,7 @@ export interface CargoItem {
 }
 
 export interface ReciboPreviewProps {
-  id?: string; // Added id prop for html2canvas
+  id?: string; 
   selectedCondominio: CondominioInfoPDF | null;
   currentDepartamento: DepartamentoInfoPDF | undefined;
   calculatedReceiptDates: CalculatedReceiptDates | null;
@@ -78,7 +78,7 @@ export interface ReciboPreviewProps {
 }
 
 const ReciboPreview: React.FC<ReciboPreviewProps> = ({
-  id, // Destructure id
+  id,
   selectedCondominio,
   currentDepartamento,
   calculatedReceiptDates,
@@ -92,7 +92,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 }) => {
   return (
     <div 
-      id={id} // Use the id here
+      id={id} 
       className="border-2 border-foreground/20 bg-card text-card-foreground shadow-xl rounded-lg text-sm leading-relaxed print:border-none print:shadow-none print:p-0 overflow-hidden"
     >
       <CabeceraRecibo 
@@ -122,7 +122,11 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
           {/* Columna Izquierda: Consumo y Unidades */}
           <div className="flex flex-col gap-4">
             <SeccionConsumoAgua consumo={consumoData} />
-            <SeccionUnidades unidades={currentDepartamento?.unidades} totalArea={totalAreaPropiedadesCliente} />
+            <SeccionUnidades 
+              unidades={currentDepartamento?.unidades} 
+              totalArea={totalAreaPropiedadesCliente} 
+              participacion={currentDepartamento?.participacion}
+            />
           </div>
           
           {/* Columna Derecha: Cargos */}
