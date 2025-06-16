@@ -6,12 +6,12 @@ import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -298,7 +298,7 @@ export default function ZonaSUMPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Reservas de Zonas Comunes</h1></div>
+        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Reservas</h1></div>
       </div>
 
       {!selectedCondominio ? (
@@ -310,9 +310,9 @@ export default function ZonaSUMPage() {
             <CardContent>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2"> {/* Reduced gap-y */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
                     {/* Left column for form fields */}
-                    <div className="space-y-2"> {/* Reduced space-y */}
+                    <div className="space-y-2">
                       <FormField
                         control={form.control} name="tipoZona"
                         render={({ field }) => (
@@ -378,13 +378,13 @@ export default function ZonaSUMPage() {
                         />
                     </div>
                     {/* Right column for Calendar */}
-                    <div className="flex flex-col md:items-start"> 
+                    <div className="flex flex-col">
                        <FormField
                           control={form.control} name="fecha"
                           render={({ field }) => (
-                              <FormItem className="flex flex-col items-start w-full">
+                              <FormItem className="flex flex-col items-start w-full flex-1"> {/* flex-1 for FormItem */}
                                   <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
-                                  <FormControl>
+                                  <FormControl className="flex-1 w-full"> {/* flex-1 for FormControl */}
                                       <Calendar
                                           mode="single"
                                           selected={field.value}
@@ -394,7 +394,7 @@ export default function ZonaSUMPage() {
                                           locale={es}
                                           disabled={(date) => startOfDay(date) < startOfDay(new Date())}
                                           footer={footerCalendar}
-                                          className="rounded-md border p-3 shadow-sm self-start"
+                                          className="rounded-md border p-0 shadow-sm self-start w-full h-full" // p-0 and h-full
                                       />
                                   </FormControl>
                                   <FormMessage className="self-start"/>
@@ -403,7 +403,7 @@ export default function ZonaSUMPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-2 pt-4 mt-4 border-t"> {/* Reduced pt and mt */}
+                  <div className="flex flex-col sm:flex-row gap-2 pt-4 mt-4 border-t">
                       <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
                           {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
                           {editingAlquiler ? "Actualizar Reserva" : "Guardar Reserva"}
