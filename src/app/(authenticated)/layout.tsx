@@ -20,7 +20,7 @@ import {
   LayoutDashboard,
   ScrollText,
   TestTube,
-  CalendarDays // Added for Fecha Facturación if needed, or keep Building2
+  CalendarDays 
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
@@ -67,7 +67,6 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
         { href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario" },
         { href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación" },
         { href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos" },
-        { href: "/prueba", icon: TestTube, label: "Prueba", tooltip: "Página de Prueba" },
       ]
     },
     {
