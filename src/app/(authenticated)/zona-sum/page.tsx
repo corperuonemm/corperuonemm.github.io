@@ -1,252 +1,386 @@
 
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, Clock, ChevronLeft, ChevronRight, Info } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
-import { format, addMonths, subMonths, startOfMonth, eachDayOfInterval, isSameDay, isPast, set, getHours, addHours, parseISO, getDay, addDays } from 'date-fns';
+import { format, parseISO, isValid, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query as firestoreQuery } from 'firebase/firestore';
+import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-interface Reservation {
-  id: string;
-  date: string; // ISO string for date part
-  timeSlot: string; // e.g., "14:00"
-  userName?: string;
+
+const alquilerSumSchema = z.object({
+  departamentoId: z.string({ required_error: "Debes seleccionar un departamento." }).min(1, "Debes seleccionar un departamento."),
+  fecha: z.date({ required_error: "Debes seleccionar una fecha." }),
+  montoAlquiler: z.coerce.number().min(0.01, "El monto de alquiler debe ser mayor a cero.").positive("El monto debe ser positivo."),
+  montoGarantia: z.coerce.number().min(0, "La garantía no puede ser negativa.").optional().or(z.literal('')), // Allow empty string for optional
+  notas: z.string().max(200, "Las notas no deben exceder los 200 caracteres.").optional(),
+});
+
+type AlquilerSumFormValues = z.infer<typeof alquilerSumSchema>;
+
+interface DepartamentoInfoSelect {
+  id: string; 
+  nombreCompleto: string; 
 }
 
-const HORARIO_APERTURA_SUM = 10; // 10 AM
-const HORARIO_CIERRE_SUM = 23;  // 11 PM
-const DURACION_SLOT_SUM_MINUTOS = 120; // 2 horas
+interface AlquilerSUM {
+  id: string;
+  departamentoId: string;
+  departamentoNombre: string;
+  fecha: string; // YYYY-MM-DD
+  montoAlquiler: number;
+  montoGarantia?: number;
+  notas?: string;
+  createdAt: number; // Timestamp for sorting
+}
 
 export default function ZonaSUMPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const { toast } = useToast();
 
-  const [currentDisplayMonth, setCurrentDisplayMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
-  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | undefined>(undefined);
-  const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [isBookingDialogOpen, setIsBookingDialogOpen] = useState(false);
-  const [isLoadingAction, setIsLoadingAction] = useState(false);
+  const [currentDisplayMonth, setCurrentDisplayMonth] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  
+  const [departamentos, setDepartamentos] = useState<DepartamentoInfoSelect[]>([]);
+  const [isLoadingDepartamentos, setIsLoadingDepartamentos] = useState(false);
+
+  const [alquileresSUM, setAlquileresSUM] = useState<AlquilerSUM[]>([]);
+  const [isLoadingAlquileres, setIsLoadingAlquileres] = useState(false); // For future Firestore integration
+
+  const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] = useState(false);
+  const [alquilerAEliminarId, setAlquilerAEliminarId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [editingAlquiler, setEditingAlquiler] = useState<AlquilerSUM | null>(null);
+
+  const form = useForm<AlquilerSumFormValues>({
+    resolver: zodResolver(alquilerSumSchema),
+    defaultValues: {
+      departamentoId: undefined,
+      fecha: selectedDate || new Date(),
+      montoAlquiler: undefined,
+      montoGarantia: undefined,
+      notas: "",
+    },
+  });
 
   useEffect(() => {
-    if (selectedCondominio) {
-      setReservations([
-        { id: 'sum-res1', date: format(addDays(new Date(), 2), 'yyyy-MM-dd'), timeSlot: '14:00', userName: 'Familia Ejemplo SUM' },
-      ]);
-      setSelectedDate(undefined);
-      setSelectedTimeSlot(undefined);
-    }
-  }, [selectedCondominio]);
+    form.reset({
+        departamentoId: editingAlquiler?.departamentoId || undefined,
+        fecha: editingAlquiler?.fecha ? parseISO(editingAlquiler.fecha) : (selectedDate || new Date()),
+        montoAlquiler: editingAlquiler?.montoAlquiler,
+        montoGarantia: editingAlquiler?.montoGarantia,
+        notas: editingAlquiler?.notas || "",
+    });
+  }, [editingAlquiler, form, selectedDate]);
 
-  const timeSlots = useMemo(() => {
-    if (!selectedDate) return [];
-    const slots = [];
-    let currentTime = set(selectedDate, { hours: HORARIO_APERTURA_SUM, minutes: 0, seconds: 0, milliseconds: 0 });
-    const endTime = set(selectedDate, { hours: HORARIO_CIERRE_SUM, minutes: 0, seconds: 0, milliseconds: 0 });
-
-    while (currentTime < endTime) {
-      slots.push(format(currentTime, 'HH:mm'));
-      currentTime = addHours(currentTime, DURACION_SLOT_SUM_MINUTOS / 60);
-    }
-    return slots;
-  }, [selectedDate]);
-
-  const isSlotReserved = (date: Date | undefined, timeSlot: string): boolean => {
-    if (!date) return false;
-    const dateString = format(date, 'yyyy-MM-dd');
-    return reservations.some(res => res.date === dateString && res.timeSlot === timeSlot);
-  };
-  
-  const isSlotInPast = (date: Date | undefined, timeSlot: string): boolean => {
-    if (!date) return true;
-    const now = new Date();
-    const [hours, minutes] = timeSlot.split(':').map(Number);
-    const slotDateTime = set(date, { hours, minutes });
-    return slotDateTime < now;
-  }
-
-  const handleDateSelect = (date: Date | undefined) => {
-    if (date && isPast(date) && !isSameDay(date, new Date())) {
-      toast({ title: "Fecha pasada", description: "No puedes seleccionar una fecha pasada.", variant: "destructive" });
-      setSelectedDate(undefined);
-      setSelectedTimeSlot(undefined);
+  const fetchDepartamentos = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+      setDepartamentos([]);
       return;
     }
-    setSelectedDate(date);
-    setSelectedTimeSlot(undefined);
-  };
-
-  const handleTimeSlotSelect = (timeSlot: string) => {
-     if (!selectedDate || isSlotReserved(selectedDate, timeSlot) || isSlotInPast(selectedDate, timeSlot)) {
-        toast({title: "Horario no disponible", description: "Este horario ya está reservado o ha pasado.", variant: "destructive"});
-        return;
+    setIsLoadingDepartamentos(true);
+    const allDepts: DepartamentoInfoSelect[] = [];
+    try {
+      const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+      const etapasSnapshot = await getDocs(etapasCollectionRef);
+      for (const etapaDoc of etapasSnapshot.docs) {
+        const etapaData = etapaDoc.data();
+        const torresCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres");
+        const torresSnapshot = await getDocs(torresCollectionRef);
+        for (const torreDoc of torresSnapshot.docs) {
+          const torreData = torreDoc.data();
+          const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
+          const deptosSnapshot = await getDocs(deptosCollectionRef);
+          deptosSnapshot.forEach((deptoDocSnap) => {
+            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+            allDepts.push({
+              id: deptoDocSnap.id,
+              nombreCompleto: `Depto ${data.numero} (Torre ${torreData.nombre?.replace(/^Torre\s+/i, '') || 'N/A'}, Etapa ${etapaData.nombre?.replace(/^Etapa\s+/i, '') || 'N/A'}) - ${data.propietarioNombre}`,
+            });
+          });
+        }
+      }
+      allDepts.sort((a,b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
+      setDepartamentos(allDepts);
+    } catch (error) {
+      console.error("Error fetching departamentos for SUM:", error);
+      toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
+    } finally {
+      setIsLoadingDepartamentos(false);
     }
-    setSelectedTimeSlot(timeSlot);
+  }, [selectedCondominio, toast]);
+
+  useEffect(() => {
+    fetchDepartamentos();
+    // Mock initial alquileres - en una app real, esto vendría de Firestore
+    setAlquileresSUM([
+      {id: 'sum1', departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Mock Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 100, montoGarantia: 50, notas: 'Evento familiar', createdAt: Date.now() - 100000},
+      {id: 'sum2', departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Mock Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 2), 'yyyy-MM-dd'), montoAlquiler: 120, notas: 'Cumpleaños', createdAt: Date.now()},
+    ]);
+  }, [selectedCondominio, fetchDepartamentos]);
+
+
+  const handleDateSelect = (date: Date | undefined) => {
+    if (date) {
+        const today = startOfDay(new Date());
+        if (startOfDay(date) < today) {
+            toast({ title: "Fecha Inválida", description: "No puedes seleccionar una fecha pasada.", variant: "destructive"});
+            setSelectedDate(undefined);
+            form.setValue("fecha", new Date()); // O resetear a undefined
+        } else {
+            setSelectedDate(date);
+            form.setValue("fecha", date, { shouldValidate: true });
+        }
+    } else {
+        setSelectedDate(undefined);
+        form.setValue("fecha", undefined as any, { shouldValidate: true });
+    }
   };
 
-  const handleConfirmBooking = () => {
-    if (!selectedDate || !selectedTimeSlot || !selectedCondominio) return;
-    
-    setIsLoadingAction(true);
-    setTimeout(() => {
-      const newReservation: Reservation = {
-        id: `sum-res-${Date.now()}`,
-        date: format(selectedDate, 'yyyy-MM-dd'),
-        timeSlot: selectedTimeSlot,
-        userName: "Usuario Actual"
-      };
-      setReservations(prev => [...prev, newReservation]);
-      toast({ title: "Reserva Exitosa", description: `Zona SUM reservada para el ${format(selectedDate, 'PPP', {locale: es})} a las ${selectedTimeSlot}.` });
-      setIsBookingDialogOpen(false);
-      setSelectedTimeSlot(undefined);
-      setIsLoadingAction(false);
-    }, 1000);
+  const onSubmitAlquiler = (values: AlquilerSumFormValues) => {
+    const deptoSeleccionado = departamentos.find(d => d.id === values.departamentoId);
+    if (!deptoSeleccionado) {
+      toast({ title: "Error", description: "Departamento no válido.", variant: "destructive" });
+      return;
+    }
+
+    const newAlquiler: AlquilerSUM = {
+      id: editingAlquiler?.id || `sum-${Date.now()}`,
+      departamentoId: values.departamentoId,
+      departamentoNombre: deptoSeleccionado.nombreCompleto,
+      fecha: format(values.fecha, 'yyyy-MM-dd'),
+      montoAlquiler: values.montoAlquiler,
+      montoGarantia: typeof values.montoGarantia === 'number' ? values.montoGarantia : undefined,
+      notas: values.notas,
+      createdAt: editingAlquiler?.createdAt || Date.now(),
+    };
+
+    if (editingAlquiler) {
+      setAlquileresSUM(prev => prev.map(a => a.id === newAlquiler.id ? newAlquiler : a));
+      toast({ title: "Alquiler Actualizado", description: `Alquiler para ${newAlquiler.departamentoNombre} el ${format(parseISO(newAlquiler.fecha), 'PPP', {locale:es})} actualizado.` });
+    } else {
+      setAlquileresSUM(prev => [newAlquiler, ...prev].sort((a,b) => b.createdAt - a.createdAt));
+      toast({ title: "Alquiler Registrado", description: `Alquiler para ${newAlquiler.departamentoNombre} el ${format(parseISO(newAlquiler.fecha), 'PPP', {locale:es})} guardado.` });
+    }
+    form.reset({
+      departamentoId: undefined,
+      fecha: selectedDate || new Date(),
+      montoAlquiler: undefined,
+      montoGarantia: undefined,
+      notas: "",
+    });
+    setEditingAlquiler(null);
   };
-  
+
+  const handleEdit = (alquiler: AlquilerSUM) => {
+    setEditingAlquiler(alquiler);
+    setSelectedDate(parseISO(alquiler.fecha)); // Asegurar que el calendario muestre la fecha del alquiler
+  };
+
+  const handleDeleteRequest = (id: string) => {
+    setAlquilerAEliminarId(id);
+    setIsConfirmDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (!alquilerAEliminarId) return;
+    setIsDeleting(true);
+    setTimeout(() => { // Simular eliminación
+      setAlquileresSUM(prev => prev.filter(a => a.id !== alquilerAEliminarId));
+      toast({ title: "Alquiler Eliminado" });
+      setIsDeleting(false);
+      setIsConfirmDeleteDialogOpen(false);
+      setAlquilerAEliminarId(null);
+      if (editingAlquiler?.id === alquilerAEliminarId) {
+        setEditingAlquiler(null);
+        form.reset({
+            departamentoId: undefined,
+            fecha: selectedDate || new Date(),
+            montoAlquiler: undefined,
+            montoGarantia: undefined,
+            notas: "",
+        });
+      }
+    }, 500);
+  };
+
+  const filteredAlquileres = useMemo(() => {
+    if (!selectedDate) return alquileresSUM;
+    const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
+    return alquileresSUM.filter(a => a.fecha === selectedDateStr);
+  }, [alquileresSUM, selectedDate]);
+
   const footerCalendar = selectedDate ? (
-    <p className="text-sm text-center pt-2">Has seleccionado: <span className="font-semibold">{format(selectedDate, 'PPP', { locale: es })}</span>.</p>
+    <p className="text-sm text-center pt-2">Fecha seleccionada: <span className="font-semibold">{format(selectedDate, 'PPP', { locale: es })}</span>.</p>
   ) : (
-    <p className="text-sm text-center pt-2 text-muted-foreground">Por favor, selecciona un día.</p>
+    <p className="text-sm text-center pt-2 text-muted-foreground">Por favor, selecciona una fecha.</p>
   );
 
   if (isLoadingCondominio) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Cargando información del condominio...</p>
-      </div>
-    );
+    return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
   }
 
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3">
-          <Users className="h-7 w-7 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Zona SUM</h1>
-        </div>
+        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Zona SUM - Alquileres</h1></div>
       </div>
 
       {!selectedCondominio ? (
-         <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center text-center gap-4 py-8">
-              <AlertTriangle className="h-12 w-12 text-amber-500" />
-              <p className="text-lg font-semibold">No has seleccionado un condominio</p>
-              <p className="text-muted-foreground text-justify px-4 sm:px-8">
-                Para ver la disponibilidad, primero debes seleccionar un condominio activo.
-                {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
-              </p>
-              {role === 'manager' && (
-                <Link href="/condominio" passHref>
-                  <Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button>
-                </Link>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para gestionar alquileres, primero debes seleccionar un condominio.</p>{role === 'manager' && (<Link href="/condominio" passHref><Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
       ) : (
-         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Card className="lg:col-span-1 shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg"><CalendarDays className="h-5 w-5 text-primary"/>Selecciona una Fecha</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={handleDateSelect}
-                month={currentDisplayMonth}
-                onMonthChange={setCurrentDisplayMonth}
-                locale={es}
-                disabled={(date) => isPast(date) && !isSameDay(date, new Date())}
-                footer={footerCalendar}
-                className="rounded-md border p-3"
-              />
+        <>
+          <Card className="shadow-lg rounded-2xl">
+            <CardHeader><CardTitle>{editingAlquiler ? "Editar Alquiler" : "Registrar Nuevo Alquiler de SUM"}</CardTitle><CardDescription>Selecciona fecha, departamento y montos.</CardDescription></CardHeader>
+            <CardContent>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmitAlquiler)} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Columna Izquierda: Formulario */}
+                  <div className="lg:col-span-2 space-y-4">
+                    <FormField
+                      control={form.control} name="departamentoId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Departamento</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
+                            <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
+                            <SelectContent><SelectContent>{departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}</SelectContent></SelectContent>
+                          </Select><FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control} name="montoAlquiler"
+                      render={({ field }) => (
+                        <FormItem><FormLabel>Monto Alquiler (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 150.00" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control} name="montoGarantia"
+                      render={({ field }) => (
+                        <FormItem><FormLabel>Monto Garantía (S/.) (Opcional)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.00" {...field} onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : '')} /></FormControl><FormMessage /></FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control} name="notas"
+                      render={({ field }) => (
+                        <FormItem><FormLabel>Notas (Opcional)</FormLabel><FormControl><Textarea placeholder="Ej: Evento de cumpleaños, se requiere limpieza adicional..." {...field} /></FormControl><FormMessage /></FormItem>
+                      )}
+                    />
+                    <div className="flex flex-col sm:flex-row gap-2 pt-2">
+                        <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
+                            {editingAlquiler ? "Actualizar Alquiler" : "Guardar Alquiler"}
+                        </Button>
+                        {(editingAlquiler || form.formState.isDirty) && (
+                            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset({ departamentoId: undefined, fecha: selectedDate || new Date(), montoAlquiler: undefined, montoGarantia: undefined, notas: "" }); setEditingAlquiler(null); }}>
+                                Limpiar / Cancelar Edición
+                            </Button>
+                        )}
+                    </div>
+                  </div>
+                  {/* Columna Derecha: Calendario */}
+                  <div className="lg:col-span-1 flex flex-col items-center">
+                    <FormField
+                        control={form.control} name="fecha"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-col items-center w-full">
+                                <FormLabel className="text-center mb-1">Fecha del Alquiler</FormLabel>
+                                <FormControl>
+                                    <Calendar
+                                        mode="single"
+                                        selected={field.value}
+                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
+                                        month={currentDisplayMonth}
+                                        onMonthChange={setCurrentDisplayMonth}
+                                        locale={es}
+                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
+                                        footer={footerCalendar}
+                                        className="rounded-md border p-3 shadow-sm"
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                  </div>
+                </form>
+              </Form>
             </CardContent>
           </Card>
 
-          <Card className="lg:col-span-2 shadow-lg rounded-2xl">
+          <Card className="shadow-lg rounded-2xl mt-6">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg"><Clock className="h-5 w-5 text-primary"/>Horarios Disponibles para Zona SUM</CardTitle>
-              <CardDescription>
-                {selectedDate ? `Horarios para el ${format(selectedDate, 'PPP', { locale: es })}. Duración: ${DURACION_SLOT_SUM_MINUTOS} min.` : 'Selecciona una fecha para ver los horarios.'}
-              </CardDescription>
+                <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Alquileres Registrados {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todos)"}</CardTitle>
+                <CardDescription>Listado de alquileres para la Zona SUM. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todos los alquileres."}</CardDescription>
             </CardHeader>
             <CardContent>
-              {selectedDate ? (
-                timeSlots.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {timeSlots.map((slot) => {
-                      const reserved = isSlotReserved(selectedDate, slot);
-                      const past = isSlotInPast(selectedDate, slot);
-                      const isSelectedSlot = selectedTimeSlot === slot;
-                      return (
-                        <Button
-                          key={slot}
-                          variant={isSelectedSlot ? "default" : "outline"}
-                          onClick={() => handleTimeSlotSelect(slot)}
-                          disabled={reserved || past}
-                          className={cn(
-                            "rounded-lg py-3 text-sm",
-                            reserved && "bg-destructive/20 text-destructive-foreground cursor-not-allowed hover:bg-destructive/30",
-                            past && !reserved && "bg-muted/50 text-muted-foreground cursor-not-allowed",
-                            isSelectedSlot && "ring-2 ring-primary ring-offset-2"
-                          )}
-                          title={reserved ? "Reservado" : past ? "Pasado" : `Reservar ${slot}`}
-                        >
-                          {slot}
-                          {reserved && <Info className="ml-2 h-3.5 w-3.5 opacity-70" />}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-center py-4">No hay horarios disponibles para este día.</p>
-                )
-              ) : (
-                <p className="text-muted-foreground text-center py-4">Selecciona una fecha en el calendario.</p>
-              )}
+            {isLoadingAlquileres ? (<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin"/></div>) :
+             filteredAlquileres.length === 0 ? (<p className="text-muted-foreground text-center py-4">No hay alquileres registrados {selectedDate ? "para esta fecha." : "aún."}</p>) :
+             (
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Fecha</TableHead><TableHead className="text-right">Monto Alquiler</TableHead><TableHead className="text-right">Monto Garantía</TableHead><TableHead>Notas</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                        <TableBody>
+                            {filteredAlquileres.map(alq => (
+                                <TableRow key={alq.id}>
+                                    <TableCell className="font-medium truncate max-w-xs" title={alq.departamentoNombre}>{alq.departamentoNombre}</TableCell>
+                                    <TableCell>{format(parseISO(alq.fecha), 'PPP', {locale:es})}</TableCell>
+                                    <TableCell className="text-right">S/. {alq.montoAlquiler.toFixed(2)}</TableCell>
+                                    <TableCell className="text-right">{alq.montoGarantia ? `S/. ${alq.montoGarantia.toFixed(2)}` : '-'}</TableCell>
+                                    <TableCell className="truncate max-w-sm" title={alq.notas}>{alq.notas || '-'}</TableCell>
+                                    <TableCell className="text-center">
+                                        <div className="flex gap-2 justify-center">
+                                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleEdit(alq)}><Edit className="h-4 w-4"/></Button>
+                                            <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDeleteRequest(alq.id)}><Trash2 className="h-4 w-4"/></Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </div>
+             )
+            }
             </CardContent>
-            {selectedDate && selectedTimeSlot && (
-              <CardFooter className="border-t pt-4">
-                 <AlertDialog open={isBookingDialogOpen} onOpenChange={setIsBookingDialogOpen}>
-                    <AlertDialogTrigger asChild>
-                        <Button className="w-full sm:w-auto rounded-xl" disabled={!selectedTimeSlot || isLoadingAction}>
-                            {isLoadingAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            Reservar Zona SUM a las {selectedTimeSlot}
-                        </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                        <AlertDialogHeader>
-                        <AlertDialogTitle>Confirmar Reserva</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            ¿Deseas reservar la Zona SUM para el <span className="font-semibold">{format(selectedDate, 'PPP', {locale: es})}</span> a las <span className="font-semibold">{selectedTimeSlot}</span>?
-                        </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isLoadingAction}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleConfirmBooking} disabled={isLoadingAction}>
-                            {isLoadingAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            Confirmar Reserva
-                        </AlertDialogAction>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-              </CardFooter>
-            )}
           </Card>
-        </div>
+        </>
       )}
+      <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>¿Confirmar Eliminación?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará el registro de alquiler de la Zona SUM.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}Eliminar</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
