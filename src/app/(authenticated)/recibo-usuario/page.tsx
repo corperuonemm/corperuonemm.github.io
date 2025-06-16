@@ -69,13 +69,19 @@ export interface CalculatedReceiptDates {
 export interface ConsumoData {
   anterior: string;
   actual: string;
-  total: string;
+  total: string; // e.g., "15.000 m³" or "N/A"
 }
 
 export interface CargoItem {
   concepto: string;
-  monto: string;
+  monto: string; // e.g., "52.50"
 }
+
+interface DocumentoMesConceptos { // For fetching precioAguaM3
+  precioAguaM3?: number | null;
+  precioAguaUpdatedAt?: Timestamp;
+}
+
 
 export default function ReciboUsuarioPage() {
   const { role } = useAuth();
@@ -90,6 +96,9 @@ export default function ReciboUsuarioPage() {
   const [billingConfig, setBillingConfig] = React.useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = React.useState(true);
   const [calculatedReceiptDates, setCalculatedReceiptDates] = React.useState<CalculatedReceiptDates | null>(null);
+
+  const [precioAguaM3, setPrecioAguaM3] = React.useState<number | null>(null);
+  const [isLoadingPrecioAguaM3, setIsLoadingPrecioAguaM3] = React.useState(true);
 
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
@@ -108,14 +117,18 @@ export default function ReciboUsuarioPage() {
       setBillingConfig(null);
       setCalculatedReceiptDates(null);
       setIsLoadingBillingConfig(false);
+      setPrecioAguaM3(null);
+      setIsLoadingPrecioAguaM3(false);
       return;
     }
 
-    const fetchBillingConfigAndDeps = async () => {
+    const fetchAllData = async () => {
         setIsLoadingBillingConfig(true);
         setIsLoadingDepartamentos(true);
+        setIsLoadingPrecioAguaM3(true);
 
         try {
+            // Fetch Billing Config
             const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
             const configSnap = await getDoc(configDocRef);
             if (configSnap.exists()) {
@@ -126,16 +139,43 @@ export default function ReciboUsuarioPage() {
                 });
             } else {
                 setBillingConfig(null);
-                toast({ title: "Advertencia", description: "No se encontró configuración de facturación para este condominio. Las fechas pueden no ser precisas.", variant: "default" });
+                toast({ title: "Advertencia", description: "No se encontró configuración de facturación. Fechas pueden no ser precisas.", variant: "default" });
             }
         } catch (error) {
             console.error("Error fetching billing config:", error);
             setBillingConfig(null);
-            toast({ title: "Error", description: "No se pudo cargar la config. de facturación.", variant: "destructive" });
+            toast({ title: "Error", description: "No se pudo cargar config. de facturación.", variant: "destructive" });
         } finally {
             setIsLoadingBillingConfig(false);
         }
 
+        // Fetch Precio Agua m3 for current month
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const currentMonthStr = (today.getMonth() + 1).toString().padStart(2, '0');
+        const currentYearMonth = `${currentYear}-${currentMonthStr}`;
+        const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+        try {
+            const precioDocSnap = await getDoc(doc(db, precioDocPath));
+            if (precioDocSnap.exists()) {
+                const data = precioDocSnap.data() as DocumentoMesConceptos;
+                if (data.precioAguaM3 !== undefined && data.precioAguaM3 !== null && !isNaN(data.precioAguaM3)) {
+                    setPrecioAguaM3(data.precioAguaM3);
+                } else {
+                    setPrecioAguaM3(null); // Price not set or invalid
+                }
+            } else {
+                setPrecioAguaM3(null); // Document for month not found
+            }
+        } catch (error) {
+            console.error("Error fetching precio del agua:", error);
+            setPrecioAguaM3(null);
+            toast({ title: "Error al Cargar Precio del Agua", variant: "destructive" });
+        } finally {
+            setIsLoadingPrecioAguaM3(false);
+        }
+
+        // Fetch Departments
         const allDepts: DepartamentoInfoPDF[] = [];
         try {
           const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
@@ -190,7 +230,7 @@ export default function ReciboUsuarioPage() {
           setIsLoadingDepartamentos(false);
         }
       };
-      fetchBillingConfigAndDeps();
+      fetchAllData();
   }, [selectedCondominio, toast, selectedDepartamentoId]);
 
   React.useEffect(() => {
@@ -253,28 +293,48 @@ export default function ReciboUsuarioPage() {
     } else if (actualStr === "Sin Lectura" && anteriorStr !== "Sin Lectura") {
       totalStr = "N/A";
     }
-
-
-    return {
-      anterior: anteriorStr,
-      actual: actualStr,
-      total: totalStr,
-    };
+    return { anterior: anteriorStr, actual: actualStr, total: totalStr };
   }, [currentDepartamento]);
 
+  const cargosDataDinamicos = React.useMemo<CargoItem[]>(() => {
+    let totalConsumoNumerico = 0;
+    if (consumoDataCalculado.total !== "N/A" && consumoDataCalculado.total !== "Inválido" && consumoDataCalculado.total !== "0.000 m³") {
+        const match = consumoDataCalculado.total.match(/(\d+\.?\d*)/);
+        if (match) totalConsumoNumerico = parseFloat(match[0]);
+    }
+    
+    const precioM3Actual = precioAguaM3 !== null && precioAguaM3 > 0 ? precioAguaM3 : 0;
+    const montoConsumoAgua = totalConsumoNumerico * precioM3Actual;
 
-  const cargosDataEjemplo: CargoItem[] = [
-    { concepto: "Servicios de administracion", monto: "80.00" },
-    { concepto: "Consumo de agua (15.000 m³ @ S/. 3.50)", monto: "52.50" },
-    { concepto: "Cuota comision bancaria", monto: "5.00" },
-    { concepto: "Cuota mantenimiento preventivo", monto: "30.00" },
-    { concepto: "Cuota de contingencia", monto: "15.00" },
-    { concepto: "Energia electrica BCI", monto: "10.00" },
-    { concepto: "Energia electrica areas comunes", monto: "40.00" },
-    { concepto: "Mantenimiento ascensores", monto: "25.00" },
-  ];
+    const conceptoAgua = `Consumo de agua (${totalConsumoNumerico.toFixed(3)} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
 
-  const totalAPagarDataEjemplo = cargosDataEjemplo.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0).toFixed(2);
+    const otrosCargosBase: CargoItem[] = [
+        { concepto: "Servicios de administracion", monto: "80.00" },
+        // Placeholder for water charge, will be inserted
+        { concepto: "Cuota comision bancaria", monto: "5.00" },
+        { concepto: "Cuota mantenimiento preventivo", monto: "30.00" },
+        { concepto: "Cuota de contingencia", monto: "15.00" },
+        { concepto: "Energia electrica BCI", monto: "10.00" },
+        { concepto: "Energia electrica areas comunes", monto: "40.00" },
+        { concepto: "Mantenimiento ascensores", monto: "25.00" },
+    ];
+
+    const cargoAguaItem: CargoItem = {
+        concepto: conceptoAgua,
+        monto: montoConsumoAgua.toFixed(2),
+    };
+    
+    // Insert water charge as the second item
+    const finalCargos = [...otrosCargosBase];
+    finalCargos.splice(1, 0, cargoAguaItem);
+
+    return finalCargos;
+  }, [consumoDataCalculado, precioAguaM3]);
+
+  const totalAPagarDataDinamico = React.useMemo<string>(() => {
+    return cargosDataDinamicos.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0).toFixed(2);
+  }, [cargosDataDinamicos]);
+
 
 async function getImageAsBase64(url: string): Promise<string | null> {
     if (!url) return null;
@@ -286,7 +346,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
             const errorData = await response.json();
             let detail = `Proxy status: ${response.status}.`;
             if (errorData.error) detail += ` Proxy error: ${errorData.error}.`;
-            if (errorData.detail) detail += ` Detail: ${errorData.detail}.`; // Attempt to get more details
+            if (errorData.detail) detail += ` Detail: ${errorData.detail}.`;
             throw new Error(errorData.error || `Failed to fetch image via proxy with status ${response.status}. ${detail}`);
         }
 
@@ -555,7 +615,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
         footStyles: { ...commonAutoTableOptionsLocal.footStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}} },
       });
       const consumoTableFinalY = (doc as any).lastAutoTable.finalY;
-      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10 + 10; // Added +10 for more space
+      yPosLeftTableContent = consumoTableFinalY + sectionSpacing + 10 + 10; 
 
       const unidadesSectionTitleY = yPosLeftTableContent;
       doc.setFont(fontsRegistered ? "Inter" : "helvetica", "bold"); doc.setFontSize(tablesTitleFontSize); doc.setTextColor(themePrimaryRgb[0],themePrimaryRgb[1],themePrimaryRgb[2]);
@@ -582,7 +642,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
         ...commonAutoTableOptionsLocal,
         startY: yPosRightTableContent,
         head: [['Concepto', 'Monto (S/.)']],
-        body: cargosDataEjemplo.map(c => [c.concepto, c.monto]),
+        body: cargosDataDinamicos.map(c => [c.concepto, c.monto]), // Use dynamic charges
         tableWidth: colWidth, margin: { left: detailsColX },
         headStyles: tableAccentHeadStyles,
         columnStyles: { 0: { cellWidth: colWidth * 0.65, halign: 'left' as const }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.35 } },
@@ -601,7 +661,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       doc.setFontSize(totalAPagarFontSize);
       const totalBarTextY = totalBarY + totalBarHeight / 2;
       doc.text("TOTAL A PAGAR", pageMargin + 8, totalBarTextY, { baseline: 'middle' });
-      doc.text(`S/. ${totalAPagarDataEjemplo}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right', baseline: 'middle' });
+      doc.text(`S/. ${totalAPagarDataDinamico}`, A4_WIDTH_PT - pageMargin - 8, totalBarTextY, { align: 'right', baseline: 'middle' }); // Use dynamic total
 
       yPosition = totalBarY + totalBarHeight + sectionSpacing + 10;
       doc.setTextColor(themeForegroundRgb[0],themeForegroundRgb[1],themeForegroundRgb[2]);
@@ -717,7 +777,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
     }
   };
 
-  const canDownloadOrEmail = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates && !isGeneratingPdf;
+  const canDownloadOrEmail = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates && !isLoadingPrecioAguaM3 && !isGeneratingPdf;
 
   const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
     nombre: selectedCondominio.nombre,
@@ -794,7 +854,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
                 </Select>
               </div>
 
-              {(isLoadingDepartamentos || isLoadingBillingConfig) && selectedCondominio ? (
+              {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingPrecioAguaM3) && selectedCondominio ? (
                 <div className="flex justify-center items-center py-8 print:hidden">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     <p className="ml-3 text-muted-foreground">Cargando detalles...</p>
@@ -808,8 +868,8 @@ async function getImageAsBase64(url: string): Promise<string | null> {
                     isLoadingBillingConfig={isLoadingBillingConfig}
                     totalAreaPropiedadesCliente={totalAreaPropiedadesCliente}
                     consumoData={consumoDataCalculado} 
-                    cargosData={cargosDataEjemplo}
-                    totalAPagarData={totalAPagarDataEjemplo}
+                    cargosData={cargosDataDinamicos}
+                    totalAPagarData={totalAPagarDataDinamico}
                     verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual}
                     verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior}
                  />
