@@ -33,6 +33,8 @@ export interface DepartamentoInfoPDF {
   participacion?: string; 
   url_foto_lectura_actual?: string; 
   url_foto_lectura_anterior?: string; 
+  lectura_actual_contometro?: number | null;   // Ensured this
+  lectura_anterior_contometro?: number | null; // Ensured this
 }
 
 export interface CondominioInfoPDF {
@@ -138,3 +140,4 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 };
 
 export default ReciboPreview;
+

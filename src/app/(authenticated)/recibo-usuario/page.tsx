@@ -37,6 +37,8 @@ export interface DepartamentoInfoPDF {
   url_foto_lectura_actual?: string;
   url_foto_lectura_anterior?: string;
   participacion?: string;
+  lectura_actual_contometro?: number | null;
+  lectura_anterior_contometro?: number | null;
 }
 export interface CondominioInfoPDF {
   nombre: string;
@@ -159,7 +161,9 @@ export default function ReciboUsuarioPage() {
                   celular: data.celular,
                   url_foto_lectura_actual: data.url_foto_lectura_actual,
                   url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-                  participacion: "1.2345% (Ej.)",
+                  participacion: "1.2345% (Ej.)", // This is still hardcoded
+                  lectura_actual_contometro: data.lectura_actual_contometro,
+                  lectura_anterior_contometro: data.lectura_anterior_contometro,
                 });
               });
             }
@@ -220,11 +224,44 @@ export default function ReciboUsuarioPage() {
     return currentDepartamento.unidades.reduce((sum, unidad) => sum + (Number(unidad.area) || 0), 0);
   }, [currentDepartamento]);
 
-  const consumoDataEjemplo: ConsumoData = {
-    anterior: currentDepartamento?.url_foto_lectura_anterior ? "Ver Foto Adjunta" : "120.000 m³",
-    actual: currentDepartamento?.url_foto_lectura_actual ? "Ver Foto Adjunta" : "135.000 m³",
-    total: "15.000 m³",
-  };
+  const consumoDataCalculado = React.useMemo<ConsumoData>(() => {
+    if (!currentDepartamento) {
+      return { anterior: "Sin Lectura", actual: "Sin Lectura", total: "0.000 m³" };
+    }
+
+    const lecturaActualNum = currentDepartamento.lectura_actual_contometro;
+    const lecturaAnteriorNum = currentDepartamento.lectura_anterior_contometro;
+
+    const actualStr = (typeof lecturaActualNum === 'number' && !isNaN(lecturaActualNum))
+      ? `${lecturaActualNum.toFixed(3)} m³`
+      : "Sin Lectura";
+
+    const anteriorStr = (typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaAnteriorNum))
+      ? `${lecturaAnteriorNum.toFixed(3)} m³`
+      : "Sin Lectura";
+
+    let totalStr = "0.000 m³";
+    if (typeof lecturaActualNum === 'number' && typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaActualNum) && !isNaN(lecturaAnteriorNum)) {
+      const consumo = lecturaActualNum - lecturaAnteriorNum;
+      if (consumo >= 0) {
+        totalStr = `${consumo.toFixed(3)} m³`;
+      } else {
+        totalStr = "Inválido"; 
+      }
+    } else if (actualStr !== "Sin Lectura" && anteriorStr === "Sin Lectura") {
+      totalStr = "N/A"; 
+    } else if (actualStr === "Sin Lectura" && anteriorStr !== "Sin Lectura") {
+      totalStr = "N/A";
+    }
+
+
+    return {
+      anterior: anteriorStr,
+      actual: actualStr,
+      total: totalStr,
+    };
+  }, [currentDepartamento]);
+
 
   const cargosDataEjemplo: CargoItem[] = [
     { concepto: "Servicios de administracion", monto: "80.00" },
@@ -510,8 +547,8 @@ async function getImageAsBase64(url: string): Promise<string | null> {
         ...commonAutoTableOptionsLocal,
         startY: yPosLeftTableContent,
         head: [['Concepto', 'Valor']],
-        body: [ ['LECT. ANTERIOR', consumoDataEjemplo.anterior], ['LECT. ACTUAL', consumoDataEjemplo.actual] ],
-        foot: [['CONSUMO TOTAL', consumoDataEjemplo.total]],
+        body: [ ['LECT. ANTERIOR', consumoDataCalculado.anterior], ['LECT. ACTUAL', consumoDataCalculado.actual] ],
+        foot: [['CONSUMO TOTAL', consumoDataCalculado.total]],
         tableWidth: colWidth, margin: { left: clientInfoColX },
         columnStyles: { 0: { cellWidth: colWidth * 0.6, halign: 'left' as const }, 1: { halign: 'right' as const, cellWidth: colWidth * 0.4 }},
         headStyles: {...commonAutoTableOptionsLocal.headStyles, columnStyles: {0:{halign:'left' as const},1:{halign:'right' as const}}},
@@ -770,7 +807,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
                     calculatedReceiptDates={calculatedReceiptDates}
                     isLoadingBillingConfig={isLoadingBillingConfig}
                     totalAreaPropiedadesCliente={totalAreaPropiedadesCliente}
-                    consumoData={consumoDataEjemplo}
+                    consumoData={consumoDataCalculado} 
                     cargosData={cargosDataEjemplo}
                     totalAPagarData={totalAPagarDataEjemplo}
                     verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual}
