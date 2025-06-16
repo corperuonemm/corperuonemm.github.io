@@ -1,4 +1,3 @@
-
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -16,7 +15,7 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { generateReciboPDF } from '@/lib/pdfGenerator'; // Import the new generator
+import { generateReciboPDF } from '@/lib/pdfGenerator';
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -312,10 +311,22 @@ export default function ReciboUsuarioPage() {
     }
     setIsGeneratingPdf(true); toast({ title: "Generando PDF..." });
 
+    // Create a plain object for condominio to pass to the server action
+    const condominioDataForPDF: CondominioInfoPDF = {
+      nombre: selectedCondominio.nombre,
+      nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
+      bancoRecaudacion: selectedCondominio.bancoRecaudacion,
+      cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
+      cci: selectedCondominio.cci,
+      direccion: selectedCondominio.direccion,
+      logoReciboUrl: selectedCondominio.logoReciboUrl,
+      // No Timestamps here
+    };
+
     try {
       const doc = await generateReciboPDF({
-        condominio: selectedCondominio,
-        departamento: currentDepartamento,
+        condominio: condominioDataForPDF, // Pass the sanitized object
+        departamento: currentDepartamento, // This should already be plain
         receiptDates: calculatedReceiptDates,
         totalArea: totalAreaPropiedadesCliente,
         consumo: consumoDataCalculado,
@@ -404,4 +415,3 @@ export default function ReciboUsuarioPage() {
   );
 }
     
-
