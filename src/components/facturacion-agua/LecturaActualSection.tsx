@@ -10,12 +10,12 @@ interface LecturaActualSectionProps {
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>; 
-  fileInputCaptureRef: React.RefObject<HTMLInputElement>; 
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  fileInputCaptureRef: React.RefObject<HTMLInputElement>;
   handleRetakeOrReupload: () => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
-  isMobile: boolean; // Nuevo prop
+  isMobile: boolean;
 }
 
 const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
@@ -28,7 +28,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   handleRetakeOrReupload,
   isSubmitting,
   isDepartamentoSelected,
-  isMobile, // Destructurar el nuevo prop
+  isMobile,
 }) => {
   return (
     <div className="space-y-4 p-4 border rounded-2xl">
@@ -50,19 +50,19 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
         <Label>Foto del Medidor (Actual)</Label>
         {!previewUrl && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => fileInputCaptureRef.current?.click()} 
-              disabled={!isMobile || isSubmitting || !isDepartamentoSelected} // Deshabilitar si no es móvil
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputCaptureRef.current?.click()}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
               <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Actual)
             </Button>
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => fileInputRef.current?.click()} 
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
@@ -70,22 +70,22 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
             </Button>
           </div>
         )}
-        <input 
-          type="file" 
-          ref={fileInputCaptureRef} 
-          onChange={handleFileChange} 
-          accept="image/*" 
+        <input
+          type="file"
+          ref={fileInputCaptureRef}
+          onChange={handleFileChange}
+          accept="image/*"
           capture="environment"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        <input 
-          type="file" 
-          ref={fileInputRef} 
-          onChange={handleFileChange} 
-          accept="image/*" 
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          accept="image/*"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        
+
         {previewUrl && (
           <div className="space-y-3">
             <p className="text-sm font-medium">Vista Previa (Actual):</p>
@@ -103,4 +103,3 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
 };
 
 export default LecturaActualSection;
-

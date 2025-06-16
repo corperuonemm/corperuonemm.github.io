@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState } from 'react'; 
+import React, { useState } from 'react';
 import { Camera, Upload, RotateCcw, CalendarIcon } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input";
@@ -16,14 +16,14 @@ interface LecturaAnteriorSectionProps {
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
   handleFileChangeAnterior: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRefAnterior: React.RefObject<HTMLInputElement>; 
-  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; 
+  fileInputRefAnterior: React.RefObject<HTMLInputElement>;
+  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>;
   handleRetakeOrReuploadAnterior: () => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
-  isMobile: boolean; // Nuevo prop
+  isMobile: boolean;
 }
 
 const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
@@ -38,7 +38,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   setFechaLecturaAnteriorSeleccionada,
   isSubmitting,
   isDepartamentoSelected,
-  isMobile, // Destructurar el nuevo prop
+  isMobile,
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
@@ -70,7 +70,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
                   !fechaLecturaAnteriorSeleccionada && "text-muted-foreground"
                 )}
                 disabled={!isDepartamentoSelected || isSubmitting}
-                onClick={() => setIsDatePickerOpen(true)} 
+                onClick={() => setIsDatePickerOpen(true)}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
                 {fechaLecturaAnteriorSeleccionada ? format(fechaLecturaAnteriorSeleccionada, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
@@ -82,7 +82,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
                 selected={fechaLecturaAnteriorSeleccionada}
                 onSelect={(date) => {
                   setFechaLecturaAnteriorSeleccionada(date);
-                  setIsDatePickerOpen(false); 
+                  setIsDatePickerOpen(false);
                 }}
                 initialFocus
                 disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
@@ -91,24 +91,24 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           </Popover>
         </div>
       </div>
-      
+
       <div className="space-y-2">
         <Label>Foto del Medidor (Anterior)</Label>
         {!previewUrlAnterior && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => fileInputCaptureRefAnterior.current?.click()} 
-              disabled={!isMobile || isSubmitting || !isDepartamentoSelected} // Deshabilitar si no es móvil
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputCaptureRefAnterior.current?.click()}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
               <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Anterior)
             </Button>
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={() => fileInputRefAnterior.current?.click()} 
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => fileInputRefAnterior.current?.click()}
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
@@ -116,22 +116,22 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
             </Button>
           </div>
         )}
-        <input 
-          type="file" 
-          ref={fileInputCaptureRefAnterior} 
-          onChange={handleFileChangeAnterior} 
-          accept="image/*" 
+        <input
+          type="file"
+          ref={fileInputCaptureRefAnterior}
+          onChange={handleFileChangeAnterior}
+          accept="image/*"
           capture="environment"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        <input 
-          type="file" 
-          ref={fileInputRefAnterior} 
-          onChange={handleFileChangeAnterior} 
-          accept="image/*" 
+        <input
+          type="file"
+          ref={fileInputRefAnterior}
+          onChange={handleFileChangeAnterior}
+          accept="image/*"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        
+
         {previewUrlAnterior && (
           <div className="space-y-3 mt-2">
             <p className="text-sm font-medium">Vista Previa (Anterior):</p>
@@ -149,4 +149,3 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
 };
 
 export default LecturaAnteriorSection;
-
