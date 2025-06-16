@@ -140,10 +140,11 @@ export default function ZonaSUMPage() {
 
   useEffect(() => {
     fetchDepartamentos();
+    // Simulación de datos de alquileres
     setAlquileresSUM([
       {id: 'sum1', departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Mock Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 100, montoGarantia: 50, notas: 'Evento familiar', createdAt: Date.now() - 100000},
       {id: 'sum2', departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Mock Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 2), 'yyyy-MM-dd'), montoAlquiler: 120, notas: 'Cumpleaños', createdAt: Date.now()},
-    ]);
+    ].sort((a,b) => b.createdAt - a.createdAt)); // Asegurar orden inicial
   }, [selectedCondominio, fetchDepartamentos]);
 
 
@@ -153,14 +154,14 @@ export default function ZonaSUMPage() {
         if (startOfDay(date) < today) {
             toast({ title: "Fecha Inválida", description: "No puedes seleccionar una fecha pasada.", variant: "destructive"});
             setSelectedDate(undefined);
-            form.setValue("fecha", new Date()); 
+            form.setValue("fecha", new Date()); // Reset form's date field
         } else {
             setSelectedDate(date);
             form.setValue("fecha", date, { shouldValidate: true });
         }
     } else {
         setSelectedDate(undefined);
-        form.setValue("fecha", undefined as any, { shouldValidate: true });
+        form.setValue("fecha", undefined as any, { shouldValidate: true }); // Clear if date is undefined
     }
   };
 
@@ -183,7 +184,7 @@ export default function ZonaSUMPage() {
     };
 
     if (editingAlquiler) {
-      setAlquileresSUM(prev => prev.map(a => a.id === newAlquiler.id ? newAlquiler : a));
+      setAlquileresSUM(prev => prev.map(a => a.id === newAlquiler.id ? newAlquiler : a).sort((a,b) => b.createdAt - a.createdAt));
       toast({ title: "Alquiler Actualizado", description: `Alquiler para ${newAlquiler.departamentoNombre} el ${format(parseISO(newAlquiler.fecha), 'PPP', {locale:es})} actualizado.` });
     } else {
       setAlquileresSUM(prev => [newAlquiler, ...prev].sort((a,b) => b.createdAt - a.createdAt));
@@ -201,7 +202,7 @@ export default function ZonaSUMPage() {
 
   const handleEdit = (alquiler: AlquilerSUM) => {
     setEditingAlquiler(alquiler);
-    setSelectedDate(parseISO(alquiler.fecha)); 
+    setSelectedDate(parseISO(alquiler.fecha)); // Update calendar selection
   };
 
   const handleDeleteRequest = (id: string) => {
@@ -212,6 +213,7 @@ export default function ZonaSUMPage() {
   const confirmDelete = () => {
     if (!alquilerAEliminarId) return;
     setIsDeleting(true);
+    // Simulación de eliminación
     setTimeout(() => { 
       setAlquileresSUM(prev => prev.filter(a => a.id !== alquilerAEliminarId));
       toast({ title: "Alquiler Eliminado" });
@@ -220,7 +222,7 @@ export default function ZonaSUMPage() {
       setAlquilerAEliminarId(null);
       if (editingAlquiler?.id === alquilerAEliminarId) {
         setEditingAlquiler(null);
-        form.reset({
+        form.reset({ // Reset form if the item being edited was deleted
             departamentoId: undefined,
             fecha: selectedDate || new Date(),
             montoAlquiler: undefined,
@@ -256,82 +258,90 @@ export default function ZonaSUMPage() {
       {!selectedCondominio ? (
         <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para gestionar alquileres, primero debes seleccionar un condominio.</p>{role === 'manager' && (<Link href="/condominio" passHref><Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="shadow-lg rounded-2xl lg:col-span-1">
+        <>
+          <Card className="shadow-lg rounded-2xl">
             <CardHeader><CardTitle>{editingAlquiler ? "Editar Alquiler" : "Registrar Nuevo Alquiler de SUM"}</CardTitle><CardDescription>Selecciona fecha, departamento y montos.</CardDescription></CardHeader>
             <CardContent>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmitAlquiler)} className="space-y-4">
-                  {/* Form fields are rendered in a single column now inside this card */}
-                  <FormField
-                      control={form.control} name="departamentoId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Departamento</FormLabel>
-                          <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
-                            <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
-                            <SelectContent><SelectContent>{departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}</SelectContent></SelectContent>
-                          </Select><FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                        control={form.control} name="fecha"
-                        render={({ field }) => (
-                            <FormItem className="flex flex-col items-start w-full">
-                                <FormLabel className="mb-1">Fecha del Alquiler</FormLabel>
-                                <FormControl>
-                                    <Calendar
-                                        mode="single"
-                                        selected={field.value}
-                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
-                                        month={currentDisplayMonth}
-                                        onMonthChange={setCurrentDisplayMonth}
-                                        locale={es}
-                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
-                                        footer={footerCalendar}
-                                        className="rounded-md border p-3 shadow-sm self-center sm:self-start"
-                                    />
-                                </FormControl>
-                                <FormMessage />
+                <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                    {/* Columna Izquierda: Campos del Formulario */}
+                    <div className="space-y-4">
+                      <FormField
+                          control={form.control} name="departamentoId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Departamento</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
+                                <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
+                                <SelectContent><SelectContent>{departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}</SelectContent></SelectContent>
+                              </Select><FormMessage />
                             </FormItem>
-                        )}
-                    />
-                    <FormField
-                      control={form.control} name="montoAlquiler"
-                      render={({ field }) => (
-                        <FormItem><FormLabel>Monto Alquiler (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 150.00" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl><FormMessage /></FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control} name="montoGarantia"
-                      render={({ field }) => (
-                        <FormItem><FormLabel>Monto Garantía (S/.) (Opcional)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.00" {...field} onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : '')} /></FormControl><FormMessage /></FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control} name="notas"
-                      render={({ field }) => (
-                        <FormItem><FormLabel>Notas (Opcional)</FormLabel><FormControl><Textarea placeholder="Ej: Evento de cumpleaños, se requiere limpieza adicional..." {...field} /></FormControl><FormMessage /></FormItem>
-                      )}
-                    />
-                    <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                        <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
-                            {editingAlquiler ? "Actualizar Alquiler" : "Guardar Alquiler"}
-                        </Button>
-                        {(editingAlquiler || form.formState.isDirty) && (
-                            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset({ departamentoId: undefined, fecha: selectedDate || new Date(), montoAlquiler: undefined, montoGarantia: undefined, notas: "" }); setEditingAlquiler(null); }}>
-                                Limpiar / Cancelar Edición
-                            </Button>
-                        )}
+                          )}
+                        />
+                        <FormField
+                          control={form.control} name="montoAlquiler"
+                          render={({ field }) => (
+                            <FormItem><FormLabel>Monto Alquiler (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 150.00" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control} name="montoGarantia"
+                          render={({ field }) => (
+                            <FormItem><FormLabel>Monto Garantía (S/.) (Opcional)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.00" {...field} onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : '')} /></FormControl><FormMessage /></FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control} name="notas"
+                          render={({ field }) => (
+                            <FormItem><FormLabel>Notas (Opcional)</FormLabel><FormControl><Textarea placeholder="Ej: Evento de cumpleaños, se requiere limpieza adicional..." {...field} /></FormControl><FormMessage /></FormItem>
+                          )}
+                        />
                     </div>
+                    {/* Columna Derecha: Calendario */}
+                    <div className="flex flex-col items-center md:items-start">
+                       <FormField
+                          control={form.control} name="fecha"
+                          render={({ field }) => (
+                              <FormItem className="flex flex-col items-center sm:items-start w-full">
+                                  <FormLabel className="mb-1 self-center sm:self-start">Fecha del Alquiler</FormLabel>
+                                  <FormControl>
+                                      <Calendar
+                                          mode="single"
+                                          selected={field.value}
+                                          onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
+                                          month={currentDisplayMonth}
+                                          onMonthChange={setCurrentDisplayMonth}
+                                          locale={es}
+                                          disabled={(date) => startOfDay(date) < startOfDay(new Date())}
+                                          footer={footerCalendar}
+                                          className="rounded-md border p-3 shadow-sm self-center sm:self-start"
+                                      />
+                                  </FormControl>
+                                  <FormMessage className="self-center sm:self-start"/>
+                              </FormItem>
+                          )}
+                      />
+                    </div>
+                  </div>
+                  {/* Botones del Formulario */}
+                  <div className="flex flex-col sm:flex-row gap-2 pt-6 border-t mt-6">
+                      <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
+                          {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
+                          {editingAlquiler ? "Actualizar Alquiler" : "Guardar Alquiler"}
+                      </Button>
+                      {(editingAlquiler || form.formState.isDirty) && (
+                          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset({ departamentoId: undefined, fecha: selectedDate || new Date(), montoAlquiler: undefined, montoGarantia: undefined, notas: "" }); setEditingAlquiler(null); }}>
+                              Limpiar / Cancelar Edición
+                          </Button>
+                      )}
+                  </div>
                 </form>
               </Form>
             </CardContent>
           </Card>
 
-          <Card className="shadow-lg rounded-2xl lg:col-span-1 lg:mt-0">
+          <Card className="shadow-lg rounded-2xl mt-6">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Alquileres Registrados {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todos)"}</CardTitle>
                 <CardDescription>Listado de alquileres para la Zona SUM. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todos los alquileres."}</CardDescription>
@@ -366,7 +376,7 @@ export default function ZonaSUMPage() {
             }
             </CardContent>
           </Card>
-        </div>
+        </>
       )}
       <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
         <AlertDialogContent>
