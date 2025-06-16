@@ -16,7 +16,7 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { generateReciboPDF } from '@/lib/pdfGenerator';
+import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; // Import ThemeColorsPDF
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -306,11 +306,53 @@ export default function ReciboUsuarioPage() {
   }, [cargosDataDinamicos]);
 
 
+  const hslToRgb = (hslStr: string): [number, number, number] => {
+    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
+    const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
+    if (!parts || parts.length < 3) return [0, 0, 0];
+
+    const h = parseFloat(parts[0]);
+    const s = parseFloat(parts[1]) / 100;
+    const l = parseFloat(parts[2]) / 100;
+
+    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
+
+    let c = (1 - Math.abs(2 * l - 1)) * s;
+    let x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    let m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+
+    if (0 <= h && h < 60) { r = c; g = x; b = 0; }
+    else if (60 <= h && h < 120) { r = x; g = c; b = 0; }
+    else if (120 <= h && h < 180) { r = 0; g = c; b = x; }
+    else if (180 <= h && h < 240) { r = 0; g = x; b = c; }
+    else if (240 <= h && h < 300) { r = x; g = 0; b = c; }
+    else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+    
+    r = Math.round((r + m) * 255);
+    g = Math.round((g + m) * 255);
+    b = Math.round((b + m) * 255);
+
+    return [r, g, b];
+  };
+
   const handleDownloadPdf = async () => {
     if (!selectedCondominio || !currentDepartamento || !calculatedReceiptDates?.currentMonthEmissionDate || !calculatedReceiptDates?.currentMonthDueDate) {
       toast({ title: "Datos incompletos", description: "No se pueden generar el PDF sin todos los datos necesarios.", variant: "destructive" }); return;
     }
     setIsGeneratingPdf(true); toast({ title: "Generando PDF..." });
+
+    const computedStyle = getComputedStyle(document.documentElement);
+    const themeColorsForPDF: ThemeColorsPDF = {
+      primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()),
+      primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
+      accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()),
+      accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
+      foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()),
+      borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
+      mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()),
+      secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()),
+    };
 
     const condominioDataForPDF: CondominioInfoPDF = {
       nombre: selectedCondominio.nombre,
@@ -331,10 +373,11 @@ export default function ReciboUsuarioPage() {
         consumo: consumoDataCalculado,
         cargos: cargosDataDinamicos,
         totalAPagar: totalAPagarDataDinamico,
+        themeColors: themeColorsForPDF,
       });
 
       if (doc) {
-        doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_${currentDepartamento.numeroDepto}.pdf`);
+        doc.save(`Recibo_${(currentDepartamento.nombreCliente || "Cliente").replace(/\s+/g, '_')}_Depto_${currentDepartamento.numeroDepto}.pdf`);
         toast({ title: "PDF Generado" });
       } else {
         toast({ title: "Error al Generar PDF", description: "No se pudo crear el documento PDF.", variant: "destructive" });
