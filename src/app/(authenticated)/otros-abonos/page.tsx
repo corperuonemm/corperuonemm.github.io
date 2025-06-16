@@ -2,13 +2,13 @@
 "use client";
 import type React from 'react';
 import Link from 'next/link';
-import { CreditCard, AlertTriangle, Building, Loader2 } from "lucide-react";
+import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react"; // Icono cambiado de CreditCard a Printer
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 
-export default function OtrosAbonosPage() {
+export default function EmisionRecibosGeneralesPage() { // Nombre del componente cambiado para claridad
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
 
@@ -25,9 +25,9 @@ export default function OtrosAbonosPage() {
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-lg shadow-md">
         <div className="flex items-center gap-3">
-          <CreditCard className="h-7 w-7 text-primary" />
+          <Printer className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">
-            Otros Abonos
+            Emision de Recibos Generales
           </h1>
         </div>
       </div>
@@ -53,9 +53,11 @@ export default function OtrosAbonosPage() {
           ) : (
             <>
               <p className="text-muted-foreground text-justify">
-                Registro de otros abonos para: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.
+                Emisión de recibos generales para el condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.
               </p>
-              <p className="mt-4 text-justify">Registra y consulta otros tipos de abonos o pagos extraordinarios.</p>
+              <p className="mt-4 text-justify">
+                Desde esta sección podrás iniciar y supervisar el proceso de generación y envío de los recibos de gastos comunes para todos los residentes.
+              </p>
               <p className="mt-4 text-sm text-center text-muted-foreground">Esta página está en construcción.</p>
             </>
           )}
