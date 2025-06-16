@@ -235,10 +235,10 @@ export default function AgregarDepartamentoPage() {
   }, [condominio?.porcentaje, form, unidadesFieldArray]);
 
   React.useEffect(() => {
-     if (condominioToEdit && condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
+     if (currentEditingDepartamento && condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
         editAppendUnidad({ tipo: 'departamento', numero: '', metrosCuadrados: 0 as any });
      }
-  }, [condominioToEdit, condominio?.porcentaje, editForm, editUnidadesFields, editAppendUnidad]);
+  }, [currentEditingDepartamento, condominio?.porcentaje, editForm, editUnidadesFields, editAppendUnidad]);
 
 
   const fetchDepartamentos = React.useCallback(async () => {
@@ -869,3 +869,4 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
+
