@@ -72,7 +72,7 @@ export default function ZonaSUMPage() {
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = useState(false);
 
   const [alquileresSUM, setAlquileresSUM] = useState<AlquilerSUM[]>([]);
-  const [isLoadingAlquileres, setIsLoadingAlquileres] = useState(false); // For future Firestore integration
+  const [isLoadingAlquileres, setIsLoadingAlquileres] = useState(false); 
 
   const [isConfirmDeleteDialogOpen, setIsConfirmDeleteDialogOpen] = useState(false);
   const [alquilerAEliminarId, setAlquilerAEliminarId] = useState<string | null>(null);
@@ -140,7 +140,6 @@ export default function ZonaSUMPage() {
 
   useEffect(() => {
     fetchDepartamentos();
-    // Mock initial alquileres - en una app real, esto vendría de Firestore
     setAlquileresSUM([
       {id: 'sum1', departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Mock Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 100, montoGarantia: 50, notas: 'Evento familiar', createdAt: Date.now() - 100000},
       {id: 'sum2', departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Mock Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 2), 'yyyy-MM-dd'), montoAlquiler: 120, notas: 'Cumpleaños', createdAt: Date.now()},
@@ -154,7 +153,7 @@ export default function ZonaSUMPage() {
         if (startOfDay(date) < today) {
             toast({ title: "Fecha Inválida", description: "No puedes seleccionar una fecha pasada.", variant: "destructive"});
             setSelectedDate(undefined);
-            form.setValue("fecha", new Date()); // O resetear a undefined
+            form.setValue("fecha", new Date()); 
         } else {
             setSelectedDate(date);
             form.setValue("fecha", date, { shouldValidate: true });
@@ -202,7 +201,7 @@ export default function ZonaSUMPage() {
 
   const handleEdit = (alquiler: AlquilerSUM) => {
     setEditingAlquiler(alquiler);
-    setSelectedDate(parseISO(alquiler.fecha)); // Asegurar que el calendario muestre la fecha del alquiler
+    setSelectedDate(parseISO(alquiler.fecha)); 
   };
 
   const handleDeleteRequest = (id: string) => {
@@ -213,7 +212,7 @@ export default function ZonaSUMPage() {
   const confirmDelete = () => {
     if (!alquilerAEliminarId) return;
     setIsDeleting(true);
-    setTimeout(() => { // Simular eliminación
+    setTimeout(() => { 
       setAlquileresSUM(prev => prev.filter(a => a.id !== alquilerAEliminarId));
       toast({ title: "Alquiler Eliminado" });
       setIsDeleting(false);
@@ -257,15 +256,14 @@ export default function ZonaSUMPage() {
       {!selectedCondominio ? (
         <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para gestionar alquileres, primero debes seleccionar un condominio.</p>{role === 'manager' && (<Link href="/condominio" passHref><Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
       ) : (
-        <>
-          <Card className="shadow-lg rounded-2xl">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="shadow-lg rounded-2xl lg:col-span-1">
             <CardHeader><CardTitle>{editingAlquiler ? "Editar Alquiler" : "Registrar Nuevo Alquiler de SUM"}</CardTitle><CardDescription>Selecciona fecha, departamento y montos.</CardDescription></CardHeader>
             <CardContent>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmitAlquiler)} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  {/* Columna Izquierda: Formulario */}
-                  <div className="lg:col-span-2 space-y-4">
-                    <FormField
+                <form onSubmit={form.handleSubmit(onSubmitAlquiler)} className="space-y-4">
+                  {/* Form fields are rendered in a single column now inside this card */}
+                  <FormField
                       control={form.control} name="departamentoId"
                       render={({ field }) => (
                         <FormItem>
@@ -276,6 +274,28 @@ export default function ZonaSUMPage() {
                           </Select><FormMessage />
                         </FormItem>
                       )}
+                    />
+                    <FormField
+                        control={form.control} name="fecha"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-col items-start w-full">
+                                <FormLabel className="mb-1">Fecha del Alquiler</FormLabel>
+                                <FormControl>
+                                    <Calendar
+                                        mode="single"
+                                        selected={field.value}
+                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
+                                        month={currentDisplayMonth}
+                                        onMonthChange={setCurrentDisplayMonth}
+                                        locale={es}
+                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
+                                        footer={footerCalendar}
+                                        className="rounded-md border p-3 shadow-sm self-center sm:self-start"
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
                     />
                     <FormField
                       control={form.control} name="montoAlquiler"
@@ -306,38 +326,12 @@ export default function ZonaSUMPage() {
                             </Button>
                         )}
                     </div>
-                  </div>
-                  {/* Columna Derecha: Calendario */}
-                  <div className="lg:col-span-1 flex flex-col items-center">
-                    <FormField
-                        control={form.control} name="fecha"
-                        render={({ field }) => (
-                            <FormItem className="flex flex-col items-center w-full">
-                                <FormLabel className="text-center mb-1">Fecha del Alquiler</FormLabel>
-                                <FormControl>
-                                    <Calendar
-                                        mode="single"
-                                        selected={field.value}
-                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
-                                        month={currentDisplayMonth}
-                                        onMonthChange={setCurrentDisplayMonth}
-                                        locale={es}
-                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
-                                        footer={footerCalendar}
-                                        className="rounded-md border p-3 shadow-sm"
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                  </div>
                 </form>
               </Form>
             </CardContent>
           </Card>
 
-          <Card className="shadow-lg rounded-2xl mt-6">
+          <Card className="shadow-lg rounded-2xl lg:col-span-1 lg:mt-0">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Alquileres Registrados {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todos)"}</CardTitle>
                 <CardDescription>Listado de alquileres para la Zona SUM. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todos los alquileres."}</CardDescription>
@@ -356,7 +350,7 @@ export default function ZonaSUMPage() {
                                     <TableCell>{format(parseISO(alq.fecha), 'PPP', {locale:es})}</TableCell>
                                     <TableCell className="text-right">S/. {alq.montoAlquiler.toFixed(2)}</TableCell>
                                     <TableCell className="text-right">{alq.montoGarantia ? `S/. ${alq.montoGarantia.toFixed(2)}` : '-'}</TableCell>
-                                    <TableCell className="truncate max-w-sm" title={alq.notas}>{alq.notas || '-'}</TableCell>
+                                    <TableCell className="truncate max-w-[100px] sm:max-w-xs" title={alq.notas}>{alq.notas || '-'}</TableCell>
                                     <TableCell className="text-center">
                                         <div className="flex gap-2 justify-center">
                                             <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleEdit(alq)}><Edit className="h-4 w-4"/></Button>
@@ -372,7 +366,7 @@ export default function ZonaSUMPage() {
             }
             </CardContent>
           </Card>
-        </>
+        </div>
       )}
       <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
         <AlertDialogContent>
