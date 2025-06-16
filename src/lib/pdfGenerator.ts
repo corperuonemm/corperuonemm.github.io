@@ -1,5 +1,5 @@
 
-"use server"; // Potentially, if used in server components/actions in future. For now, client-side.
+"use server"; 
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -9,17 +9,14 @@ import type {
   CalculatedReceiptDates,
   ConsumoData,
   CargoItem,
-} from '@/app/(authenticated)/recibo-usuario/page'; // Assuming types are exported here
+} from '@/app/(authenticated)/recibo-usuario/page';
 
-// Helper function to fetch and convert image to base64 (moved here)
 async function getImageAsBase64(url: string): Promise<string | null> {
   if (!url) return null;
   try {
-    // Use the existing proxy API route
     const response = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
     if (!response.ok) {
       console.error(`PDF Generator: Proxy error for ${url}, status: ${response.status}`);
-      // Consider throwing an error or returning a specific error object if more granular handling is needed.
       return null;
     }
     const data = await response.json();
@@ -69,8 +66,8 @@ export async function generateReciboPDF({
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
     // --- COLORES ---
-    const headerBgColor = [75, 55, 40]; // Dark Brownish
-    const sectionTitleBgColor = [50, 50, 50]; // Dark Gray
+    const headerBgColor = [75, 55, 40]; 
+    const sectionTitleBgColor = [50, 50, 50]; 
     const totalBarBgColor = [75, 55, 40];
     const paymentBoxBgColor = [65, 65, 65];
     const textOnDarkColor = [255, 255, 255];
@@ -90,7 +87,7 @@ export async function generateReciboPDF({
     const fontSizeTotal = 12;
     const fontSizeFooter = 7;
     
-    doc.setFont('helvetica', 'normal'); // Set default font
+    doc.setFont('helvetica', 'normal');
 
     // --- CABECERA ---
     doc.setFillColor(headerBgColor[0], headerBgColor[1], headerBgColor[2]);
@@ -102,13 +99,17 @@ export async function generateReciboPDF({
     const logoY = margin / 2 + (60 - logoBoxSize) / 2;
     if (logoBase64) {
       try {
-        const imgProps = doc.getImageProperties(logoBase64);
-        const aspectRatio = imgProps.width / imgProps.height;
+        const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
+        const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG'; // Default to PNG
+        const img = new Image();
+        img.src = logoBase64;
+        await new Promise(resolve => { img.onload = resolve; }); // Wait for image to load to get natural dimensions
+        const aspectRatio = img.naturalWidth / img.naturalHeight;
         let logoWidth = logoBoxSize, logoHeight = logoBoxSize;
         if (aspectRatio > 1) logoHeight = logoBoxSize / aspectRatio; else logoWidth = logoBoxSize * aspectRatio;
         const logoRenderX = logoX + (logoBoxSize - logoWidth) / 2;
         const logoRenderY = logoY + (logoBoxSize - logoHeight) / 2;
-        doc.addImage(logoBase64, imgProps.fileType, logoRenderX, logoRenderY, logoWidth, logoHeight);
+        doc.addImage(logoBase64, imageFormat, logoRenderX, logoRenderY, logoWidth, logoHeight);
       } catch (imgError) {
         console.error("PDF: Error adding logo image:", imgError);
         doc.setFillColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
@@ -167,7 +168,23 @@ export async function generateReciboPDF({
     const imagePlaceholderHeight = imagePlaceholderWidth * (3 / 4);
     const lecturasStartY = currentY;
 
-    // Lectura Anterior
+    const drawImageOrPlaceholder = async (imgBase64Url: string | null | undefined, x: number, y: number, width: number, height: number, placeholderText: string) => {
+      if (imgBase64Url) {
+        try {
+          const imageMimeType = imgBase64Url.substring(imgBase64Url.indexOf(':') + 1, imgBase64Url.indexOf(';'));
+          const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
+          doc.addImage(imgBase64Url, imageFormat, x, y, width, height);
+        } catch (imgError) {
+          console.error(`PDF: Error adding image (${placeholderText}):`, imgError);
+          doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(x, y, width, height, 'F');
+          doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text(`IMAGEN ${placeholderText} NO DISPONIBLE`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
+        }
+      } else {
+        doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(x, y, width, height, 'F');
+        doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text(`FOTO ${placeholderText} NO PROVISTA`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
+      }
+    };
+
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
     doc.rect(margin, currentY, imagePlaceholderWidth, 15, 'F');
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
@@ -176,28 +193,11 @@ export async function generateReciboPDF({
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes anterior", margin, currentY);
     currentY += 10;
-    if (departamento.url_foto_lectura_anterior) {
-      const imgAnteriorBase64 = await getImageAsBase64(departamento.url_foto_lectura_anterior);
-      if (imgAnteriorBase64) {
-        try {
-          doc.addImage(imgAnteriorBase64, 'JPEG', margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight); // Assuming JPEG, might need type detection
-        } catch (imgError) {
-          console.error("PDF: Error adding anterior image:", imgError);
-          doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-          doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("IMAGEN ANTERIOR NO DISPONIBLE", margin + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-        }
-      } else {
-        doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-        doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("FOTO ANTERIOR NO DISPONIBLE", margin + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-      }
-    } else {
-      doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-      doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("FOTO ANTERIOR NO PROVISTA", margin + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-    }
+    const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
+    await drawImageOrPlaceholder(imgAnteriorBase64, margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ANTERIOR");
     const lectAntEndY = currentY + imagePlaceholderHeight;
-    currentY = lecturasStartY; // Reset Y for right column
+    currentY = lecturasStartY; 
 
-    // Lectura Actual
     doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
     doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 15, 'F');
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
@@ -206,24 +206,8 @@ export async function generateReciboPDF({
     doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes Actual", margin + mainColumnWidth + columnGap, currentY);
     currentY += 10;
-    if (departamento.url_foto_lectura_actual) {
-      const imgActualBase64 = await getImageAsBase64(departamento.url_foto_lectura_actual);
-      if (imgActualBase64) {
-        try {
-            doc.addImage(imgActualBase64, 'JPEG', margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight);
-        } catch (imgError) {
-          console.error("PDF: Error adding actual image:", imgError);
-          doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-          doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("IMAGEN ACTUAL NO DISPONIBLE", margin + mainColumnWidth + columnGap + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-        }
-      } else {
-        doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-        doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("FOTO ACTUAL NO DISPONIBLE", margin + mainColumnWidth + columnGap + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-      }
-    } else {
-      doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, 'F');
-      doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text("FOTO ACTUAL NO PROVISTA", margin + mainColumnWidth + columnGap + imagePlaceholderWidth/2, currentY + imagePlaceholderHeight/2, {align: 'center', baseline: 'middle'});
-    }
+    const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
+    await drawImageOrPlaceholder(imgActualBase64, margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ACTUAL");
     const lectActEndY = currentY + imagePlaceholderHeight;
     currentY = Math.max(lectAntEndY, lectActEndY) + 20;
 
@@ -235,7 +219,7 @@ export async function generateReciboPDF({
       body: [
         ['LECT. ANTERIOR', consumo.anterior],
         ['LECT. ACTUAL', consumo.actual],
-        ['CONSUMO TOTAL', consumo.total],
+        [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold' as 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold' as 'bold'}}],
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
@@ -256,22 +240,32 @@ export async function generateReciboPDF({
       columnStyles: { 1: { halign: 'right' } }
     });
     const cargosTableEndY = (doc as any).lastAutoTable.finalY;
-    currentY = Math.max(consumoTableEndY, cargosTableEndY);
+    currentY = Math.max(consumoTableEndY, cargosTableEndY) + 10; // Adjusted spacing
 
     // --- UNIDADES INMOBILIARIAS ---
-    currentY = consumoTableEndY + 10;
+    // This table will now be below the consumo table and attempt to be beside/aligned with cargos if space allows,
+    // or below cargos if cargos is taller.
+    const unidadesTableStartY = consumoTableEndY + 10; // Start below consumo table
     const unidadesData = departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
-    unidadesData.push([{content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold'}}, '', {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}]);
+    unidadesData.push([
+      {content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
+      {content: '', styles: {}}, // Empty cell for "Número" column
+      {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+    ]);
     
-    let participacionDisplay = "0.0000";
+    let participacionDisplayUnidades = "0.0000";
     if (departamento.participacion) {
-        const numParticipacion = parseFloat(departamento.participacion);
-        if (!isNaN(numParticipacion)) participacionDisplay = numParticipacion.toFixed(4);
+        const numPart = parseFloat(departamento.participacion);
+        if (!isNaN(numPart)) participacionDisplayUnidades = numPart.toFixed(4);
     }
-    unidadesData.push([{content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold'}}, '', {content: `${participacionDisplay}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}]);
+    unidadesData.push([
+      {content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
+      {content: '', styles: {}}, // Empty cell
+      {content: `${participacionDisplayUnidades}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+    ]);
 
     autoTable(doc, {
-      startY: currentY,
+      startY: unidadesTableStartY,
       head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
       body: unidadesData,
       theme: 'grid', tableWidth: mainColumnWidth,
@@ -279,12 +273,6 @@ export async function generateReciboPDF({
       styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
       headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
-      didParseCell: (data: any) => { // Cast to any to access cell styles
-          if ((data.row.index === departamento.unidades.length || data.row.index === departamento.unidades.length + 1) && data.cell.raw) {
-              if(typeof data.cell.raw === 'object' && data.cell.raw !== null && 'styles' in data.cell.raw){ /* Already handled */ } 
-              else { (data.cell.styles as any).fontStyle = 'bold'; }
-          }
-      }
     });
     currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 20;
 
@@ -318,7 +306,7 @@ export async function generateReciboPDF({
     doc.rect(datosPagoBoxX, datosPagoBoxY, mainColumnWidth, datosPagoBoxHeight, 'F');
     doc.setTextColor(textOnDarkColor[0], textOnDarkColor[1], textOnDarkColor[2]);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 12);
-    currentY = datosPagoBoxY + 12 + 5; // Adjust currentY after title for content
+    currentY = datosPagoBoxY + 12 + 5; 
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
     doc.text(`Titular: ${condominio.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
     doc.text(`Banco: ${condominio.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 9;
@@ -341,3 +329,5 @@ export async function generateReciboPDF({
     return null;
   }
 }
+
+    
