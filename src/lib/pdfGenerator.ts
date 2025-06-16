@@ -1,5 +1,5 @@
 
-"use server"; 
+// "use server"; // Removed to make it a client-side function
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -9,7 +9,7 @@ import type {
   CalculatedReceiptDates,
   ConsumoData,
   CargoItem,
-} from '@/app/(authenticated)/recibo-usuario/page';
+} from '@/app/(authenticated)/recibo-usuario/page'; // Assuming types are exported from page
 
 async function getImageAsBase64(url: string): Promise<string | null> {
   if (!url) return null;
@@ -243,35 +243,36 @@ export async function generateReciboPDF({
     currentY = Math.max(consumoTableEndY, cargosTableEndY) + 10; // Adjusted spacing
 
     // --- UNIDADES INMOBILIARIAS ---
-    // This table will now be below the consumo table and attempt to be beside/aligned with cargos if space allows,
-    // or below cargos if cargos is taller.
-    const unidadesTableStartY = consumoTableEndY + 10; // Start below consumo table
+    const unidadesTableStartY = consumoTableEndY + 10; 
     const unidadesData = departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
-    unidadesData.push([
-      {content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
-      {content: '', styles: {}}, // Empty cell for "Número" column
-      {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
-    ]);
     
     let participacionDisplayUnidades = "0.0000";
     if (departamento.participacion) {
         const numPart = parseFloat(departamento.participacion);
         if (!isNaN(numPart)) participacionDisplayUnidades = numPart.toFixed(4);
     }
-    unidadesData.push([
-      {content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
-      {content: '', styles: {}}, // Empty cell
-      {content: `${participacionDisplayUnidades}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
-    ]);
 
+    const totalAreaFooterRow = [
+      {content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
+      {content: '', styles: {}}, 
+      {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+    ];
+    const participacionFooterRow = [
+      {content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
+      {content: '', styles: {}}, 
+      {content: `${participacionDisplayUnidades}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+    ];
+    
     autoTable(doc, {
       startY: unidadesTableStartY,
       head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
       body: unidadesData,
+      foot: [totalAreaFooterRow, participacionFooterRow],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
       styles: { fontSize: fontSizeTable, cellPadding: 3, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
       headStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold', halign: 'left' },
+      footStyles: { fillColor: sectionTitleBgColor, textColor: textOnDarkColor, fontStyle: 'bold' },
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
     });
     currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 20;
@@ -329,5 +330,3 @@ export async function generateReciboPDF({
     return null;
   }
 }
-
-    

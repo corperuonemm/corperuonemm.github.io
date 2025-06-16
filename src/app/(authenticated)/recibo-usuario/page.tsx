@@ -1,3 +1,4 @@
+
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -311,7 +312,6 @@ export default function ReciboUsuarioPage() {
     }
     setIsGeneratingPdf(true); toast({ title: "Generando PDF..." });
 
-    // Create a plain object for condominio to pass to the server action
     const condominioDataForPDF: CondominioInfoPDF = {
       nombre: selectedCondominio.nombre,
       nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
@@ -320,13 +320,12 @@ export default function ReciboUsuarioPage() {
       cci: selectedCondominio.cci,
       direccion: selectedCondominio.direccion,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
-      // No Timestamps here
     };
 
     try {
       const doc = await generateReciboPDF({
-        condominio: condominioDataForPDF, // Pass the sanitized object
-        departamento: currentDepartamento, // This should already be plain
+        condominio: condominioDataForPDF,
+        departamento: currentDepartamento,
         receiptDates: calculatedReceiptDates,
         totalArea: totalAreaPropiedadesCliente,
         consumo: consumoDataCalculado,
@@ -414,4 +413,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-    
