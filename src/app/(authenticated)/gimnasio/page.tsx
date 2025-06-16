@@ -10,7 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
-import { format, addMonths, subMonths, startOfMonth, eachDayOfInterval, isSameDay, isPast, set, getHours, addHours, parseISO, getDay } from 'date-fns';
+import { format, addMonths, subMonths, startOfMonth, eachDayOfInterval, isSameDay, isPast, set, getHours, addHours, parseISO, getDay, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 
@@ -254,4 +254,3 @@ export default function GimnasioPage() {
     </div>
   );
 }
-
