@@ -18,6 +18,7 @@ interface DepartamentoRegistrationFormProps {
   previewText: string;
   torreNombreOriginal: string;
   etapaNombreOriginal: string;
+  condominioPorcentaje: boolean; // New prop
 }
 
 export default function DepartamentoRegistrationForm({
@@ -28,6 +29,7 @@ export default function DepartamentoRegistrationForm({
   previewText,
   torreNombreOriginal,
   etapaNombreOriginal,
+  condominioPorcentaje, // Destructure new prop
 }: DepartamentoRegistrationFormProps) {
   const { fields, append, remove } = unidadesFieldArray;
 
@@ -37,6 +39,7 @@ export default function DepartamentoRegistrationForm({
         <CardTitle>Agregar Nuevo Departamento</CardTitle>
         <CardDescription className="whitespace-normal">
           Ingresa los detalles del departamento y su propietario para la Torre {torreNombreOriginal}, Etapa {etapaNombreOriginal}.
+          {condominioPorcentaje && <span className="block text-primary font-semibold mt-1">La primera unidad (departamento) es obligatoria.</span>}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -124,7 +127,7 @@ export default function DepartamentoRegistrationForm({
             
             <div className="mt-6 space-y-4 border-t pt-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-foreground">Unidades Inmobiliarias Adicionales</h3>
+                <h3 className="text-lg font-medium text-foreground">Unidades Inmobiliarias</h3>
                 <Button
                   type="button"
                   variant="outline"
@@ -132,83 +135,94 @@ export default function DepartamentoRegistrationForm({
                   onClick={() => append({ id: `temp-${Date.now()}`, tipo: '' as any, numero: '', metrosCuadrados: '' as any })}
                 >
                   <PlusCircle className="mr-2 h-4 w-4" />
-                  Agregar Unidad
+                  Agregar Unidad Adicional
                 </Button>
               </div>
 
-              {fields.map((item, index) => (
-                <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
-                    <FormField
-                      control={form.control}
-                      name={`unidadesAdicionales.${index}.tipo`}
-                      render={({ field: tipoField }) => (
-                        <FormItem>
-                          <FormLabel>Tipo Unidad {index + 1}</FormLabel>
-                          <Select onValueChange={tipoField.onChange} defaultValue={tipoField.value}>
+              {fields.map((item, index) => {
+                const isFirstUnitAndPercentageMode = condominioPorcentaje && index === 0;
+                return (
+                  <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
+                      <FormField
+                        control={form.control}
+                        name={`unidadesAdicionales.${index}.tipo`}
+                        render={({ field: tipoField }) => (
+                          <FormItem>
+                            <FormLabel>Tipo Unidad {index + 1} {isFirstUnitAndPercentageMode ? "(Departamento Principal - Requerido)" : ""}</FormLabel>
+                            <Select 
+                              onValueChange={tipoField.onChange} 
+                              defaultValue={tipoField.value}
+                              value={isFirstUnitAndPercentageMode ? 'departamento' : tipoField.value}
+                              disabled={isFirstUnitAndPercentageMode}
+                            >
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Seleccionar tipo" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="departamento">Departamento</SelectItem>
+                                <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
+                                <SelectItem value="deposito">Depósito</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`unidadesAdicionales.${index}.numero`}
+                        render={({ field: numeroField }) => (
+                          <FormItem>
+                            <FormLabel>Número Unidad {index + 1} {isFirstUnitAndPercentageMode ? "(Requerido)" : ""}</FormLabel>
                             <FormControl>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Seleccionar tipo" />
-                              </SelectTrigger>
+                              <Input 
+                                placeholder="Ej: E-1, D-B, 101" 
+                                {...numeroField}
+                                onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())} 
+                              />
                             </FormControl>
-                            <SelectContent>
-                              <SelectItem value="departamento">Departamento</SelectItem>
-                              <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
-                              <SelectItem value="deposito">Depósito</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name={`unidadesAdicionales.${index}.numero`}
-                      render={({ field: numeroField }) => (
-                        <FormItem>
-                          <FormLabel>Número Unidad {index + 1}</FormLabel>
-                          <FormControl>
-                            <Input 
-                              placeholder="Ej: E-1, D-B" 
-                              {...numeroField}
-                              onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())} 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name={`unidadesAdicionales.${index}.metrosCuadrados`}
-                      render={({ field: m2Field }) => (
-                        <FormItem>
-                          <FormLabel>m² Unidad {index + 1}</FormLabel>
-                          <FormControl>
-                            <Input type="number" placeholder="Ej: 12.5" {...m2Field} 
-                              onChange={e => m2Field.onChange(parseFloat(e.target.value) || '')}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => remove(index)}
-                    className="mt-3"
-                  >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                    Quitar Unidad {index + 1}
-                  </Button>
-                </Card>
-              ))}
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`unidadesAdicionales.${index}.metrosCuadrados`}
+                        render={({ field: m2Field }) => (
+                          <FormItem>
+                            <FormLabel>m² Unidad {index + 1} {isFirstUnitAndPercentageMode ? "(Requerido)" : ""}</FormLabel>
+                            <FormControl>
+                              <Input type="number" placeholder="Ej: 12.5" {...m2Field} 
+                                onChange={e => m2Field.onChange(parseFloat(e.target.value) || '')}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => remove(index)}
+                      className="mt-3"
+                      disabled={isFirstUnitAndPercentageMode}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      Quitar Unidad {index + 1}
+                    </Button>
+                  </Card>
+                );
+              })}
               {fields.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-2">
-                  No se han agregado unidades inmobiliarias adicionales. Si el departamento principal tiene área, agrégala aquí como tipo "Departamento".
+                  {condominioPorcentaje 
+                    ? "La unidad principal (departamento) es obligatoria y se ha añadido automáticamente. Completa sus datos." 
+                    : "No se han agregado unidades inmobiliarias. Si el departamento principal tiene área, agrégala aquí como tipo 'Departamento'."}
                 </p>
               )}
             </div>
