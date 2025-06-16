@@ -72,9 +72,9 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
     {
       groupLabel: "Reservas",
       items: [
-        { href: "/gimnasio", icon: Dumbbell, label: "Gimnasio", tooltip: "Gimnasio" },
         { href: "/zona-sum", icon: Users, label: "Zona SUM", tooltip: "Zona SUM" },
         { href: "/zona-parrillas", icon: Flame, label: "Zona Parrillas", tooltip: "Zona Parrillas" },
+        { href: "/gimnasio", icon: Dumbbell, label: "Gimnasio", tooltip: "Gimnasio" },
         { href: "/yoga", icon: PersonStanding, label: "Yoga", tooltip: "Yoga" },
       ]
     }
