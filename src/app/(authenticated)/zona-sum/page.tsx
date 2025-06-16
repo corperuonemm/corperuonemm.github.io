@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react"; 
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -378,27 +378,31 @@ export default function ZonaSUMPage() {
                         />
                     </div>
                     {/* Right column for Calendar */}
-                    <div className="flex flex-col">
+                    <div className="flex flex-col md:items-start">
                        <FormField
-                          control={form.control} name="fecha"
+                          control={form.control}
+                          name="fecha"
                           render={({ field }) => (
-                              <FormItem className="flex flex-col items-start w-full flex-1"> {/* flex-1 for FormItem */}
-                                  <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
-                                  <FormControl className="flex-1 w-full"> {/* flex-1 for FormControl */}
-                                      <Calendar
-                                          mode="single"
-                                          selected={field.value}
-                                          onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
-                                          month={currentDisplayMonth}
-                                          onMonthChange={setCurrentDisplayMonth}
-                                          locale={es}
-                                          disabled={(date) => startOfDay(date) < startOfDay(new Date())}
-                                          footer={footerCalendar}
-                                          className="rounded-md border p-0 shadow-sm self-start w-full h-full" // p-0 and h-full
-                                      />
-                                  </FormControl>
-                                  <FormMessage className="self-start"/>
-                              </FormItem>
+                            <FormItem className="flex flex-col items-start w-full flex-1">
+                                <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
+                                <FormControl className="flex-1 w-full">
+                                  {/* Wrap Calendar in a div for Slot to pass props to */}
+                                  <div className="h-full w-full">
+                                    <Calendar
+                                        mode="single"
+                                        selected={field.value}
+                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
+                                        month={currentDisplayMonth}
+                                        onMonthChange={setCurrentDisplayMonth}
+                                        locale={es}
+                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
+                                        footer={footerCalendar}
+                                        className="rounded-md border p-0 shadow-sm self-start w-full h-full"
+                                    />
+                                  </div>
+                                </FormControl>
+                                <FormMessage className="self-start"/>
+                            </FormItem>
                           )}
                       />
                     </div>
