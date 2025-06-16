@@ -15,10 +15,9 @@ interface LecturaAnteriorSectionProps {
   meterReadingAnterior: string;
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
-  // selectedFileAnterior: File | null; // No longer directly needed
   handleFileChangeAnterior: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRefAnterior: React.RefObject<HTMLInputElement>; // For "Subir Foto"
-  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; // For "Tomar Foto"
+  fileInputRefAnterior: React.RefObject<HTMLInputElement>; 
+  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; 
   handleRetakeOrReuploadAnterior: () => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
@@ -30,7 +29,6 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   meterReadingAnterior,
   setMeterReadingAnterior,
   previewUrlAnterior,
-  // selectedFileAnterior, 
   handleFileChangeAnterior,
   fileInputRefAnterior,
   fileInputCaptureRefAnterior,
@@ -103,7 +101,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Camera className="mr-2 h-4 w-4" /> Tomar Foto
+              <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Anterior)
             </Button>
             <Button 
               type="button" 
@@ -112,7 +110,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Upload className="mr-2 h-4 w-4" /> Subir Foto
+              <Upload className="mr-2 h-4 w-4" /> Subir Foto (Anterior)
             </Button>
           </div>
         )}
@@ -123,7 +121,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           onChange={handleFileChangeAnterior} 
           accept="image/*" 
           capture="environment"
-          className="hidden" 
+          className="sr-only" // Changed from hidden
         />
         {/* Input para subir foto desde galería (anterior) */}
         <input 
@@ -131,7 +129,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           ref={fileInputRefAnterior} 
           onChange={handleFileChangeAnterior} 
           accept="image/*" 
-          className="hidden" 
+          className="sr-only" // Changed from hidden
         />
         
         {previewUrlAnterior && (

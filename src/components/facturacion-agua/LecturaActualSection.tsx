@@ -9,10 +9,9 @@ interface LecturaActualSectionProps {
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
-  // selectedFile: File | null; // No longer directly needed by this component if page handles file
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>; // For "Subir Foto"
-  fileInputCaptureRef: React.RefObject<HTMLInputElement>; // For "Tomar Foto"
+  fileInputRef: React.RefObject<HTMLInputElement>; 
+  fileInputCaptureRef: React.RefObject<HTMLInputElement>; 
   handleRetakeOrReupload: () => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
@@ -56,7 +55,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Camera className="mr-2 h-4 w-4" /> Tomar Foto
+              <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Actual)
             </Button>
             <Button 
               type="button" 
@@ -65,7 +64,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Upload className="mr-2 h-4 w-4" /> Subir Foto
+              <Upload className="mr-2 h-4 w-4" /> Subir Foto (Actual)
             </Button>
           </div>
         )}
@@ -76,7 +75,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           onChange={handleFileChange} 
           accept="image/*" 
           capture="environment"
-          className="hidden" 
+          className="sr-only" // Changed from hidden
         />
         {/* Input para subir foto desde galería */}
         <input 
@@ -84,7 +83,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           ref={fileInputRef} 
           onChange={handleFileChange} 
           accept="image/*" 
-          className="hidden" 
+          className="sr-only" // Changed from hidden
         />
         
         {previewUrl && (
