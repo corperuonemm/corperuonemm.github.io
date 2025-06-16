@@ -21,10 +21,9 @@ interface FacturacionAguaFormProps {
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
-  // selectedFile: File | null; // No longer directly passed if page manages it
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>; // For "Subir Foto"
-  fileInputCaptureRef: React.RefObject<HTMLInputElement>; // For "Tomar Foto"
+  fileInputRef: React.RefObject<HTMLInputElement>; 
+  fileInputCaptureRef: React.RefObject<HTMLInputElement>; 
   handleRetakeOrReupload: () => void;
 
   showLecturaAnterior: boolean;
@@ -32,10 +31,9 @@ interface FacturacionAguaFormProps {
   meterReadingAnterior: string;
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
-  // selectedFileAnterior: File | null; // No longer directly passed
   handleFileChangeAnterior: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRefAnterior: React.RefObject<HTMLInputElement>; // For "Subir Foto Anterior"
-  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; // For "Tomar Foto Anterior"
+  fileInputRefAnterior: React.RefObject<HTMLInputElement>; 
+  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; 
   handleRetakeOrReuploadAnterior: () => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
@@ -44,7 +42,8 @@ interface FacturacionAguaFormProps {
   isSubmitting: boolean;
   condominioNombre: string;
   condominioId: string | undefined; 
-  isFormularioHabilitado: boolean; 
+  isFormularioHabilitado: boolean;
+  isMobile: boolean; // Nuevo prop
 }
 
 const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
@@ -68,7 +67,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   meterReading,
   setMeterReading,
   previewUrl,
-  // selectedFile,
   handleFileChange,
   fileInputRef,
   fileInputCaptureRef,
@@ -79,7 +77,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   meterReadingAnterior,
   setMeterReadingAnterior,
   previewUrlAnterior,
-  // selectedFileAnterior,
   handleFileChangeAnterior,
   fileInputRefAnterior,
   fileInputCaptureRefAnterior,
@@ -91,6 +88,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isSubmitting,
   condominioNombre,
   isFormularioHabilitado,
+  isMobile, // Destructurar el nuevo prop
 }) => {
   return (
     <fieldset disabled={!isFormularioHabilitado}>
@@ -114,7 +112,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
             <SelectContent>
               {registeredDepartamentos.map((depto) => (
                 <SelectItem key={depto.id} value={depto.id}>
-                  <div className="flex items-center gap-1.5"> {/* Added gap for spacing between indicators */}
+                  <div className="flex items-center gap-1.5"> 
                     <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
                     <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
                     <span className="ml-1">{depto.nombreCompleto}</span>
@@ -138,13 +136,13 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           meterReading={meterReading}
           setMeterReading={setMeterReading}
           previewUrl={previewUrl}
-          // selectedFile={selectedFile}
           handleFileChange={handleFileChange}
           fileInputRef={fileInputRef}
           fileInputCaptureRef={fileInputCaptureRef}
           handleRetakeOrReupload={handleRetakeOrReupload}
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
+          isMobile={isMobile} // Pasar isMobile
         />
 
         <div className="flex items-center space-x-2 py-3">
@@ -166,7 +164,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               meterReadingAnterior={meterReadingAnterior}
               setMeterReadingAnterior={setMeterReadingAnterior}
               previewUrlAnterior={previewUrlAnterior}
-              // selectedFileAnterior={selectedFileAnterior}
               handleFileChangeAnterior={handleFileChangeAnterior}
               fileInputRefAnterior={fileInputRefAnterior}
               fileInputCaptureRefAnterior={fileInputCaptureRefAnterior}
@@ -175,6 +172,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
               isSubmitting={isSubmitting}
               isDepartamentoSelected={!!selectedDepartamentoId}
+              isMobile={isMobile} // Pasar isMobile
             />
           </>
         )}
@@ -192,3 +190,4 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   );
 };
 export default FacturacionAguaForm;
+

@@ -9,6 +9,7 @@ import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage'; 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import { useIsMobile } from '@/hooks/use-mobile'; // Importar useIsMobile
 
 import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
@@ -40,6 +41,7 @@ export default function RegistroContometroPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
   const { toast } = useToast();
+  const isMobile = useIsMobile(); // Usar el hook
 
   const [registeredDepartamentos, setRegisteredDepartamentos] = React.useState<DepartamentoInfo[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
@@ -55,15 +57,15 @@ export default function RegistroContometroPage() {
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null); // Para "Subir Foto"
-  const fileInputCaptureRef = React.useRef<HTMLInputElement>(null); // Para "Tomar Foto"
+  const fileInputRef = React.useRef<HTMLInputElement>(null); 
+  const fileInputCaptureRef = React.useRef<HTMLInputElement>(null); 
 
   const [showLecturaAnterior, setShowLecturaAnterior] = React.useState<boolean>(false);
   const [meterReadingAnterior, setMeterReadingAnterior] = React.useState<string>("");
   const [selectedFileAnterior, setSelectedFileAnterior] = React.useState<File | null>(null);
   const [previewUrlAnterior, setPreviewUrlAnterior] = React.useState<string | null>(null);
-  const fileInputRefAnterior = React.useRef<HTMLInputElement>(null); // Para "Subir Foto Anterior"
-  const fileInputCaptureRefAnterior = React.useRef<HTMLInputElement>(null); // Para "Tomar Foto Anterior"
+  const fileInputRefAnterior = React.useRef<HTMLInputElement>(null); 
+  const fileInputCaptureRefAnterior = React.useRef<HTMLInputElement>(null); 
   const [fechaLecturaAnteriorSeleccionada, setFechaLecturaAnteriorSeleccionada] = React.useState<Date | undefined>();
 
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
@@ -259,7 +261,7 @@ export default function RegistroContometroPage() {
       if (meterReading.trim()) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading); dataToSave.fecha_lectura_actual = Timestamp.now();
         actualReadingWasSavedInThisOperation = true;
-        if (selectedFile) { // Only upload if a new file was selected/captured for "actual"
+        if (selectedFile) { 
           let fileNameActual = ''; let fileExtensionActual = '.jpg'; const nameParts = selectedFile.name.split('.');
           if (nameParts.length > 1) { const ext = nameParts.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionActual = `.${ext}`; }
           fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}${fileExtensionActual}`;
@@ -272,7 +274,7 @@ export default function RegistroContometroPage() {
       if (showLecturaAnterior && meterReadingAnterior.trim()) {
         dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior); dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now(); 
         anteriorReadingWasSavedInThisOperation = true;
-        if (selectedFileAnterior) { // Only upload if a new file was selected/captured for "anterior"
+        if (selectedFileAnterior) { 
           let fileNameAnterior = ''; let fileExtensionAnterior = '.jpg'; const namePartsAnterior = selectedFileAnterior.name.split('.');
           if (namePartsAnterior.length > 1) { const ext = namePartsAnterior.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionAnterior = `.${ext}`; }
           fileNameAnterior = `${selectedCondominio.id}_${selectedDepartamentoId}_anterior_${Date.now()}${fileExtensionAnterior}`;
@@ -360,19 +362,17 @@ export default function RegistroContometroPage() {
                 selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
                 
                 meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} 
-                // selectedFile={selectedFile} // selectedFile no se pasa directamente a Form, se maneja en la página
                 handleFileChange={handleFileChange} 
-                fileInputRef={fileInputRef} // Para "Subir Foto"
-                fileInputCaptureRef={fileInputCaptureRef} // Para "Tomar Foto"
+                fileInputRef={fileInputRef} 
+                fileInputCaptureRef={fileInputCaptureRef} 
                 handleRetakeOrReupload={handleRetakeOrReupload}
                 
                 showLecturaAnterior={showLecturaAnterior} handleToggleLecturaAnterior={handleToggleLecturaAnterior}
                 meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
                 previewUrlAnterior={previewUrlAnterior} 
-                // selectedFileAnterior={selectedFileAnterior} // selectedFileAnterior no se pasa directamente
                 handleFileChangeAnterior={handleFileChangeAnterior} 
-                fileInputRefAnterior={fileInputRefAnterior} // Para "Subir Foto Anterior"
-                fileInputCaptureRefAnterior={fileInputCaptureRefAnterior} // Para "Tomar Foto Anterior"
+                fileInputRefAnterior={fileInputRefAnterior} 
+                fileInputCaptureRefAnterior={fileInputCaptureRefAnterior} 
                 handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
                 fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
                 setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
@@ -380,6 +380,7 @@ export default function RegistroContometroPage() {
                 handleSubmitReading={handleSubmitReading} isSubmitting={isSubmitting}
                 condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
                 isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingPrecioM3}
+                isMobile={isMobile} // Pasar isMobile al formulario
               />
             </CardContent>
           </Card>
@@ -388,3 +389,4 @@ export default function RegistroContometroPage() {
     </div>
   );
 }
+

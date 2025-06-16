@@ -15,6 +15,7 @@ interface LecturaActualSectionProps {
   handleRetakeOrReupload: () => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
+  isMobile: boolean; // Nuevo prop
 }
 
 const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
@@ -27,6 +28,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   handleRetakeOrReupload,
   isSubmitting,
   isDepartamentoSelected,
+  isMobile, // Destructurar el nuevo prop
 }) => {
   return (
     <div className="space-y-4 p-4 border rounded-2xl">
@@ -52,7 +54,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
               type="button" 
               variant="outline" 
               onClick={() => fileInputCaptureRef.current?.click()} 
-              disabled={isSubmitting || !isDepartamentoSelected}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected} // Deshabilitar si no es móvil
               className="w-full"
             >
               <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Actual)
@@ -68,7 +70,6 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
             </Button>
           </div>
         )}
-        {/* Input para tomar foto con cámara */}
         <input 
           type="file" 
           ref={fileInputCaptureRef} 
@@ -77,7 +78,6 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           capture="environment"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        {/* Input para subir foto desde galería */}
         <input 
           type="file" 
           ref={fileInputRef} 
@@ -103,3 +103,4 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
 };
 
 export default LecturaActualSection;
+

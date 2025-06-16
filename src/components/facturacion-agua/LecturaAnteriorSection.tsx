@@ -23,6 +23,7 @@ interface LecturaAnteriorSectionProps {
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
+  isMobile: boolean; // Nuevo prop
 }
 
 const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
@@ -37,6 +38,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   setFechaLecturaAnteriorSeleccionada,
   isSubmitting,
   isDepartamentoSelected,
+  isMobile, // Destructurar el nuevo prop
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
@@ -98,7 +100,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
               type="button" 
               variant="outline" 
               onClick={() => fileInputCaptureRefAnterior.current?.click()} 
-              disabled={isSubmitting || !isDepartamentoSelected}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected} // Deshabilitar si no es móvil
               className="w-full"
             >
               <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Anterior)
@@ -114,7 +116,6 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
             </Button>
           </div>
         )}
-        {/* Input para tomar foto con cámara (anterior) */}
         <input 
           type="file" 
           ref={fileInputCaptureRefAnterior} 
@@ -123,7 +124,6 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           capture="environment"
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
-        {/* Input para subir foto desde galería (anterior) */}
         <input 
           type="file" 
           ref={fileInputRefAnterior} 
@@ -149,3 +149,4 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
 };
 
 export default LecturaAnteriorSection;
+
