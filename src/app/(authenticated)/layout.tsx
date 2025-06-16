@@ -70,7 +70,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
       ]
     },
     {
-      groupLabel: "Reservas",
+      groupLabel: "Otros",
       items: [
         { href: "/zona-sum", icon: Users, label: "Zona SUM", tooltip: "Zona SUM" },
         { href: "/zona-parrillas", icon: Flame, label: "Zona Parrillas", tooltip: "Zona Parrillas" },
@@ -145,4 +145,3 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     </ProtectedRouteClient>
   );
 }
-
