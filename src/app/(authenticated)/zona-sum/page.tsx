@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Grill, Dumbbell, PersonStanding, Aperture } from "lucide-react"; // Added Aperture for generic zone
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture } from "lucide-react"; // Changed Grill to Flame
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -253,7 +253,7 @@ export default function ZonaSUMPage() {
     if (!zona) return Aperture;
     switch (zona) {
         case ZONAS_COMUNES.SUM: return Users;
-        case ZONAS_COMUNES.PARRILLAS: return Grill;
+        case ZONAS_COMUNES.PARRILLAS: return Flame; // Corrected from Grill
         case ZONAS_COMUNES.GIMNASIO: return Dumbbell;
         case ZONAS_COMUNES.YOGA: return PersonStanding;
         default: return Aperture;
@@ -267,7 +267,7 @@ export default function ZonaSUMPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Zona SUM - Alquileres</h1></div>
+        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Alquiler de Zonas Comunes</h1></div>
       </div>
 
       {!selectedCondominio ? (
@@ -280,7 +280,7 @@ export default function ZonaSUMPage() {
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                    <div className="space-y-4">
+                    <div className="space-y-4"> {/* Columna Izquierda para campos */}
                        <FormField
                         control={form.control} name="tipoZona"
                         render={({ field }) => (
@@ -328,7 +328,7 @@ export default function ZonaSUMPage() {
                           )}
                         />
                     </div>
-                    <div className="flex flex-col items-center md:items-start">
+                    <div className="flex flex-col items-center md:items-start"> {/* Columna Derecha para Calendario */}
                        <FormField
                           control={form.control} name="fecha"
                           render={({ field }) => (
@@ -422,3 +422,4 @@ export default function ZonaSUMPage() {
   );
 }
 
+    
