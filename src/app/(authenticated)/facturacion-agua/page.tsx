@@ -6,15 +6,15 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase'; 
-import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore'; // Removed deleteField as it's not used
+import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage'; 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
-import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard'; // New component
+import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'; // Removed CardFooter, Input, Button, Label as they are in child components
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 export interface DepartamentoInfo {
@@ -55,9 +55,6 @@ export default function RegistroContometroPage() {
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | null>(null);
-  const [isCameraActive, setIsCameraActive] = React.useState<boolean>(false);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const [showLecturaAnterior, setShowLecturaAnterior] = React.useState<boolean>(false);
@@ -161,38 +158,9 @@ export default function RegistroContometroPage() {
     fetchRegisteredDepartamentos();
   }, [selectedCondominio, toast]);
 
-  const requestCameraPermission = async () => {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setHasCameraPermission(true); if (videoRef.current) videoRef.current.srcObject = stream; return stream; 
-      } catch (error) {
-        console.error('Error accessing camera:', error); setHasCameraPermission(false);
-        toast({ variant: 'destructive', title: 'Acceso Cámara Denegado', description: 'Habilita permisos en navegador.' }); return null;
-      }
-    } else {
-      setHasCameraPermission(false); toast({ variant: 'destructive', title: 'Cámara no Soportada', description: 'Navegador no soporta acceso cámara.' }); return null;
-    }
-  };
-
-  const handleActivateCamera = async () => {
-    const stream = await requestCameraPermission();
-    if (stream) { setIsCameraActive(true); setSelectedFile(null); setPreviewUrl(null); }
-  };
-
-  const stopCameraStream = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop()); videoRef.current.srcObject = null;
-    }
-    setIsCameraActive(false); 
-  };
-  
-  React.useEffect(() => { return () => { if (videoRef.current && videoRef.current.srcObject) stopCameraStream(); }; }, []);
-
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); stopCameraStream(); 
+      const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file));
     }
   };
   
@@ -202,19 +170,8 @@ export default function RegistroContometroPage() {
     }
   };
 
-  const handleTakePhoto = () => {
-    if (videoRef.current && isCameraActive) {
-      const canvas = document.createElement('canvas'); canvas.width = videoRef.current.videoWidth; canvas.height = videoRef.current.videoHeight;
-      const context = canvas.getContext('2d');
-      if (context) {
-        context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg'); setPreviewUrl(dataUrl); setSelectedFile(null); stopCameraStream(); 
-      }
-    }
-  };
-
   const handleRetakeOrReupload = () => {
-    setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; stopCameraStream(); 
+    setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleRetakeOrReuploadAnterior = () => {
@@ -302,6 +259,7 @@ export default function RegistroContometroPage() {
           if (nameParts.length > 1) { const ext = nameParts.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionActual = `.${ext}`; }
           fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}${fileExtensionActual}`;
         } else if (previewUrl?.startsWith('data:image/')) {
+          // This case is less likely now without direct camera preview, but kept for robustness if a data URL is somehow set
           const fetchRes = await fetch(previewUrl); fileToUploadActual = await fetchRes.blob(); const mimeType = (fileToUploadActual as Blob).type;
           if (mimeType === 'image/png') fileExtensionActual = '.png'; else if (mimeType === 'image/gif') fileExtensionActual = '.gif'; else if (mimeType === 'image/webp') fileExtensionActual = '.webp';
           fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}${fileExtensionActual}`;
@@ -404,10 +362,8 @@ export default function RegistroContometroPage() {
                 selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
                 
                 meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} selectedFile={selectedFile}
-                handleFileChange={handleFileChange} fileInputRef={fileInputRef} isCameraActive={isCameraActive}
-                handleActivateCamera={handleActivateCamera} hasCameraPermission={hasCameraPermission} videoRef={videoRef}
-                handleTakePhoto={handleTakePhoto} handleRetakeOrReupload={handleRetakeOrReupload}
-
+                handleFileChange={handleFileChange} fileInputRef={fileInputRef}
+                
                 showLecturaAnterior={showLecturaAnterior} handleToggleLecturaAnterior={handleToggleLecturaAnterior}
                 meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
                 previewUrlAnterior={previewUrlAnterior} selectedFileAnterior={selectedFileAnterior}
@@ -427,4 +383,3 @@ export default function RegistroContometroPage() {
     </div>
   );
 }
-

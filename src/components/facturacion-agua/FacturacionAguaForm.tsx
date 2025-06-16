@@ -24,11 +24,6 @@ interface FacturacionAguaFormProps {
   selectedFile: File | null;
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   fileInputRef: React.RefObject<HTMLInputElement>;
-  isCameraActive: boolean;
-  handleActivateCamera: () => void;
-  hasCameraPermission: boolean | null;
-  videoRef: React.RefObject<HTMLVideoElement>;
-  handleTakePhoto: () => void;
   handleRetakeOrReupload: () => void;
 
   showLecturaAnterior: boolean;
@@ -74,11 +69,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   selectedFile,
   handleFileChange,
   fileInputRef,
-  isCameraActive,
-  handleActivateCamera,
-  hasCameraPermission,
-  videoRef,
-  handleTakePhoto,
   handleRetakeOrReupload,
 
   showLecturaAnterior,
@@ -147,11 +137,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           selectedFile={selectedFile}
           handleFileChange={handleFileChange}
           fileInputRef={fileInputRef}
-          isCameraActive={isCameraActive}
-          handleActivateCamera={handleActivateCamera}
-          hasCameraPermission={hasCameraPermission}
-          videoRef={videoRef}
-          handleTakePhoto={handleTakePhoto}
           handleRetakeOrReupload={handleRetakeOrReupload}
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
@@ -201,5 +186,3 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   );
 };
 export default FacturacionAguaForm;
-
-    
