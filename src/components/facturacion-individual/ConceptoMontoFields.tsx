@@ -6,7 +6,7 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Coins, Users, DivideCircle, Tag } from "lucide-react"; // Removed Percent, added Tag
+import { Coins, Users, DivideCircle, Tag } from "lucide-react";
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 
 const ConceptoMontoFields: React.FC = () => {
@@ -23,18 +23,9 @@ const ConceptoMontoFields: React.FC = () => {
   }, [tipoCalculoMonto, setValue]);
 
   let montoPorDepartamentoDisplay: string = "0.00";
-  let montoGastoPlaceholder = "Ej: 500.00";
-  let calculatedDisplayDescription = "Calculado. Si N° Deptos. es 0/vacío, muestra monto total por unidad.";
+  let montoGastoPlaceholder = "Ej: 500.00"; // Placeholder always for currency
 
-  if (tipoCalculoMonto === 'porcentaje') {
-    montoGastoPlaceholder = "Ej: 10 (para 10%)";
-    if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
-      montoPorDepartamentoDisplay = `${montoGasto}%`;
-    } else {
-      montoPorDepartamentoDisplay = "0%";
-    }
-    calculatedDisplayDescription = "El monto final por departamento dependerá de la base a la que se aplique este porcentaje.";
-  } else { // tipoCalculoMonto === 'division' or undefined (default)
+  if (tipoCalculoMonto === 'division') {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
         montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
@@ -45,6 +36,7 @@ const ConceptoMontoFields: React.FC = () => {
       montoPorDepartamentoDisplay = "0.00";
     }
   }
+  // When 'porcentaje', montoPorDepartamentoDisplay is not shown.
 
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
@@ -57,7 +49,7 @@ const ConceptoMontoFields: React.FC = () => {
           <FormItem className="space-y-1.5 pb-2">
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
                 <Tag className="h-4 w-4 text-primary" />
-                Tipo de Cálculo para el Monto
+                Aplicar Monto Como:
             </FormLabel>
             <FormControl>
               <RadioGroup
@@ -71,7 +63,7 @@ const ConceptoMontoFields: React.FC = () => {
                 </FormItem>
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="porcentaje" id="calc-porcentaje" /></FormControl>
-                  <FormLabel htmlFor="calc-porcentaje" className="font-normal text-sm">Porcentaje del Gasto</FormLabel>
+                  <FormLabel htmlFor="calc-porcentaje" className="font-normal text-sm">Distribución por % Participación</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
@@ -86,14 +78,14 @@ const ConceptoMontoFields: React.FC = () => {
         render={({ field }) => (
           <FormItem>
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
-              <Coins className="h-4 w-4 text-primary" /> {/* Icon always Coins */}
-              Monto Total Gasto (S/.) {/* Label always this */}
+              <Coins className="h-4 w-4 text-primary" />
+              Monto Total Gasto (S/.)
             </FormLabel>
             <FormControl>
               <Input
                 type="number"
-                step="0.01" // Step remains same for both, as percentages can be decimal
-                placeholder={montoGastoPlaceholder} // Placeholder changes
+                step="0.01" 
+                placeholder={montoGastoPlaceholder} 
                 {...field}
                 value={field.value === undefined || field.value === null ? '' : field.value} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
@@ -104,46 +96,56 @@ const ConceptoMontoFields: React.FC = () => {
           </FormItem>
         )}
       />
-      <FormField
-        control={control}
-        name="numeroDepartamentosParaDivision"
-        render={({ field }) => (
-          <FormItem>
+      
+      {tipoCalculoMonto === 'porcentaje' && (
+        <p className="text-xs text-muted-foreground pt-0.5">
+          Este monto se cobrará a los propietarios según su % de participación definido en el condominio.
+        </p>
+      )}
+
+      {tipoCalculoMonto === 'division' && (
+        <>
+          <FormField
+            control={control}
+            name="numeroDepartamentosParaDivision"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="flex items-center gap-2 text-sm font-semibold">
+                  <Users className="h-4 w-4 text-primary" />
+                  N° Deptos. para División
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    step="1"
+                    placeholder="Ej: 10 (0 o vacío si no aplica)"
+                    {...field}
+                    value={field.value === undefined || field.value === null ? '' : field.value} 
+                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+                    className="text-sm h-9"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <div className="space-y-0.5">
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
-              <Users className="h-4 w-4 text-primary" />
-              N° Deptos. para División
+              <DivideCircle className="h-4 w-4 text-primary" />
+              S/. por Depto. (Calculado)
             </FormLabel>
-            <FormControl>
-              <Input
-                type="number"
-                step="1"
-                placeholder="Ej: 10 (0 o vacío si no aplica)"
-                {...field}
-                value={field.value === undefined || field.value === null ? '' : field.value} 
-                onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
-                className="text-sm h-9"
-                disabled={tipoCalculoMonto === 'porcentaje'}
-              />
-            </FormControl>
-             <FormMessage />
-          </FormItem>
-        )}
-      />
-      <div className="space-y-0.5">
-        <FormLabel className="flex items-center gap-2 text-sm font-semibold">
-          <DivideCircle className="h-4 w-4 text-primary" />
-          S/. por Depto. (Calculado) {/* Label always this */}
-        </FormLabel>
-        <Input
-          type="text"
-          value={montoPorDepartamentoDisplay} // Value changes
-          readOnly
-          className="text-sm h-9 font-bold bg-muted text-foreground"
-        />
-         <p className="text-xs text-muted-foreground pt-0.5">
-            {calculatedDisplayDescription} {/* Description changes */}
-          </p>
-      </div>
+            <Input
+              type="text"
+              value={montoPorDepartamentoDisplay}
+              readOnly
+              className="text-sm h-9 font-bold bg-muted text-foreground"
+            />
+            <p className="text-xs text-muted-foreground pt-0.5">
+              Calculado. Si N° Deptos. es 0 o vacío, el monto total aplica por unidad (si el alcance es una unidad).
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 };

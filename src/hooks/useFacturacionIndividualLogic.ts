@@ -27,7 +27,8 @@ export const conceptoGastoSchema = z.object({
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
   }).default("division"),
-  montoGasto: z.coerce.number().min(0, { message: "El monto/porcentaje debe ser cero o un número positivo." }).optional(),
+  // montoGasto ahora siempre es un monto en S/.
+  montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
 
   aplicableA: z.enum(["condominio", "etapa", "torre"], {
@@ -65,24 +66,16 @@ export const conceptoGastoSchema = z.object({
     path: ["numeroSuministro"],
 })
 .superRefine((data, ctx) => {
-  if (data.tipoCalculoMonto === 'porcentaje') {
-    if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0 || data.montoGasto > 1000) { // Example range for percentage
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "El porcentaje debe ser un número (ej: 10 para 10%). Rango sugerido 0-1000.",
-        path: ["montoGasto"],
-      });
-    }
-    // numeroDepartamentosParaDivision is not directly validated here when tipoCalculoMonto is 'porcentaje'
-    // as it's expected to be disabled/cleared by UI logic.
-  } else if (data.tipoCalculoMonto === 'division') {
-    if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "El monto total del gasto debe ser cero o un número positivo.",
-        path: ["montoGasto"],
-      });
-    }
+  // montoGasto siempre es un monto en S/.
+  if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "El monto total del gasto debe ser cero o un número positivo.",
+      path: ["montoGasto"],
+    });
+  }
+
+  if (data.tipoCalculoMonto === 'division') {
     if (data.numeroDepartamentosParaDivision !== undefined && data.numeroDepartamentosParaDivision !== null && 
         (typeof data.numeroDepartamentosParaDivision !== 'number' || !Number.isInteger(data.numeroDepartamentosParaDivision) || data.numeroDepartamentosParaDivision < 0)) {
        ctx.addIssue({
@@ -92,6 +85,8 @@ export const conceptoGastoSchema = z.object({
       });
     }
   }
+  // No hay validación específica para montoGasto cuando es 'porcentaje' más allá de ser un número >= 0
+  // porque ahora representa el monto total a ser distribuido por porcentaje, no el porcentaje en sí.
 });
 
 
@@ -107,10 +102,10 @@ export interface ConceptoHistorialItem {
   numeroSuministro?: string | null;
   tipoConceptoPersonalizado: string;
   
-  tipoCalculoMonto: 'division' | 'porcentaje'; // Nuevo campo
-  montoGasto: number | null; // Puede ser monto o porcentaje
-  numeroDepartamentosParaDivision: number | null;
-  montoPorDepartamentoCalculado: number | null; // Si es porcentaje, este podría ser null o el % mismo
+  tipoCalculoMonto: 'division' | 'porcentaje'; 
+  montoGasto: number | null; // Siempre es el monto total en S/.
+  numeroDepartamentosParaDivision: number | null; // Solo relevante si tipoCalculoMonto es 'division'
+  montoPorDepartamentoCalculado: number | null; // Calculado si 'division', null si 'porcentaje'
 
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string | null;
@@ -154,7 +149,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     tipoConcepto: undefined,
     numeroSuministro: "",
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: "division", // Default
+    tipoCalculoMonto: "division", 
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
     aplicableA: undefined,
@@ -173,7 +168,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     resolver: zodResolver(conceptoGastoSchema),
     mode: "onChange",
     defaultValues: {
-      ...initialFormValues, // Start with initial values
+      ...initialFormValues, 
     },
   });
 
@@ -309,7 +304,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         fetchedConceptos.push({
           id: docSnap.id,
           ...data,
-          tipoCalculoMonto: data.tipoCalculoMonto || 'division', // Default if undefined
+          tipoCalculoMonto: data.tipoCalculoMonto || 'division', 
           numeroSuministro: data.numeroSuministro || null,
           tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
@@ -359,12 +354,10 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
             montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
         } else {
-            montoPorDepartamentoCalculado = montoGastoFinal; // If 0 depts or not specified for division, it applies as full amount
+            montoPorDepartamentoCalculado = montoGastoFinal; 
         }
-    } else if (data.tipoCalculoMonto === 'porcentaje' && montoGastoFinal !== null) {
-        // For percentage, montoPorDepartamentoCalculado might store the percentage itself, or be null.
-        // The actual monetary value per dept depends on a base not yet defined in this form.
-        montoPorDepartamentoCalculado = null; // Or montoGastoFinal if we decide to store the % here.
+    } else if (data.tipoCalculoMonto === 'porcentaje') {
+        montoPorDepartamentoCalculado = null; 
     }
 
 
@@ -380,7 +373,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         : "",
       tipoCalculoMonto: data.tipoCalculoMonto,
       montoGasto: montoGastoFinal,
-      numeroDepartamentosParaDivision: numeroDepartamentosParaDivisionFinal,
+      numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
       aplicableA: data.aplicableA,
       etapaSeleccionadaId: (data.aplicableA === 'etapa' || data.aplicableA === 'torre') && data.etapaSeleccionadaId && etapaSel ? data.etapaSeleccionadaId : null,
@@ -415,11 +408,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setConceptoToEdit(concepto);
     methodsEdit.reset({
         ...concepto,
-        tipoCalculoMonto: concepto.tipoCalculoMonto || 'division', // Default if missing
+        tipoCalculoMonto: concepto.tipoCalculoMonto || 'division', 
         numeroSuministro: concepto.numeroSuministro || "",
         tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "",
         montoGasto: (typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) ? concepto.montoGasto : undefined,
-        numeroDepartamentosParaDivision: (typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
+        numeroDepartamentosParaDivision: (concepto.tipoCalculoMonto === 'division' && typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
         etapaSeleccionadaId: concepto.etapaSeleccionadaId || undefined,
         torreSeleccionadaId: concepto.torreSeleccionadaId || undefined,
     });
@@ -466,7 +459,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         } else {
              montoPorDepartamentoCalculado = montoGastoFinal;
         }
-    } else if (data.tipoCalculoMonto === 'porcentaje' && montoGastoFinal !== null) {
+    } else if (data.tipoCalculoMonto === 'porcentaje') {
         montoPorDepartamentoCalculado = null; 
     }
 
@@ -480,7 +473,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         tipoCalculoMonto,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         montoGasto: montoGastoFinal,
-        numeroDepartamentosParaDivision: numeroDepartamentosParaDivisionFinal,
+        numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
         etapaSeleccionadaId: null,
         nombreEtapaAplicable: null,
