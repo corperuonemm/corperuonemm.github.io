@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react";
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react"; 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -171,29 +171,30 @@ export default function ZonaSUMPage() {
 
   useEffect(() => {
     fetchDepartamentos();
+    // Mock data (Replace with Firestore fetching)
     setAlquileresSUM([
       {id: 'sum1', tipoZona: ZONAS_COMUNES.SUM, departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Mock Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 100, montoGarantia: 50, notas: 'Evento familiar', createdAt: Date.now() - 100000},
       {id: 'parrilla1', tipoZona: ZONAS_COMUNES.PARRILLAS, departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Mock Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 2), 'yyyy-MM-dd'), montoAlquiler: 120, notas: 'Cumpleaños', createdAt: Date.now()},
       {id: 'otro1', tipoZona: ZONAS_COMUNES.OTRO, tipoZonaPersonalizado: "Cancha de Tenis", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Mock Rodríguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 75, createdAt: Date.now() - 50000},
 
-    ].sort((a,b) => b.createdAt - a.createdAt));
+    ].sort((a,b) => b.createdAt - a.createdAt)); // Sort by creation date, newest first
   }, [selectedCondominio, fetchDepartamentos]);
 
 
   const handleDateSelect = (date: Date | undefined) => {
     if (date) {
-        const today = startOfDay(new Date());
+        const today = startOfDay(new Date()); // Compare with the start of today
         if (startOfDay(date) < today) {
             toast({ title: "Fecha Inválida", description: "No puedes seleccionar una fecha pasada.", variant: "destructive"});
-            setSelectedDate(undefined);
-            form.setValue("fecha", new Date()); 
+            setSelectedDate(undefined); // Clear selection or reset to today
+            form.setValue("fecha", new Date()); // Reset form value to today or appropriate default
         } else {
             setSelectedDate(date);
             form.setValue("fecha", date, { shouldValidate: true });
         }
     } else {
         setSelectedDate(undefined);
-        form.setValue("fecha", undefined as any, { shouldValidate: true });
+        form.setValue("fecha", undefined as any, { shouldValidate: true }); // Handle undefined for zod
     }
   };
 
@@ -205,16 +206,16 @@ export default function ZonaSUMPage() {
     }
 
     const newAlquiler: AlquilerSUM = {
-      id: editingAlquiler?.id || `alq-${Date.now()}`,
+      id: editingAlquiler?.id || `alq-${Date.now()}`, // Reuse ID if editing
       tipoZona: values.tipoZona,
       tipoZonaPersonalizado: values.tipoZona === ZONAS_COMUNES.OTRO ? values.tipoZonaPersonalizado : undefined,
       departamentoId: values.departamentoId,
       departamentoNombre: deptoSeleccionado.nombreCompleto,
       fecha: format(values.fecha, 'yyyy-MM-dd'),
       montoAlquiler: values.montoAlquiler,
-      montoGarantia: typeof values.montoGarantia === 'number' ? values.montoGarantia : undefined,
+      montoGarantia: typeof values.montoGarantia === 'number' ? values.montoGarantia : undefined, // Handle optional field
       notas: values.notas,
-      createdAt: editingAlquiler?.createdAt || Date.now(),
+      createdAt: editingAlquiler?.createdAt || Date.now(), // Preserve original creation if editing
     };
 
     const successMessage = values.tipoZona === ZONAS_COMUNES.OTRO 
@@ -222,20 +223,23 @@ export default function ZonaSUMPage() {
         : newAlquiler.tipoZona;
 
     if (editingAlquiler) {
+      // Update existing alquiler
       setAlquileresSUM(prev => prev.map(a => a.id === newAlquiler.id ? newAlquiler : a).sort((a,b) => b.createdAt - a.createdAt));
       toast({ title: "Alquiler Actualizado", description: `Alquiler de ${successMessage} para ${newAlquiler.departamentoNombre} actualizado.` });
     } else {
+      // Add new alquiler
       setAlquileresSUM(prev => [newAlquiler, ...prev].sort((a,b) => b.createdAt - a.createdAt));
       toast({ title: "Alquiler Registrado", description: `Alquiler de ${successMessage} para ${newAlquiler.departamentoNombre} guardado.` });
     }
     form.reset(defaultFormValues);
-    setSelectedDate(new Date()); 
-    setEditingAlquiler(null);
+    setSelectedDate(new Date()); // Reset selected date to today
+    setEditingAlquiler(null); // Clear editing state
   };
 
   const handleEdit = (alquiler: AlquilerSUM) => {
     setEditingAlquiler(alquiler);
-    setSelectedDate(parseISO(alquiler.fecha)); 
+    setSelectedDate(parseISO(alquiler.fecha)); // Set calendar to the alquiler's date
+    // Form values are set via useEffect on editingAlquiler
   };
 
   const handleDeleteRequest = (id: string) => {
@@ -246,13 +250,14 @@ export default function ZonaSUMPage() {
   const confirmDelete = () => {
     if (!alquilerAEliminarId) return;
     setIsDeleting(true);
+    // Simulate API call
     setTimeout(() => { 
       setAlquileresSUM(prev => prev.filter(a => a.id !== alquilerAEliminarId));
       toast({ title: "Alquiler Eliminado" });
       setIsDeleting(false);
       setIsConfirmDeleteDialogOpen(false);
       setAlquilerAEliminarId(null);
-      if (editingAlquiler?.id === alquilerAEliminarId) {
+      if (editingAlquiler?.id === alquilerAEliminarId) { // If deleting the one being edited
         setEditingAlquiler(null);
         form.reset(defaultFormValues);
         setSelectedDate(new Date());
@@ -285,9 +290,9 @@ export default function ZonaSUMPage() {
   };
 
   const zonaComunOptions = Object.entries(ZONAS_COMUNES).map(([key, value]) => ({
-    value,
+    value, // e.g., "Zona SUM"
     label: value,
-    icon: getIconForZona(value as ZonaComunValue),
+    icon: getIconForZona(value as ZonaComunValue), // Cast because value could be any string if ZONAS_COMUNES was not 'as const'
   }));
 
 
@@ -353,7 +358,9 @@ export default function ZonaSUMPage() {
                               <FormLabel>Departamento</FormLabel>
                               <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
                                 <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
-                                <SelectContent><SelectContent>{departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}</SelectContent></SelectContent>
+                                <SelectContent className="max-h-56">
+                                  {departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}
+                                </SelectContent>
                               </Select><FormMessage />
                             </FormItem>
                           )}
@@ -383,7 +390,7 @@ export default function ZonaSUMPage() {
                           control={form.control}
                           name="fecha"
                           render={({ field }) => (
-                            <FormItem className="flex flex-col items-center sm:items-start w-full">
+                            <FormItem className="flex flex-col items-start w-full">
                                 <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
                                 <FormControl>
                                    <div> {/* Wrapper div for FormControl's Slot */}
@@ -396,7 +403,7 @@ export default function ZonaSUMPage() {
                                         locale={es}
                                         disabled={(date) => startOfDay(date) < startOfDay(new Date())}
                                         footer={footerCalendar}
-                                        className="rounded-md border shadow-sm self-center sm:self-start"
+                                        className="rounded-md border shadow-sm self-start"
                                     />
                                   </div>
                                 </FormControl>
