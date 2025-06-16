@@ -22,6 +22,7 @@ import PaletteSelector from "@/components/settings/PaletteSelector";
 import SidebarWidthSettings from "@/components/settings/SidebarWidthSettings";
 import ReciboLogoUploader from "@/components/settings/ReciboLogoUploader";
 import { Skeleton } from '@/components/ui/skeleton'; // Import Skeleton
+import { cn } from "@/lib/utils";
 
 export default function UserProfileButton() {
   const { user, signOutUser, role, loading: authLoading } = useAuth(); // Get authLoading
@@ -89,6 +90,7 @@ export default function UserProfileButton() {
           <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
           <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
           <Skeleton className={`h-9 ${sidebarState === 'expanded' ? 'w-full' : 'w-9'}`} />
+          <Skeleton className={`h-4 mt-1 ${sidebarState === 'expanded' ? 'w-1/2' : 'w-6'}`} />
         </div>
       </div>
     );
@@ -193,6 +195,17 @@ export default function UserProfileButton() {
             <LogOut className="h-4 w-4" />
             {sidebarState === 'expanded' && <span className="ml-2">Cerrar sesión</span>}
           </Button>
+          
+          {/* Versión del Software */}
+          <div
+            className={cn(
+              "pt-2 text-xs text-sidebar-foreground/60",
+              sidebarState === 'expanded' ? "self-start pl-2" : "self-center text-[10px]"
+            )}
+            title="Versión del Software"
+          >
+            Soft. v1.0
+          </div>
         </div>
       </div>
     </>
