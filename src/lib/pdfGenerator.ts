@@ -1,5 +1,5 @@
 
-'use client'; // This should be removed if it's not a Server Action. Assuming it's client-side based on previous context.
+'use client'; 
 
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -9,10 +9,21 @@ import type {
   CalculatedReceiptDates,
   ConsumoData,
   CargoItem,
-  ThemeColorsPDF, // Ensure this is imported if used, or defined locally
-} from '@/app/(authenticated)/recibo-usuario/page'; // Adjusted path
+} from '@/app/(authenticated)/recibo-usuario/page';
 
-// Helper to fetch image and convert to base64 via proxy
+export interface ThemeColorsPDF {
+  primary: [number, number, number];
+  primaryForeground: [number, number, number];
+  secondaryRgb: [number, number, number];
+  secondaryForeground: [number, number, number];
+  mutedRgb: [number, number, number];
+  mutedForeground: [number, number, number];
+  accent: [number, number, number];
+  accentForeground: [number, number, number];
+  foregroundRgb: [number, number, number];
+  borderRgb: [number, number, number];
+}
+
 async function getImageAsBase64(url: string): Promise<string | null> {
   if (!url) return null;
   try {
@@ -36,18 +47,6 @@ async function getImageAsBase64(url: string): Promise<string | null> {
   }
 }
 
-
-interface GenerateReciboPDFParams {
-  condominio: CondominioInfoPDF | null;
-  departamento: DepartamentoInfoPDF | undefined;
-  receiptDates: CalculatedReceiptDates | null;
-  totalArea: number;
-  consumo: ConsumoData;
-  cargos: CargoItem[];
-  totalAPagar: string;
-  themeColors: ThemeColorsPDF;
-}
-
 export async function generateReciboPDF({
   condominio,
   departamento,
@@ -57,7 +56,16 @@ export async function generateReciboPDF({
   cargos,
   totalAPagar,
   themeColors,
-}: GenerateReciboPDFParams): Promise<jsPDF | null> {
+}: {
+  condominio: CondominioInfoPDF | null;
+  departamento: DepartamentoInfoPDF | undefined;
+  receiptDates: CalculatedReceiptDates | null;
+  totalArea: number;
+  consumo: ConsumoData;
+  cargos: CargoItem[];
+  totalAPagar: string;
+  themeColors: ThemeColorsPDF;
+}): Promise<jsPDF | null> {
   if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
     console.error("PDF Generation: Missing essential data.");
     return null;
@@ -68,25 +76,10 @@ export async function generateReciboPDF({
     const pageHeight = doc.internal.pageSize.getHeight();
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 30;
-    let currentY = margin; // Initial Y position after header
+    let currentY = margin; 
     const columnGap = 20;
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
-    // --- THEME COLORS (already passed in via themeColors) ---
-    const headerBgColor = themeColors.primary;
-    const headerTextColor = themeColors.primaryForeground;
-    const sectionTitleBgColor = themeColors.accent;
-    const sectionTitleTextColor = themeColors.accentForeground;
-    const totalBarBgColor = themeColors.primary;
-    const totalBarTextColor = themeColors.primaryForeground;
-    const paymentBoxBgColor = themeColors.secondaryRgb;
-    const paymentBoxTextColor = themeColors.foregroundRgb;
-    const textOnLightColor = themeColors.foregroundRgb;
-    const lineColor = themeColors.borderRgb;
-    const placeholderBgColor = themeColors.mutedRgb;
-    const placeholderTextColor = themeColors.foregroundRgb;
-
-    // --- FONT SIZES ---
     const fontSizeTitle = 18;
     const fontSizeCondoName = 16;
     const fontSizeSubtitle = 9;
@@ -100,52 +93,50 @@ export async function generateReciboPDF({
 
     doc.setFont('helvetica', 'normal');
 
-    // --- HEADER (60pt height, from Y=0 to Y=60) ---
-    doc.setFillColor(headerBgColor[0], headerBgColor[1], headerBgColor[2]);
+    // --- HEADER (60pt height) ---
+    doc.setFillColor(...themeColors.primary);
     doc.rect(0, 0, pageWidth, 60, 'F');
 
     const logoBase64 = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-    const logoBoxSize = 40; // The square box for the logo or placeholder text
+    const logoBoxSize = 40;
     const logoX = margin;
-    const logoY = (60 - logoBoxSize) / 2; // Vertically center logo box within the 60pt header
+    const logoY = (60 - logoBoxSize) / 2;
 
     if (logoBase64) {
       try {
         const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
         const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
-        // Use jsPDF's built-in image property detection if possible, or parse from MIME type
         doc.addImage(logoBase64, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
       } catch (imgError) {
         console.error("PDF: Error adding logo image:", imgError);
-        doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
+        doc.setTextColor(...themeColors.primaryForeground);
         doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
         doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
         doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
       }
     } else {
-      doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
+      doc.setTextColor(...themeColors.primaryForeground);
       doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
-      doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' }); // Adjusted Y for "Peru"
-      doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });  // Adjusted Y for "One"
+      doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
+      doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
     }
 
-    doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
+    doc.setTextColor(...themeColors.primaryForeground);
     const textBlockX = logoX + logoBoxSize + 10;
-    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Condominio", textBlockX, 26); // Y adjusted
-    doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", textBlockX, 39); // Y adjusted
+    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Condominio", textBlockX, 26);
+    doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", textBlockX, 39);
+    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, 30, { align: 'right', baseline: 'middle' });
 
-    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, 30, { align: 'right', baseline: 'middle' }); // Y and baseline adjusted
-
-    currentY = 60 + 15; // Start content below header
+    currentY = 60 + 15;
 
     // --- INFO CLIENTE Y DETALLES RECIBO ---
     const clientDetailsStartY = currentY;
-    doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
+    doc.setFillColor(...themeColors.accent);
     doc.rect(margin, currentY, mainColumnWidth, 18, 'F');
-    doc.setTextColor(sectionTitleTextColor[0], sectionTitleTextColor[1], sectionTitleTextColor[2]);
+    doc.setTextColor(...themeColors.accentForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, currentY + 12.5);
     currentY += 18 + 7;
-    doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
+    doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, currentY); currentY += 14;
     let ubicacionString = "";
@@ -156,12 +147,12 @@ export async function generateReciboPDF({
     const leftColumnEndY = currentY;
     currentY = clientDetailsStartY;
 
-    doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
+    doc.setFillColor(...themeColors.accent);
     doc.rect(margin + mainColumnWidth + columnGap, currentY, mainColumnWidth, 18, 'F');
-    doc.setTextColor(sectionTitleTextColor[0], sectionTitleTextColor[1], sectionTitleTextColor[2]);
+    doc.setTextColor(...themeColors.accentForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", margin + mainColumnWidth + columnGap + 5, currentY + 12.5);
     currentY += 18 + 7;
-    doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
+    doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
     doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
@@ -186,21 +177,21 @@ export async function generateReciboPDF({
           doc.addImage(imgBase64Url, imageFormat, x, y, width, height);
         } catch (imgError) {
           console.error(`PDF: Error adding image (${placeholderText}):`, imgError);
-          doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(x, y, width, height, 'F');
-          doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text(`IMAGEN ${placeholderText} NO DISPONIBLE`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
+          doc.setFillColor(...themeColors.mutedRgb).rect(x, y, width, height, 'F');
+          doc.setTextColor(...themeColors.mutedForeground).setFontSize(fontSizeSmall).text(`IMAGEN ${placeholderText} NO DISPONIBLE`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
         }
       } else {
-        doc.setFillColor(placeholderBgColor[0], placeholderBgColor[1], placeholderBgColor[2]).rect(x, y, width, height, 'F');
-        doc.setTextColor(placeholderTextColor[0], placeholderTextColor[1], placeholderTextColor[2]).setFontSize(fontSizeSmall).text(`FOTO ${placeholderText} NO PROVISTA`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
+        doc.setFillColor(...themeColors.mutedRgb).rect(x, y, width, height, 'F');
+        doc.setTextColor(...themeColors.mutedForeground).setFontSize(fontSizeSmall).text(`FOTO ${placeholderText} NO PROVISTA`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
       }
     };
 
-    doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
+    doc.setFillColor(...themeColors.accent);
     doc.rect(margin, currentY, imagePlaceholderWidth, 18, 'F');
-    doc.setTextColor(sectionTitleTextColor[0], sectionTitleTextColor[1], sectionTitleTextColor[2]);
+    doc.setTextColor(...themeColors.accentForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ANTERIOR", margin + 5, currentY + 12.5);
     currentY += 18 + 4;
-    doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
+    doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes anterior", margin, currentY);
     currentY += 12;
     const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
@@ -208,12 +199,12 @@ export async function generateReciboPDF({
     const lectAntEndY = currentY + imagePlaceholderHeight;
     currentY = lecturasStartY; 
 
-    doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
+    doc.setFillColor(...themeColors.accent);
     doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 18, 'F');
-    doc.setTextColor(sectionTitleTextColor[0], sectionTitleTextColor[1], sectionTitleTextColor[2]);
+    doc.setTextColor(...themeColors.accentForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ACTUAL", margin + mainColumnWidth + columnGap + 5, currentY + 12.5);
     currentY += 18 + 4;
-    doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
+    doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes Actual", margin + mainColumnWidth + columnGap, currentY);
     currentY += 12;
     const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
@@ -233,8 +224,8 @@ export async function generateReciboPDF({
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: sectionTitleTextColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
       columnStyles: { 1: { halign: 'right' } }
     });
     const consumoTableEndY = (doc as any).lastAutoTable.finalY;
@@ -245,8 +236,8 @@ export async function generateReciboPDF({
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin + mainColumnWidth + columnGap, right: margin },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: sectionTitleTextColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
       columnStyles: { 1: { halign: 'right' } }
     });
     const cargosTableEndY = (doc as any).lastAutoTable.finalY;
@@ -263,14 +254,14 @@ export async function generateReciboPDF({
     }
 
     const totalAreaFooterRow = [
-      {content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
-      {content: '', styles: {}}, 
-      {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+      {content: 'TOTAL ÁREA PROPIEDADES:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left', fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground}}, 
+      {content: '', styles: {fillColor: themeColors.secondaryRgb}}, 
+      {content: totalArea.toFixed(2) + ' m²', styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold', fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground}}
     ];
     const participacionFooterRow = [
-      {content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left'}}, 
-      {content: '', styles: {}}, 
-      {content: `${participacionDisplayUnidades}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold'}}
+      {content: 'PORCENTAJE DE PARTICIPACIÓN:', styles: {fontStyle: 'bold' as 'bold', halign: 'left' as 'left', fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground}}, 
+      {content: '', styles: {fillColor: themeColors.secondaryRgb}}, 
+      {content: `${participacionDisplayUnidades}%`, styles: {halign: 'right' as 'right', fontStyle: 'bold' as 'bold', fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground}}
     ];
     
     autoTable(doc, {
@@ -280,18 +271,18 @@ export async function generateReciboPDF({
       foot: [totalAreaFooterRow, participacionFooterRow],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: textOnLightColor, halign: 'left', lineColor: lineColor, lineWidth: 0.5 },
-      headStyles: { fillColor: sectionTitleBgColor, textColor: sectionTitleTextColor, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
-      footStyles: { fillColor: sectionTitleBgColor, textColor: sectionTitleTextColor, fontStyle: 'bold', fontSize: fontSizeTable },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      footStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeTable },
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
     });
     currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 25;
 
     // --- BARRA TOTAL A PAGAR ---
-    const totalBarHeight = 30; // Increased height for better visual
-    doc.setFillColor(totalBarBgColor[0], totalBarBgColor[1], totalBarBgColor[2]);
+    const totalBarHeight = 30;
+    doc.setFillColor(...themeColors.primary);
     doc.rect(margin, currentY, pageWidth - 2 * margin, totalBarHeight, 'F');
-    doc.setTextColor(totalBarTextColor[0], totalBarTextColor[1], totalBarTextColor[2]);
+    doc.setTextColor(...themeColors.primaryForeground);
     doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold');
     doc.text("TOTAL A PAGAR", margin + 10, currentY + totalBarHeight / 2, { baseline: 'middle' });
     doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + totalBarHeight / 2, { align: 'right', baseline: 'middle' });
@@ -299,12 +290,12 @@ export async function generateReciboPDF({
 
     // --- LUGARES DE PAGO Y DATOS PARA PAGO ---
     const paymentInfoStartY = currentY;
-    doc.setFillColor(sectionTitleBgColor[0], sectionTitleBgColor[1], sectionTitleBgColor[2]);
+    doc.setFillColor(...themeColors.accent);
     doc.rect(margin, currentY, mainColumnWidth, 18, 'F');
-    doc.setTextColor(sectionTitleTextColor[0], sectionTitleTextColor[1], sectionTitleTextColor[2]);
+    doc.setTextColor(...themeColors.accentForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LUGARES DE PAGO", margin + 5, currentY + 12.5);
     currentY += 18 + 7;
-    doc.setTextColor(textOnLightColor[0], textOnLightColor[1], textOnLightColor[2]);
+    doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
     doc.text("- Administración del Condominio", margin + 5, currentY); currentY += 11;
     doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 5, currentY); currentY += 13;
@@ -312,12 +303,12 @@ export async function generateReciboPDF({
     const paymentPlacesEndY = currentY;
     currentY = paymentInfoStartY;
 
-    doc.setFillColor(paymentBoxBgColor[0], paymentBoxBgColor[1], paymentBoxBgColor[2]);
+    doc.setFillColor(...themeColors.mutedRgb);
     const datosPagoBoxX = margin + mainColumnWidth + columnGap;
     const datosPagoBoxY = currentY;
     const datosPagoBoxHeight = 70;
     doc.rect(datosPagoBoxX, datosPagoBoxY, mainColumnWidth, datosPagoBoxHeight, 'F');
-    doc.setTextColor(paymentBoxTextColor[0], paymentBoxTextColor[1], paymentBoxTextColor[2]); // Usar color de texto sobre payment box
+    doc.setTextColor(...themeColors.mutedForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 14);
     currentY = datosPagoBoxY + 14 + 7;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
@@ -328,7 +319,7 @@ export async function generateReciboPDF({
     currentY = Math.max(paymentPlacesEndY, datosPagoBoxY + datosPagoBoxHeight) + 25;
 
     // --- FOOTER ---
-    doc.setTextColor(lineColor[0], lineColor[1], lineColor[2]);
+    doc.setTextColor(...themeColors.mutedForeground);
     doc.setFontSize(fontSizeFooter).setFont('helvetica', 'normal');
     const footerText1 = "Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.";
     const footerText2 = "Este es un recibo. Los montos y conceptos son para el periodo indicado.";
@@ -342,4 +333,3 @@ export async function generateReciboPDF({
     return null;
   }
 }
-

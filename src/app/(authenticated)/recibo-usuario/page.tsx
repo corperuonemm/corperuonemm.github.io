@@ -16,7 +16,7 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; // Import ThemeColorsPDF
+import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; 
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -262,14 +262,12 @@ export default function ReciboUsuarioPage() {
     const cargos: CargoItem[] = [];
     if (!currentDepartamento || !selectedCondominio) return cargos;
 
-    // 1. Cargo por Consumo de Agua
     const precioM3Actual = (precioAguaM3 !== null && precioAguaM3 > 0) ? precioAguaM3 : 0;
     const consumoTotalNumericoStr = String(Number(consumoDataCalculado.totalNumerico.toFixed(3)));
     const montoConsumoAgua = consumoDataCalculado.totalNumerico * precioM3Actual;
     const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
     cargos.push({ concepto: conceptoAgua, monto: montoConsumoAgua.toFixed(2) });
 
-    // 2. Otros Conceptos de Gasto
     conceptosDelMes.forEach(concepto => {
       let aplica = false;
       if (concepto.aplicableA === 'condominio') { aplica = true; }
@@ -283,17 +281,16 @@ export default function ReciboUsuarioPage() {
           if (!isNaN(participacionNum) && participacionNum > 0) {
             montoCalculadoConcepto = (participacionNum / 100) * concepto.montoGasto;
           }
-        } else { // 'division' or tipoCalculoMonto is undefined/empty
+        } else { 
            montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado)) 
              ? concepto.montoPorDepartamentoCalculado 
-             : 0; // Default to 0 if montoPorDepartamentoCalculado is not a valid number
+             : 0; 
         }
         
         let nombreConceptoDisplay = concepto.conceptoGeneral;
         if (concepto.tipoConcepto === 'suministro' && concepto.numeroSuministro) {
           nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
         }
-        // For 'cuota' and 'otros', nombreConceptoDisplay remains concepto.conceptoGeneral as per new requirement
 
         cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
       }
@@ -346,12 +343,14 @@ export default function ReciboUsuarioPage() {
     const themeColorsForPDF: ThemeColorsPDF = {
       primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()),
       primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
+      secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()),
+      secondaryForeground: hslToRgb(computedStyle.getPropertyValue('--secondary-foreground').trim()),
+      mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()),
+      mutedForeground: hslToRgb(computedStyle.getPropertyValue('--muted-foreground').trim()),
       accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()),
       accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
       foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()),
       borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
-      mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()),
-      secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()),
     };
 
     const condominioDataForPDF: CondominioInfoPDF = {
