@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react";
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture, Edit2 as Edit2Icon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -38,7 +38,7 @@ const ZONAS_COMUNES = {
   PARRILLAS: "Zona Parrillas",
   GIMNASIO: "Gimnasio",
   YOGA: "Yoga",
-  OTRO: "Otro (Especificar)", // Nueva opción
+  OTRO: "Otro (Especificar)",
 } as const;
 
 type ZonaComunKey = keyof typeof ZONAS_COMUNES;
@@ -73,7 +73,7 @@ interface DepartamentoInfoSelect {
 interface AlquilerSUM {
   id: string;
   tipoZona: ZonaComunValue; 
-  tipoZonaPersonalizado?: string; // Nuevo campo
+  tipoZonaPersonalizado?: string; 
   departamentoId: string;
   departamentoNombre: string;
   fecha: string; // YYYY-MM-DD
@@ -267,20 +267,20 @@ export default function ZonaSUMPage() {
   }, [alquileresSUM, selectedDate]);
 
   const footerCalendar = selectedDate ? (
-    <p className="text-sm text-center pt-2">Fecha seleccionada: <span className="font-semibold">{format(selectedDate, 'PPP', { locale: es })}</span>.</p>
+    <p className="text-xs text-center pt-1">Fecha seleccionada: <span className="font-semibold">{format(selectedDate, 'PPP', { locale: es })}</span>.</p>
   ) : (
-    <p className="text-sm text-center pt-2 text-muted-foreground">Por favor, selecciona una fecha.</p>
+    <p className="text-xs text-center pt-1 text-muted-foreground">Por favor, selecciona una fecha.</p>
   );
   
   const getIconForZona = (zona: ZonaComunValue | undefined) => {
-    if (!zona) return Aperture;
+    if (!zona) return Aperture; // Default icon if zona is undefined
     switch (zona) {
         case ZONAS_COMUNES.SUM: return Users;
         case ZONAS_COMUNES.PARRILLAS: return Flame;
         case ZONAS_COMUNES.GIMNASIO: return Dumbbell;
         case ZONAS_COMUNES.YOGA: return PersonStanding;
         case ZONAS_COMUNES.OTRO: return Edit2Icon;
-        default: return Aperture;
+        default: return Aperture; // Fallback for any other case
     }
   };
 
@@ -298,7 +298,7 @@ export default function ZonaSUMPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Alquiler de Zonas Comunes</h1></div>
+        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Reservas de Zonas Comunes</h1></div>
       </div>
 
       {!selectedCondominio ? (
@@ -306,12 +306,12 @@ export default function ZonaSUMPage() {
       ) : (
         <>
           <Card className="shadow-lg rounded-2xl">
-            <CardHeader><CardTitle>{editingAlquiler ? "Editar Alquiler de Zona Común" : "Registrar Nuevo Alquiler de Zona Común"}</CardTitle><CardDescription>Selecciona la zona, fecha, departamento y montos.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>{editingAlquiler ? "Editar Reserva de Zona Común" : "Registrar Nueva Reserva de Zona Común"}</CardTitle><CardDescription>Selecciona la zona, fecha, departamento y montos.</CardDescription></CardHeader>
             <CardContent>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                    <div className="space-y-4"> 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+                    <div className="space-y-2"> 
                       <FormField
                         control={form.control} name="tipoZona"
                         render={({ field }) => (
@@ -381,7 +381,7 @@ export default function ZonaSUMPage() {
                           control={form.control} name="fecha"
                           render={({ field }) => (
                               <FormItem className="flex flex-col items-center sm:items-start w-full">
-                                  <FormLabel className="mb-1 self-center sm:self-start">Fecha del Alquiler</FormLabel>
+                                  <FormLabel className="mb-1 self-center sm:self-start">Fecha de la Reserva</FormLabel>
                                   <FormControl>
                                       <Calendar
                                           mode="single"
@@ -401,10 +401,10 @@ export default function ZonaSUMPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-2 pt-6 border-t mt-6">
+                  <div className="flex flex-col sm:flex-row gap-2 pt-4 border-t mt-4">
                       <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
                           {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
-                          {editingAlquiler ? "Actualizar Alquiler" : "Guardar Alquiler"}
+                          {editingAlquiler ? "Actualizar Reserva" : "Guardar Reserva"}
                       </Button>
                       {(editingAlquiler || form.formState.isDirty) && (
                           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset(defaultFormValues); setSelectedDate(new Date()); setEditingAlquiler(null); }}>
@@ -419,12 +419,12 @@ export default function ZonaSUMPage() {
 
           <Card className="shadow-lg rounded-2xl mt-6">
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Alquileres Registrados {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todos)"}</CardTitle>
-                <CardDescription>Listado de alquileres para Zonas Comunes. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todos los alquileres."}</CardDescription>
+                <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Reservas Registradas {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todas)"}</CardTitle>
+                <CardDescription>Listado de reservas para Zonas Comunes. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todas las reservas."}</CardDescription>
             </CardHeader>
             <CardContent>
             {isLoadingAlquileres ? (<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin"/></div>) :
-             filteredAlquileres.length === 0 ? (<p className="text-muted-foreground text-center py-4">No hay alquileres registrados {selectedDate ? "para esta fecha." : "aún."}</p>) :
+             filteredAlquileres.length === 0 ? (<p className="text-muted-foreground text-center py-4">No hay reservas registradas {selectedDate ? "para esta fecha." : "aún."}</p>) :
              (
                 <div className="overflow-x-auto">
                     <Table>
@@ -463,7 +463,7 @@ export default function ZonaSUMPage() {
       )}
       <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>¿Confirmar Eliminación?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará el registro de alquiler de la Zona Común.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>¿Confirmar Eliminación?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará el registro de reserva de la Zona Común.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}Eliminar</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
