@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture, Edit2 as Edit2Icon } from "lucide-react";
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture, Edit2 as Edit2Icon } from "lucide-react"; 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -376,7 +376,8 @@ export default function ZonaSUMPage() {
                           )}
                         />
                     </div>
-                    <div className="flex flex-col items-center md:items-start"> 
+                    {/* Right column for Calendar */}
+                    <div className="flex flex-col md:items-start"> 
                        <FormField
                           control={form.control} name="fecha"
                           render={({ field }) => (
