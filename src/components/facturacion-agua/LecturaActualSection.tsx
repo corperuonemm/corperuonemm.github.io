@@ -82,7 +82,13 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
         {isCameraActive && (
           <div className="space-y-3">
             <div className="relative w-full aspect-video bg-muted rounded-2xl overflow-hidden border">
-              <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+              <video 
+                ref={videoRef} 
+                className="w-full h-full object-cover" 
+                autoPlay 
+                muted 
+                playsInline // Added playsInline attribute
+              />
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <Button type="button" onClick={handleTakePhoto} className="flex-1" disabled={isSubmitting}>
@@ -119,3 +125,4 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
 };
 
 export default LecturaActualSection;
+
