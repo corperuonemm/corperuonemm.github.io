@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Aperture, Edit2 as Edit2Icon } from "lucide-react"; 
+import { Users, AlertTriangle, Building, Loader2, CalendarDays, DollarSign, Edit, Trash2, List, FileText, Save, Flame, Dumbbell, PersonStanding, Edit2 as Edit2Icon, Aperture } from "lucide-react"; 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Calendar } from "@/components/ui/calendar";
@@ -273,14 +273,14 @@ export default function ZonaSUMPage() {
   );
   
   const getIconForZona = (zona: ZonaComunValue | undefined) => {
-    if (!zona) return Aperture; // Default icon if zona is undefined
+    if (!zona) return Aperture; 
     switch (zona) {
         case ZONAS_COMUNES.SUM: return Users;
-        case ZONAS_COMUNES.PARRILLAS: return Flame;
+        case ZONAS_COMUNES.PARRILLAS: return Flame; 
         case ZONAS_COMUNES.GIMNASIO: return Dumbbell;
         case ZONAS_COMUNES.YOGA: return PersonStanding;
         case ZONAS_COMUNES.OTRO: return Edit2Icon;
-        default: return Aperture; // Fallback for any other case
+        default: return Aperture; 
     }
   };
 
@@ -310,8 +310,9 @@ export default function ZonaSUMPage() {
             <CardContent>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-                    <div className="space-y-2"> 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2"> {/* Reduced gap-y */}
+                    {/* Left column for form fields */}
+                    <div className="space-y-2"> {/* Reduced space-y */}
                       <FormField
                         control={form.control} name="tipoZona"
                         render={({ field }) => (
@@ -381,8 +382,8 @@ export default function ZonaSUMPage() {
                        <FormField
                           control={form.control} name="fecha"
                           render={({ field }) => (
-                              <FormItem className="flex flex-col items-center sm:items-start w-full">
-                                  <FormLabel className="mb-1 self-center sm:self-start">Fecha de la Reserva</FormLabel>
+                              <FormItem className="flex flex-col items-start w-full">
+                                  <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
                                   <FormControl>
                                       <Calendar
                                           mode="single"
@@ -393,16 +394,16 @@ export default function ZonaSUMPage() {
                                           locale={es}
                                           disabled={(date) => startOfDay(date) < startOfDay(new Date())}
                                           footer={footerCalendar}
-                                          className="rounded-md border p-3 shadow-sm self-center sm:self-start"
+                                          className="rounded-md border p-3 shadow-sm self-start"
                                       />
                                   </FormControl>
-                                  <FormMessage className="self-center sm:self-start"/>
+                                  <FormMessage className="self-start"/>
                               </FormItem>
                           )}
                       />
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-2 pt-4 border-t mt-4">
+                  <div className="flex flex-col sm:flex-row gap-2 pt-4 mt-4 border-t"> {/* Reduced pt and mt */}
                       <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
                           {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
                           {editingAlquiler ? "Actualizar Reserva" : "Guardar Reserva"}
