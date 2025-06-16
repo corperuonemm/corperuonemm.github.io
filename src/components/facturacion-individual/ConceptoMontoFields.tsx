@@ -1,54 +1,50 @@
 
 "use client";
 
-import React from 'react'; // Added React import
+import React from 'react';
 import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Coins, Users, DivideCircle, Percent, Tag } from "lucide-react";
+import { Coins, Users, DivideCircle, Tag } from "lucide-react"; // Removed Percent, added Tag
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 
 const ConceptoMontoFields: React.FC = () => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
   
   const tipoCalculoMonto = watch("tipoCalculoMonto");
-  const montoGasto = watch("montoGasto"); // This now holds either amount or percentage
-  const numeroDepartamentos = watch("numeroDepartamentosParaDivision");
+  const montoGasto = watch("montoGasto");
+  const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
 
-  // Effect to clear numeroDepartamentosParaDivision if tipoCalculoMonto changes to 'porcentaje'
   React.useEffect(() => {
     if (tipoCalculoMonto === 'porcentaje') {
       setValue('numeroDepartamentosParaDivision', undefined, { shouldValidate: true });
     }
   }, [tipoCalculoMonto, setValue]);
 
-  let montoPorDepartamentoDisplay: string = "N/A";
-  let montoGastoLabel = "Monto Total Gasto (S/.)";
+  let montoPorDepartamentoDisplay: string = "0.00";
   let montoGastoPlaceholder = "Ej: 500.00";
-  let montoGastoIcon = <Coins className="h-4 w-4 text-primary" />;
+  let calculatedDisplayDescription = "Calculado. Si N° Deptos. es 0/vacío, muestra monto total por unidad.";
 
   if (tipoCalculoMonto === 'porcentaje') {
-    montoGastoLabel = "Porcentaje del Concepto (%)";
-    montoGastoPlaceholder = "Ej: 15 (para 15%)";
-    montoGastoIcon = <Percent className="h-4 w-4 text-primary" />;
-    if (typeof montoGasto === 'number' && montoGasto >= 0) {
-      montoPorDepartamentoDisplay = `${montoGasto}% del [Concepto Base no definido]`;
+    montoGastoPlaceholder = "Ej: 10 (para 10%)";
+    if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
+      montoPorDepartamentoDisplay = `${montoGasto}%`;
     } else {
-      montoPorDepartamentoDisplay = "0% del [Concepto Base no definido]";
+      montoPorDepartamentoDisplay = "0%";
     }
+    calculatedDisplayDescription = "El monto final por departamento dependerá de la base a la que se aplique este porcentaje.";
   } else { // tipoCalculoMonto === 'division' or undefined (default)
-    if (typeof montoGasto === 'number' && montoGasto >= 0) {
-      if (typeof numeroDepartamentos === 'number' && numeroDepartamentos > 0) {
-        montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentos).toFixed(2);
-      } else { // If 0 depts or undefined, it applies as the full amount
+    if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
+      if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
+        montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
+      } else { 
         montoPorDepartamentoDisplay = montoGasto.toFixed(2);
       }
     } else {
       montoPorDepartamentoDisplay = "0.00";
     }
   }
-
 
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
@@ -90,14 +86,14 @@ const ConceptoMontoFields: React.FC = () => {
         render={({ field }) => (
           <FormItem>
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
-              {montoGastoIcon}
-              {montoGastoLabel}
+              <Coins className="h-4 w-4 text-primary" /> {/* Icon always Coins */}
+              Monto Total Gasto (S/.) {/* Label always this */}
             </FormLabel>
             <FormControl>
               <Input
                 type="number"
-                step={tipoCalculoMonto === 'porcentaje' ? "0.01" : "0.01"}
-                placeholder={montoGastoPlaceholder}
+                step="0.01" // Step remains same for both, as percentages can be decimal
+                placeholder={montoGastoPlaceholder} // Placeholder changes
                 {...field}
                 value={field.value === undefined || field.value === null ? '' : field.value} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
@@ -130,30 +126,22 @@ const ConceptoMontoFields: React.FC = () => {
               />
             </FormControl>
              <FormMessage />
-             {tipoCalculoMonto === 'porcentaje' && (
-                <p className="text-xs text-muted-foreground pt-0.5">
-                    Este campo se ignora cuando se selecciona "Porcentaje del Gasto".
-                </p>
-            )}
           </FormItem>
         )}
       />
       <div className="space-y-0.5">
         <FormLabel className="flex items-center gap-2 text-sm font-semibold">
           <DivideCircle className="h-4 w-4 text-primary" />
-          {tipoCalculoMonto === 'porcentaje' ? 'Visualización del Porcentaje' : 'S/. por Depto. (Calculado)'}
+          S/. por Depto. (Calculado) {/* Label always this */}
         </FormLabel>
         <Input
           type="text"
-          value={montoPorDepartamentoDisplay}
+          value={montoPorDepartamentoDisplay} // Value changes
           readOnly
           className="text-sm h-9 font-bold bg-muted text-foreground"
         />
          <p className="text-xs text-muted-foreground pt-0.5">
-            {tipoCalculoMonto === 'division' 
-              ? "Calculado. Si N° Deptos. es 0/vacío, muestra monto total por unidad."
-              : "El monto final por departamento dependerá de la base a la que se aplique este porcentaje."
-            }
+            {calculatedDisplayDescription} {/* Description changes */}
           </p>
       </div>
     </div>
