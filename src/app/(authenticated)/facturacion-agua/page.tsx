@@ -55,13 +55,15 @@ export default function RegistroContometroPage() {
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null); // Para "Subir Foto"
+  const fileInputCaptureRef = React.useRef<HTMLInputElement>(null); // Para "Tomar Foto"
 
   const [showLecturaAnterior, setShowLecturaAnterior] = React.useState<boolean>(false);
   const [meterReadingAnterior, setMeterReadingAnterior] = React.useState<string>("");
   const [selectedFileAnterior, setSelectedFileAnterior] = React.useState<File | null>(null);
   const [previewUrlAnterior, setPreviewUrlAnterior] = React.useState<string | null>(null);
-  const fileInputRefAnterior = React.useRef<HTMLInputElement>(null);
+  const fileInputRefAnterior = React.useRef<HTMLInputElement>(null); // Para "Subir Foto Anterior"
+  const fileInputCaptureRefAnterior = React.useRef<HTMLInputElement>(null); // Para "Tomar Foto Anterior"
   const [fechaLecturaAnteriorSeleccionada, setFechaLecturaAnteriorSeleccionada] = React.useState<Date | undefined>();
 
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
@@ -171,11 +173,15 @@ export default function RegistroContometroPage() {
   };
 
   const handleRetakeOrReupload = () => {
-    setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = "";
+    setPreviewUrl(null); setSelectedFile(null); 
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = "";
   };
 
   const handleRetakeOrReuploadAnterior = () => {
-    setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
+    setPreviewUrlAnterior(null); setSelectedFileAnterior(null); 
+    if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
+    if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = "";
   };
 
   const handleToggleLecturaAnterior = () => {
@@ -253,20 +259,12 @@ export default function RegistroContometroPage() {
       if (meterReading.trim()) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading); dataToSave.fecha_lectura_actual = Timestamp.now();
         actualReadingWasSavedInThisOperation = true;
-        let fileToUploadActual: File | Blob | null = null; let fileNameActual = ''; let fileExtensionActual = '.jpg';
-        if (selectedFile) {
-          fileToUploadActual = selectedFile; const nameParts = selectedFile.name.split('.');
+        if (selectedFile) { // Only upload if a new file was selected/captured for "actual"
+          let fileNameActual = ''; let fileExtensionActual = '.jpg'; const nameParts = selectedFile.name.split('.');
           if (nameParts.length > 1) { const ext = nameParts.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionActual = `.${ext}`; }
           fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}${fileExtensionActual}`;
-        } else if (previewUrl?.startsWith('data:image/')) {
-          // This case is less likely now without direct camera preview, but kept for robustness if a data URL is somehow set
-          const fetchRes = await fetch(previewUrl); fileToUploadActual = await fetchRes.blob(); const mimeType = (fileToUploadActual as Blob).type;
-          if (mimeType === 'image/png') fileExtensionActual = '.png'; else if (mimeType === 'image/gif') fileExtensionActual = '.gif'; else if (mimeType === 'image/webp') fileExtensionActual = '.webp';
-          fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}${fileExtensionActual}`;
-        }
-        if (fileToUploadActual && fileNameActual) {
           const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${selectedDepartamentoId}/${fileNameActual}`;
-          const storageRef = storageFirebaseRef(storage, storagePath); const uploadTask = uploadBytesResumable(storageRef, fileToUploadActual);
+          const storageRef = storageFirebaseRef(storage, storagePath); const uploadTask = uploadBytesResumable(storageRef, selectedFile);
           await new Promise<void>((resolve, reject) => { uploadTask.on('state_changed', () => {}, reject, async () => { try { dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref); dataToSave.fecha_foto_lectura_actual = Timestamp.now(); resolve(); } catch (error) { reject(error); } }); });
         }
       }
@@ -274,7 +272,7 @@ export default function RegistroContometroPage() {
       if (showLecturaAnterior && meterReadingAnterior.trim()) {
         dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior); dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now(); 
         anteriorReadingWasSavedInThisOperation = true;
-        if (selectedFileAnterior) {
+        if (selectedFileAnterior) { // Only upload if a new file was selected/captured for "anterior"
           let fileNameAnterior = ''; let fileExtensionAnterior = '.jpg'; const namePartsAnterior = selectedFileAnterior.name.split('.');
           if (namePartsAnterior.length > 1) { const ext = namePartsAnterior.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionAnterior = `.${ext}`; }
           fileNameAnterior = `${selectedCondominio.id}_${selectedDepartamentoId}_anterior_${Date.now()}${fileExtensionAnterior}`;
@@ -361,13 +359,20 @@ export default function RegistroContometroPage() {
                 registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
                 selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
                 
-                meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} selectedFile={selectedFile}
-                handleFileChange={handleFileChange} fileInputRef={fileInputRef}
+                meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} 
+                // selectedFile={selectedFile} // selectedFile no se pasa directamente a Form, se maneja en la página
+                handleFileChange={handleFileChange} 
+                fileInputRef={fileInputRef} // Para "Subir Foto"
+                fileInputCaptureRef={fileInputCaptureRef} // Para "Tomar Foto"
+                handleRetakeOrReupload={handleRetakeOrReupload}
                 
                 showLecturaAnterior={showLecturaAnterior} handleToggleLecturaAnterior={handleToggleLecturaAnterior}
                 meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
-                previewUrlAnterior={previewUrlAnterior} selectedFileAnterior={selectedFileAnterior}
-                handleFileChangeAnterior={handleFileChangeAnterior} fileInputRefAnterior={fileInputRefAnterior}
+                previewUrlAnterior={previewUrlAnterior} 
+                // selectedFileAnterior={selectedFileAnterior} // selectedFileAnterior no se pasa directamente
+                handleFileChangeAnterior={handleFileChangeAnterior} 
+                fileInputRefAnterior={fileInputRefAnterior} // Para "Subir Foto Anterior"
+                fileInputCaptureRefAnterior={fileInputCaptureRefAnterior} // Para "Tomar Foto Anterior"
                 handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
                 fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
                 setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}

@@ -3,16 +3,16 @@
 import type React from 'react';
 import { Camera, Upload, RotateCcw } from "lucide-react";
 import { Button } from '@/components/ui/button';
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 interface LecturaActualSectionProps {
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
-  selectedFile: File | null; 
+  // selectedFile: File | null; // No longer directly needed by this component if page handles file
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>;
+  fileInputRef: React.RefObject<HTMLInputElement>; // For "Subir Foto"
+  fileInputCaptureRef: React.RefObject<HTMLInputElement>; // For "Tomar Foto"
   handleRetakeOrReupload: () => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
@@ -24,6 +24,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   previewUrl,
   handleFileChange,
   fileInputRef,
+  fileInputCaptureRef,
   handleRetakeOrReupload,
   isSubmitting,
   isDepartamentoSelected,
@@ -33,7 +34,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
       <h3 className="text-lg font-semibold text-primary">Lectura Actual</h3>
       <div className="space-y-2">
         <Label htmlFor="meter-reading">Lectura del Contómetro (m³)</Label>
-        <Input
+        <input
           id="meter-reading"
           type="number"
           step="0.001"
@@ -41,27 +42,48 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           value={meterReading}
           onChange={(e) => setMeterReading(e.target.value)}
           disabled={!isDepartamentoSelected || isSubmitting}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
         />
       </div>
       <div className="space-y-2">
         <Label>Foto del Medidor (Actual)</Label>
         {!previewUrl && (
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => fileInputRef.current?.click()} 
-            disabled={isSubmitting || !isDepartamentoSelected}
-            className="w-full"
-          >
-            <Upload className="mr-2 h-4 w-4" /> Subir o Tomar Foto (Actual)
-          </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => fileInputCaptureRef.current?.click()} 
+              disabled={isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Camera className="mr-2 h-4 w-4" /> Tomar Foto
+            </Button>
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => fileInputRef.current?.click()} 
+              disabled={isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Upload className="mr-2 h-4 w-4" /> Subir Foto
+            </Button>
+          </div>
         )}
+        {/* Input para tomar foto con cámara */}
+        <input 
+          type="file" 
+          ref={fileInputCaptureRef} 
+          onChange={handleFileChange} 
+          accept="image/*" 
+          capture="environment"
+          className="hidden" 
+        />
+        {/* Input para subir foto desde galería */}
         <input 
           type="file" 
           ref={fileInputRef} 
           onChange={handleFileChange} 
           accept="image/*" 
-          capture="environment" // Para preferir la cámara trasera en móviles
           className="hidden" 
         />
         
