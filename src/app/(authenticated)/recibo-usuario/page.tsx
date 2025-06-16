@@ -245,8 +245,11 @@ export default function ReciboUsuarioPage() {
   const consumoDataCalculado = React.useMemo<ConsumoData>(() => {
     if (!currentDepartamento) return { anterior: "Sin Lectura", actual: "Sin Lectura", total: "0 m³", totalNumerico: 0 };
     const lecturaActualNum = currentDepartamento.lectura_actual_contometro; const lecturaAnteriorNum = currentDepartamento.lectura_anterior_contometro;
-    const actualStr = (typeof lecturaActualNum === 'number' && !isNaN(lecturaActualNum)) ? `${String(Number(lecturaActualNum.toFixed(3)))} m³` : "Sin Lectura";
-    const anteriorStr = (typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaAnteriorNum)) ? `${String(Number(lecturaAnteriorNum.toFixed(3)))} m³` : "Sin Lectura";
+    
+    const formatReading = (val?: number | null) => (typeof val === 'number' && !isNaN(val)) ? `${String(Number(val.toFixed(3)))} m³` : "Sin Lectura";
+    const actualStr = formatReading(lecturaActualNum);
+    const anteriorStr = formatReading(lecturaAnteriorNum);
+
     let totalStr = "0 m³"; let totalNum = 0;
     if (typeof lecturaActualNum === 'number' && typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaActualNum) && !isNaN(lecturaAnteriorNum)) {
       const consumo = lecturaActualNum - lecturaAnteriorNum;
@@ -261,12 +264,14 @@ export default function ReciboUsuarioPage() {
     const cargos: CargoItem[] = [];
     if (!currentDepartamento || !selectedCondominio) return cargos;
 
+    // 1. Cargo por Consumo de Agua
     const precioM3Actual = (precioAguaM3 !== null && precioAguaM3 > 0) ? precioAguaM3 : 0;
     const consumoTotalNumericoStr = String(Number(consumoDataCalculado.totalNumerico.toFixed(3)));
     const montoConsumoAgua = consumoDataCalculado.totalNumerico * precioM3Actual;
     const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
     cargos.push({ concepto: conceptoAgua, monto: montoConsumoAgua.toFixed(2) });
 
+    // 2. Otros Conceptos de Gasto
     conceptosDelMes.forEach(concepto => {
       let aplica = false;
       if (concepto.aplicableA === 'condominio') { aplica = true; }
@@ -275,21 +280,22 @@ export default function ReciboUsuarioPage() {
 
       if (aplica) {
         let montoCalculadoConcepto = 0;
-        if (concepto.tipoCalculoMonto === 'porcentaje') {
+        if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) {
           const participacionNum = parseFloat(currentDepartamento.participacion || "0");
-          if (!isNaN(participacionNum) && participacionNum > 0 && typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) {
+          if (!isNaN(participacionNum) && participacionNum > 0) {
             montoCalculadoConcepto = (participacionNum / 100) * concepto.montoGasto;
           }
-        } else { // 'division' or not set (fallback)
-           montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado)) ? concepto.montoPorDepartamentoCalculado : 0;
+        } else { // 'division' or tipoCalculoMonto is undefined/empty
+           montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado)) 
+             ? concepto.montoPorDepartamentoCalculado 
+             : 0; // Default to 0 if montoPorDepartamentoCalculado is not a valid number
         }
         
         let nombreConceptoDisplay = concepto.conceptoGeneral;
         if (concepto.tipoConcepto === 'suministro' && concepto.numeroSuministro) {
           nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
-        } else if (concepto.tipoConcepto === 'otros' && concepto.tipoConceptoPersonalizado) {
-          nombreConceptoDisplay = concepto.tipoConceptoPersonalizado; 
         }
+        // For 'cuota' and 'otros', nombreConceptoDisplay remains concepto.conceptoGeneral as per new requirement
 
         cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
       }
@@ -345,16 +351,19 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       doc.setFontSize(10).setFont(undefined, 'bold').text("Cliente:", margin, currentY);
       doc.setFontSize(10).setFont(undefined, 'normal').text(currentDepartamento.nombreCliente || "N/A", margin + 50, currentY);
       doc.setFontSize(10).setFont(undefined, 'bold').text("Detalles del Recibo:", pageWidth / 2, currentY); currentY += 12;
-      doc.setFontSize(10).setFont(undefined, 'normal').text(`Dpto: ${currentDepartamento.numeroDepto || "N/A"}`, margin + 50, currentY);
+      
+      let ubicacionString = "";
+      if (currentDepartamento.etapaNombre && currentDepartamento.etapaNombre !== 'N/A') ubicacionString += `Etapa - ${currentDepartamento.etapaNombre} `;
+      if (currentDepartamento.torreNombre && currentDepartamento.torreNombre !== 'N/A') ubicacionString += `Torre - ${currentDepartamento.torreNombre} `;
+      ubicacionString += `Dpto - ${currentDepartamento.numeroDepto || "N/A"}`;
+      doc.setFontSize(10).setFont(undefined, 'normal').text(ubicacionString, margin + 50, currentY);
+
       doc.setFontSize(10).setFont(undefined, 'normal').text(`Fecha Emisión: ${calculatedReceiptDates.currentMonthEmissionDate}`, pageWidth / 2 + 80, currentY, {align: 'right'}); currentY += 12;
-      if (currentDepartamento.etapaNombre && currentDepartamento.etapaNombre !== 'N/A') {
-        doc.setFontSize(10).setFont(undefined, 'normal').text(`Etapa: ${currentDepartamento.etapaNombre}`, margin + 50, currentY);
-      }
+      
       doc.setFontSize(10).setFont(undefined, 'normal').text(`Vence: ${calculatedReceiptDates.currentMonthDueDate}`, pageWidth / 2 + 80, currentY, {align: 'right'}); currentY += 12;
-      if (currentDepartamento.torreNombre && currentDepartamento.torreNombre !== 'N/A') {
-         doc.setFontSize(10).setFont(undefined, 'normal').text(`Torre: ${currentDepartamento.torreNombre}`, margin + 50, currentY);
-      }
-      doc.setFontSize(10).setFont(undefined, 'normal').text(`Participación: ${currentDepartamento.participacion || "N/A"}%`, pageWidth / 2 + 80, currentY, {align: 'right'}); currentY += 15;
+      
+      doc.setFontSize(10).setFont(undefined, 'normal').text(`Participación: ${currentDepartamento.participacion ? parseFloat(currentDepartamento.participacion).toFixed(4) + '%' : "N/A"}`, pageWidth / 2 + 80, currentY, {align: 'right'}); currentY += 15;
+
 
       const verificacionImageWidth = (pageWidth - 2 * margin - 10) / 2;
       const verificacionImageHeight = verificacionImageWidth * (3/4);
@@ -404,6 +413,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       doc.setFontSize(12).setFont(undefined, 'bold').setTextColor(255,255,255).text(`S/. ${totalAPagarDataDinamico}`, pageWidth - margin - 10, currentY + 20, { align: 'right' });
       currentY += 45;
 
+      // Sección de Pagos
       doc.setFontSize(10).setFont(undefined, 'bold').text("Lugares de Pago:", margin, currentY); currentY += 12;
       doc.setFontSize(9).setFont(undefined, 'normal').text("- Administración del Condominio", margin, currentY); currentY += 10;
       doc.setFontSize(9).setFont(undefined, 'normal').text("- Banca por Internet (BCP, Interbank, etc.)", margin, currentY); currentY += 15;
@@ -491,3 +501,4 @@ async function getImageAsBase64(url: string): Promise<string | null> {
   );
 }
     
+
