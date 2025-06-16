@@ -121,7 +121,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           onChange={handleFileChangeAnterior} 
           accept="image/*" 
           capture="environment"
-          className="sr-only" // Changed from hidden
+          style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
         {/* Input para subir foto desde galería (anterior) */}
         <input 
@@ -129,7 +129,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           ref={fileInputRefAnterior} 
           onChange={handleFileChangeAnterior} 
           accept="image/*" 
-          className="sr-only" // Changed from hidden
+          style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
         
         {previewUrlAnterior && (

@@ -75,7 +75,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           onChange={handleFileChange} 
           accept="image/*" 
           capture="environment"
-          className="sr-only" // Changed from hidden
+          style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
         {/* Input para subir foto desde galería */}
         <input 
@@ -83,7 +83,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           ref={fileInputRef} 
           onChange={handleFileChange} 
           accept="image/*" 
-          className="sr-only" // Changed from hidden
+          style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
         
         {previewUrl && (
