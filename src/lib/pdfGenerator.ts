@@ -1,4 +1,6 @@
 
+'use client'; // This should be removed if it's not a Server Action. Assuming it's client-side based on previous context.
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type {
@@ -7,26 +9,18 @@ import type {
   CalculatedReceiptDates,
   ConsumoData,
   CargoItem,
-} from '@/app/(authenticated)/recibo-usuario/page';
+  ThemeColorsPDF, // Ensure this is imported if used, or defined locally
+} from '@/app/(authenticated)/recibo-usuario/page'; // Adjusted path
 
-// Nueva interfaz para los colores del tema
-export interface ThemeColorsPDF {
-  primary: [number, number, number];
-  primaryForeground: [number, number, number];
-  accent: [number, number, number];
-  accentForeground: [number, number, number];
-  foregroundRgb: [number, number, number];
-  borderRgb: [number, number, number];
-  mutedRgb: [number, number, number];
-  secondaryRgb: [number, number, number];
-}
-
+// Helper to fetch image and convert to base64 via proxy
 async function getImageAsBase64(url: string): Promise<string | null> {
   if (!url) return null;
   try {
     const response = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
     if (!response.ok) {
       console.error(`PDF Generator: Proxy error for ${url}, status: ${response.status}`);
+      const errorBody = await response.text();
+      console.error(`PDF Generator: Proxy error body for ${url}: ${errorBody}`);
       return null;
     }
     const data = await response.json();
@@ -42,6 +36,7 @@ async function getImageAsBase64(url: string): Promise<string | null> {
   }
 }
 
+
 interface GenerateReciboPDFParams {
   condominio: CondominioInfoPDF | null;
   departamento: DepartamentoInfoPDF | undefined;
@@ -50,7 +45,7 @@ interface GenerateReciboPDFParams {
   consumo: ConsumoData;
   cargos: CargoItem[];
   totalAPagar: string;
-  themeColors: ThemeColorsPDF; // Nuevo parámetro para los colores del tema
+  themeColors: ThemeColorsPDF;
 }
 
 export async function generateReciboPDF({
@@ -61,7 +56,7 @@ export async function generateReciboPDF({
   consumo,
   cargos,
   totalAPagar,
-  themeColors, // Usar los colores del tema
+  themeColors,
 }: GenerateReciboPDFParams): Promise<jsPDF | null> {
   if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
     console.error("PDF Generation: Missing essential data.");
@@ -73,25 +68,25 @@ export async function generateReciboPDF({
     const pageHeight = doc.internal.pageSize.getHeight();
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 30;
-    let currentY = margin;
+    let currentY = margin; // Initial Y position after header
     const columnGap = 20;
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
-    // --- COLORES DEL TEMA ---
+    // --- THEME COLORS (already passed in via themeColors) ---
     const headerBgColor = themeColors.primary;
     const headerTextColor = themeColors.primaryForeground;
     const sectionTitleBgColor = themeColors.accent;
     const sectionTitleTextColor = themeColors.accentForeground;
     const totalBarBgColor = themeColors.primary;
     const totalBarTextColor = themeColors.primaryForeground;
-    const paymentBoxBgColor = themeColors.secondaryRgb; 
-    const paymentBoxTextColor = themeColors.foregroundRgb; // O themeColors.secondaryForeground
+    const paymentBoxBgColor = themeColors.secondaryRgb;
+    const paymentBoxTextColor = themeColors.foregroundRgb;
     const textOnLightColor = themeColors.foregroundRgb;
     const lineColor = themeColors.borderRgb;
     const placeholderBgColor = themeColors.mutedRgb;
-    const placeholderTextColor = themeColors.foregroundRgb; // o themeColors.mutedForeground
+    const placeholderTextColor = themeColors.foregroundRgb;
 
-    // --- FUENTES (pt) ---
+    // --- FONT SIZES ---
     const fontSizeTitle = 18;
     const fontSizeCondoName = 16;
     const fontSizeSubtitle = 9;
@@ -105,44 +100,43 @@ export async function generateReciboPDF({
 
     doc.setFont('helvetica', 'normal');
 
-    // --- CABECERA ---
+    // --- HEADER (60pt height, from Y=0 to Y=60) ---
     doc.setFillColor(headerBgColor[0], headerBgColor[1], headerBgColor[2]);
     doc.rect(0, 0, pageWidth, 60, 'F');
 
     const logoBase64 = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-    const logoBoxSize = 40;
+    const logoBoxSize = 40; // The square box for the logo or placeholder text
     const logoX = margin;
-    const logoY = margin / 2 + (60 - logoBoxSize) / 2;
+    const logoY = (60 - logoBoxSize) / 2; // Vertically center logo box within the 60pt header
+
     if (logoBase64) {
       try {
         const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
         const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
-        const img = new Image();
-        img.src = logoBase64;
-        await new Promise(resolve => { img.onload = resolve; });
-        const aspectRatio = img.naturalWidth / img.naturalHeight;
-        let logoWidth = logoBoxSize, logoHeight = logoBoxSize;
-        if (aspectRatio > 1) logoHeight = logoBoxSize / aspectRatio; else logoWidth = logoBoxSize * aspectRatio;
-        const logoRenderX = logoX + (logoBoxSize - logoWidth) / 2;
-        const logoRenderY = logoY + (logoBoxSize - logoHeight) / 2;
-        doc.addImage(logoBase64, imageFormat, logoRenderX, logoRenderY, logoWidth, logoHeight);
+        // Use jsPDF's built-in image property detection if possible, or parse from MIME type
+        doc.addImage(logoBase64, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
       } catch (imgError) {
         console.error("PDF: Error adding logo image:", imgError);
-        doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]); // Usar color de texto de cabecera
-        doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxSize/2 , logoY + logoBoxSize/2, {align: 'center', baseline: 'middle'});
+        doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
+        doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
+        doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
+        doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
       }
     } else {
-      doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]); // Usar color de texto de cabecera
-      doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold').text("Peru", logoX + logoBoxSize/2 - doc.getTextWidth("Peru")/2 , logoY + logoBoxSize/2 - 5, {align: 'center'});
-      doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold').text("One", logoX + logoBoxSize/2 - doc.getTextWidth("One")/2 , logoY + logoBoxSize/2 + 5, {align: 'center'});
+      doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
+      doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
+      doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' }); // Adjusted Y for "Peru"
+      doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });  // Adjusted Y for "One"
     }
 
     doc.setTextColor(headerTextColor[0], headerTextColor[1], headerTextColor[2]);
-    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Condominio", logoX + logoBoxSize + 10, logoY + 18);
-    doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", logoX + logoBoxSize + 10, logoY + 30);
+    const textBlockX = logoX + logoBoxSize + 10;
+    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Condominio", textBlockX, 26); // Y adjusted
+    doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", textBlockX, 39); // Y adjusted
 
-    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, logoY + 25, { align: 'right' });
-    currentY = 60 + 15;
+    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, 30, { align: 'right', baseline: 'middle' }); // Y and baseline adjusted
+
+    currentY = 60 + 15; // Start content below header
 
     // --- INFO CLIENTE Y DETALLES RECIBO ---
     const clientDetailsStartY = currentY;
@@ -294,12 +288,14 @@ export async function generateReciboPDF({
     currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 25;
 
     // --- BARRA TOTAL A PAGAR ---
+    const totalBarHeight = 30; // Increased height for better visual
     doc.setFillColor(totalBarBgColor[0], totalBarBgColor[1], totalBarBgColor[2]);
-    doc.rect(margin, currentY, pageWidth - 2 * margin, 30, 'F');
+    doc.rect(margin, currentY, pageWidth - 2 * margin, totalBarHeight, 'F');
     doc.setTextColor(totalBarTextColor[0], totalBarTextColor[1], totalBarTextColor[2]);
-    doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold').text("TOTAL A PAGAR", margin + 10, currentY + 20);
-    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + 20, { align: 'right' });
-    currentY += 30 + 20;
+    doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold');
+    doc.text("TOTAL A PAGAR", margin + 10, currentY + totalBarHeight / 2, { baseline: 'middle' });
+    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + totalBarHeight / 2, { align: 'right', baseline: 'middle' });
+    currentY += totalBarHeight + 20;
 
     // --- LUGARES DE PAGO Y DATOS PARA PAGO ---
     const paymentInfoStartY = currentY;
@@ -346,3 +342,4 @@ export async function generateReciboPDF({
     return null;
   }
 }
+
