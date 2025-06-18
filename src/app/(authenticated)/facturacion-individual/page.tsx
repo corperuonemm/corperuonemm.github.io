@@ -182,7 +182,7 @@ export default function FacturacionIndividualPage() {
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
-      // suministroAguaForm.reset(suministroAguaDefaultValues); // Reset to new defaults
+      // suministroAguaForm.reset(suministroAguaDefaultValues); // Consider if reset is needed or if user might want to edit immediately
     } catch (error: any) {
       console.error("Error guardando datos del recibo de agua:", error);
       toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
@@ -370,151 +370,159 @@ export default function FacturacionIndividualPage() {
         )}
 
         {modoFacturacion === 'agua' && (
-          <>
-            <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-                 <CardHeader className="p-4">
-                    <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
-                    <CardDescription className="text-sm">
-                        Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³. Este precio se usará en los recibos individuales.
-                    </CardDescription>
+          <Form {...suministroAguaForm}>
+            <form onSubmit={suministroAguaForm.handleSubmit(onSubmitSuministroAgua)} className="w-full max-w-5xl space-y-4">
+              <Card className="shadow-lg rounded-2xl">
+                <CardHeader className="p-4">
+                  <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
+                  <CardDescription className="text-sm">
+                    Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³. Este precio se usará en los recibos individuales.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="p-4">
                   {!selectedCondominio ? (
                     <div className="flex flex-col items-center text-center gap-3 py-6">
-                        <AlertTriangle className="h-10 w-10 text-amber-500" />
-                        <p className="text-md font-semibold">No has seleccionado un condominio</p>
+                      <AlertTriangle className="h-10 w-10 text-amber-500" />
+                      <p className="text-md font-semibold">No has seleccionado un condominio</p>
                     </div>
                   ) : (
-                    <Form {...suministroAguaForm}>
-                      <form onSubmit={suministroAguaForm.handleSubmit(onSubmitSuministroAgua)} className="space-y-4">
+                    <div className="space-y-4">
+                      <FormField
+                        control={suministroAguaForm.control}
+                        name="numeroSuministro"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-1.5"><Hash className="h-4 w-4 text-primary"/>Número de Suministro Principal</FormLabel>
+                            <FormControl><Input placeholder="Ej: Suministro 7654321" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <FormField
                           control={suministroAguaForm.control}
-                          name="numeroSuministro"
+                          name="lecturaAnterior"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel className="flex items-center gap-1.5"><Hash className="h-4 w-4 text-primary"/>Número de Suministro Principal</FormLabel>
-                              <FormControl><Input placeholder="Ej: Suministro 7654321" {...field} /></FormControl>
+                              <FormLabel>Lectura Anterior (m³)</FormLabel>
+                              <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                           <FormField
-                              control={suministroAguaForm.control}
-                              name="lecturaAnterior"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Lectura Anterior (m³)</FormLabel>
-                                  <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={suministroAguaForm.control}
-                              name="lecturaActual"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Lectura Actual (m³)</FormLabel>
-                                  <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                        </div>
-                         <div>
-                            <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
-                            <Input type="text" value={`${consumoCalculado.toFixed(3)} m³`} readOnly className="bg-muted font-medium"/>
-                        </div>
                         <FormField
                           control={suministroAguaForm.control}
-                          name="montoTotalRecibo"
+                          name="lecturaActual"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel className="flex items-center gap-1.5"><Settings2 className="h-4 w-4 text-primary"/>Monto Total del Recibo de Agua (S/.)</FormLabel>
-                              <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
+                              <FormLabel>Lectura Actual (m³)</FormLabel>
+                              <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )}
                         />
-                        <div>
-                            <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
-                            <Input type="text" value={`S/. ${precioM3Calculado.toFixed(3)} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
-                            {consumoCalculado <= 0 && Number(watchedMontoTotalRecibo) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
-                        </div>
-
-                        <Button type="submit" className="w-full sm:w-auto" disabled={isSubmittingSuministro}>
-                          {isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                          Guardar Datos del Recibo
-                        </Button>
-                      </form>
-                    </Form>
+                      </div>
+                      <div>
+                        <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
+                        <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium"/>
+                      </div>
+                      <FormField
+                        control={suministroAguaForm.control}
+                        name="montoTotalRecibo"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-1.5"><Settings2 className="h-4 w-4 text-primary"/>Monto Total del Recibo de Agua (S/.)</FormLabel>
+                            <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <div>
+                        <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
+                        <Input type="text" value={`S/. ${precioM3Calculado} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
+                        {consumoCalculado <= 0 && Number(watchedMontoTotalRecibo) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
+                      </div>
+                    </div>
                   )}
                 </CardContent>
-            </Card>
-            <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-              <CardHeader className="p-4">
-                <CardTitle className="text-md">Aplicabilidad del Costo de Agua del Condominio</CardTitle>
-                <CardDescription className="text-sm">
-                  Define si el costo general del agua del condominio se distribuirá también a ciertos tipos de unidades.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-4 space-y-4">
-                <FormField
-                  control={suministroAguaForm.control}
-                  name="incluirGaritasEnDistribucion"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                      <div className="space-y-0.5">
-                        <FormLabel className="text-sm font-medium flex items-center gap-2">
-                          <Shield className="h-4 w-4 text-primary" />
-                          Distribuir a Garitas
-                        </FormLabel>
-                        <FormDescription className="text-xs">
-                          Si se activa, el costo del agua se considerará para las garitas existentes.
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          disabled={isSubmittingSuministro}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={suministroAguaForm.control}
-                  name="incluirAreasComunesEnDistribucion"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                      <div className="space-y-0.5">
-                        <FormLabel className="text-sm font-medium flex items-center gap-2">
-                          <Users className="h-4 w-4 text-primary" />
-                          Distribuir a Áreas Comunes
-                        </FormLabel>
-                        <FormDescription className="text-xs">
-                          Si se activa, el costo del agua se considerará para las áreas comunes.
-                        </FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          disabled={isSubmittingSuministro}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-                <p className="text-xs text-muted-foreground pt-2">
-                  Nota: La lógica exacta de cómo se asigna el consumo a estas unidades (si no tienen medidor propio) se definirá en futuras configuraciones. Por ahora, esto solo indica la intención de incluirlas.
-                </p>
-              </CardContent>
-            </Card>
-          </>
+              </Card>
+
+              {selectedCondominio && (
+                <Card className="shadow-lg rounded-2xl">
+                  <CardHeader className="p-4">
+                    <CardTitle className="text-md">Aplicabilidad del Costo de Agua del Condominio</CardTitle>
+                    <CardDescription className="text-sm">
+                      Define si el costo general del agua del condominio se distribuirá también a ciertos tipos de unidades.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-4 space-y-4">
+                    <FormField
+                      control={suministroAguaForm.control}
+                      name="incluirGaritasEnDistribucion"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-sm font-medium flex items-center gap-2">
+                              <Shield className="h-4 w-4 text-primary" />
+                              Distribuir a Garitas
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Si se activa, el costo del agua se considerará para las garitas existentes.
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={isSubmittingSuministro}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={suministroAguaForm.control}
+                      name="incluirAreasComunesEnDistribucion"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-sm font-medium flex items-center gap-2">
+                              <Users className="h-4 w-4 text-primary" />
+                              Distribuir a Áreas Comunes
+                            </FormLabel>
+                            <FormDescription className="text-xs">
+                              Si se activa, el costo del agua se considerará para las áreas comunes.
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={isSubmittingSuministro}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <p className="text-xs text-muted-foreground pt-2">
+                      Nota: La lógica exacta de cómo se asigna el consumo a estas unidades (si no tienen medidor propio) se definirá en futuras configuraciones. Por ahora, esto solo indica la intención de incluirlas.
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+
+              {selectedCondominio && (
+                <div className="pt-2">
+                  <Button type="submit" className="w-full sm:w-auto" disabled={isSubmittingSuministro || !selectedCondominio}>
+                    {isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                    Guardar Datos del Recibo de Agua
+                  </Button>
+                </div>
+              )}
+            </form>
+          </Form>
         )}
+
 
         {selectedCondominio && (
           <HistorialConceptosTable
