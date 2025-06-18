@@ -64,10 +64,10 @@ const lecturaDetalladaSchema = z.object({
     .optional().nullable(),
 }).superRefine((data, ctx) => {
   if (data.tieneLecturaPropia) {
-    if (typeof data.lecturaActual !== 'number' || isNaN(data.lecturaActual) || data.lecturaActual < 0) {
+    if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual requerida y debe ser >= 0.", path: ["lecturaActual"] });
     }
-    if (typeof data.lecturaAnterior !== 'number' || isNaN(data.lecturaAnterior) || data.lecturaAnterior < 0) {
+    if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura anterior requerida y debe ser >= 0.", path: ["lecturaAnterior"] });
     }
     if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
@@ -75,7 +75,7 @@ const lecturaDetalladaSchema = z.object({
     }
   }
   if (data.distribucionCosto === "numero_unidades") {
-    if (typeof data.numeroUnidadesParaDistribucion !== 'number' || isNaN(data.numeroUnidadesParaDistribucion) || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
+    if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si distribuyes por N° Unidades, debes ingresar un número entero válido (0 o más).", path: ["numeroUnidadesParaDistribucion"] });
     }
   }
@@ -89,18 +89,18 @@ const suministroAguaSchema = z.object({
   montoTotalRecibo: z.coerce.number({required_error: "Monto total del recibo es requerido.", invalid_type_error: "Debe ser un número."}).min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
 
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
-  lecturasEtapas: z.array(lecturaDetalladaSchema.refine(data => !data.etapaId ? false : true, { message: "Debe seleccionar una etapa.", path: ["etapaId"]})).optional(),
+  lecturasEtapas: z.array(lecturaDetalladaSchema.refine(data => !data.etapaId && data.distribucionCosto ? false : true, { message: "Debe seleccionar una etapa.", path: ["etapaId"]})).optional(),
   
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
-  lecturasAreasComunes: z.array(lecturaDetalladaSchema.refine(data => !data.areaComunSelectionKey ? false : true, { message: "Debe seleccionar un área común.", path: ["areaComunSelectionKey"]})).optional(),
+  lecturasAreasComunes: z.array(lecturaDetalladaSchema.refine(data => !data.areaComunSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar un área común.", path: ["areaComunSelectionKey"]})).optional(),
 
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
-  lecturasGaritas: z.array(lecturaDetalladaSchema.refine(data => !data.garitaSelectionKey ? false : true, { message: "Debe seleccionar una garita.", path: ["garitaSelectionKey"]})).optional(),
+  lecturasGaritas: z.array(lecturaDetalladaSchema.refine(data => !data.garitaSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar una garita.", path: ["garitaSelectionKey"]})).optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined && data.lecturaActual !== null && data.lecturaAnterior !== null) {
     return data.lecturaActual >= data.lecturaAnterior;
   }
-  return true; // Allow if one is undefined for initial state, Zod 'required' handles empty
+  return true; 
 }, {
   message: "La lectura actual del suministro principal no puede ser menor que la anterior.",
   path: ["lecturaActual"],
@@ -211,7 +211,7 @@ export default function FacturacionIndividualPage() {
   const memoizedDropdownOptionsEtapas = useMemo(() => {
     return (etapasDisponibles || []).map(etapa => ({
       value: etapa.id,
-      label: `${etapa.nombre}`, // Removed "Medidor General Etapa" for brevity
+      label: `${etapa.nombre}`, 
     }));
   }, [etapasDisponibles]);
 
@@ -232,6 +232,57 @@ export default function FacturacionIndividualPage() {
       }] : []
     );
   }, [etapasDisponibles]);
+
+  // Nuevos cálculos para distribuir el costo restante
+  const montoTotalReciboSuministro = Number(watchedMontoTotalRecibo) || 0;
+
+  const totalCostoEstimadoEtapasConLectura = useMemo(() => {
+    if (!watchedIncluirEtapas || !watchedLecturasEtapas) return 0;
+    return watchedLecturasEtapas.reduce((sum, etapa) => {
+      if (etapa.tieneLecturaPropia) {
+        const la = Number(etapa.lecturaAnterior);
+        const lc = Number(etapa.lecturaActual);
+        if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
+          const consumoEtapa = lc - la;
+          return sum + (consumoEtapa * precioM3CalculadoSuministro);
+        }
+      }
+      return sum;
+    }, 0);
+  }, [watchedIncluirEtapas, watchedLecturasEtapas, precioM3CalculadoSuministro]);
+
+  const montoRestanteParaAreasYGaritas = useMemo(() => {
+    return Math.max(0, montoTotalReciboSuministro - totalCostoEstimadoEtapasConLectura);
+  }, [montoTotalReciboSuministro, totalCostoEstimadoEtapasConLectura]);
+
+  const countAreasComunesSinLectura = useMemo(() => {
+    if (!watchedIncluirAreasComunes || !watchedLecturasAreasComunes) return 0;
+    return watchedLecturasAreasComunes.filter(ac => !ac.tieneLecturaPropia).length;
+  }, [watchedIncluirAreasComunes, watchedLecturasAreasComunes]);
+
+  const countGaritasSinLectura = useMemo(() => {
+    if (!watchedIncluirGaritas || !watchedLecturasGaritas) return 0;
+    return watchedLecturasGaritas.filter(g => !g.tieneLecturaPropia).length;
+  }, [watchedIncluirGaritas, watchedLecturasGaritas]);
+
+  const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => {
+    let count = 0;
+    if (watchedIncluirAreasComunes && watchedLecturasAreasComunes) {
+      count += watchedLecturasAreasComunes.filter(ac => !ac.tieneLecturaPropia).length;
+    }
+    if (watchedIncluirGaritas && watchedLecturasGaritas) {
+      count += watchedLecturasGaritas.filter(g => !g.tieneLecturaPropia).length;
+    }
+    return count;
+  }, [watchedIncluirAreasComunes, watchedLecturasAreasComunes, watchedIncluirGaritas, watchedLecturasGaritas]);
+  
+  const costoEstimadoPorUnidadSinLectura = useMemo(() => {
+    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaAreasYGaritas > 0) {
+      return montoRestanteParaAreasYGaritas / totalUnidadesSinLecturaParaDistribuirResto;
+    }
+    return 0;
+  }, [montoRestanteParaAreasYGaritas, totalUnidadesSinLecturaParaDistribuirResto]);
+
 
 
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
@@ -254,24 +305,30 @@ export default function FacturacionIndividualPage() {
           consumoUnidad = lectura.lecturaActual - lectura.lecturaAnterior;
         }
 
-        let finalEtapaId: string | null = lectura.etapaId || null;
-        let finalNombreUnidad: string | null = lectura.nombreUnidad || null;
+        let finalEtapaId: string | null = null;
+        let finalNombreUnidad: string | null = null;
         let finalEtapaNombre: string | null = null;
         
         const selectionKeyValue = selectionKeyField ? lectura[selectionKeyField] : null;
 
-        if (selectionKeyValue) {
+        if (selectionKeyValue) { // Para Areas Comunes y Garitas
             const parts = selectionKeyValue.split(':'); 
-            if (parts.length === 3) {
+            if (parts.length === 3) { // "tipo:etapaId:nombreUnidadOriginal"
                 finalEtapaId = parts[1];
                 finalNombreUnidad = parts[2];
                 const etapaOriginal = etapasDisponibles.find(e => e.id === finalEtapaId);
                 finalEtapaNombre = etapaOriginal?.nombre || null;
+            } else {
+                finalNombreUnidad = lectura.nombreUnidad || null; // Fallback si la key no es parseable
             }
-        } else if (defaultTipoUnidad === 'etapa_medidor_general' && lectura.etapaId) {
+        } else if (defaultTipoUnidad === 'etapa_medidor_general' && lectura.etapaId) { // Para Etapas
+             finalEtapaId = lectura.etapaId;
              const etapaOriginal = etapasDisponibles.find(e => e.id === lectura.etapaId);
-             finalNombreUnidad = etapaOriginal?.nombre || finalNombreUnidad; 
+             finalNombreUnidad = etapaOriginal?.nombre || lectura.nombreUnidad || null; 
              finalEtapaNombre = etapaOriginal?.nombre || null;
+        } else { // Fallback general
+            finalEtapaId = lectura.etapaId || null;
+            finalNombreUnidad = lectura.nombreUnidad || null;
         }
         
         const firestoreLectura: LecturaDetalladaFirestore = {
@@ -279,7 +336,7 @@ export default function FacturacionIndividualPage() {
           etapaNombre: finalEtapaNombre,
           tipoUnidad: defaultTipoUnidad,
           nombreUnidad: finalNombreUnidad,
-          tieneLecturaPropia: lectura.tieneLecturaPropia,
+          tieneLecturaPropia: !!lectura.tieneLecturaPropia,
           lecturaAnterior: (lectura.tieneLecturaPropia && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
           lecturaActual: (lectura.tieneLecturaPropia && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
           consumoCalculado: (lectura.tieneLecturaPropia && typeof consumoUnidad === 'number') ? consumoUnidad : null,
@@ -301,7 +358,7 @@ export default function FacturacionIndividualPage() {
         
         const dataToSave: DocumentoMesDatosReciboAgua = {
             numeroSuministroPrincipal: data.numeroSuministro,
-            fechaReciboAgua: Timestamp.now(),
+            fechaReciboAgua: Timestamp.now(), // Podrías considerar una fecha del recibo real si la tuvieras
             lecturaMedidorGeneralAnterior: data.lecturaAnterior,
             lecturaMedidorGeneralActual: data.lecturaActual,
             consumoMedidorGeneral: consumoCalculadoSuministro,
@@ -577,15 +634,15 @@ export default function FacturacionIndividualPage() {
                       <div className="pl-4 border-l-2 ml-2 space-y-3">
                         {etapasLecturasFields.map((item, index) => {
                           const currentLecturaEtapa = watchedLecturasEtapas?.[index];
-                          const lectAntEtapa = currentLecturaEtapa?.lecturaAnterior;
-                          const lectActEtapa = currentLecturaEtapa?.lecturaActual;
-                          const consumoEtapa = (typeof lectActEtapa === 'number' && typeof lectAntEtapa === 'number' && lectActEtapa >= lectAntEtapa) ? (lectActEtapa - lectAntEtapa) : 0;
+                          const lectAntEtapa = Number(currentLecturaEtapa?.lecturaAnterior);
+                          const lectActEtapa = Number(currentLecturaEtapa?.lecturaActual);
+                          const consumoEtapa = (currentLecturaEtapa?.tieneLecturaPropia && !isNaN(lectActEtapa) && !isNaN(lectAntEtapa) && lectActEtapa >= lectAntEtapa) ? (lectActEtapa - lectAntEtapa) : 0;
                           const costoEstimadoEtapa = consumoEtapa * precioM3CalculadoSuministro;
                           
                           const distribucionCosto = currentLecturaEtapa?.distribucionCosto;
-                          const numUnidades = currentLecturaEtapa?.numeroUnidadesParaDistribucion;
+                          const numUnidades = Number(currentLecturaEtapa?.numeroUnidadesParaDistribucion);
                           let costoPorUnidadEtapa = 0;
-                          if (distribucionCosto === 'numero_unidades' && costoEstimadoEtapa > 0 && typeof numUnidades === 'number' && numUnidades > 0) {
+                          if (distribucionCosto === 'numero_unidades' && costoEstimadoEtapa > 0 && !isNaN(numUnidades) && numUnidades > 0) {
                             costoPorUnidadEtapa = costoEstimadoEtapa / numUnidades;
                           }
 
@@ -604,13 +661,14 @@ export default function FacturacionIndividualPage() {
                                   />
                                   <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeEtapaLectura(index)}><Trash className="h-4 w-4 text-destructive"/></Button>
                               </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7"/></FormControl><FormMessage /></FormItem>)} />
-                                <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7"/></FormControl><FormMessage /></FormItem>)} />
+                               <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.tieneLecturaPropia`} render={({ field: swField }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50"><Label htmlFor={`etapa-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`etapa-lectura-${index}`} checked={swField.value} onCheckedChange={swField.onChange}/></FormControl></FormItem>)}/>
+                              <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs", !currentLecturaEtapa?.tieneLecturaPropia && "opacity-60 pointer-events-none")}>
+                                <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} disabled={!currentLecturaEtapa?.tieneLecturaPropia} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7"/></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!currentLecturaEtapa?.tieneLecturaPropia} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7"/></FormControl><FormMessage /></FormItem>)} />
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
-                                  <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={`${consumoEtapa.toFixed(3)} m³`} readOnly className="h-7 bg-background/50 font-medium"/></div>
-                                  <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoEtapa.toFixed(2)}`} readOnly className="h-7 bg-background/50 font-bold text-primary"/></div>
+                                  <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={`${currentLecturaEtapa?.tieneLecturaPropia ? consumoEtapa.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !currentLecturaEtapa?.tieneLecturaPropia && "opacity-60")}/></div>
+                                  <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={`S/. ${currentLecturaEtapa?.tieneLecturaPropia ? costoEstimadoEtapa.toFixed(2) : '0.00'}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !currentLecturaEtapa?.tieneLecturaPropia && "opacity-60")}/></div>
                               </div>
                               <Separator className="my-2" />
                               <FormField
@@ -654,7 +712,7 @@ export default function FacturacionIndividualPage() {
                             </Card>
                           );
                         })}
-                        <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined })}>Añadir Lectura de Etapa</Button>
+                        <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined })}>Añadir Lectura de Etapa</Button>
                       </div>
                     )}
                    
@@ -664,15 +722,25 @@ export default function FacturacionIndividualPage() {
                         {areasComunesFields.map((item, index) => {
                            const currentLecturaAC = watchedLecturasAreasComunes?.[index];
                            const tieneLecturaPropiaAC = currentLecturaAC?.tieneLecturaPropia;
-                           const lectAntAC = currentLecturaAC?.lecturaAnterior;
-                           const lectActAC = currentLecturaAC?.lecturaActual;
-                           const consumoAC = (tieneLecturaPropiaAC && typeof lectActAC === 'number' && typeof lectAntAC === 'number' && lectActAC >= lectAntAC) ? (lectActAC - lectAntAC) : 0;
-                           const costoEstimadoAC = consumoAC * precioM3CalculadoSuministro;
+                           let costoEstimadoAC_Display = 0;
+                           let consumoAC = 0;
+
+                           if (tieneLecturaPropiaAC) {
+                               const lectAntAC = Number(currentLecturaAC?.lecturaAnterior);
+                               const lectActAC = Number(currentLecturaAC?.lecturaActual);
+                               if (!isNaN(lectAntAC) && !isNaN(lectActAC) && lectActAC >= lectAntAC && precioM3CalculadoSuministro > 0) {
+                                   consumoAC = lectActAC - lectAntAC;
+                                   costoEstimadoAC_Display = consumoAC * precioM3CalculadoSuministro;
+                               }
+                           } else {
+                               costoEstimadoAC_Display = costoEstimadoPorUnidadSinLectura;
+                           }
+                           
                            const distribucionCostoAC = currentLecturaAC?.distribucionCosto;
-                           const numUnidadesAC = currentLecturaAC?.numeroUnidadesParaDistribucion;
+                           const numUnidadesAC = Number(currentLecturaAC?.numeroUnidadesParaDistribucion);
                            let costoPorUnidadAC = 0;
-                           if (distribucionCostoAC === 'numero_unidades' && costoEstimadoAC > 0 && typeof numUnidadesAC === 'number' && numUnidadesAC > 0) {
-                             costoPorUnidadAC = costoEstimadoAC / numUnidadesAC;
+                           if (distribucionCostoAC === 'numero_unidades' && costoEstimadoAC_Display > 0 && !isNaN(numUnidadesAC) && numUnidadesAC > 0) {
+                             costoPorUnidadAC = costoEstimadoAC_Display / numUnidadesAC;
                            }
 
                           return (
@@ -697,15 +765,14 @@ export default function FacturacionIndividualPage() {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                                 <div><Label className="text-[11px]">Consumo Área (m³)</Label><Input type="text" value={`${tieneLecturaPropiaAC ? consumoAC.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaAC && "opacity-60")}/></div>
-                                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={`S/. ${tieneLecturaPropiaAC ? costoEstimadoAC.toFixed(2) : '0.00'}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaAC && "opacity-60")}/></div>
+                                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoAC_Display.toFixed(2)}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaAC && "opacity-60")}/></div>
                             </div>
+                            {!tieneLecturaPropiaAC && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                             <Separator className="my-2" />
                             <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)}/>
                             {suministroAguaForm.getValues(`lecturasAreasComunes.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} className="h-7 text-xs"/></FormControl><FormMessage className="text-[10px]" /></FormItem>)}/><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadAC.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold"/></div></>)}
                             <p className="text-[10px] text-muted-foreground mt-1">
-                                {suministroAguaForm.getValues(`lecturasAreasComunes.${index}.distribucionCosto`) === 'porcentaje' 
-                                ? "El costo de esta área (S/.0.00 si no tiene lectura propia) se distribuirá según % participación. El costo real asignado dependerá del sobrante del recibo general." 
-                                : "Si el costo estimado es S/.0.00, el S/. por unidad será S/.0.00. El costo real asignado dependerá del sobrante del recibo general."}
+                              Define cómo se distribuirá el costo de esta área (medido o asignado) a los departamentos.
                             </p>                          
                           </Card>
                         );
@@ -720,15 +787,25 @@ export default function FacturacionIndividualPage() {
                         {garitasFields.map((item, index) => {
                            const currentLecturaGA = watchedLecturasGaritas?.[index];
                            const tieneLecturaPropiaGA = currentLecturaGA?.tieneLecturaPropia;
-                           const lectAntGA = currentLecturaGA?.lecturaAnterior;
-                           const lectActGA = currentLecturaGA?.lecturaActual;
-                           const consumoGA = (tieneLecturaPropiaGA && typeof lectActGA === 'number' && typeof lectAntGA === 'number' && lectActGA >= lectAntGA) ? (lectActGA - lectAntGA) : 0;
-                           const costoEstimadoGA = consumoGA * precioM3CalculadoSuministro;
+                           let costoEstimadoGA_Display = 0;
+                           let consumoGA = 0;
+
+                           if (tieneLecturaPropiaGA) {
+                               const lectAntGA = Number(currentLecturaGA?.lecturaAnterior);
+                               const lectActGA = Number(currentLecturaGA?.lecturaActual);
+                               if (!isNaN(lectAntGA) && !isNaN(lectActGA) && lectActGA >= lectAntGA && precioM3CalculadoSuministro > 0) {
+                                   consumoGA = lectActGA - lectAntGA;
+                                   costoEstimadoGA_Display = consumoGA * precioM3CalculadoSuministro;
+                               }
+                           } else {
+                               costoEstimadoGA_Display = costoEstimadoPorUnidadSinLectura;
+                           }
+
                            const distribucionCostoGA = currentLecturaGA?.distribucionCosto;
-                           const numUnidadesGA = currentLecturaGA?.numeroUnidadesParaDistribucion;
+                           const numUnidadesGA = Number(currentLecturaGA?.numeroUnidadesParaDistribucion);
                            let costoPorUnidadGA = 0;
-                           if (distribucionCostoGA === 'numero_unidades' && costoEstimadoGA > 0 && typeof numUnidadesGA === 'number' && numUnidadesGA > 0) {
-                             costoPorUnidadGA = costoEstimadoGA / numUnidadesGA;
+                           if (distribucionCostoGA === 'numero_unidades' && costoEstimadoGA_Display > 0 && !isNaN(numUnidadesGA) && numUnidadesGA > 0) {
+                             costoPorUnidadGA = costoEstimadoGA_Display / numUnidadesGA;
                            }
 
                           return (
@@ -753,15 +830,14 @@ export default function FacturacionIndividualPage() {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                                 <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={`${tieneLecturaPropiaGA ? consumoGA.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && "opacity-60")}/></div>
-                                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={`S/. ${tieneLecturaPropiaGA ? costoEstimadoGA.toFixed(2) : '0.00'}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaGA && "opacity-60")}/></div>
+                                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoGA_Display.toFixed(2)}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaGA && "opacity-60")}/></div>
                             </div>
+                            {!tieneLecturaPropiaGA && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                             <Separator className="my-2" />
                             <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)}/>
                             {suministroAguaForm.getValues(`lecturasGaritas.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} className="h-7 text-xs"/></FormControl><FormMessage className="text-[10px]" /></FormItem>)}/><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadGA.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold"/></div></>)}
                              <p className="text-[10px] text-muted-foreground mt-1">
-                                {suministroAguaForm.getValues(`lecturasGaritas.${index}.distribucionCosto`) === 'porcentaje' 
-                                ? "El costo de esta garita (S/.0.00 si no tiene lectura propia) se distribuirá según % participación. El costo real asignado dependerá del sobrante del recibo general." 
-                                : "Si el costo estimado es S/.0.00, el S/. por unidad será S/.0.00. El costo real asignado dependerá del sobrante del recibo general."}
+                                Define cómo se distribuirá el costo de esta garita (medido o asignado) a los departamentos.
                             </p>
                           </Card>
                         );
@@ -771,7 +847,7 @@ export default function FacturacionIndividualPage() {
                     )}
                     <p className="text-xs text-muted-foreground mt-4 text-center">
                         El costo de áreas/garitas sin medidor propio se distribuirá entre las unidades finales según la configuración de "Distribuir Costo por".
-                        El monto exacto dependerá del costo total no asignado del condominio.
+                        El monto exacto dependerá del costo total no asignado del condominio y las configuraciones de distribución para cada una.
                     </p>
                   </CardContent>
                 </Card>
@@ -889,7 +965,7 @@ export default function FacturacionIndividualPage() {
                                 <p className="font-semibold">Distribución por Etapas:</p>
                                 {suministroDataForDialog.lecturasEtapas.map((et, i) => {
                                     const etapaInfo = etapasDisponibles.find(e => e.id === et.etapaId);
-                                    const consumo = (et.lecturaActual && et.lecturaAnterior && et.lecturaActual >= et.lecturaAnterior) ? et.lecturaActual - et.lecturaAnterior : 0;
+                                    const consumo = (et.tieneLecturaPropia && et.lecturaActual && et.lecturaAnterior && et.lecturaActual >= et.lecturaAnterior) ? et.lecturaActual - et.lecturaAnterior : 0;
                                     return (<p key={`confirm-et-${i}`}>- {etapaInfo?.nombre || et.etapaId}: Consumo {consumo.toFixed(3)} m³. Distribuir por {et.distribucionCosto === 'numero_unidades' ? `N° Unidades (${et.numeroUnidadesParaDistribucion || 'N/A'})` : '% Participación'}.</p>);
                                 })}
                             </div>
@@ -919,7 +995,7 @@ export default function FacturacionIndividualPage() {
                     </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => { setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);}} disabled={isSubmittingSuministro}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => onSubmitSuministroAgua(suministroDataForDialog)} disabled={isSubmittingSuministro}>
+                        <AlertDialogAction onClick={() => onSubmitSuministroAgua(suministroDataForDialog!)} disabled={isSubmittingSuministro}> {/* Added non-null assertion for suministroDataForDialog */}
                             {isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
                             Confirmar Guardado
                         </AlertDialogAction>
@@ -932,4 +1008,5 @@ export default function FacturacionIndividualPage() {
   );
 }
     
+
 
