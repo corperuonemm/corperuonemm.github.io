@@ -23,7 +23,7 @@ const ConceptoMontoFields: React.FC = () => {
   }, [tipoCalculoMonto, setValue]);
 
   let montoPorDepartamentoDisplay: string = "0.00";
-  let montoGastoPlaceholder = "Ej: 500.00"; // Placeholder always for currency
+  let montoGastoPlaceholder = "Ej: 500.00";
 
   if (tipoCalculoMonto === 'division') {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
@@ -36,7 +36,6 @@ const ConceptoMontoFields: React.FC = () => {
       montoPorDepartamentoDisplay = "0.00";
     }
   }
-  // When 'porcentaje', montoPorDepartamentoDisplay is not shown.
 
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
@@ -87,7 +86,7 @@ const ConceptoMontoFields: React.FC = () => {
                 step="0.01" 
                 placeholder={montoGastoPlaceholder} 
                 {...field}
-                value={field.value === undefined || field.value === null ? '' : field.value} 
+                value={field.value === undefined || field.value === null ? '' : String(field.value)} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                 className="text-sm h-9" 
               />
@@ -120,7 +119,7 @@ const ConceptoMontoFields: React.FC = () => {
                     step="1"
                     placeholder="Ej: 10 (0 o vacío si no aplica)"
                     {...field}
-                    value={field.value === undefined || field.value === null ? '' : field.value} 
+                    value={field.value === undefined || field.value === null ? '' : String(field.value)} 
                     onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
                     className="text-sm h-9"
                   />
