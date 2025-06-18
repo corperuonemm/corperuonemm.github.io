@@ -4,7 +4,7 @@
 import type React from 'react';
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, type UserRoleType } from '@/hooks/useAuth'; // Added UserRoleType
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
 
@@ -13,17 +13,17 @@ export interface CondominioDisplayData {
   nombre: string;
   direccion: string;
   cuentaRecaudacion?: string;
-  cci?: string; // Added for consistency with edit form
-  nombreTitularCuenta?: string; // Added
+  cci?: string; 
+  nombreTitularCuenta?: string; 
   bancoRecaudacion?: string;
   numeroEtapas?: number;
   numeroTorres?: number;
-  numeroUnidades?: number; // Made optional to match create form changes
+  numeroUnidades?: number; 
   adminEmail?: string;
   createdAt?: Timestamp; 
   updatedAt?: Timestamp; 
-  porcentaje?: boolean; // Added
-  mancomunado?: boolean; // Added
+  porcentaje?: boolean; 
+  mancomunado?: boolean; 
   logoReciboUrl?: string;
 }
 
@@ -49,92 +49,92 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const fetchAllCondominios = useCallback(async (): Promise<CondominioDisplayData[]> => {
     try {
       const querySnapshot = await getDocs(collection(db, "condominios"));
-      const fetchedCondominios: CondominioDisplayData[] = [];
+      const fetchedCondominiosData: CondominioDisplayData[] = [];
       querySnapshot.forEach((docSnap) => {
-        fetchedCondominios.push({ id: docSnap.id, ...docSnap.data() } as CondominioDisplayData);
+        fetchedCondominiosData.push({ id: docSnap.id, ...docSnap.data() } as CondominioDisplayData);
       });
-      setAllCondominios(fetchedCondominios);
-      return fetchedCondominios;
+      return fetchedCondominiosData;
     } catch (error) {
       console.error("Error fetching all condominios from Firestore:", error);
-      toast({
-        title: "Error al Cargar Lista de Condominios",
-        description: "No se pudieron obtener los condominios desde Firestore.",
-        variant: "destructive",
-      });
-      setAllCondominios([]);
-      return [];
+      // Toast removed from here, will be handled by the caller based on context
+      return []; 
     }
-  }, [toast]);
+  }, []);
 
   useEffect(() => {
     const loadContextData = async () => {
       setIsLoadingCondominio(true);
+      setAllCondominios([]); 
+      setSelectedCondominioState(null); 
 
-      if (!auth.user?.uid) { // Check for uid specifically
-        setAllCondominios([]);
-        setSelectedCondominioState(null);
+      if (!auth.user?.uid) {
         localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
         setIsLoadingCondominio(false);
         return;
       }
 
-      const currentCondominios = await fetchAllCondominios();
+      const fetchedList = await fetchAllCondominios();
+      setAllCondominios(fetchedList);
 
-      try {
-        if (auth.role === 'admin' && auth.user.email) {
-          const adminEmailLower = auth.user.email.toLowerCase();
-          const assignedCondominio = currentCondominios.find(
-            c => c.adminEmail?.toLowerCase() === adminEmailLower
-          );
-          setSelectedCondominioState(assignedCondominio || null);
-        } else if (auth.role === 'manager') {
-          const storedSelectedName = localStorage.getItem(SELECTED_CONDOMINIO_NAME_KEY);
-          if (storedSelectedName && currentCondominios.length > 0) {
-            const foundCondominio = currentCondominios.find(c => c.nombre === storedSelectedName);
-            setSelectedCondominioState(foundCondominio || null);
-            if (!foundCondominio) {
-                 localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
-            }
-          } else {
-            setSelectedCondominioState(null);
+      let determinedSelectedCondo: CondominioDisplayData | null = null;
+      const userRole = auth.role;
+      const userEmail = auth.user.email;
+
+      if (userRole === 'gerente' || userRole === 'supervisor') {
+        const storedSelectedName = localStorage.getItem(SELECTED_CONDOMINIO_NAME_KEY);
+        if (storedSelectedName && fetchedList.length > 0) {
+          const found = fetchedList.find(c => c.nombre === storedSelectedName);
+          determinedSelectedCondo = found || null;
+          if (!found) {
+            localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
           }
-        } else {
-          setSelectedCondominioState(null);
         }
-      } catch (error) {
-        console.error("Error setting selected condominio (CondominioContext):", error);
-        setSelectedCondominioState(null);
-        toast({
-          title: "Error al Procesar Condominio Activo",
-          description: "Hubo un problema al determinar el condominio activo.",
-          variant: "destructive",
-        });
-      } finally {
-        setIsLoadingCondominio(false);
+        // If fetchedList is empty and role needs it, show toast
+        if (fetchedList.length === 0) {
+          toast({
+            title: "Error al Cargar Lista de Condominios",
+            description: "No se pudieron obtener los condominios. No podrás seleccionar uno.",
+            variant: "destructive",
+          });
+        }
+      } else if ((userRole === 'administrador' || userRole === 'agente_lecturas') && userEmail) {
+        const emailLower = userEmail.toLowerCase();
+        const assigned = fetchedList.find(c => c.adminEmail?.toLowerCase() === emailLower);
+        determinedSelectedCondo = assigned || null;
+
+        if (!assigned) {
+          if (fetchedList.length === 0 && !auth.loading) { // Check !auth.loading to avoid premature toast
+            toast({
+              title: "Error al Cargar Condominio Asignado",
+              description: "No se pudo obtener la lista de condominios para encontrar tu asignación.",
+              variant: "destructive",
+            });
+          } else if (fetchedList.length > 0 && !auth.loading) { // List fetched, but user not assigned
+            toast({
+              title: "Condominio No Asignado",
+              description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
+              variant: "destructive",
+            });
+          }
+        }
       }
+      
+      setSelectedCondominioState(determinedSelectedCondo);
+      setIsLoadingCondominio(false);
     };
 
-    if (!auth.loading) { 
+    if (!auth.loading) {
       loadContextData();
     } else {
       setIsLoadingCondominio(true);
-      if (!auth.user) { 
-        setAllCondominios([]);
-        setSelectedCondominioState(null);
-      }
     }
-  // Key change: depend on auth.user?.uid and auth.role instead of the whole auth.user object
-  // and removed toast and fetchAllCondominios as direct dependencies of this main effect,
-  // as fetchAllCondominios is stable via useCallback and toast should be stable.
-  // The re-fetch of allCondominios is now primarily tied to auth state changes (user ID, role, loading status).
-  }, [auth.loading, auth.user?.uid, auth.role, fetchAllCondominios]);
+  }, [auth.loading, auth.user?.uid, auth.role, fetchAllCondominios, toast]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
     if (condominio) {
       localStorage.setItem(SELECTED_CONDOMINIO_NAME_KEY, condominio.nombre);
       setSelectedCondominioState(condominio);
-      if (auth.role === 'manager') {
+      if (auth.role === 'gerente' || auth.role === 'supervisor') {
         toast({
           title: "Condominio Seleccionado",
           description: `"${condominio.nombre}" es ahora el condominio activo.`,
@@ -149,12 +149,12 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const clearSelectedCondominio = useCallback(() => {
     localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
     setSelectedCondominioState(null);
-     if (auth.role === 'manager') {
+    if (auth.role === 'gerente' || auth.role === 'supervisor') {
         toast({
             title: "Selección de Condominio Limpiada",
             description: "Ya no hay un condominio activo seleccionado.",
         });
-     }
+    }
   }, [toast, auth.role]);
 
 
@@ -172,4 +172,3 @@ export const useCondominio = (): CondominioContextType => {
   }
   return context;
 };
-    
