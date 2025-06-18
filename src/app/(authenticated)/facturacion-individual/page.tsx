@@ -141,7 +141,7 @@ export default function FacturacionIndividualPage() {
     handleEditConcepto,
     handleOpenDeleteDialog,
     confirmDeleteConcepto,
-    fetchEtapasForDialog,
+    fetchEtapasParaDialog,
     fetchTorresForDialog,
   } = useFacturacionIndividualLogic(setFormKey);
 
@@ -225,7 +225,7 @@ export default function FacturacionIndividualPage() {
         return {
           etapaId: lectura.etapaId || null,
           etapaNombre: etapaSeleccionada?.nombre || null,
-          nombreUnidad: (lectura as any).nombreUnidad || "N/A", // Use nombreUnidad from the item itself
+          nombreUnidad: lectura.nombreUnidad || "N/A",
           lecturaAnterior: lectura.lecturaAnterior !== undefined ? lectura.lecturaAnterior : null,
           lecturaActual: lectura.lecturaActual !== undefined ? lectura.lecturaActual : null,
           consumoCalculado: consumoUnidad,
@@ -322,8 +322,8 @@ export default function FacturacionIndividualPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div
                         className={cn(
-                            "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
-                            modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border"
+                            "flex items-center space-x-3 p-3 border rounded-2xl cursor-pointer transition-colors",
+                            modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border hover:bg-muted/30"
                         )}
                         onClick={() => setModoFacturacion('general')}
                         tabIndex={0}
@@ -344,8 +344,8 @@ export default function FacturacionIndividualPage() {
 
                     <div
                         className={cn(
-                            "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
-                            modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border"
+                            "flex items-center space-x-3 p-3 border rounded-2xl cursor-pointer transition-colors",
+                            modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border hover:bg-muted/30"
                         )}
                         onClick={() => setModoFacturacion('agua')}
                         tabIndex={0}
@@ -513,63 +513,16 @@ export default function FacturacionIndividualPage() {
                   )}
                 </CardContent>
               </Card>
-              {/* SECCIÓN DE DISTRIBUCIÓN A GARITAS Y ÁREAS COMUNES */}
+              
               {selectedCondominio && (
                 <Card className="shadow-lg rounded-2xl">
                   <CardHeader className="p-4">
                     <CardTitle className="text-md">Aplicabilidad y Lecturas de Unidades Adicionales</CardTitle>
                     <CardDescription className="text-sm">
-                      Opcionalmente, incluye garitas y áreas comunes en la distribución del costo del agua y registra sus consumos.
+                      Define si el costo general del agua del condominio se distribuirá también a ciertos tipos de unidades y registra sus consumos si aplica.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 space-y-6">
-                    {/* Switch para Garitas */}
-                    <FormField
-                      control={suministroAguaForm.control}
-                      name="incluirGaritasEnDistribucion"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                          <div className="space-y-0.5">
-                            <FormLabel className="text-sm font-medium flex items-center gap-2"><Shield className="h-4 w-4 text-primary" />Distribuir y Registrar Lecturas de Garitas</FormLabel>
-                            <FormDescription className="text-xs">Activa para añadir lecturas de contometros de garitas.</FormDescription>
-                          </div>
-                          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSubmittingSuministro}/></FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    {/* Lecturas de Garitas */}
-                    {watchedIncluirGaritas && (
-                      <Card className="p-3 border-primary/30">
-                        <CardHeader className="p-2 mb-2"><CardTitle className="text-sm font-medium">Lecturas de Garitas</CardTitle></CardHeader>
-                        <CardContent className="space-y-3 p-0">
-                          {garitasFields.map((item, index) => (
-                            <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-end">
-                                {etapasDisponibles.length > 0 && (
-                                  <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.etapaId`}
-                                    render={({ field }) => (<FormItem><FormLabel className="text-xs">Etapa</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value || undefined}><FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Opcional"/></SelectTrigger></FormControl><SelectContent>{etapasDisponibles.map(e => <SelectItem key={e.id} value={e.id} className="text-xs">{e.nombre}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs"/></FormItem>)}
-                                  />
-                                )}
-                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.nombreUnidad`}
-                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Nombre Garita</FormLabel><FormControl><Input placeholder="Ej: Garita Principal" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
-                                />
-                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaAnterior`}
-                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
-                                />
-                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaActual`}
-                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
-                                />
-                                <Button type="button" variant="destructive" size="sm" onClick={() => removeGarita(index)} className="h-9 text-xs mt-auto sm:col-span-2 md:col-span-1"><Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Garita</Button>
-                              </div>
-                            </Card>
-                          ))}
-                          <Button type="button" variant="outline" size="sm" onClick={() => appendGarita({ etapaId: null, nombreUnidad: "", lecturaAnterior: null, lecturaActual: null })} className="mt-2 w-full sm:w-auto h-9 text-xs">
-                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Lectura Garita
-                          </Button>
-                        </CardContent>
-                      </Card>
-                    )}
-
                     {/* Switch para Áreas Comunes */}
                     <FormField
                       control={suministroAguaForm.control}
@@ -610,12 +563,60 @@ export default function FacturacionIndividualPage() {
                               </div>
                             </Card>
                           ))}
-                          <Button type="button" variant="outline" size="sm" onClick={() => appendAreaComun({ etapaId: null, nombreUnidad: "", lecturaAnterior: null, lecturaActual: null })} className="mt-2 w-full sm:w-auto h-9 text-xs">
+                          <Button type="button" variant="outline" size="sm" onClick={() => appendAreaComun({ id: `ac-${Date.now()}`, etapaId: null, nombreUnidad: "", lecturaAnterior: null, lecturaActual: null })} className="mt-2 w-full sm:w-auto h-9 text-xs">
                             <PlusCircle className="mr-2 h-4 w-4" /> Añadir Lectura Área Común
                           </Button>
                         </CardContent>
                       </Card>
                     )}
+
+                    {/* Switch para Garitas */}
+                    <FormField
+                      control={suministroAguaForm.control}
+                      name="incluirGaritasEnDistribucion"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-sm font-medium flex items-center gap-2"><Shield className="h-4 w-4 text-primary" />Distribuir y Registrar Lecturas de Garitas</FormLabel>
+                            <FormDescription className="text-xs">Activa para añadir lecturas de contometros de garitas.</FormDescription>
+                          </div>
+                          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSubmittingSuministro}/></FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    {/* Lecturas de Garitas */}
+                    {watchedIncluirGaritas && (
+                      <Card className="p-3 border-primary/30">
+                        <CardHeader className="p-2 mb-2"><CardTitle className="text-sm font-medium">Lecturas de Garitas</CardTitle></CardHeader>
+                        <CardContent className="space-y-3 p-0">
+                          {garitasFields.map((item, index) => (
+                            <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-end">
+                                {etapasDisponibles.length > 0 && (
+                                  <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.etapaId`}
+                                    render={({ field }) => (<FormItem><FormLabel className="text-xs">Etapa</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value || undefined}><FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Opcional"/></SelectTrigger></FormControl><SelectContent>{etapasDisponibles.map(e => <SelectItem key={e.id} value={e.id} className="text-xs">{e.nombre}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs"/></FormItem>)}
+                                  />
+                                )}
+                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.nombreUnidad`}
+                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Nombre Garita</FormLabel><FormControl><Input placeholder="Ej: Garita Principal" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
+                                />
+                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaAnterior`}
+                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
+                                />
+                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaActual`}
+                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
+                                />
+                                <Button type="button" variant="destructive" size="sm" onClick={() => removeGarita(index)} className="h-9 text-xs mt-auto sm:col-span-2 md:col-span-1"><Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Garita</Button>
+                              </div>
+                            </Card>
+                          ))}
+                          <Button type="button" variant="outline" size="sm" onClick={() => appendGarita({ id: `g-${Date.now()}`, etapaId: null, nombreUnidad: "", lecturaAnterior: null, lecturaActual: null })} className="mt-2 w-full sm:w-auto h-9 text-xs">
+                            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Lectura Garita
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    )}
+
                     <p className="text-xs text-muted-foreground pt-2">
                       La lógica de cómo se distribuye el costo a estas unidades (si tienen o no medidor propio) se configurará en pasos posteriores.
                     </p>
@@ -658,7 +659,7 @@ export default function FacturacionIndividualPage() {
               isLoadingEtapas={isLoadingEtapas}
               isLoadingTorres={isLoadingTorres}
               condominioNombre={selectedCondominio.nombre}
-              fetchEtapasParaDialog={fetchEtapasForDialog}
+              fetchEtapasParaDialog={fetchEtapasParaDialog}
               fetchTorresParaDialog={fetchTorresForDialog}
               proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
               isLoadingBillingDayConfig={isLoadingBillingDayConfig}
