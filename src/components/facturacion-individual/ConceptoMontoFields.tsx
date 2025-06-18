@@ -84,9 +84,9 @@ const ConceptoMontoFields: React.FC = () => {
               <Input
                 type="number"
                 step="0.01" 
-                placeholder={montoGastoPlaceholder} 
-                {...field}
-                value={field.value === undefined || field.value === null ? '' : String(field.value)} 
+                placeholder={montoGastoPlaceholder}
+                {...field} // Spread field props
+                value={field.value ?? ""} // Ensure value is "" if undefined/null
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                 className="text-sm h-9" 
               />
@@ -118,8 +118,8 @@ const ConceptoMontoFields: React.FC = () => {
                     type="number"
                     step="1"
                     placeholder="Ej: 10 (0 o vacío si no aplica)"
-                    {...field}
-                    value={field.value === undefined || field.value === null ? '' : String(field.value)} 
+                    {...field} // Spread field props
+                    value={field.value ?? ""} // Ensure value is "" if undefined/null
                     onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
                     className="text-sm h-9"
                   />
