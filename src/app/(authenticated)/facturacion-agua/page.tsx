@@ -1,4 +1,3 @@
-
 "use client";
 import * as React from 'react';
 import { Loader2, Building2 } from "lucide-react"; 
@@ -14,6 +13,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
 import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
+import type { DatosReciboAgua } from '@/components/facturacion-agua/PrecioM3ManagementCard';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -31,9 +31,15 @@ export interface DepartamentoInfo {
   tieneLecturaAnterior?: boolean; 
 }
 
-interface DocumentoMesConceptos {
-  precioAguaM3?: number | null;
-  precioAguaUpdatedAt?: Timestamp;
+// Interfaz para el documento del mes que almacena los datos del recibo y el precio/m3 calculado
+interface DocumentoMesDatosReciboAgua {
+  fechaReciboAgua?: Timestamp | null;
+  lecturaMedidorGeneralAnterior?: number | null;
+  lecturaMedidorGeneralActual?: number | null;
+  consumoMedidorGeneral?: number | null; // Calculado: Actual - Anterior
+  montoTotalReciboAgua?: number | null;
+  precioAguaM3Calculado?: number | null; // El precio final calculado y guardado
+  datosReciboAguaUpdatedAt?: Timestamp; // Para saber cuándo se actualizaron estos datos
 }
 
 
@@ -47,13 +53,19 @@ export default function RegistroContometroPage() {
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
   const [selectedDepartamentoId, setSelectedDepartamentoId] = React.useState<string | undefined>();
   
-  const [precioM3, setPrecioM3] = React.useState<number | null>(null); 
-  const [inputPrecioM3, setInputPrecioM3] = React.useState<string>(""); 
-  const [isPrecioM3Establecido, setIsPrecioM3Establecido] = React.useState<boolean>(false);
-  const [isLoadingPrecioM3, setIsLoadingPrecioM3] = React.useState<boolean>(true);
-  const [isGuardandoPrecioM3, setIsGuardandoPrecioM3] = React.useState<boolean>(false);
-  const [isEditingPrecioM3, setIsEditingPrecioM3] = React.useState<boolean>(false);
+  // Estado para los datos del recibo de agua del condominio
+  const [datosReciboAguaGuardados, setDatosReciboAguaGuardados] = React.useState<DatosReciboAgua | null>(null);
+  const [isLoadingDatosReciboAgua, setIsLoadingDatosReciboAgua] = React.useState<boolean>(true);
+  const [isEditingDatosReciboAgua, setIsEditingDatosReciboAgua] = React.useState<boolean>(false);
+  const [isProcessingDatosRecibo, setIsProcessingDatosRecibo] = React.useState<boolean>(false);
 
+  // Estados para los inputs del formulario de datos del recibo
+  const [fechaReciboInput, setFechaReciboInput] = React.useState<Date | undefined>();
+  const [lecturaAnteriorGeneralInput, setLecturaAnteriorGeneralInput] = React.useState<string>("");
+  const [lecturaActualGeneralInput, setLecturaActualGeneralInput] = React.useState<string>("");
+  const [montoReciboInput, setMontoReciboInput] = React.useState<string>("");
+
+  // Estados para el formulario de lectura individual del departamento
   const [meterReading, setMeterReading] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
@@ -68,54 +80,66 @@ export default function RegistroContometroPage() {
   const fileInputCaptureRefAnterior = React.useRef<HTMLInputElement>(null); 
   const [fechaLecturaAnteriorSeleccionada, setFechaLecturaAnteriorSeleccionada] = React.useState<Date | undefined>();
 
-  const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const [isSubmittingLecturaDepto, setIsSubmittingLecturaDepto] = React.useState<boolean>(false);
 
   const currentDepartamento = React.useMemo(() =>
     registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
   );
 
-  const fetchPrecioAgua = React.useCallback(async () => {
+  const fetchDatosReciboAgua = React.useCallback(async () => {
     if (!selectedCondominio?.id) {
-      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsLoadingPrecioM3(false); setIsEditingPrecioM3(true); 
+      setDatosReciboAguaGuardados(null); setIsLoadingDatosReciboAgua(false); setIsEditingDatosReciboAgua(true);
+      setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
       return;
     }
-    setIsLoadingPrecioM3(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    setIsLoadingDatosReciboAgua(true);
+    const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
-    const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
 
     try {
-      const docRef = doc(db, precioDocPath);
+      const docRef = doc(db, docPath);
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        const data = docSnap.data() as DocumentoMesConceptos;
-        if (data.precioAguaM3 !== undefined && data.precioAguaM3 !== null && !isNaN(data.precioAguaM3)) {
-          setPrecioM3(data.precioAguaM3);
-          setInputPrecioM3(data.precioAguaM3.toString()); 
-          setIsPrecioM3Establecido(true);
-          setIsEditingPrecioM3(false);
-        } else {
-          setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true);
+        const data = docSnap.data() as DocumentoMesDatosReciboAgua;
+        if (data.precioAguaM3Calculado !== undefined && data.precioAguaM3Calculado !== null) {
+          setDatosReciboAguaGuardados({
+            fechaReciboAgua: data.fechaReciboAgua?.toDate(),
+            lecturaMedidorGeneralAnterior: data.lecturaMedidorGeneralAnterior,
+            lecturaMedidorGeneralActual: data.lecturaMedidorGeneralActual,
+            montoTotalReciboAgua: data.montoTotalReciboAgua,
+            precioAguaM3Calculado: data.precioAguaM3Calculado,
+          });
+          setIsEditingDatosReciboAgua(false);
+          // Sincronizar inputs del form con datos guardados para edición
+          setFechaReciboInput(data.fechaReciboAgua?.toDate());
+          setLecturaAnteriorGeneralInput(data.lecturaMedidorGeneralAnterior?.toString() || "");
+          setLecturaActualGeneralInput(data.lecturaMedidorGeneralActual?.toString() || "");
+          setMontoReciboInput(data.montoTotalReciboAgua?.toString() || "");
+
+        } else { // Hay documento del mes pero no datos completos del recibo de agua
+          setDatosReciboAguaGuardados(null); setIsEditingDatosReciboAgua(true);
+          setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
         }
-      } else {
-        setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true);
+      } else { // No hay documento del mes
+        setDatosReciboAguaGuardados(null); setIsEditingDatosReciboAgua(true);
+        setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
       }
     } catch (error) {
-      console.error("Error fetching precio del agua:", error);
-      toast({ title: "Error al Cargar Precio del Agua", variant: "destructive" });
-      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true);
+      console.error("Error fetching datos del recibo de agua:", error);
+      toast({ title: "Error al Cargar Datos del Recibo", variant: "destructive" });
+      setDatosReciboAguaGuardados(null); setIsEditingDatosReciboAgua(true);
     } finally {
-      setIsLoadingPrecioM3(false);
+      setIsLoadingDatosReciboAgua(false);
     }
   }, [selectedCondominio?.id, toast]);
 
   React.useEffect(() => {
-    fetchPrecioAgua();
-  }, [fetchPrecioAgua]);
+    fetchDatosReciboAgua();
+  }, [fetchDatosReciboAgua]);
 
+  // Fetch Departamentos (sin cambios)
   React.useEffect(() => {
     if (!selectedCondominio || !selectedCondominio.id) {
       setIsLoadingDepartamentos(false); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
@@ -162,96 +186,131 @@ export default function RegistroContometroPage() {
     fetchRegisteredDepartamentos();
   }, [selectedCondominio, toast]);
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file));
-    }
-  };
-  
-  const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file));
-    }
-  };
-
-  const handleRetakeOrReupload = () => {
-    setPreviewUrl(null); setSelectedFile(null); 
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = "";
-  };
-
-  const handleRetakeOrReuploadAnterior = () => {
-    setPreviewUrlAnterior(null); setSelectedFileAnterior(null); 
-    if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
-    if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = "";
-  };
-
-  const handleToggleLecturaAnterior = () => {
-    setShowLecturaAnterior(prev => {
-      const newState = !prev; if (!newState) { setMeterReadingAnterior(""); handleRetakeOrReuploadAnterior(); setFechaLecturaAnteriorSeleccionada(undefined); } return newState;
-    });
-  };
-
-  const handleGuardarPrecioM3 = async () => {
+  const handleGuardarDatosRecibo = async () => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona un condominio.", variant: "destructive" }); return; }
-    const precioNum = parseFloat(inputPrecioM3); 
-    if (isNaN(precioNum) || precioNum <= 0) { toast({ title: "Precio Inválido", description: "El precio por m³ debe ser un número positivo.", variant: "destructive" }); return; }
+    
+    const lectAnt = parseFloat(lecturaAnteriorGeneralInput);
+    const lectAct = parseFloat(lecturaActualGeneralInput);
+    const montoRec = parseFloat(montoReciboInput);
 
-    setIsGuardandoPrecioM3(true);
+    if (isNaN(lectAnt) || isNaN(lectAct) || isNaN(montoRec) || !fechaReciboInput) {
+      toast({ title: "Datos Inválidos", description: "Por favor, completa todos los campos del recibo con valores válidos.", variant: "destructive" }); return;
+    }
+    if (lectAct < lectAnt) {
+      toast({ title: "Lecturas Inválidas", description: "La lectura actual no puede ser menor que la anterior.", variant: "destructive" }); return;
+    }
+    if (montoRec <= 0) {
+      toast({ title: "Monto Inválido", description: "El monto del recibo debe ser positivo.", variant: "destructive" }); return;
+    }
+
+    const consumoTotal = lectAct - lectAnt;
+    if (consumoTotal <= 0) {
+      toast({ title: "Consumo Cero o Negativo", description: "El consumo total del condominio debe ser mayor a cero para calcular el precio.", variant: "destructive" }); return;
+    }
+    const precioCalculado = parseFloat((montoRec / consumoTotal).toFixed(3)); // Redondeo a 3 decimales
+
+    setIsProcessingDatosRecibo(true);
     const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
     const currentYearMonth = `${year}-${month}`;
-    const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
     
     try {
-      await setDoc(doc(db, precioDocPath), { precioAguaM3: precioNum, precioAguaUpdatedAt: Timestamp.now() }, { merge: true });
-      setPrecioM3(precioNum); 
-      setIsPrecioM3Establecido(true); 
-      setIsEditingPrecioM3(false);
-      toast({ title: "Precio Guardado", description: `Precio por m³: S/ ${precioNum.toString()} por m³` }); 
+      const dataToSave: DocumentoMesDatosReciboAgua = {
+        fechaReciboAgua: Timestamp.fromDate(fechaReciboInput),
+        lecturaMedidorGeneralAnterior: lectAnt,
+        lecturaMedidorGeneralActual: lectAct,
+        consumoMedidorGeneral: consumoTotal,
+        montoTotalReciboAgua: montoRec,
+        precioAguaM3Calculado: precioCalculado,
+        datosReciboAguaUpdatedAt: Timestamp.now(),
+      };
+      await setDoc(doc(db, docPath), dataToSave, { merge: true });
+      
+      setDatosReciboAguaGuardados({
+        fechaReciboAgua: fechaReciboInput,
+        lecturaMedidorGeneralAnterior: lectAnt,
+        lecturaMedidorGeneralActual: lectAct,
+        montoTotalReciboAgua: montoRec,
+        precioAguaM3Calculado: precioCalculado,
+      });
+      setIsEditingDatosReciboAgua(false);
+      toast({ title: "Datos del Recibo Guardados", description: `Precio calculado: S/ ${precioCalculado.toString()} por m³` }); 
     } catch (error: any) {
-      console.error("Error guardando precio del agua:", error);
-      toast({ title: "Error al Guardar Precio", description: error.message, variant: "destructive" });
+      console.error("Error guardando datos del recibo:", error);
+      toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
     } finally {
-      setIsGuardandoPrecioM3(false);
+      setIsProcessingDatosRecibo(false);
     }
   };
 
-  const handleEditPrecio = () => {
-    setIsEditingPrecioM3(true);
-    setInputPrecioM3(precioM3 ? precioM3.toString() : ""); 
-  };
-
-  const handleCancelEditPrecio = () => {
-    setIsEditingPrecioM3(false);
-    setInputPrecioM3(precioM3 ? precioM3.toString() : ""); 
-  };
-
-  const handleEliminarPrecioM3 = async () => {
-    if (!selectedCondominio?.id) return;
-    setIsGuardandoPrecioM3(true); 
-    const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
-    try {
-      await setDoc(doc(db, precioDocPath), { precioAguaM3: null, precioAguaUpdatedAt: Timestamp.now() }, { merge: true });
-      setPrecioM3(null); setInputPrecioM3(""); setIsPrecioM3Establecido(false); setIsEditingPrecioM3(true); 
-      toast({ title: "Precio Eliminado", description: "El precio por m³ ha sido eliminado. Puedes ingresar uno nuevo." });
-    } catch (error: any) {
-      console.error("Error eliminando precio del agua:", error);
-      toast({ title: "Error al Eliminar Precio", description: error.message, variant: "destructive" });
-    } finally {
-      setIsGuardandoPrecioM3(false);
+  const handleEditDatosRecibo = () => {
+    setIsEditingDatosReciboAgua(true);
+    if (datosReciboGuardados) {
+        setFechaReciboInput(datosReciboGuardados.fechaReciboAgua ? new Date(datosReciboGuardados.fechaReciboAgua) : undefined);
+        setLecturaAnteriorGeneralInput(datosReciboGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
+        setLecturaActualGeneralInput(datosReciboGuardados.lecturaMedidorGeneralActual?.toString() || "");
+        setMontoReciboInput(datosReciboGuardados.montoTotalReciboAgua?.toString() || "");
     }
   };
   
-  const isFormularioLecturasHabilitado = isPrecioM3Establecido && !isEditingPrecioM3 && !isLoadingPrecioM3;
+  const handleCancelEditDatosRecibo = () => {
+    setIsEditingDatosReciboAgua(false);
+    // Restaurar inputs a los valores guardados si existen, o limpiar si no
+    if (datosReciboGuardados) {
+        setFechaReciboInput(datosReciboGuardados.fechaReciboAgua ? new Date(datosReciboGuardados.fechaReciboAgua) : undefined);
+        setLecturaAnteriorGeneralInput(datosReciboGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
+        setLecturaActualGeneralInput(datosReciboGuardados.lecturaMedidorGeneralActual?.toString() || "");
+        setMontoReciboInput(datosReciboGuardados.montoTotalReciboAgua?.toString() || "");
+    } else {
+        setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
+    }
+  };
 
-  const handleSubmitReading = async () => {
+  const handleEliminarDatosRecibo = async () => {
+    if (!selectedCondominio?.id) return;
+    setIsProcessingDatosRecibo(true); 
+    const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+    try {
+      // Borra los campos específicos en lugar de todo el documento del mes,
+      // ya que podría haber otros conceptos de gasto.
+      await updateDoc(doc(db, docPath), {
+        fechaReciboAgua: null,
+        lecturaMedidorGeneralAnterior: null,
+        lecturaMedidorGeneralActual: null,
+        consumoMedidorGeneral: null,
+        montoTotalReciboAgua: null,
+        precioAguaM3Calculado: null,
+        datosReciboAguaUpdatedAt: Timestamp.now(),
+      });
+      setDatosReciboAguaGuardados(null);
+      setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
+      setIsEditingDatosReciboAgua(true); 
+      toast({ title: "Datos del Recibo Eliminados", description: "Puedes ingresar nuevos datos para el mes." });
+    } catch (error: any) {
+      console.error("Error eliminando datos del recibo:", error);
+      toast({ title: "Error al Eliminar Datos", description: error.message, variant: "destructive" });
+    } finally {
+      setIsProcessingDatosRecibo(false);
+    }
+  };
+  
+  const isFormularioLecturasHabilitado = !!datosReciboGuardados?.precioAguaM3Calculado && !isEditingDatosReciboAgua && !isLoadingDatosReciboAgua;
+
+  // Lógica para submit de lectura de departamento (sin cambios)
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
+  const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
+  const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
+  const handleRetakeOrReuploadAnterior = () => { setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
+  const handleToggleLecturaAnterior = () => { setShowLecturaAnterior(prev => { const newState = !prev; if (!newState) { setMeterReadingAnterior(""); handleRetakeOrReuploadAnterior(); setFechaLecturaAnteriorSeleccionada(undefined); } return newState; }); };
+
+  const handleSubmitLecturaDepto = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona condominio y depto.", variant: "destructive" }); return; }
-    if (!isPrecioM3Establecido) { toast({ title: "Error", description: "Establece precio por m³.", variant: "destructive" }); return; }
+    if (!isFormularioLecturasHabilitado) { toast({ title: "Error", description: "Establece los datos del recibo de agua del condominio primero.", variant: "destructive" }); return; }
     if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) { toast({ title: "Error", description: "Ingresa lectura actual o anterior.", variant: "destructive" }); return; }
 
-    setIsSubmitting(true);
+    setIsSubmittingLecturaDepto(true);
     try {
       const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", selectedDepartamentoId);
       const dataToSave: Partial<FirestoreDepartamentoData> = {};
@@ -314,7 +373,7 @@ export default function RegistroContometroPage() {
     } catch (error: any) {
       console.error("Error saving reading:", error); toast({ title: "Error al Guardar Lectura(s)", description: `Error: ${error.message}`, variant: "destructive" });
     } finally {
-      setIsSubmitting(false);
+      setIsSubmittingLecturaDepto(false);
     }
   };
 
@@ -344,28 +403,35 @@ export default function RegistroContometroPage() {
 
             <PrecioM3ManagementCard
               selectedCondominioName={selectedCondominio.nombre}
-              isLoadingPrecioM3={isLoadingPrecioM3}
-              isPrecioM3Establecido={isPrecioM3Establecido}
-              isEditingPrecioM3={isEditingPrecioM3}
-              precioM3={precioM3}
-              inputPrecioM3={inputPrecioM3}
-              onInputPrecioM3Change={setInputPrecioM3}
-              isGuardandoPrecioM3={isGuardandoPrecioM3}
-              onGuardarPrecioM3={handleGuardarPrecioM3}
-              onEditPrecio={handleEditPrecio}
-              onCancelEditPrecio={handleCancelEditPrecio}
-              onEliminarPrecioM3={handleEliminarPrecioM3}
+              isLoadingDatosRecibo={isLoadingDatosReciboAgua}
+              datosReciboGuardados={datosReciboAguaGuardados}
+              isEditingDatosRecibo={isEditingDatosReciboAgua}
+              
+              fechaReciboInput={fechaReciboInput}
+              onFechaReciboInputChange={setFechaReciboInput}
+              lecturaAnteriorGeneralInput={lecturaAnteriorGeneralInput}
+              onLecturaAnteriorGeneralInputChange={setLecturaAnteriorGeneralInput}
+              lecturaActualGeneralInput={lecturaActualGeneralInput}
+              onLecturaActualGeneralInputChange={setLecturaActualGeneralInput}
+              montoReciboInput={montoReciboInput}
+              onMontoReciboInputChange={setMontoReciboInput}
+              
+              isProcessing={isProcessingDatosRecibo}
+              onGuardarDatosRecibo={handleGuardarDatosRecibo}
+              onEditDatosRecibo={handleEditDatosRecibo}
+              onCancelEditDatosRecibo={handleCancelEditDatosRecibo}
+              onEliminarDatosRecibo={handleEliminarDatosRecibo}
             />
 
             <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
               'opacity-100': isFormularioLecturasHabilitado,
-              'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado || isLoadingPrecioM3
+              'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado || isLoadingDatosReciboAgua
             })}>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">Registrar Lectura de Contómetro</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-lg">Registrar Lectura de Contómetro Departamental</CardTitle>
                 <CardDescription className="text-sm">
-                  {!isPrecioM3Establecido && !isLoadingPrecioM3 ? "Debes establecer el precio por m³ antes de registrar lecturas." :
-                  isEditingPrecioM3 && !isLoadingPrecioM3 ? "Guarda o cancela la edición del precio para registrar lecturas." :
+                  {!datosReciboAguaGuardados?.precioAguaM3Calculado && !isLoadingDatosReciboAgua ? "Debes establecer los datos del recibo de agua del condominio antes de registrar lecturas departamentales." :
+                  isEditingDatosReciboAgua && !isLoadingDatosReciboAgua ? "Guarda o cancela la edición de los datos del recibo para registrar lecturas departamentales." :
                     "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
                   }
                 </CardDescription>
@@ -391,9 +457,9 @@ export default function RegistroContometroPage() {
                   fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
                   setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
                   
-                  handleSubmitReading={handleSubmitReading} isSubmitting={isSubmitting}
+                  handleSubmitReading={handleSubmitLecturaDepto} isSubmitting={isSubmittingLecturaDepto}
                   condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
-                  isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingPrecioM3}
+                  isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingDatosReciboAgua}
                   isMobile={isMobile} 
                 />
               </CardContent>
