@@ -26,7 +26,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent as AlertDialogPrimContent, 
-  AlertDialogDescription, 
+  AlertDialogDescription as AlertDialogPrimDescription, 
   AlertDialogFooter as AlertDialogPrimFooter, 
   AlertDialogHeader as AlertDialogPrimHeader, 
   AlertDialogTitle as AlertDialogPrimTitle,   
@@ -195,7 +195,7 @@ export default function GestionarTorresPorEtapaPage() {
 
     // Repeatedly remove "TORRE " prefix (case-insensitive, handled by toUpperCase in input)
     let cleanIdentifier = rawIdentifier;
-    while (cleanIdentifier.startsWith("TORRE ")) {
+    while (cleanIdentifier.toUpperCase().startsWith("TORRE ")) {
       cleanIdentifier = cleanIdentifier.substring(6).trim();
     }
     
@@ -421,41 +421,6 @@ export default function GestionarTorresPorEtapaPage() {
         
         <Card className="shadow-lg">
           <CardHeader>
-            <CardTitle>Carga Masiva de Torres para Etapa: {etapa.nombre}</CardTitle>
-            <CardDescription>Sube un archivo Excel (.xlsx, .xls) con la lista de torres. Los detalles bancarios solo son relevantes si el condominio está configurado para cobros por torre.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <fieldset disabled={isSupervisor}>
-              <div className="flex flex-col sm:flex-row gap-4 items-center">
-                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplateTorres} disabled={isSupervisor || isProcessingUpload || isDeleting}>
-                      <FileDown className="mr-2"/> Descargar Plantilla (Torres)
-                  </Button>
-                  <div className="w-full sm:flex-1">
-                      <Label htmlFor="excel-file-torres-page" className="sr-only">Seleccionar archivo Excel con torres</Label>
-                      <Input 
-                        id="excel-file-torres-page" 
-                        ref={fileInputRef}
-                        type="file" 
-                        accept=".xlsx, .xls" 
-                        onChange={handleFileChangeTorres}
-                        disabled={isSupervisor || isProcessingUpload || isDeleting}
-                      />
-                  </div>
-              </div>
-              <Button onClick={handleProcessUploadTorres} disabled={isSupervisor || isProcessingUpload || !selectedExcelFile || isDeleting} className="w-full mt-4">
-                  {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                  {isProcessingUpload ? "Procesando..." : "Subir y Procesar Torres"}
-              </Button>
-            </fieldset>
-            {isSupervisor && (<p className="text-xs text-destructive mt-2 text-center">Supervisores no pueden realizar cargas masivas.</p>)}
-             <p className="text-xs text-muted-foreground text-center whitespace-normal">
-              IMPORTANTE: La creación de torres en la base de datos desde el Excel aún no está implementada. Use la creación manual.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg">
-          <CardHeader>
             <CardTitle>Añadir Nueva Torre Manualmente a Etapa: {etapa.nombre}</CardTitle>
             <CardDescription>Ingresa identificador para torre en {condominio.nombre}, Etapa {etapa.nombre}. Nombre final: "Torre [identificador]".
               {condominio.nivelCobroBancario === 'torre' && (<span className="block mt-1 text-primary font-medium">Condominio con cobros por torre. Puedes añadir detalles bancarios.</span>)}
@@ -491,6 +456,41 @@ export default function GestionarTorresPorEtapaPage() {
               </Form>
             </fieldset>
             {isSupervisor && (<p className="text-xs text-destructive mt-2">Supervisores no pueden añadir torres.</p>)}
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-lg">
+          <CardHeader>
+            <CardTitle>Carga Masiva de Torres para Etapa: {etapa.nombre}</CardTitle>
+            <CardDescription>Sube un archivo Excel (.xlsx, .xls) con la lista de torres. Los detalles bancarios solo son relevantes si el condominio está configurado para cobros por torre.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <fieldset disabled={isSupervisor}>
+              <div className="flex flex-col sm:flex-row gap-4 items-center">
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplateTorres} disabled={isSupervisor || isProcessingUpload || isDeleting}>
+                      <FileDown className="mr-2"/> Descargar Plantilla (Torres)
+                  </Button>
+                  <div className="w-full sm:flex-1">
+                      <Label htmlFor="excel-file-torres-page" className="sr-only">Seleccionar archivo Excel con torres</Label>
+                      <Input 
+                        id="excel-file-torres-page" 
+                        ref={fileInputRef}
+                        type="file" 
+                        accept=".xlsx, .xls" 
+                        onChange={handleFileChangeTorres}
+                        disabled={isSupervisor || isProcessingUpload || isDeleting}
+                      />
+                  </div>
+              </div>
+              <Button onClick={handleProcessUploadTorres} disabled={isSupervisor || isProcessingUpload || !selectedExcelFile || isDeleting} className="w-full mt-4">
+                  {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
+                  {isProcessingUpload ? "Procesando..." : "Subir y Procesar Torres"}
+              </Button>
+            </fieldset>
+            {isSupervisor && (<p className="text-xs text-destructive mt-2 text-center">Supervisores no pueden realizar cargas masivas.</p>)}
+             <p className="text-xs text-muted-foreground text-center whitespace-normal">
+              IMPORTANTE: La creación de torres en la base de datos desde el Excel aún no está implementada. Use la creación manual.
+            </p>
           </CardContent>
         </Card>
 
@@ -566,10 +566,10 @@ export default function GestionarTorresPorEtapaPage() {
         <AlertDialogPrimContent>
             <AlertDialogPrimHeader>
             <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>Confirmar Eliminación de Torre</AlertDialogPrimTitle>
-            <AlertDialogDescription>
+            <AlertDialogPrimDescription>
                 Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">NO eliminará automáticamente los departamentos</strong> asociados a ella.
                 Para confirmar, escribe <strong className="text-foreground">eliminar</strong> en el campo de abajo.
-            </AlertDialogDescription>
+            </AlertDialogPrimDescription>
             </AlertDialogPrimHeader>
             <div className="py-2">
             <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
