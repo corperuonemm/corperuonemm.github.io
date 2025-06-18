@@ -63,7 +63,7 @@ const signUpFormSchema = z.object({
   }
   return true;
 }, {
-  message: "Clave de Gerente incorrecta. La clave es '9898'.",
+  message: "Clave de Gerente incorrecta.",
   path: ["managerKey"],
 })
 .refine((data) => {
@@ -150,15 +150,12 @@ export default function SignUpForm() {
 
   const handleInternalRolesSwitchChange = (checked: boolean) => {
     if (checked) {
-      // User wants to turn it ON. Open dialog.
-      // `showInternalRolesOptions` is still false, so switch will remain visually off until key is verified.
       setIsKeyPromptOpen(true);
       setUnlockKeyValue("");
       setUnlockKeyError(null);
     } else {
-      // User wants to turn it OFF.
-      setShowInternalRolesOptions(false); // This will make the switch appear OFF.
-      setIsKeyPromptOpen(false); // Ensure dialog is closed
+      setShowInternalRolesOptions(false);
+      setIsKeyPromptOpen(false); 
       setUnlockKeyValue("");
       setUnlockKeyError(null);
       if (form.getValues("role") !== "propietario") {
@@ -169,22 +166,21 @@ export default function SignUpForm() {
 
   const handleUnlockKeySubmit = () => {
     if (unlockKeyValue === INTERNAL_ACCESS_KEY) {
-      setShowInternalRolesOptions(true); // Switch should turn ON
-      setIsKeyPromptOpen(false);      // Close dialog
+      setShowInternalRolesOptions(true); 
+      setIsKeyPromptOpen(false);      
       setUnlockKeyValue("");
       setUnlockKeyError(null);
       if (form.getValues("role") === "propietario") {
-          form.setValue("role", "gerente"); // Default to gerente after unlock
+          form.setValue("role", "gerente"); 
       }
     } else {
       setUnlockKeyError("Clave de acceso incorrecta.");
-      // Dialog remains open, showInternalRolesOptions is still false
     }
   };
 
   const handleCancelKeyPrompt = () => {
-    setIsKeyPromptOpen(false);      // Close dialog
-    setShowInternalRolesOptions(false); // Ensure switch is OFF
+    setIsKeyPromptOpen(false);      
+    setShowInternalRolesOptions(false); 
     setUnlockKeyValue("");
     setUnlockKeyError(null);
     if (form.getValues("role") !== "propietario") {
@@ -192,10 +188,9 @@ export default function SignUpForm() {
     }
   };
 
-  // Effect to handle form reset when internal roles are hidden
+
   useEffect(() => {
     if (!showInternalRolesOptions && form.getValues("role") !== "propietario") {
-      // form.setValue("role", "propietario", { shouldValidate: true }); // Already handled in switch change
     }
   }, [showInternalRolesOptions, form]);
 
@@ -410,7 +405,7 @@ export default function SignUpForm() {
                         </FormControl>
                       </div>
                       <FormDescription>
-                        Necesitas una clave especial para registrarte como gerente. (Pista: 9898)
+                        Necesitas una clave especial para registrarte como gerente.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -471,4 +466,3 @@ export default function SignUpForm() {
     </>
   );
 }
-
