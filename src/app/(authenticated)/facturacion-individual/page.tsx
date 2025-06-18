@@ -43,11 +43,10 @@ import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type Concept
 import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
-import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page'; // Assuming EtapaData is the correct type for Firestore
-import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page'; // Assuming TorreData is correct
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page'; 
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page'; 
 
 
-// Re-exporting for use in this file, or potentially importing from a central types file
 export interface EtapaConDetallesInfo {
   id: string;
   nombre: string;
@@ -66,8 +65,8 @@ export interface LecturaDetalladaFirestore {
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
   costoDirectoCalculado?: number | null;
-  distribucionCosto?: 'numero_unidades' | 'porcentaje' | null;
-  numeroUnidadesParaDistribucion?: number | null;
+  distribucionCosto?: 'numero_unidades' | 'porcentaje' | null; // Para Areas Comunes y Garitas
+  numeroUnidadesParaDistribucion?: number | null; // Para Areas Comunes y Garitas si distribucionCosto es 'numero_unidades'
 }
 
 export interface DocumentoMesDatosReciboAgua {
@@ -87,21 +86,25 @@ export interface DocumentoMesDatosReciboAgua {
 
 export const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
-  etapaId: z.string().optional().nullable(),
-  areaComunSelectionKey: z.string().optional().nullable(),
-  garitaSelectionKey: z.string().optional().nullable(),
+  etapaId: z.string().optional().nullable(), // Para lecturas de etapa
+  areaComunSelectionKey: z.string().optional().nullable(), // Para seleccionar area comun
+  garitaSelectionKey: z.string().optional().nullable(), // Para seleccionar garita
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
-  tieneLecturaPropia: z.boolean().optional().default(false),
+  tieneLecturaPropia: z.boolean().optional().default(false), // No aplica para Etapas (siempre true si se añade)
   lecturaAnterior: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   distribucionCosto: z.enum(["numero_unidades", "porcentaje"], {
     errorMap: () => ({ message: "Selecciona un método de distribución." })
-  }).optional().default("porcentaje"),
+  }).optional().nullable(), // Solo para Areas Comunes y Garitas
   numeroUnidadesParaDistribucion: z.coerce.number().int("Debe ser un número entero.")
     .min(0, "El número de unidades no puede ser negativo.")
-    .optional().nullable(),
+    .optional().nullable(), // Solo para Areas Comunes y Garitas con distribucion por numero_unidades
 }).superRefine((data, ctx) => {
-  if (data.tieneLecturaPropia) {
+  // Validación para lecturas propias (aplicable a Áreas Comunes y Garitas con switch ON, y siempre para Etapas)
+  const esEtapa = !data.areaComunSelectionKey && !data.garitaSelectionKey && !!data.etapaId;
+  const requiereLecturasObligatorias = esEtapa || data.tieneLecturaPropia;
+
+  if (requiereLecturasObligatorias) {
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual requerida y debe ser >= 0.", path: ["lecturaActual"] });
     }
@@ -112,13 +115,16 @@ export const lecturaDetalladaSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior.", path: ["lecturaActual"] });
     }
   }
-  if (data.distribucionCosto === "numero_unidades" && !data.tieneLecturaPropia) { // Apply only if no tieneLecturaPropia for areas/garitas
+
+  // Validación para distribución de costo (solo Áreas Comunes y Garitas)
+  if (!esEtapa && data.distribucionCosto === "numero_unidades") {
     if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si distribuyes por N° Unidades, debe ser un entero válido (0 o más).", path: ["numeroUnidadesParaDistribucion"] });
     }
   }
   return true;
 });
+
 
 export const suministroAguaSchema = z.object({
   numeroSuministro: z.string().min(1, "El número de suministro es obligatorio.").max(50, "Máximo 50 caracteres."),
@@ -130,51 +136,64 @@ export const suministroAguaSchema = z.object({
   lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined && data.lecturaActual !== null && data.lecturaAnterior !== null) {
-    return data.lecturaActual >= data.lecturaAnterior;
+    if (data.lecturaActual < data.lecturaAnterior) return false;
   }
   return true;
 }, {
   message: "La lectura actual del suministro principal no puede ser menor que la anterior.",
   path: ["lecturaActual"],
 })
-.superRefine((data, ctx) => {
-  let isValidOverall = true;
-  const validateSection = (
-    lecturas: z.infer<typeof lecturaDetalladaSchema>[] | undefined,
-    sectionName: string,
-    idField: 'etapaId' | 'areaComunSelectionKey' | 'garitaSelectionKey'
-  ) => {
-    if (lecturas && lecturas.length > 0) { // Only validate if array has items
-      lecturas.forEach((lectura, index) => {
-        if (idField !== 'etapaId' && !lectura[idField]) { // Etapa ID is directly from dropdown, not a key
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debe seleccionar una opción para ${sectionName.toLowerCase()} ${index + 1}.`, path: [`lecturas${sectionName}.${index}.${idField}`]});
-          isValidOverall = false;
+.refine(data => {
+  if (data.montoTotalRecibo === undefined || data.montoTotalRecibo === null || data.montoTotalRecibo <= 0) return false;
+  return true;
+}, {
+  message: "El monto total del recibo es obligatorio y debe ser mayor a cero.",
+  path: ["montoTotalRecibo"],
+})
+.superRefine((data, ctx) => { // Validaciones para las sub-listas
+    const validateSubList = (
+      list: z.infer<typeof lecturaDetalladaSchema>[] | undefined, 
+      listName: keyof SuministroAguaFormValues,
+      itemType: 'Etapa' | 'Área Común' | 'Garita'
+    ) => {
+      if (!list) return;
+      list.forEach((item, index) => {
+        const pathPrefix = `${listName}.${index}`;
+        const esEtapa = itemType === 'Etapa';
+        const seleccionPrincipalHecha = esEtapa ? !!item.etapaId : (itemType === 'Área Común' ? !!item.areaComunSelectionKey : !!item.garitaSelectionKey);
+
+        if (esEtapa && !item.etapaId) {
+           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una ${itemType}.`, path: [`${pathPrefix}.etapaId`] });
+        } else if (itemType === 'Área Común' && !item.areaComunSelectionKey) {
+           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una ${itemType}.`, path: [`${pathPrefix}.areaComunSelectionKey`] });
+        } else if (itemType === 'Garita' && !item.garitaSelectionKey) {
+           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una ${itemType}.`, path: [`${pathPrefix}.garitaSelectionKey`] });
         }
-        if (lectura.tieneLecturaPropia) {
-          if (lectura.lecturaActual === undefined || lectura.lecturaActual === null || lectura.lecturaActual < 0) {
-             ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual requerida y >= 0.", path: [`lecturas${sectionName}.${index}.lecturaActual`] });
-             isValidOverall = false;
-          }
-          if (lectura.lecturaAnterior === undefined || lectura.lecturaAnterior === null || lectura.lecturaAnterior < 0) {
-             ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura anterior requerida y >= 0.", path: [`lecturas${sectionName}.${index}.lecturaAnterior`] });
-             isValidOverall = false;
-          }
-           if (typeof lectura.lecturaActual === 'number' && typeof lectura.lecturaAnterior === 'number' && lectura.lecturaActual < lectura.lecturaAnterior) {
-             ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior.", path: [`lecturas${sectionName}.${index}.lecturaActual`] });
-             isValidOverall = false;
-          }
-        }
-        if (lectura.distribucionCosto === 'numero_unidades' && (lectura.numeroUnidadesParaDistribucion === undefined || lectura.numeroUnidadesParaDistribucion === null || lectura.numeroUnidadesParaDistribucion < 0)) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "N° de unidades para división debe ser >= 0.", path: [`lecturas${sectionName}.${index}.numeroUnidadesParaDistribucion`] });
-            isValidOverall = false;
+        
+        if (seleccionPrincipalHecha) {
+            if (esEtapa || item.tieneLecturaPropia) {
+                if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
+                }
+                if (item.lecturaActual === undefined || item.lecturaActual === null || item.lecturaActual < 0) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
+                }
+                if (typeof item.lecturaActual === 'number' && typeof item.lecturaAnterior === 'number' && item.lecturaActual < item.lecturaAnterior) {
+                     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
+                }
+            }
+            if (!esEtapa && item.distribucionCosto === 'numero_unidades') {
+                if (item.numeroUnidadesParaDistribucion === undefined || item.numeroUnidadesParaDistribucion === null || item.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(item.numeroUnidadesParaDistribucion)) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades para ${itemType} inválido.`, path: [`${pathPrefix}.numeroUnidadesParaDistribucion`] });
+                }
+            }
         }
       });
-    }
-  };
-  validateSection(data.lecturasEtapas, "Etapas", "etapaId");
-  validateSection(data.lecturasAreasComunes, "AreasComunes", "areaComunSelectionKey");
-  validateSection(data.lecturasGaritas, "Garitas", "garitaSelectionKey");
-  return isValidOverall;
+    };
+
+    validateSubList(data.lecturasEtapas, "lecturasEtapas", "Etapa");
+    validateSubList(data.lecturasAreasComunes, "lecturasAreasComunes", "Área Común");
+    validateSubList(data.lecturasGaritas, "lecturasGaritas", "Garita");
 });
 
 export type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
@@ -200,7 +219,7 @@ export default function FacturacionIndividualPage() {
 
   const suministroAguaForm = useForm<SuministroAguaFormValues>({
     resolver: zodResolver(suministroAguaSchema),
-    defaultValues: suministroAguaDefaultValues, mode: "onChange",
+    defaultValues: suministroAguaDefaultValues, mode: "onBlur", // Changed from onChange for performance with complex forms
   });
 
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasEtapas" });
@@ -234,12 +253,12 @@ export default function FacturacionIndividualPage() {
   const totalCostoEstimadoEtapasConLectura = useMemo(() => {
     if (!watchedLecturasEtapas || watchedLecturasEtapas.length === 0) return 0;
     return watchedLecturasEtapas.reduce((sum, etapa) => {
-      if (etapa.tieneLecturaPropia) {
-        const la = Number(etapa.lecturaAnterior); const lc = Number(etapa.lecturaActual);
-        if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
-          return sum + ((lc - la) * precioM3CalculadoSuministro);
-        }
-      } return sum;
+      // Para etapas, siempre asumimos que tiene lectura propia si se añade a la lista
+      const la = Number(etapa.lecturaAnterior); const lc = Number(etapa.lecturaActual);
+      if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
+        return sum + ((lc - la) * precioM3CalculadoSuministro);
+      }
+      return sum;
     }, 0);
   }, [watchedLecturasEtapas, precioM3CalculadoSuministro]);
   
@@ -287,36 +306,44 @@ export default function FacturacionIndividualPage() {
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive" }); return; }
     setIsSubmittingSuministro(true);
+    
     const mapLecturasToFirestore = (
       lecturas: SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas'],
       defaultTipoUnidad: LecturaDetalladaFirestore['tipoUnidad'],
-      selectionKeyField: 'areaComunSelectionKey' | 'garitaSelectionKey' | null
+      selectionKeyField: 'areaComunSelectionKey' | 'garitaSelectionKey' | null // null for etapas
     ): LecturaDetalladaFirestore[] => (lecturas || []).map(lectura => {
       let consumoUnidad: number | null = null; let costoDirectoUnidad: number | null = null;
-      if (lectura.tieneLecturaPropia && lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null && !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
+      const esEtapa = defaultTipoUnidad === 'etapa_medidor_general';
+      const tieneLecturaPropiaFinal = esEtapa ? true : !!lectura.tieneLecturaPropia;
+
+      if (tieneLecturaPropiaFinal && lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null && !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
       }
+      
       let finalEtapaId: string | null = null; let finalNombreUnidad: string | null = null; let finalEtapaNombre: string | null = null;
       const selectionKeyValue = selectionKeyField ? lectura[selectionKeyField] : null;
-      if (selectionKeyValue) {
-        const parts = selectionKeyValue.split(':');
+
+      if (selectionKeyValue) { // Para Areas Comunes y Garitas
+        const parts = selectionKeyValue.split(':'); // "tipo:etapaId:nombre"
         if (parts.length === 3) { finalEtapaId = parts[1]; finalNombreUnidad = parts[2]; const etapaOriginal = logic.etapasDisponibles.find(e => e.id === finalEtapaId); finalEtapaNombre = etapaOriginal?.nombre || null; }
         else { finalNombreUnidad = lectura.nombreUnidad || null; }
-      } else if (defaultTipoUnidad === 'etapa_medidor_general' && lectura.etapaId) {
+      } else if (esEtapa && lectura.etapaId) { // Para Etapas
         finalEtapaId = lectura.etapaId; const etapaOriginal = logic.etapasDisponibles.find(e => e.id === lectura.etapaId); finalNombreUnidad = etapaOriginal?.nombre || lectura.nombreUnidad || null; finalEtapaNombre = etapaOriginal?.nombre || null;
       } else { finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null; }
+
       return {
         etapaId: finalEtapaId, etapaNombre: finalEtapaNombre, tipoUnidad: defaultTipoUnidad, nombreUnidad: finalNombreUnidad,
-        tieneLecturaPropia: !!lectura.tieneLecturaPropia,
-        lecturaAnterior: (lectura.tieneLecturaPropia && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
-        lecturaActual: (lectura.tieneLecturaPropia && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
-        consumoCalculado: (lectura.tieneLecturaPropia && typeof consumoUnidad === 'number') ? consumoUnidad : null,
-        costoDirectoCalculado: (lectura.tieneLecturaPropia && typeof costoDirectoUnidad === 'number') ? costoDirectoUnidad : null,
-        distribucionCosto: defaultTipoUnidad === 'etapa_medidor_general' ? null : (lectura.distribucionCosto || 'porcentaje'),
-        numeroUnidadesParaDistribucion: defaultTipoUnidad === 'etapa_medidor_general' ? null : ((lectura.distribucionCosto === 'numero_unidades' && typeof lectura.numeroUnidadesParaDistribucion === 'number') ? lectura.numeroUnidadesParaDistribucion : null),
+        tieneLecturaPropia: tieneLecturaPropiaFinal,
+        lecturaAnterior: (tieneLecturaPropiaFinal && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
+        lecturaActual: (tieneLecturaPropiaFinal && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
+        consumoCalculado: (tieneLecturaPropiaFinal && typeof consumoUnidad === 'number') ? consumoUnidad : null,
+        costoDirectoCalculado: (tieneLecturaPropiaFinal && typeof costoDirectoUnidad === 'number') ? costoDirectoUnidad : null,
+        distribucionCosto: esEtapa ? null : (lectura.distribucionCosto || 'porcentaje'), // Distribucion solo para AC/Garitas
+        numeroUnidadesParaDistribucion: esEtapa ? null : ((lectura.distribucionCosto === 'numero_unidades' && typeof lectura.numeroUnidadesParaDistribucion === 'number') ? lectura.numeroUnidadesParaDistribucion : null),
       };
     });
+
     try {
       const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
       const currentYearMonth = `${year}-${month}`; const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
@@ -399,3 +426,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
