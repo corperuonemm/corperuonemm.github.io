@@ -13,8 +13,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Shield } from "lucide-react";
-import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page'; // Make sure EtapaConDetallesInfo is exported if needed here for names
+import { Loader2, Shield, AlertTriangle } from "lucide-react";
+import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface SuministroAguaConfirmDialogProps {
   isOpen: boolean;
@@ -23,7 +23,7 @@ interface SuministroAguaConfirmDialogProps {
   suministroDataForDialog: SuministroAguaFormValues | null;
   consumoCalculadoSuministro: number;
   precioM3CalculadoSuministro: number;
-  etapasDisponibles: EtapaConDetallesInfo[]; // Prop for etapa names
+  etapasDisponibles: EtapaConDetallesInfo[]; 
   onSubmitSuministroAgua: (data: SuministroAguaFormValues) => Promise<void>;
   isSubmittingSuministro: boolean;
 }
@@ -35,7 +35,7 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
   suministroDataForDialog,
   consumoCalculadoSuministro,
   precioM3CalculadoSuministro,
-  etapasDisponibles, // Used to get etapa names
+  etapasDisponibles, 
   onSubmitSuministroAgua,
   isSubmittingSuministro,
 }) => {
@@ -45,6 +45,39 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
     const etapa = etapasDisponibles.find(e => e.id === etapaId);
     return etapa?.nombre || etapaId;
   };
+
+  const montoTotalReciboPrincipal = parseFloat(String(suministroDataForDialog.montoTotalRecibo)) || 0;
+  let sumaCostosDetalladosConMedidor = 0;
+
+  if (precioM3CalculadoSuministro > 0) {
+    (suministroDataForDialog.lecturasEtapas || []).forEach(etapa => {
+        const la = parseFloat(String(etapa.lecturaAnterior));
+        const lc = parseFloat(String(etapa.lecturaActual));
+        if (!isNaN(la) && !isNaN(lc) && lc > la) {
+            sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
+        }
+    });
+    (suministroDataForDialog.lecturasAreasComunes || []).forEach(ac => {
+        if (ac.tieneLecturaPropia) {
+            const la = parseFloat(String(ac.lecturaAnterior));
+            const lc = parseFloat(String(ac.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc > la) {
+                sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
+            }
+        }
+    });
+    (suministroDataForDialog.lecturasGaritas || []).forEach(ga => {
+        if (ga.tieneLecturaPropia) {
+            const la = parseFloat(String(ga.lecturaAnterior));
+            const lc = parseFloat(String(ga.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc > la) {
+                sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
+            }
+        }
+    });
+  }
+  const costosDetalladosExcedenPrincipal = sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01;
+
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
@@ -56,6 +89,17 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
           </AlertDialogPrimDescription>
         </AlertDialogHeader>
         <div className="max-h-[50vh] overflow-y-auto text-xs space-y-3 pr-2">
+          {costosDetalladosExcedenPrincipal && (
+            <div className="p-3 mb-3 border border-destructive bg-destructive/10 rounded-md text-destructive-foreground">
+                <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+                    <div>
+                        <p className="font-semibold">Advertencia de Inconsistencia</p>
+                        <p>La suma de los costos de las unidades con medidor propio (S/. {sumaCostosDetalladosConMedidor.toFixed(2)}) es mayor que el Monto Total del Recibo Principal (S/. {montoTotalReciboPrincipal.toFixed(2)}). Esto podría indicar un error en las lecturas o montos ingresados. Revisa los datos antes de continuar.</p>
+                    </div>
+                </div>
+            </div>
+          )}
           <div className="border-b pb-2 mb-2">
             <p className="font-semibold text-sm text-primary mb-1">Resumen Suministro Principal:</p>
             <p><strong>Número Suministro:</strong> {suministroDataForDialog.numeroSuministro || 'N/A'}</p>
