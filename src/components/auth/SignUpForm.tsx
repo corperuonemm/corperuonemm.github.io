@@ -7,7 +7,7 @@ import * as z from "zod";
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
 import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User, KeySquare } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import CatSVG from "@/components/CatSVG";
 
@@ -24,8 +24,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch"; 
-import { Label } from "@/components/ui/label"; // Added this import
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,7 +35,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"; 
+} from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
 import type { UserRoleType } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
@@ -94,14 +94,13 @@ export default function SignUpForm() {
   const [unlockKeyValue, setUnlockKeyValue] = useState("");
   const [unlockKeyError, setUnlockKeyError] = useState<string | null>(null);
 
-
   const form = useForm<z.infer<typeof signUpFormSchema>>({
     resolver: zodResolver(signUpFormSchema),
     defaultValues: {
       email: "",
       password: "",
       confirmPassword: "",
-      role: "propietario", 
+      role: "propietario",
       managerKey: "",
     },
   });
@@ -109,7 +108,6 @@ export default function SignUpForm() {
   const selectedRole = form.watch("role");
   const currentEmailLength = form.watch("email")?.length || 0;
   const actualPasswordFocus = isPasswordFocused || isConfirmPasswordFocused;
-
 
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
     if (!showInternalRolesOptions && values.role !== "propietario") {
@@ -152,9 +150,15 @@ export default function SignUpForm() {
 
   const handleInternalRolesSwitchChange = (checked: boolean) => {
     if (checked) {
+      // User wants to turn it ON. Open dialog.
+      // `showInternalRolesOptions` is still false, so switch will remain visually off until key is verified.
       setIsKeyPromptOpen(true);
+      setUnlockKeyValue("");
+      setUnlockKeyError(null);
     } else {
-      setShowInternalRolesOptions(false);
+      // User wants to turn it OFF.
+      setShowInternalRolesOptions(false); // This will make the switch appear OFF.
+      setIsKeyPromptOpen(false); // Ensure dialog is closed
       setUnlockKeyValue("");
       setUnlockKeyError(null);
       if (form.getValues("role") !== "propietario") {
@@ -165,28 +169,35 @@ export default function SignUpForm() {
 
   const handleUnlockKeySubmit = () => {
     if (unlockKeyValue === INTERNAL_ACCESS_KEY) {
-      setShowInternalRolesOptions(true);
-      setIsKeyPromptOpen(false);
+      setShowInternalRolesOptions(true); // Switch should turn ON
+      setIsKeyPromptOpen(false);      // Close dialog
       setUnlockKeyValue("");
       setUnlockKeyError(null);
       if (form.getValues("role") === "propietario") {
-          form.setValue("role", "gerente"); 
+          form.setValue("role", "gerente"); // Default to gerente after unlock
       }
     } else {
       setUnlockKeyError("Clave de acceso incorrecta.");
+      // Dialog remains open, showInternalRolesOptions is still false
     }
   };
-  
+
   const handleCancelKeyPrompt = () => {
-    setIsKeyPromptOpen(false);
+    setIsKeyPromptOpen(false);      // Close dialog
+    setShowInternalRolesOptions(false); // Ensure switch is OFF
     setUnlockKeyValue("");
     setUnlockKeyError(null);
-    setShowInternalRolesOptions(false);
     if (form.getValues("role") !== "propietario") {
        form.setValue("role", "propietario", { shouldValidate: true });
     }
   };
 
+  // Effect to handle form reset when internal roles are hidden
+  useEffect(() => {
+    if (!showInternalRolesOptions && form.getValues("role") !== "propietario") {
+      // form.setValue("role", "propietario", { shouldValidate: true }); // Already handled in switch change
+    }
+  }, [showInternalRolesOptions, form]);
 
   return (
     <>
@@ -227,7 +238,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
-                          disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions} 
+                          disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
                         />
                       </FormControl>
                     </div>
@@ -288,7 +299,7 @@ export default function SignUpForm() {
                  <div className="flex items-center space-x-2">
                     <Switch
                         id="internal-roles-switch"
-                        checked={showInternalRolesOptions} 
+                        checked={showInternalRolesOptions}
                         onCheckedChange={handleInternalRolesSwitchChange}
                     />
                     <Label htmlFor="internal-roles-switch" className="text-sm font-medium">
@@ -345,7 +356,7 @@ export default function SignUpForm() {
                             <FormControl>
                             <RadioGroup
                                 onValueChange={field.onChange}
-                                value={field.value} 
+                                value={field.value}
                                 className="grid grid-cols-1 gap-2"
                             >
                                 {roleOptions.filter(opt => !opt.internal).map(option => (
@@ -379,7 +390,6 @@ export default function SignUpForm() {
                     El rol de administrador requiere aprobación. Propietario no disponible aún.
                  </FormDescription>
               </div>
-
 
               {showInternalRolesOptions && selectedRole === "gerente" && (
                 <FormField
@@ -427,7 +437,7 @@ export default function SignUpForm() {
         </CardFooter>
       </Card>
 
-      <AlertDialog open={isKeyPromptOpen} onOpenChange={(open) => { if (!open) handleCancelKeyPrompt(); else setIsKeyPromptOpen(true); }}>
+      <AlertDialog open={isKeyPromptOpen} onOpenChange={setIsKeyPromptOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Desbloquear Roles Internos</AlertDialogTitle>
@@ -451,7 +461,9 @@ export default function SignUpForm() {
             {unlockKeyError && <p className="text-sm text-destructive">{unlockKeyError}</p>}
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleCancelKeyPrompt}>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel onClick={handleCancelKeyPrompt}>
+              Cancelar
+            </AlertDialogCancel>
             <AlertDialogAction onClick={handleUnlockKeySubmit}>Desbloquear</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -459,3 +471,4 @@ export default function SignUpForm() {
     </>
   );
 }
+
