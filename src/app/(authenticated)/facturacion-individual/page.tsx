@@ -40,9 +40,8 @@ import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 
-export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
+export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaConDetallesInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; // Updated EtapaInfo to EtapaConDetallesInfo
 
-// Schema for individual etapa/garita/area comun readings
 const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string().optional().nullable(), 
@@ -61,7 +60,6 @@ const lecturaDetalladaSchema = z.object({
 });
 
 
-// Schema for the water supply form
 const suministroAguaSchema = z.object({
   numeroSuministro: z.string().min(1, "El número de suministro es obligatorio.").max(50, "Máximo 50 caracteres."),
   lecturaAnterior: z.coerce.number().min(0, "La lectura anterior debe ser no negativa.").optional().default(0),
@@ -71,9 +69,9 @@ const suministroAguaSchema = z.object({
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
   lecturasEtapas: z.array(lecturaDetalladaSchema).optional(),
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
-  lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
+  lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(), 
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
-  lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
+  lecturasGaritas: z.array(lecturaDetalladaSchema).optional(), 
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined) {
     return data.lecturaActual >= data.lecturaAnterior;
@@ -89,6 +87,7 @@ type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
 interface LecturaDetalladaFirestore {
   etapaId?: string | null;
   etapaNombre?: string | null; 
+  tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor'; // To distinguish
   nombreUnidad: string; 
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
@@ -125,7 +124,7 @@ export default function FacturacionIndividualPage() {
     methodsEdit,
     historialConceptos,
     isLoadingConceptos,
-    etapasDisponibles,
+    etapasDisponibles, // Now EtapaConDetallesInfo[]
     torresDisponibles,
     isLoadingEtapas,
     isLoadingTorres,
@@ -179,7 +178,6 @@ export default function FacturacionIndividualPage() {
     control: suministroAguaForm.control, name: "lecturasGaritas"
   });
 
-
   const watchedLecturaAnterior = suministroAguaForm.watch("lecturaAnterior");
   const watchedLecturaActual = suministroAguaForm.watch("lecturaActual");
   const watchedMontoTotalRecibo = suministroAguaForm.watch("montoTotalRecibo");
@@ -187,7 +185,6 @@ export default function FacturacionIndividualPage() {
   const watchedIncluirEtapas = suministroAguaForm.watch("incluirEtapasEnDistribucion");
   const watchedIncluirAreasComunes = suministroAguaForm.watch("incluirAreasComunesEnDistribucion");
   const watchedIncluirGaritas = suministroAguaForm.watch("incluirGaritasEnDistribucion");
-
 
   const consumoCalculado = useMemo(() => {
     const la = Number(watchedLecturaAnterior);
@@ -205,6 +202,31 @@ export default function FacturacionIndividualPage() {
     }
     return 0;
   }, [watchedMontoTotalRecibo, consumoCalculado]);
+
+  const memoizedDropdownOptionsEtapas = useMemo(() => {
+    return etapasDisponibles.map(etapa => ({
+      value: `etapa:${etapa.id}:${etapa.nombre}`,
+      label: `${etapa.nombre} (Medidor General Etapa)`,
+    }));
+  }, [etapasDisponibles]);
+
+  const memoizedDropdownOptionsAreasComunes = useMemo(() => {
+    return etapasDisponibles.flatMap(etapa => 
+      etapa.nombreAreaComun ? [{
+        value: `areaComun:${etapa.id}:${etapa.nombreAreaComun}`,
+        label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})`,
+      }] : []
+    );
+  }, [etapasDisponibles]);
+
+  const memoizedDropdownOptionsGaritas = useMemo(() => {
+    return etapasDisponibles.flatMap(etapa => 
+      etapa.nombreGarita ? [{
+        value: `garita:${etapa.id}:${etapa.nombreGarita}`,
+        label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})`,
+      }] : []
+    );
+  }, [etapasDisponibles]);
 
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) {
@@ -225,20 +247,22 @@ export default function FacturacionIndividualPage() {
     const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
 
     const mapLecturasToFirestore = (
-      lecturas: SuministroAguaFormValues['lecturasGaritas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasEtapas'],
-      isEtapaItself: boolean = false 
+      lecturas: SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas'],
+      defaultTipoUnidad: LecturaDetalladaFirestore['tipoUnidad']
     ): LecturaDetalladaFirestore[] => {
       return (lecturas || []).map(lectura => {
-        const etapaSeleccionada = etapasDisponibles.find(e => e.id === lectura.etapaId);
         const consumoUnidad = (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null)
           ? Math.max(0, lectura.lecturaActual - lectura.lecturaAnterior)
           : null;
+        const etapaOriginal = etapasDisponibles.find(e => e.id === lectura.etapaId);
+
         return {
           etapaId: lectura.etapaId || null,
-          etapaNombre: etapaSeleccionada?.nombre || null,
-          nombreUnidad: isEtapaItself ? (etapaSeleccionada?.nombre || "Etapa N/A") : (lectura.nombreUnidad || "N/A"),
-          lecturaAnterior: lectura.lecturaAnterior !== undefined ? lectura.lecturaAnterior : null,
-          lecturaActual: lectura.lecturaActual !== undefined ? lectura.lecturaActual : null,
+          etapaNombre: etapaOriginal?.nombre || null,
+          tipoUnidad: defaultTipoUnidad,
+          nombreUnidad: lectura.nombreUnidad || "N/A",
+          lecturaAnterior: lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null ? lectura.lecturaAnterior : null,
+          lecturaActual: lectura.lecturaActual !== undefined && lectura.lecturaActual !== null ? lectura.lecturaActual : null,
           consumoCalculado: consumoUnidad,
         };
       });
@@ -255,11 +279,11 @@ export default function FacturacionIndividualPage() {
         precioAguaM3Calculado: precioM3Calculado, 
         datosReciboAguaUpdatedAt: Timestamp.now(),
         incluirEtapasEnDistribucion: data.incluirEtapasEnDistribucion || false,
-        lecturasEtapas: data.incluirEtapasEnDistribucion ? mapLecturasToFirestore(data.lecturasEtapas, true) : [],
+        lecturasEtapas: data.incluirEtapasEnDistribucion ? mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general') : [],
         incluirAreasComunesEnDistribucion: data.incluirAreasComunesEnDistribucion || false,
-        lecturasAreasComunes: data.incluirAreasComunesEnDistribucion ? mapLecturasToFirestore(data.lecturasAreasComunes) : [],
+        lecturasAreasComunes: data.incluirAreasComunesEnDistribucion ? mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor') : [],
         incluirGaritasEnDistribucion: data.incluirGaritasEnDistribucion || false,
-        lecturasGaritas: data.incluirGaritasEnDistribucion ? mapLecturasToFirestore(data.lecturasGaritas) : [],
+        lecturasGaritas: data.incluirGaritasEnDistribucion ? mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor') : [],
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
@@ -275,7 +299,7 @@ export default function FacturacionIndividualPage() {
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
   const watchedTipoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
-  const watchedNumeroSuministro = methodsCreate.watch("numeroSuministro");
+  const watchedNumeroSuministroCreate = methodsCreate.watch("numeroSuministro"); // Renamed to avoid conflict
   const watchedAplicableA = methodsCreate.watch("aplicableA");
   const watchedEtapaId = methodsCreate.watch("etapaSeleccionadaId");
   const watchedTorreId = methodsCreate.watch("torreSeleccionadaId");
@@ -285,7 +309,7 @@ export default function FacturacionIndividualPage() {
   const isNombreTipoSectionValid =
     !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto) &&
     (watchedTipoConcepto !== 'otros' || (!!watchedTipoPersonalizado && watchedTipoPersonalizado.trim().length > 0)) &&
-    (watchedTipoConcepto !== 'suministro' || (!!watchedNumeroSuministro && watchedNumeroSuministro.trim().length > 0));
+    (watchedTipoConcepto !== 'suministro' || (!!watchedNumeroSuministroCreate && watchedNumeroSuministroCreate.trim().length > 0));
 
   const enableAlcanceSection = isNombreTipoSectionValid;
 
@@ -467,7 +491,7 @@ export default function FacturacionIndividualPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                         <FormField
                           control={suministroAguaForm.control}
                           name="numeroSuministro"
@@ -502,7 +526,7 @@ export default function FacturacionIndividualPage() {
                           )}
                         />
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                         <div>
                           <FormLabel className="flex items-center gap-1.5 text-sm"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
                           <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium mt-1 h-9 text-sm"/>
@@ -538,7 +562,7 @@ export default function FacturacionIndividualPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 space-y-6">
-                     <FormField
+                    <FormField
                       control={suministroAguaForm.control}
                       name="incluirEtapasEnDistribucion"
                       render={({ field }) => (
@@ -557,18 +581,22 @@ export default function FacturacionIndividualPage() {
                         <CardContent className="space-y-3 p-0">
                           {etapasLecturasFields.map((item, index) => (
                             <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-end">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                                 <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.etapaId`}
                                   render={({ field: etapaField }) => (
                                     <FormItem>
                                       <FormLabel className="text-xs">Etapa</FormLabel>
-                                      <Select onValueChange={(value) => {
-                                        etapaField.onChange(value);
-                                        const selectedEtapaName = etapasDisponibles.find(e => e.id === value)?.nombre || "Etapa N/A";
-                                        suministroAguaForm.setValue(`lecturasEtapas.${index}.nombreUnidad`, selectedEtapaName);
-                                      }} value={etapaField.value || undefined} disabled={isLoadingEtapas}>
+                                      <Select 
+                                        onValueChange={(value) => {
+                                          const selectedEtapaData = etapasDisponibles.find(e => e.id === value);
+                                          etapaField.onChange(value);
+                                          suministroAguaForm.setValue(`lecturasEtapas.${index}.nombreUnidad`, selectedEtapaData?.nombre || "Etapa N/A");
+                                        }} 
+                                        value={etapaField.value || undefined} 
+                                        disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0}
+                                      >
                                         <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Etapa"/></SelectTrigger></FormControl>
-                                        <SelectContent>{etapasDisponibles.map(e => <SelectItem key={e.id} value={e.id} className="text-xs">{e.nombre}</SelectItem>)}</SelectContent>
+                                        <SelectContent>{memoizedDropdownOptionsEtapas.map(opt => <SelectItem key={opt.value} value={opt.value.split(':')[1]} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
                                       </Select>
                                       <FormMessage className="text-xs"/>
                                   </FormItem>
@@ -616,23 +644,44 @@ export default function FacturacionIndividualPage() {
                         <CardContent className="space-y-3 p-0">
                           {areasComunesFields.map((item, index) => (
                             <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-end">
-                                {etapasDisponibles.length > 0 && (
-                                   <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.etapaId`}
-                                    render={({ field }) => (<FormItem><FormLabel className="text-xs">Etapa (Opcional)</FormLabel><Select onValueChange={field.onChange} value={field.value || undefined}><FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Etapa"/></SelectTrigger></FormControl><SelectContent>{etapasDisponibles.map(e => <SelectItem key={e.id} value={e.id} className="text-xs">{e.nombre}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs"/></FormItem>)}
-                                  />
-                                )}
-                                <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.nombreUnidad`}
-                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Nombre Área Común</FormLabel><FormControl><Input placeholder="Ej: Piscina, SUM" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.etapaId`}
+                                  render={({ field: areaComunEtapaField }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">Área Común</FormLabel>
+                                      <Select 
+                                        onValueChange={(value) => {
+                                          const [type, etapaId, nombreUnidad] = value.split(':');
+                                          areaComunEtapaField.onChange(etapaId);
+                                          suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidad);
+                                        }} 
+                                        // Use a composite value for the Select, but only store etapaId in the form field if needed for filtering
+                                        // Or, use a specific field for the composite value and parse it.
+                                        // For simplicity, let's assume `etapaId` will store the etapaId, and `nombreUnidad` will be set.
+                                        value={areaComunEtapaField.value ? `areaComun:${areaComunEtapaField.value}:${suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)}` : undefined}
+                                        disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}
+                                      >
+                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Área Común"/></SelectTrigger></FormControl>
+                                        <SelectContent>{memoizedDropdownOptionsAreasComunes.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                                      </Select>
+                                      <FormMessage className="text-xs"/>
+                                  </FormItem>
+                                  )}
                                 />
+                                 <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.nombreUnidad`} render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} value={field.value || ''} readOnly/></FormControl></FormItem>)}/>
+
                                 <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.lecturaAnterior`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                 />
                                  <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.lecturaActual`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                 />
-                                <Button type="button" variant="destructive" size="sm" onClick={() => removeAreaComun(index)} className="h-9 text-xs mt-auto sm:col-span-2 md:col-span-1"><Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Área Común</Button>
                               </div>
+                                <div className="mt-3 flex justify-end">
+                                  <Button type="button" variant="destructive" size="sm" onClick={() => removeAreaComun(index)} className="h-9 text-xs">
+                                    <Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Lectura Área Común
+                                  </Button>
+                                </div>
                             </Card>
                           ))}
                           <Button type="button" variant="outline" size="sm" onClick={() => appendAreaComun({ id: `ac-${Date.now()}`, etapaId: undefined, nombreUnidad: "", lecturaAnterior: undefined, lecturaActual: undefined })} className="mt-2 w-full sm:w-auto h-9 text-xs">
@@ -661,22 +710,40 @@ export default function FacturacionIndividualPage() {
                         <CardContent className="space-y-3 p-0">
                           {garitasFields.map((item, index) => (
                             <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-end">
-                                {etapasDisponibles.length > 0 && (
-                                  <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.etapaId`}
-                                    render={({ field }) => (<FormItem><FormLabel className="text-xs">Etapa (Opcional)</FormLabel><Select onValueChange={field.onChange} value={field.value || undefined}><FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Etapa"/></SelectTrigger></FormControl><SelectContent>{etapasDisponibles.map(e => <SelectItem key={e.id} value={e.id} className="text-xs">{e.nombre}</SelectItem>)}</SelectContent></Select><FormMessage className="text-xs"/></FormItem>)}
-                                  />
-                                )}
-                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.nombreUnidad`}
-                                  render={({ field }) => (<FormItem><FormLabel className="text-xs">Nombre Garita</FormLabel><FormControl><Input placeholder="Ej: Garita Principal" {...field} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.etapaId`}
+                                  render={({ field: garitaEtapaField }) => (
+                                    <FormItem>
+                                      <FormLabel className="text-xs">Garita</FormLabel>
+                                       <Select 
+                                        onValueChange={(value) => {
+                                          const [type, etapaId, nombreUnidad] = value.split(':');
+                                          garitaEtapaField.onChange(etapaId);
+                                          suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, nombreUnidad);
+                                        }} 
+                                        value={garitaEtapaField.value ? `garita:${garitaEtapaField.value}:${suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`)}` : undefined}
+                                        disabled={isLoadingEtapas || memoizedDropdownOptionsGaritas.length === 0}
+                                      >
+                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Garita"/></SelectTrigger></FormControl>
+                                        <SelectContent>{memoizedDropdownOptionsGaritas.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                                      </Select>
+                                      <FormMessage className="text-xs"/>
+                                  </FormItem>
+                                  )}
                                 />
+                                <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.nombreUnidad`} render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} value={field.value || ''} readOnly/></FormControl></FormItem>)}/>
+                                
                                 <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaAnterior`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                 />
                                 <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaActual`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                 />
-                                <Button type="button" variant="destructive" size="sm" onClick={() => removeGarita(index)} className="h-9 text-xs mt-auto sm:col-span-2 md:col-span-1"><Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Garita</Button>
+                              </div>
+                               <div className="mt-3 flex justify-end">
+                                <Button type="button" variant="destructive" size="sm" onClick={() => removeGarita(index)} className="h-9 text-xs">
+                                  <Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Lectura Garita
+                                </Button>
                               </div>
                             </Card>
                           ))}
@@ -688,7 +755,7 @@ export default function FacturacionIndividualPage() {
                     )}
 
                     <p className="text-xs text-muted-foreground pt-2">
-                      La lógica de cómo se distribuye el costo a estas unidades (si tienen o no medidor propio) se configurará en pasos posteriores.
+                      La lógica de cómo se distribuye el costo a estas unidades se configurará en el proceso de emisión de recibos.
                     </p>
                   </CardContent>
                 </Card>

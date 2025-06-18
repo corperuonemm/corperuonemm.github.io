@@ -27,7 +27,6 @@ export const conceptoGastoSchema = z.object({
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
   }).default("division"),
-  // montoGasto ahora siempre es un monto en S/.
   montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
 
@@ -66,7 +65,6 @@ export const conceptoGastoSchema = z.object({
     path: ["numeroSuministro"],
 })
 .superRefine((data, ctx) => {
-  // montoGasto siempre es un monto en S/.
   if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -85,8 +83,6 @@ export const conceptoGastoSchema = z.object({
       });
     }
   }
-  // No hay validación específica para montoGasto cuando es 'porcentaje' más allá de ser un número >= 0
-  // porque ahora representa el monto total a ser distribuido por porcentaje, no el porcentaje en sí.
 });
 
 
@@ -103,9 +99,9 @@ export interface ConceptoHistorialItem {
   tipoConceptoPersonalizado: string;
   
   tipoCalculoMonto: 'division' | 'porcentaje'; 
-  montoGasto: number | null; // Siempre es el monto total en S/.
-  numeroDepartamentosParaDivision: number | null; // Solo relevante si tipoCalculoMonto es 'division'
-  montoPorDepartamentoCalculado: number | null; // Calculado si 'division', null si 'porcentaje'
+  montoGasto: number | null; 
+  numeroDepartamentosParaDivision: number | null; 
+  montoPorDepartamentoCalculado: number | null; 
 
   aplicableA: 'condominio' | 'etapa' | 'torre';
   etapaSeleccionadaId?: string | null;
@@ -116,7 +112,12 @@ export interface ConceptoHistorialItem {
   estado: 'pendiente' | 'activo' | 'facturado';
 }
 
-export interface EtapaInfo { id: string; nombre: string; }
+export interface EtapaConDetallesInfo { // Updated interface
+  id: string;
+  nombre: string;
+  nombreGarita?: string | null;
+  nombreAreaComun?: string | null;
+}
 export interface TorreInfo { id: string; nombre: string; }
 interface BillingDayConfig { diaEmision?: number; }
 
@@ -128,7 +129,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   const [historialConceptos, setHistorialConceptos] = useState<ConceptoHistorialItem[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = useState(false);
 
-  const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaInfo[]>([]);
+  const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaConDetallesInfo[]>([]); // Use new interface
   const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
   const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
   const [isLoadingTorres, setIsLoadingTorres] = useState(false);
@@ -237,7 +238,15 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
       const q = firestoreQuery(etapasRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
-      const fetchedEtapas: EtapaInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as EtapaData).nombre }));
+      const fetchedEtapas: EtapaConDetallesInfo[] = snapshot.docs.map(docSnap => {
+        const data = docSnap.data() as EtapaData; // EtapaData should have nombreGarita/AreaComun
+        return {
+          id: docSnap.id,
+          nombre: data.nombre,
+          nombreGarita: data.nombreGarita,
+          nombreAreaComun: data.nombreAreaComun,
+        };
+      });
       setEtapasDisponibles(fetchedEtapas);
     } catch (error) {
       toast({ title: "Error al cargar etapas", variant: "destructive" });
@@ -265,13 +274,14 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   }, [selectedCondominio?.id, toast]);
 
   useEffect(() => {
-    if (selectedCondominio?.id && (watchedAplicableACreate === 'etapa' || watchedAplicableACreate === 'torre')) {
+    if (selectedCondominio?.id) { // Fetch etapas for all relevant scenarios (general, agua)
       fetchEtapas();
     } else {
       setEtapasDisponibles([]);
     }
-  }, [selectedCondominio?.id, watchedAplicableACreate, fetchEtapas]);
-
+  }, [selectedCondominio?.id, fetchEtapas]);
+  
+  // This useEffect fetches torres when applicableA is 'torre' and etapaIdCreate is selected
   useEffect(() => {
     if (watchedAplicableACreate === 'torre' && watchedEtapaIdCreate) {
       fetchTorres(watchedEtapaIdCreate);
@@ -279,6 +289,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       setTorresDisponibles([]);
     }
   }, [watchedAplicableACreate, watchedEtapaIdCreate, fetchTorres]);
+
 
   const fetchHistorialConceptos = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -418,7 +429,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas();
+        await fetchEtapas(); // fetchEtapas now fetches EtapaConDetallesInfo
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
         await fetchTorres(concepto.etapaSeleccionadaId);
@@ -451,7 +462,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
 
-
     let montoPorDepartamentoCalculado: number | null = null;
     if (data.tipoCalculoMonto === 'division' && montoGastoFinal !== null) {
         if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
@@ -462,7 +472,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     } else if (data.tipoCalculoMonto === 'porcentaje') {
         montoPorDepartamentoCalculado = null; 
     }
-
 
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
@@ -490,7 +499,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         conceptoActualizado.torreSeleccionadaId = data.torreSeleccionadaId;
         conceptoActualizado.nombreTorreAplicable = torreSel.nombre;
     }
-
 
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
     const year = fechaCreacionConcepto.getFullYear();
