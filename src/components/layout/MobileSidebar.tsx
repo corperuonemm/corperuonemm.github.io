@@ -2,7 +2,7 @@
 "use client";
 import React from 'react';
 import Link from "next/link";
-import { Search } from "lucide-react"; // Import Search icon
+import { Search } from "lucide-react";
 import {
   Sidebar,
   SidebarHeader,
@@ -10,21 +10,21 @@ import {
   SidebarSeparator,
   SidebarFooter,
   SidebarTrigger,
-  SidebarMenu,      // Import SidebarMenu
-  SidebarMenuItem,  // Import SidebarMenuItem
-  SidebarMenuButton // Import SidebarMenuButton
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton
 } from "@/components/ui/sidebar";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import UserProfileButton from "@/components/auth/UserProfileButton";
 import SidebarMenuItems from './SidebarMenuItems';
 import type { MenuGroup } from '@/app/(authenticated)/layout';
-import { useToast } from '@/hooks/use-toast'; // Import useToast
 
 interface MobileSidebarProps {
   logoHref: string;
   menuConfig: MenuGroup[];
   currentPathname: string;
   setOpenMobile: (open: boolean) => void;
+  onSearchClick: () => void; 
 }
 
 const MobileSidebar: React.FC<MobileSidebarProps> = ({
@@ -32,17 +32,22 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({
   menuConfig,
   currentPathname,
   setOpenMobile,
+  onSearchClick,
 }) => {
-  const { toast } = useToast(); // Initialize toast
 
-  const handleItemClick = () => {
+  const handleSearchAndItemClick = () => {
+    onSearchClick();
+    setOpenMobile(false); 
+  };
+
+  const handleMenuItemClick = () => {
     setOpenMobile(false);
   };
 
   return (
     <Sidebar side="left" collapsible="offcanvas" className="md:hidden print:hidden">
       <SidebarHeader className="flex items-center justify-between p-3 h-16">
-        <Link href={logoHref}>
+        <Link href={logoHref} onClick={handleMenuItemClick}>
           <KossliSoftLogo iconSize={28} textSize="text-xl" />
         </Link>
         <div className="grow" />
@@ -53,10 +58,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({
         <SidebarMenu className="mb-2">
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => {
-                toast({ title: "Buscar", description: "Funcionalidad de búsqueda próximamente." });
-                handleItemClick(); // Close mobile sidebar
-              }}
+              onClick={handleSearchAndItemClick}
             >
               <Search />
               <span>Buscar</span>
@@ -66,7 +68,7 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({
         <SidebarMenuItems
           menuConfig={menuConfig}
           currentPathname={currentPathname}
-          onItemClick={handleItemClick}
+          onItemClick={handleMenuItemClick}
         />
       </SidebarContent>
       <SidebarSeparator />

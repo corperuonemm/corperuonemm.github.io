@@ -2,7 +2,7 @@
 "use client";
 import React from 'react';
 import Link from "next/link";
-import { Search } from "lucide-react"; // Import Search icon
+import { Search } from "lucide-react";
 import {
   Sidebar,
   SidebarHeader,
@@ -11,29 +11,29 @@ import {
   SidebarFooter,
   useSidebar,
   SidebarTrigger,
-  SidebarMenu,      // Import SidebarMenu
-  SidebarMenuItem,  // Import SidebarMenuItem
-  SidebarMenuButton // Import SidebarMenuButton
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton
 } from "@/components/ui/sidebar";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import UserProfileButton from "@/components/auth/UserProfileButton";
 import SidebarMenuItems from './SidebarMenuItems';
 import type { MenuGroup } from '@/app/(authenticated)/layout';
-import { useToast } from '@/hooks/use-toast'; // Import useToast
 
 interface DesktopSidebarProps {
   logoHref: string;
   menuConfig: MenuGroup[];
   currentPathname: string;
+  onSearchClick: () => void; 
 }
 
 const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   logoHref,
   menuConfig,
   currentPathname,
+  onSearchClick,
 }) => {
   const { isMobile: sidebarIsMobile } = useSidebar();
-  const { toast } = useToast(); // Initialize toast
 
   return (
     <Sidebar side="left" collapsible="icon" className="border-r hidden md:flex print:hidden">
@@ -52,8 +52,8 @@ const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <SidebarMenu className="mb-2">
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => toast({ title: "Buscar", description: "Funcionalidad de búsqueda próximamente." })}
-              tooltip={{ content: "Buscar en la aplicación", side: "right", align: "center" }}
+              onClick={onSearchClick}
+              tooltip={{ content: "Buscar (Ctrl+B)", side: "right", align: "center" }}
             >
               <Search />
               <span>Buscar</span>

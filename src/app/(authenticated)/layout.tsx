@@ -17,13 +17,21 @@ import {
   LayoutDashboard,
   ScrollText,
   CalendarDays,
-  BookCopy, // Added
-  Store,    // Added
+  BookCopy,
+  Store,
+  Briefcase, 
+  UserCog as AdminIcon, 
+  Eye as SupervisorIcon, 
+  User as AgentIcon, 
+  Home,
+  TestTube,
+  Settings2,
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
 import DesktopSidebar from '@/components/layout/DesktopSidebar';
 import MobileSidebar from '@/components/layout/MobileSidebar';
+import SearchDialog from '@/components/search/SearchDialog'; // Nuevo import
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -35,12 +43,12 @@ export interface MenuItem {
   icon: React.ElementType;
   label: string;
   tooltip: string;
-  condition?: (role: UserRoleType) => boolean; // Added condition for individual items
+  condition?: (role: UserRoleType) => boolean;
 }
 
 export interface MenuGroup {
   groupLabel?: string;
-  condition?: (role: UserRoleType) => boolean; // Condition for the whole group
+  condition?: (role: UserRoleType) => boolean;
   items: MenuItem[];
 }
 
@@ -48,40 +56,41 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const { setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const { role, loading: authLoading } = useAuth();
+  const [isSearchDialogOpen, setIsSearchDialogOpen] = React.useState(false);
 
   const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
       condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor',
       items: [
-        { href: "/condominio", icon: LayoutDashboard, label: "Condominio", tooltip: "Condominio" },
+        { href: "/condominio", icon: LayoutDashboard, label: "Condominio", tooltip: "Gestión de Condominios y Estructura" },
       ]
     },
     {
       groupLabel: "Principal",
       items: [
         { 
-          href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Fecha Facturación",
+          href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Configurar Ciclo de Facturación",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
         },
         { 
-          href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registro Contómetro",
+          href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registrar Lecturas de Agua",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador', 'agente_lecturas'].includes(currentRole as string)
         },
         { 
-          href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual",
+          href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Gestionar Conceptos de Gasto",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
         },
         { 
-          href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario",
+          href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Visualizar y Descargar Recibos",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
         { 
-          href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación",
+          href: "/otros-abonos", icon: CreditCard, label: "Proceso de Facturación", tooltip: "Emitir Recibos Generales (Cierre Mes)",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
         },
         { 
-          href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos",
+          href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Ver y Pagar Mis Recibos",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
       ]
@@ -94,14 +103,14 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/contable",
           icon: BookCopy,
           label: "Contable",
-          tooltip: "Gestión Contable",
+          tooltip: "Gestión Contable y Estado Económico",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
         },
         {
           href: "/alquiler-locales",
           icon: Store,
           label: "Alquiler Locales",
-          tooltip: "Gestión de Alquiler de Locales",
+          tooltip: "Gestión de Alquiler de Locales Comerciales",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
         }
       ]
@@ -110,10 +119,29 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
       groupLabel: "Otros",
       items: [
         { 
-          href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservas",
+          href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservar Áreas Comunes (SUM)",
+          condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        },
+        { 
+          href: "/prueba", icon: TestTube, label: "Página Prueba", tooltip: "Página de Pruebas",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
       ]
+    },
+    // Dashboards específicos como items para que la búsqueda los encuentre
+    {
+        groupLabel: "Paneles",
+        condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string),
+        items: [
+            { 
+              href: "/manager-dashboard", icon: Briefcase, label: "Central Operaciones", tooltip: "Panel de Gerencia/Supervisión",
+              condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor'
+            },
+            { 
+              href: "/admin-dashboard", icon: AdminIcon, label: "Panel Admin", tooltip: "Panel de Administración",
+              condition: (currentRole) => currentRole === 'administrador'
+            },
+        ]
     }
   ];
 
@@ -134,12 +162,14 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
         logoHref={logoHref}
         menuConfig={finalMenuConfig}
         currentPathname={pathname}
+        onSearchClick={() => setIsSearchDialogOpen(true)}
       />
       <MobileSidebar
         logoHref={logoHref}
         menuConfig={finalMenuConfig}
         currentPathname={pathname}
         setOpenMobile={setOpenMobile}
+        onSearchClick={() => setIsSearchDialogOpen(true)}
       />
 
       <div className={cn(
@@ -168,13 +198,14 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           {children}
         </main>
       </div>
+      <SearchDialog open={isSearchDialogOpen} onOpenChange={setIsSearchDialogOpen} />
     </>
   );
 }
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const { role, loading: authLoading } = useAuth();
-  let logoHref = "/mi-edificio"; // Default for most users
+  let logoHref = "/mi-edificio"; 
 
   if (!authLoading) {
     switch (role) {
@@ -182,19 +213,15 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
         logoHref = '/admin-dashboard';
         break;
       case 'gerente':
-        logoHref = '/manager-dashboard';
-        break;
       case 'supervisor':
-        logoHref = '/manager-dashboard'; 
+        logoHref = '/manager-dashboard';
         break;
       case 'agente_lecturas':
         logoHref = '/facturacion-agua';
         break;
       case 'propietario':
-        logoHref = '/mi-edificio'; 
-        break;
       default:
-        logoHref = '/mi-edificio'; // Fallback
+        logoHref = '/mi-edificio';
     }
   }
   
@@ -208,3 +235,4 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     </ProtectedRouteClient>
   );
 }
+
