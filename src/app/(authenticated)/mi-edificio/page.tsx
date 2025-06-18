@@ -258,8 +258,8 @@ export default function MiCondominioPage() {
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md">
         <div className="flex items-center gap-3">
-          <Building2 className="h-7 w-7 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Mi Condominio</h1>
+          <CalendarDays className="h-7 w-7 text-primary" />
+          <h1 className="text-2xl font-bold text-foreground">Configuración del Ciclo de Facturación</h1>
         </div>
       </div>
 
@@ -280,17 +280,10 @@ export default function MiCondominioPage() {
         </Card>
       ) : (
         <>
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="text-3xl font-bold text-primary text-center">{selectedCondominio.nombre}</CardTitle>
-              <CardDescription className="text-center text-muted-foreground">{selectedCondominio.direccion}</CardDescription>
-            </CardHeader>
-          </Card>
-
           <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6 rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Días de Facturación Mensual</CardTitle>
-              <CardDescription>Establece los días del mes para los eventos clave del ciclo de facturación.</CardDescription>
+              <CardDescription>Establece los días del mes para los eventos clave del ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
             </CardHeader>
             <CardContent>
               {isLoadingDates ? (
@@ -388,5 +381,3 @@ export default function MiCondominioPage() {
     </div>
   );
 }
-
-    
