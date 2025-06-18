@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Layers, Trash } from "lucide-react";
 import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
+import { Label } from "@/components/ui/label"; // Added this line
 
 interface DistribucionEtapasSectionProps {
   etapasLecturasFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['fields'];
@@ -44,9 +45,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
             <div className="space-y-0.5">
               <FormLabel className="flex items-center gap-2"><Layers className="h-4 w-4 text-primary" />Incluir Lecturas de Medidores Generales de Etapas</FormLabel>
             </div>
-            <FormControl>
-              <Switch checked={field.value} onCheckedChange={field.onChange} />
-            </FormControl>
+            <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
           </FormItem>
         )}
       />
@@ -98,7 +97,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
               </Card>
             );
           })}
-          <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, lecturaActual: undefined })}>Añadir Lectura de Etapa</Button>
+          <Button type="button" variant="outline" size="sm" className="text-xs h-7" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined })}>Añadir Lectura de Etapa</Button>
         </div>
       )}
     </>
