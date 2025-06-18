@@ -35,16 +35,26 @@ export interface DepartamentoInfoPDF {
   url_foto_lectura_anterior?: string; 
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
+  // Campos para datos bancarios de etapa/torre
+  etapaNombreTitularCuenta?: string | null;
+  etapaBancoRecaudacion?: string | null;
+  etapaCuentaRecaudacion?: string | null;
+  etapaCci?: string | null;
+  torreNombreTitularCuenta?: string | null;
+  torreBancoRecaudacion?: string | null;
+  torreCuentaRecaudacion?: string | null;
+  torreCci?: string | null;
 }
 
 export interface CondominioInfoPDF {
   nombre: string;
-  nombreTitularCuenta?: string; 
-  bancoRecaudacion?: string;
-  cuentaRecaudacion?: string;
-  cci?: string; 
-  direccion?: string;
-  logoReciboUrl?: string;
+  nombreTitularCuenta?: string | null;
+  bancoRecaudacion?: string | null;
+  cuentaRecaudacion?: string | null;
+  cci?: string | null;
+  direccion?: string | null;
+  logoReciboUrl?: string | null;
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; 
 }
 
 export interface CalculatedReceiptDates {
@@ -90,6 +100,37 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   verificacionImagenUrl,
   verificacionImagenUrlAnterior,
 }) => {
+
+  const getDatosPago = () => {
+    if (!selectedCondominio || !currentDepartamento) return null;
+    const nivel = selectedCondominio.nivelCobroBancario;
+
+    if (nivel === 'etapa') {
+        return {
+            nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
+            bancoRecaudacion: currentDepartamento.etapaBancoRecaudacion,
+            cuentaRecaudacion: currentDepartamento.etapaCuentaRecaudacion,
+            cci: currentDepartamento.etapaCci,
+        };
+    } else if (nivel === 'torre') {
+        return {
+            nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
+            bancoRecaudacion: currentDepartamento.torreBancoRecaudacion,
+            cuentaRecaudacion: currentDepartamento.torreCuentaRecaudacion,
+            cci: currentDepartamento.torreCci,
+        };
+    }
+    // Default to condominio level if nivel is 'condominio' or undefined
+    return {
+        nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
+        bancoRecaudacion: selectedCondominio.bancoRecaudacion,
+        cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
+        cci: selectedCondominio.cci,
+    };
+  };
+
+  const datosPagoParaSeccion = getDatosPago();
+
   return (
     <div 
       id={id} 
@@ -136,7 +177,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
         </div>
         
         <BarraTotal total={totalAPagarData} />
-        <SeccionPagos condominio={selectedCondominio} />
+        <SeccionPagos datosPago={datosPagoParaSeccion} />
         <FooterRecibo />
       </div>
     </div>
@@ -144,4 +185,3 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 };
 
 export default ReciboPreview;
-

@@ -14,6 +14,8 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; 
@@ -41,15 +43,26 @@ export interface DepartamentoInfoPDF {
   participacion?: string; 
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
+
+  // Campos para datos bancarios de etapa/torre
+  etapaNombreTitularCuenta?: string | null;
+  etapaBancoRecaudacion?: string | null;
+  etapaCuentaRecaudacion?: string | null;
+  etapaCci?: string | null;
+  torreNombreTitularCuenta?: string | null;
+  torreBancoRecaudacion?: string | null;
+  torreCuentaRecaudacion?: string | null;
+  torreCci?: string | null;
 }
 export interface CondominioInfoPDF {
   nombre: string;
-  nombreTitularCuenta?: string;
-  bancoRecaudacion?: string;
-  cuentaRecaudacion?: string;
-  cci?: string;
-  direccion?: string;
-  logoReciboUrl?: string;
+  nombreTitularCuenta?: string | null;
+  bancoRecaudacion?: string | null;
+  cuentaRecaudacion?: string | null;
+  cci?: string | null;
+  direccion?: string | null;
+  logoReciboUrl?: string | null;
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Asegurarse que esté aquí
 }
 
 interface BillingConfigFromDB {
@@ -81,8 +94,8 @@ export interface CargoItem {
 }
 
 interface DocumentoMesConceptos { 
-  precioAguaM3?: number | null;
-  precioAguaUpdatedAt?: Timestamp;
+  precioAguaM3Calculado?: number | null; // Cambiado de precioAguaM3
+  datosReciboAguaUpdatedAt?: Timestamp; // Cambiado de precioAguaUpdatedAt
 }
 
 
@@ -147,7 +160,7 @@ export default function ReciboUsuarioPage() {
             const precioDocSnap = await getDoc(doc(db, precioDocPath));
             if (precioDocSnap.exists()) {
                 const data = precioDocSnap.data() as DocumentoMesConceptos;
-                setPrecioAguaM3((data.precioAguaM3 !== undefined && data.precioAguaM3 !== null && !isNaN(data.precioAguaM3)) ? data.precioAguaM3 : null);
+                setPrecioAguaM3((data.precioAguaM3Calculado !== undefined && data.precioAguaM3Calculado !== null && !isNaN(data.precioAguaM3Calculado)) ? data.precioAguaM3Calculado : null);
             } else { setPrecioAguaM3(null); }
         } catch (error) { console.error("Error fetching precio del agua:", error); setPrecioAguaM3(null); toast({ title: "Error al Cargar Precio del Agua", variant: "destructive" });
         } finally { setIsLoadingPrecioAguaM3(false); }
@@ -170,11 +183,11 @@ export default function ReciboUsuarioPage() {
           const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
           const etapasSnapshot = await getDocs(etapasCollectionRef);
           for (const etapaDoc of etapasSnapshot.docs) {
-            const etapaData = etapaDoc.data();
+            const etapaDataFirestore = etapaDoc.data() as FirestoreEtapaData; // Datos de la etapa actual
             const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
             const torresSnapshot = await getDocs(torresCollectionRef);
             for (const torreDoc of torresSnapshot.docs) {
-              const torreData = torreDoc.data();
+              const torreDataFirestore = torreDoc.data() as FirestoreTorreData; // Datos de la torre actual
               const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
               const deptosSnapshot = await getDocs(deptosCollectionRef);
               deptosSnapshot.forEach((deptoDocSnap) => {
@@ -188,17 +201,33 @@ export default function ReciboUsuarioPage() {
                     }
                 }
 
-                allDepts.push({
+                const deptoInfo: DepartamentoInfoPDF = {
                   id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
                   nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
                   unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-                  etapaNombre: etapaData.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
-                  torreNombre: torreData.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
+                  etapaNombre: etapaDataFirestore.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
+                  torreNombre: torreDataFirestore.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
                   correo: data.correo, celular: data.celular,
                   url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-                });
+                  // Inicializar campos bancarios
+                  etapaNombreTitularCuenta: undefined, etapaBancoRecaudacion: undefined, etapaCuentaRecaudacion: undefined, etapaCci: undefined,
+                  torreNombreTitularCuenta: undefined, torreBancoRecaudacion: undefined, torreCuentaRecaudacion: undefined, torreCci: undefined,
+                };
+
+                if (selectedCondominio?.nivelCobroBancario === 'etapa' && etapaDataFirestore.ingresarDetallesBancariosEtapa) {
+                    deptoInfo.etapaNombreTitularCuenta = etapaDataFirestore.nombreTitularCuentaEtapa;
+                    deptoInfo.etapaBancoRecaudacion = etapaDataFirestore.bancoRecaudacionEtapa;
+                    deptoInfo.etapaCuentaRecaudacion = etapaDataFirestore.cuentaRecaudacionEtapa;
+                    deptoInfo.etapaCci = etapaDataFirestore.cciEtapa;
+                } else if (selectedCondominio?.nivelCobroBancario === 'torre' && torreDataFirestore.ingresarDetallesBancariosTorre) {
+                    deptoInfo.torreNombreTitularCuenta = torreDataFirestore.nombreTitularCuentaTorre;
+                    deptoInfo.torreBancoRecaudacion = torreDataFirestore.bancoRecaudacionTorre;
+                    deptoInfo.torreCuentaRecaudacion = torreDataFirestore.cuentaRecaudacionTorre;
+                    deptoInfo.torreCci = torreDataFirestore.cciTorre;
+                }
+                allDepts.push(deptoInfo);
               });
             }
           }
@@ -214,7 +243,7 @@ export default function ReciboUsuarioPage() {
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, selectedDepartamentoId]);
+  }, [selectedCondominio, toast, selectedDepartamentoId]); 
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
@@ -361,6 +390,7 @@ export default function ReciboUsuarioPage() {
       cci: selectedCondominio.cci,
       direccion: selectedCondominio.direccion,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
+      nivelCobroBancario: selectedCondominio.nivelCobroBancario,
     };
 
     try {
@@ -411,6 +441,7 @@ export default function ReciboUsuarioPage() {
       cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
       cci: selectedCondominio.cci,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
+      nivelCobroBancario: selectedCondominio.nivelCobroBancario,
    } : null;
 
 
@@ -424,7 +455,7 @@ export default function ReciboUsuarioPage() {
           <CardHeader className="print:hidden"> <CardTitle>Visualización y Descarga de Recibo</CardTitle> <CardDescription> Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF. </CardDescription> </CardHeader>
           <CardContent className="pt-6">
             {isLoadingCondominioContext ? ( <div className="flex flex-col items-center justify-center h-40 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" /> <p className="text-muted-foreground">Cargando datos del condominio...</p> </div>
-            ) : !selectedCondominio ? ( <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden"> <AlertTriangle className="h-12 w-12 text-amber-500" /> <p className="text-lg font-semibold">No has seleccionado un condominio</p> {role === 'manager' && ( <Link href="/condominio" passHref> <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button> </Link> )} </div>
+            ) : !selectedCondominio ? ( <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden"> <AlertTriangle className="h-12 w-12 text-amber-500" /> <p className="text-lg font-semibold">No has seleccionado un condominio</p> {role === 'gerente' && ( <Link href="/condominio" passHref> <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button> </Link> )} </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 items-center gap-2 mb-6 print:hidden">
