@@ -160,7 +160,7 @@ export default function GestionarEtapasPage() {
   const watchedCrearAreaComunEdit = formEdit.watch("crearAreaComun");
   const identificadorEtapaEdit = React.useMemo(() => {
     if (!etapaToEdit) return "";
-    return etapaToEdit.id.replace(/^Etapa\s+/i, '').trim();
+    return etapaToEdit.nombre.replace(/^Etapa\s+/i, '').trim();
   }, [etapaToEdit]);
 
 
@@ -304,7 +304,7 @@ export default function GestionarEtapasPage() {
     }
     try {
       const etapaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToEdit.id);
-      const identificadorEtapa = etapaToEdit.id.replace(/^Etapa\s+/i, '').trim();
+      const identificadorEtapa = etapaToEdit.nombre.replace(/^Etapa\s+/i, '').trim(); // Use .nombre instead of .id
       
       const updateData: Partial<EtapaData> = {
         ingresarDetallesBancariosEtapa: condominio.nivelCobroBancario === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
@@ -685,7 +685,7 @@ export default function GestionarEtapasPage() {
                       )}
                        {etapa.nombreAreaComun && (
                         <CardDescription className="text-xs text-purple-600 flex items-center gap-1 mt-1">
-                          <Square className="h-3 w-3"/>{etapa.nombreAreaComun}
+                          <CheckSquare className="h-3 w-3"/>{etapa.nombreAreaComun} 
                         </CardDescription>
                       )}
                     </CardHeader>
@@ -839,3 +839,6 @@ export default function GestionarEtapasPage() {
     
 
 
+
+
+    
