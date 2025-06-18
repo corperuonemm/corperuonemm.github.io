@@ -90,6 +90,26 @@ export interface SuministroAguaDataFirestore {
 }
 
 
+export const lecturaEtapaEspecificaSchema = z.object({
+  id: z.string().optional(),
+  etapaId: z.string({ required_error: "Debes seleccionar una Etapa." }).min(1,"Debes seleccionar una Etapa."),
+  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
+  tieneLecturaPropia: z.literal(true).default(true),
+  lecturaAnterior: z.coerce.number({required_error: "Lectura anterior de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
+  lecturaActual: z.coerce.number({required_error: "Lectura actual de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
+  fechaLecturaAnterior: z.date().optional().nullable(),
+}).superRefine((data, ctx) => {
+  if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual de etapa requerida y debe ser >= 0.", path: ["lecturaActual"] });
+  }
+  if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura anterior de etapa requerida y debe ser >= 0.", path: ["lecturaAnterior"] });
+  }
+  if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
+     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior para etapa.", path: ["lecturaActual"] });
+  }
+});
+
 export const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string().optional().nullable(),
@@ -128,26 +148,6 @@ export const lecturaDetalladaSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades inválido.`, path: ["numeroUnidadesParaDistribucion"] });
       }
     }
-  }
-});
-
-export const lecturaEtapaEspecificaSchema = z.object({
-  id: z.string().optional(),
-  etapaId: z.string({ required_error: "Debes seleccionar una Etapa." }).min(1,"Debes seleccionar una Etapa."),
-  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
-  tieneLecturaPropia: z.literal(true).default(true),
-  lecturaAnterior: z.coerce.number({required_error: "Lectura anterior de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
-  lecturaActual: z.coerce.number({required_error: "Lectura actual de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
-  fechaLecturaAnterior: z.date().optional().nullable(),
-}).superRefine((data, ctx) => {
-  if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual de etapa requerida y debe ser >= 0.", path: ["lecturaActual"] });
-  }
-  if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura anterior de etapa requerida y debe ser >= 0.", path: ["lecturaAnterior"] });
-  }
-  if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior para etapa.", path: ["lecturaActual"] });
   }
 });
 
@@ -766,12 +766,12 @@ export default function FacturacionIndividualPage() {
                       {historialSuministrosAgua.map((suministro) => (
                         <TableRow key={suministro.numeroSuministroPrincipal}>
                           <TableCell className="font-medium">{suministro.numeroSuministroPrincipal}</TableCell>
-                          <TableCell>{suministro.fechaReciboAgua ? format(suministro.fechaReciboAgua.toDate(), 'dd/MM/yyyy') : 'N/A'}</TableCell>
+                          <TableCell>{suministro.datosReciboAguaUpdatedAt ? format(suministro.datosReciboAguaUpdatedAt.toDate(), 'dd/MM/yyyy') : 'N/A'}</TableCell>
                           <TableCell className="text-right">{suministro.montoTotalReciboAgua?.toFixed(2) ?? 'N/A'}</TableCell>
                           <TableCell className="text-right">{suministro.precioAguaM3Calculado?.toFixed(3) ?? 'N/A'}</TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center gap-2">
-                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleEditSuministroAgua(suministro)} disabled={isDeletingSuministroAgua}><EditIcon className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
+                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleEditSuministroAgua(suministro)} disabled={isDeletingSuministroAgua}><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
                             </div>
                           </TableCell>
