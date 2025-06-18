@@ -4,72 +4,109 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Function to check if the currently authenticated user is a manager
-    function isManager() {
-      return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    // --- Helper Functions ---
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
-    // Function to check if the currently authenticated user is active (not pending/rejected and has a role)
-    function isActiveUser() {
-      return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != 'pending_approval' &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != 'rejected' &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role != null;
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
+
+    function isGerente() {
+      return isAuthenticated() && getUserRole() == 'gerente';
+    }
+
+    function isSupervisor() {
+      return isAuthenticated() && getUserRole() == 'supervisor';
+    }
+
+    function isAdministrador() {
+      return isAuthenticated() && getUserRole() == 'administrador';
+    }
+
+    function isAgenteLecturas() {
+      return isAuthenticated() && getUserRole() == 'agente_lecturas';
+    }
+
+    function isActiveUser() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             getUserRole() != 'pending_approval' &&
+             getUserRole() != 'rejected' &&
+             getUserRole() != null;
+    }
+
+    // Function to check if user is any of the staff roles (excluding propietario)
+    function isStaffUser() {
+      let role = getUserRole();
+      return isAuthenticated() &&
+             (role == 'gerente' || role == 'supervisor' || role == 'administrador' || role == 'agente_lecturas');
+    }
+
+    // --- Collection Rules ---
 
     // Rules for user documents in the 'users' collection
     match /users/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isManager());
-      allow create: if request.auth != null && request.auth.uid == userId; // Typically, user creates their own document during sign-up
-      allow update: if request.auth != null && (request.auth.uid == userId || isManager());
-      allow delete: if isManager();
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isGerente() || isSupervisor());
+      allow create: if isAuthenticated() && request.auth.uid == userId; // User creates their own document
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente()); // User updates own, Gerente can update any (e.g., role)
+      allow delete: if isGerente();
     }
 
     // Rules for 'condominios' collection and its subcollections
     match /condominios/{condominioId} {
-      allow read: if request.auth != null && isActiveUser();
-      allow create, update, delete: if isManager(); // Only managers can manage condominios
+      allow read: if isActiveUser(); // All active users (including staff and propietarios) can read condominio basic info. App filters further.
+      allow create, update, delete: if isGerente(); // Only gerentes can manage condominios
 
       // Rules for 'configuracion' subcollection (e.g., facturacion settings)
       match /configuracion/{configDocId} {
-        allow read: if request.auth != null && isActiveUser();
-        allow write: if isManager();
+        allow read: if isActiveUser();
+        allow write: if isGerente(); // Only gerentes can change global condo config
       }
 
       // Rules for 'etapas' subcollection
       match /etapas/{etapaId} {
-        allow read: if request.auth != null && isActiveUser();
-        allow write: if isManager();
+        allow read: if isActiveUser();
+        allow write: if isGerente(); // Create, update, delete etapas
 
         // Rules for 'torres' subcollection within an etapa
         match /torres/{torreId} {
-          allow read: if request.auth != null && isActiveUser();
-          allow write: if isManager();
+          allow read: if isActiveUser();
+          allow write: if isGerente(); // Create, update, delete torres
 
           // Rules for 'departamentos' subcollection within a torre
           match /departamentos/{deptoId} {
-            allow read: if request.auth != null && isActiveUser();
-            allow write: if isManager();
+            allow read: if isActiveUser();
+            allow create, delete: if isGerente();
+            // Gerente, Administrador can update all fields. Agente de Lecturas can update meter reading fields.
+            allow update: if isGerente() || isAdministrador() || isAgenteLecturas();
+            // Note: For AgenteLecturas, app logic should restrict which fields they can actually modify.
+            // More granular field-level security can be added here if needed (e.g., using request.resource.data.diff())
           }
         }
       }
 
-      // Rules for 'conceptos_gasto' subcollection
-      // This path refers to documents like "2024-07", "2024-08", etc.
+      // Rules for 'conceptos_gasto' subcollection (e.g., /conceptos_gasto/2024-07)
       match /conceptos_gasto/{yearMonthDocId} {
-        allow read: if request.auth != null && isActiveUser(); // Active users might need to list available months or see month summaries
-        allow write: if isManager(); // Managers can create/delete month documents (though often implicit)
+        // Month document itself (e.g., storing precioAguaM3)
+        allow read: if isGerente() || isSupervisor() || isAdministrador();
+        allow write: if isGerente() || isAdministrador(); // Create/update month-level settings like precioAguaM3
 
-        // Rules for 'items' subcollection within a yearMonthDocId
-        // This path refers to individual concept items within a specific month
+        // Rules for 'items' subcollection within a yearMonthDocId (individual expense concepts)
         match /items/{itemId} {
-          allow read: if request.auth != null && isActiveUser(); // Active users can read concept items
-          allow create, update, delete: if isManager(); // Only managers can manage concept items
+          allow read: if isGerente() || isSupervisor() || isAdministrador();
+          allow create, update, delete: if isGerente() || isAdministrador();
         }
       }
+      
+      // Rules for 'alquileres_sum' subcollection
+      match /alquileres_sum/{alquilerId} {
+        allow read: if isActiveUser(); 
+        allow create, update, delete: if isGerente() || isAdministrador();
+      }
+
+      // Potentially other subcollections like 'recibos_emitidos', etc. would go here.
     }
     // Add other top-level collection rules here if needed
   }
