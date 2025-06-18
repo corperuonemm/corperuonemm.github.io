@@ -134,48 +134,50 @@ export default function FacturacionIndividualPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-3">
-                <div 
-                    className={cn(
-                        "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
-                        modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border"
-                    )}
-                    onClick={() => setModoFacturacion('general')}
-                    tabIndex={0}
-                    role="radio"
-                    aria-checked={modoFacturacion === 'general'}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('general'); }}
-                >
-                    <Switch
-                        id="modo-general-switch"
-                        checked={modoFacturacion === 'general'}
-                        onCheckedChange={() => setModoFacturacion('general')}
-                        aria-labelledby="label-modo-general"
-                    />
-                    <Label htmlFor="modo-general-switch" id="label-modo-general" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
-                        <FileText className="h-5 w-5 text-primary"/> Concepto General
-                    </Label>
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div 
+                        className={cn(
+                            "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
+                            modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border"
+                        )}
+                        onClick={() => setModoFacturacion('general')}
+                        tabIndex={0}
+                        role="radio"
+                        aria-checked={modoFacturacion === 'general'}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('general'); }}
+                    >
+                        <Switch
+                            id="modo-general-switch"
+                            checked={modoFacturacion === 'general'}
+                            onCheckedChange={() => setModoFacturacion('general')}
+                            aria-labelledby="label-modo-general"
+                        />
+                        <Label htmlFor="modo-general-switch" id="label-modo-general" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
+                            <FileText className="h-5 w-5 text-primary"/> Concepto General
+                        </Label>
+                    </div>
 
-                <div 
-                     className={cn(
-                        "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
-                        modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border"
-                    )}
-                    onClick={() => setModoFacturacion('agua')}
-                    tabIndex={0}
-                    role="radio"
-                    aria-checked={modoFacturacion === 'agua'}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('agua'); }}
-                >
-                    <Switch
-                        id="modo-agua-switch"
-                        checked={modoFacturacion === 'agua'}
-                        onCheckedChange={() => setModoFacturacion('agua')}
-                        aria-labelledby="label-modo-agua"
-                    />
-                    <Label htmlFor="modo-agua-switch" id="label-modo-agua" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
-                        <Droplets className="h-5 w-5 text-blue-500"/> Suministro de Agua
-                    </Label>
+                    <div 
+                        className={cn(
+                            "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
+                            modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border"
+                        )}
+                        onClick={() => setModoFacturacion('agua')}
+                        tabIndex={0}
+                        role="radio"
+                        aria-checked={modoFacturacion === 'agua'}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('agua'); }}
+                    >
+                        <Switch
+                            id="modo-agua-switch"
+                            checked={modoFacturacion === 'agua'}
+                            onCheckedChange={() => setModoFacturacion('agua')}
+                            aria-labelledby="label-modo-agua"
+                        />
+                        <Label htmlFor="modo-agua-switch" id="label-modo-agua" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
+                            <Droplets className="h-5 w-5 text-blue-500"/> Suministro de Agua
+                        </Label>
+                    </div>
                 </div>
             </CardContent>
         </Card>
@@ -342,4 +344,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
