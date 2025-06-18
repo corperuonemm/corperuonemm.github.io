@@ -1,12 +1,12 @@
 
 "use client";
 
-import React, { useState } from 'react'; // Added useState
+import React, { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Hash, TrendingUp, AlertTriangle, Loader2, CalendarDays, Edit3 } from "lucide-react";
+import { Hash, TrendingUp, AlertTriangle, Loader2, CalendarDays, Edit3, Coins } from "lucide-react"; // Added Coins
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -21,7 +21,7 @@ interface SuministroPrincipalFieldsProps {
   onNumeroSuministroBlur: (numero: string) => void;
   suministroPrincipalExistsError: string | null;
   isLoadingSuministroCheck: boolean;
-  isSuministroPrincipalCerrado: boolean; // New prop
+  isSuministroPrincipalCerrado: boolean;
 }
 
 const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
@@ -30,23 +30,38 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   onNumeroSuministroBlur,
   suministroPrincipalExistsError,
   isLoadingSuministroCheck,
-  isSuministroPrincipalCerrado, // Destructure
+  isSuministroPrincipalCerrado,
 }) => {
   const { control, getValues, formState: { defaultValues } } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [isEditingAnteriorGeneral, setIsEditingAnteriorGeneral] = useState(false);
-
-  // Determine if anterior fields should be initially editable or if an "Edit" button should be shown
-  const hasInitialAnteriorGeneral = defaultValues?.lecturaAnterior !== undefined && defaultValues.lecturaAnterior !== null;
-  const showEditAnteriorButton = hasInitialAnteriorGeneral && !isEditingAnteriorGeneral && !isSuministroPrincipalCerrado;
-  const isAnteriorGeneralDisabled = isSuministroPrincipalCerrado || (hasInitialAnteriorGeneral && !isEditingAnteriorGeneral);
+  const [isEditingAnteriorGeneral, setIsEditingAnteriorGeneral] = useState(() => {
+    // If form is reset with new defaults (e.g. loading existing supply data),
+    // and that data has an anterior reading, keep it locked initially.
+    // If it's a brand new form or a supply without anterior data, allow editing.
+    return !(defaultValues?.lecturaAnterior !== undefined && defaultValues.lecturaAnterior !== null);
+  });
 
   React.useEffect(() => {
-    // Reset edit state if the form is reset or numeroSuministro changes significantly
-    if (!getValues("numeroSuministro") || suministroPrincipalExistsError?.includes("Datos cargados")) {
-        setIsEditingAnteriorGeneral(false);
+    const currentNumero = getValues("numeroSuministro");
+    const hasLoadedExistingData = suministroPrincipalExistsError?.includes("Datos cargados");
+    const hasAnteriorDataInForm = getValues("lecturaAnterior") !== undefined && getValues("lecturaAnterior") !== null;
+
+    if (!currentNumero || !hasLoadedExistingData) {
+      // If no supply number or not loading existing data (i.e., it's a new entry attempt)
+      setIsEditingAnteriorGeneral(true);
+    } else if (hasLoadedExistingData && hasAnteriorDataInForm) {
+      // If existing data was loaded AND it included an anterior reading
+      setIsEditingAnteriorGeneral(false);
+    } else if (hasLoadedExistingData && !hasAnteriorDataInForm) {
+      // If existing data was loaded but it DID NOT include an anterior reading
+      setIsEditingAnteriorGeneral(true);
     }
-  }, [getValues("numeroSuministro"), suministroPrincipalExistsError]);
+  }, [getValues("numeroSuministro"), suministroPrincipalExistsError, defaultValues?.lecturaAnterior]);
+
+
+  const hasInitialAnteriorGeneral = getValues("lecturaAnterior") !== undefined && getValues("lecturaAnterior") !== null;
+  const showEditAnteriorButton = hasInitialAnteriorGeneral && !isEditingAnteriorGeneral && !isSuministroPrincipalCerrado;
+  const isAnteriorGeneralDisabled = isSuministroPrincipalCerrado || (hasInitialAnteriorGeneral && !isEditingAnteriorGeneral);
 
 
   return (
@@ -58,13 +73,12 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
           <FormItem>
             <FormLabel>Número de Suministro Principal</FormLabel>
             <FormControl>
-              <Input 
-                placeholder="Ej: 9876543" 
-                {...field} 
+              <Input
+                placeholder="Ej: 9876543"
+                {...field}
                 onBlur={(e) => {
-                  field.onBlur(); 
-                  onNumeroSuministroBlur(e.target.value); 
-                  setIsEditingAnteriorGeneral(false); // Reset edit state on supply change
+                  field.onBlur();
+                  onNumeroSuministroBlur(e.target.value);
                 }}
               />
             </FormControl>
@@ -78,7 +92,9 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
           </FormItem>
         )}
       />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      
+      {/* Fila para Lectura Anterior y su Fecha */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-end">
         <FormField
           control={control}
           name="lecturaAnterior"
@@ -136,41 +152,51 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
           )}
         />
       </div>
-      <FormField
-        control={control}
-        name="lecturaActual"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Lect. Actual Medidor General (m³)</FormLabel>
-            <FormControl>
-              <Input type="number" step="0.001" placeholder="Ej: 15120.500" {...field}
-                onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                disabled={isSuministroPrincipalCerrado}
-              />
-            </FormControl>
-            {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada para este suministro este mes.</p>}
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <FormField
-        control={control}
-        name="montoTotalRecibo"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Monto Total del Recibo de Agua (S/.)</FormLabel>
-            <FormControl>
-              <Input type="number" step="0.01" placeholder="Ej: 850.75" {...field}
-                onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                disabled={isSuministroPrincipalCerrado}
-              />
-            </FormControl>
-             {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Monto ya registrado para este suministro este mes.</p>}
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+
+      {/* Fila para Lectura Actual y Monto */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
+        <FormField
+          control={control}
+          name="lecturaActual"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Lect. Actual Medidor General (m³)</FormLabel>
+              <FormControl>
+                <Input type="number" step="0.001" placeholder="Ej: 15120.500" {...field}
+                  onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                  disabled={isSuministroPrincipalCerrado}
+                />
+              </FormControl>
+              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada.</p>}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={control}
+          name="montoTotalRecibo"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Monto Total del Recibo (S/.)</FormLabel>
+              <div className="relative">
+                <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <FormControl>
+                  <Input type="number" step="0.01" placeholder="Ej: 850.75" {...field}
+                    onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                    disabled={isSuministroPrincipalCerrado}
+                    className="pl-10"
+                  />
+                </FormControl>
+              </div>
+              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Monto ya registrado.</p>}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      </div>
+      
+      {/* Fila para Cálculos: Consumo y Precio m3 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 pt-2">
         <div>
           <Label className="text-sm flex items-center gap-1"><Hash className="h-4 w-4 text-muted-foreground" />Consumo Total (m³)</Label>
           <Input type="text" value={`${consumoCalculadoSuministro.toFixed(3)} m³`} readOnly className="bg-muted font-medium" />
