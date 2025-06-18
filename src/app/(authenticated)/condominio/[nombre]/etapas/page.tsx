@@ -550,7 +550,8 @@ export default function GestionarEtapasPage() {
                     </div>
                   )}
                   {/* Garita y Área Común */}
-                  <div className="space-y-4 pt-4 border-t mt-4">
+                  <div className="pt-4 border-t mt-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField control={formCreate.control} name="crearGarita" render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
                           <div className="space-y-0.5"><FormLabel>Crear Garita por Defecto</FormLabel><FormDescription className="text-xs">Crea una garita estándar para esta etapa.</FormDescription></div>
@@ -561,6 +562,7 @@ export default function GestionarEtapasPage() {
                           <div className="space-y-0.5"><FormLabel>Crear Área Común por Defecto</FormLabel><FormDescription className="text-xs">Crea un área común estándar para esta etapa.</FormDescription></div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl>
                         </FormItem>)} />
+                    </div>
                   </div>
                   
                   {/* Previsualizaciones */}
