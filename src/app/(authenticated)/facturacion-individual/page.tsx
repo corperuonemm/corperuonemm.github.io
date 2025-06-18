@@ -42,10 +42,10 @@ import { useToast } from '@/hooks/use-toast';
 
 export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
-// Schema for individual garita/area comun/etapa readings
+// Schema for individual etapa/garita/area comun readings
 const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
-  etapaId: z.string().optional().nullable(),
+  etapaId: z.string().optional().nullable(), // For garitas/areas comunes, this is which etapa they *belong* to, if any. For etapas, this is THE etapaId.
   nombreUnidad: z.string().min(1, "El nombre de la unidad es requerido.").max(50, "Máx 50 chars."),
   lecturaAnterior: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
@@ -90,8 +90,8 @@ type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
 
 interface LecturaDetalladaFirestore {
   etapaId?: string | null;
-  etapaNombre?: string | null;
-  nombreUnidad: string;
+  etapaNombre?: string | null; // Denormalized name of the etapa it belongs to (or the etapa itself)
+  nombreUnidad: string; // Name of the garita, area comun, or the etapa itself
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
@@ -156,7 +156,7 @@ export default function FacturacionIndividualPage() {
       numeroSuministro: "",
       lecturaAnterior: 0,
       lecturaActual: 0,
-      montoTotalRecibo: undefined, // Ensure this is 'number | undefined' as per schema for zod validation
+      montoTotalRecibo: undefined, 
       incluirEtapasEnDistribucion: false,
       lecturasEtapas: [],
       incluirAreasComunesEnDistribucion: false,
@@ -228,7 +228,7 @@ export default function FacturacionIndividualPage() {
 
     const mapLecturasToFirestore = (
       lecturas: SuministroAguaFormValues['lecturasGaritas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasEtapas'],
-      isEtapaItself: boolean = false
+      isEtapaItself: boolean = false // True if this is for the lecturasEtapas array
     ): LecturaDetalladaFirestore[] => {
       return (lecturas || []).map(lectura => {
         const etapaSeleccionada = etapasDisponibles.find(e => e.id === lectura.etapaId);
@@ -249,12 +249,12 @@ export default function FacturacionIndividualPage() {
     try {
       const dataToSave: DocumentoMesDatosReciboAgua = {
         numeroSuministroPrincipal: data.numeroSuministro,
-        fechaReciboAgua: Timestamp.fromDate(today),
+        fechaReciboAgua: Timestamp.fromDate(today), // Consider if a date picker is needed for the "fecha del recibo"
         lecturaMedidorGeneralAnterior: Number(data.lecturaAnterior) || 0,
         lecturaMedidorGeneralActual: Number(data.lecturaActual) || 0,
         consumoMedidorGeneral: consumoCalculado,
         montoTotalReciboAgua: data.montoTotalRecibo,
-        precioAguaM3Calculado: precioM3Calculado, // Guardar precio calculado
+        precioAguaM3Calculado: precioM3Calculado, 
         datosReciboAguaUpdatedAt: Timestamp.now(),
         incluirEtapasEnDistribucion: data.incluirEtapasEnDistribucion || false,
         lecturasEtapas: data.incluirEtapasEnDistribucion ? mapLecturasToFirestore(data.lecturasEtapas, true) : [],
@@ -265,7 +265,6 @@ export default function FacturacionIndividualPage() {
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
-      // Potentially reset suministroAguaForm or update its display state
     } catch (error: any) {
       console.error("Error guardando datos del recibo de agua:", error);
       toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
@@ -459,7 +458,7 @@ export default function FacturacionIndividualPage() {
                 <CardHeader className="p-4">
                   <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
                   <CardDescription className="text-sm">
-                    Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³. Este precio se usará en los recibos individuales.
+                    Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-4">
@@ -508,7 +507,7 @@ export default function FacturacionIndividualPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                         <div>
                           <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
-                          <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium"/>
+                          <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium mt-1"/>
                         </div>
                         <FormField
                           control={suministroAguaForm.control}
@@ -523,7 +522,7 @@ export default function FacturacionIndividualPage() {
                         />
                         <div>
                           <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
-                          <Input type="text" value={`S/. ${precioM3Calculado} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
+                          <Input type="text" value={`S/. ${precioM3Calculado} / m³`} readOnly className="bg-muted font-bold text-lg text-primary mt-1"/>
                           {parseFloat(consumoCalculado) <= 0 && (Number(watchedMontoTotalRecibo) || 0) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
                         </div>
                       </div>
@@ -541,7 +540,7 @@ export default function FacturacionIndividualPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 space-y-6">
-                    {/* Switch para Etapas */}
+                     {/* Switch para Etapas */}
                     <FormField
                       control={suministroAguaForm.control}
                       name="incluirEtapasEnDistribucion"
@@ -555,7 +554,6 @@ export default function FacturacionIndividualPage() {
                         </FormItem>
                       )}
                     />
-                    {/* Lecturas de Etapas */}
                     {watchedIncluirEtapas && (
                       <Card className="p-3 border-primary/30">
                          <CardHeader className="p-2 mb-2"><CardTitle className="text-sm font-medium">Lecturas de Etapas</CardTitle></CardHeader>
@@ -612,7 +610,6 @@ export default function FacturacionIndividualPage() {
                         </FormItem>
                       )}
                     />
-                    {/* Lecturas de Áreas Comunes */}
                     {watchedIncluirAreasComunes && (
                       <Card className="p-3 border-primary/30">
                          <CardHeader className="p-2 mb-2"><CardTitle className="text-sm font-medium">Lecturas de Áreas Comunes</CardTitle></CardHeader>
@@ -659,7 +656,6 @@ export default function FacturacionIndividualPage() {
                         </FormItem>
                       )}
                     />
-                    {/* Lecturas de Garitas */}
                     {watchedIncluirGaritas && (
                       <Card className="p-3 border-primary/30">
                         <CardHeader className="p-2 mb-2"><CardTitle className="text-sm font-medium">Lecturas de Garitas</CardTitle></CardHeader>
@@ -788,3 +784,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
