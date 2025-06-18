@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { BookCopy, AlertTriangle, Building, Loader2, TrendingUp, TrendingDown, Scale, DollarSign, FileText, Users as UsersIcon, Store as StoreIcon, BarChart3 } from "lucide-react";
+import { BookCopy, AlertTriangle, Building, Loader2, TrendingUp, TrendingDown, Scale, DollarSign, FileText, Users as UsersIcon, Store as StoreIcon, BarChart3, Layers, Building2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -174,152 +174,186 @@ export default function ContablePage() {
           <p className="text-muted-foreground">Cargando datos contables para {selectedCondominio.nombre}...</p>
         </div>
       ) : (
-        <Card className="shadow-lg rounded-2xl w-full">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-6 w-6 text-primary"/>
-              Estado Económico: {selectedCondominio.nombre} - <span className="capitalize">{currentMonthDisplay}</span>
-            </CardTitle>
-            <CardDescription>
-              Resumen y detalle de ingresos y egresos registrados para el mes actual.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* New Summary Statistics Table */}
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-2 text-center text-primary/90">Resumen Financiero del Mes</h3>
-              <div className="border rounded-xl overflow-hidden shadow">
-                <Table>
-                  <TableBody>
-                    <TableRow className="hover:bg-muted/30">
-                      <TableCell className="font-medium">Total Ingresos (Reservas)</TableCell>
-                      <TableCell className="text-right text-green-600">S/. {totalIngresosReservas.toFixed(2)}</TableCell>
-                    </TableRow>
-                    <TableRow className="hover:bg-muted/30">
-                      <TableCell className="font-medium">Total Ingresos (Locales Comerciales)</TableCell>
-                      <TableCell className="text-right text-green-600">S/. {totalIngresosLocales.toFixed(2)}</TableCell>
-                    </TableRow>
-                    <TableRow className="bg-green-100 dark:bg-green-800/30 hover:bg-green-100/80 dark:hover:bg-green-800/40">
-                      <TableCell className="font-semibold text-green-700 dark:text-green-300">Ingresos Totales Consolidados</TableCell>
-                      <TableCell className="text-right font-semibold text-green-700 dark:text-green-300">S/. {(totalIngresosReservas + totalIngresosLocales).toFixed(2)}</TableCell>
-                    </TableRow>
-                    <TableRow className="hover:bg-muted/30">
-                      <TableCell className="font-medium">Total Egresos (Conceptos de Gasto)</TableCell>
-                      <TableCell className="text-right text-red-600 dark:text-red-400">S/. {totalEgresosConceptos.toFixed(2)}</TableCell>
-                    </TableRow>
-                    <TableRow className="bg-primary/10 hover:bg-primary/20 border-t-2 border-primary/30">
-                      <TableCell className="font-bold text-lg text-primary">Saldo del Mes (Estimado)</TableCell>
-                      <TableCell className={`text-right font-bold text-lg ${saldoMes >= 0 ? 'text-primary' : 'text-destructive'}`}>
-                        S/. {saldoMes.toFixed(2)}
-                      </TableCell>
-                    </TableRow>
-                  </TableBody>
-                </Table>
+        <>
+          <Card className="shadow-lg rounded-2xl w-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-6 w-6 text-primary"/>
+                Estado Económico: {selectedCondominio.nombre} - <span className="capitalize">{currentMonthDisplay}</span>
+              </CardTitle>
+              <CardDescription>
+                Resumen y detalle de ingresos y egresos registrados para el mes actual.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* New Summary Statistics Table */}
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold mb-2 text-center text-primary/90">Resumen Financiero del Mes</h3>
+                <div className="border rounded-xl overflow-hidden shadow">
+                  <Table>
+                    <TableBody>
+                      <TableRow className="hover:bg-muted/30">
+                        <TableCell className="font-medium">Total Ingresos (Reservas)</TableCell>
+                        <TableCell className="text-right text-green-600">S/. {totalIngresosReservas.toFixed(2)}</TableCell>
+                      </TableRow>
+                      <TableRow className="hover:bg-muted/30">
+                        <TableCell className="font-medium">Total Ingresos (Locales Comerciales)</TableCell>
+                        <TableCell className="text-right text-green-600">S/. {totalIngresosLocales.toFixed(2)}</TableCell>
+                      </TableRow>
+                      <TableRow className="bg-green-100 dark:bg-green-800/30 hover:bg-green-100/80 dark:hover:bg-green-800/40">
+                        <TableCell className="font-semibold text-green-700 dark:text-green-300">Ingresos Totales Consolidados</TableCell>
+                        <TableCell className="text-right font-semibold text-green-700 dark:text-green-300">S/. {(totalIngresosReservas + totalIngresosLocales).toFixed(2)}</TableCell>
+                      </TableRow>
+                      <TableRow className="hover:bg-muted/30">
+                        <TableCell className="font-medium">Total Egresos (Conceptos de Gasto)</TableCell>
+                        <TableCell className="text-right text-red-600 dark:text-red-400">S/. {totalEgresosConceptos.toFixed(2)}</TableCell>
+                      </TableRow>
+                      <TableRow className="bg-primary/10 hover:bg-primary/20 border-t-2 border-primary/30">
+                        <TableCell className="font-bold text-lg text-primary">Saldo del Mes (Estimado)</TableCell>
+                        <TableCell className={`text-right font-bold text-lg ${saldoMes >= 0 ? 'text-primary' : 'text-destructive'}`}>
+                          S/. {saldoMes.toFixed(2)}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
               </div>
-            </div>
-            <Separator className="my-6" />
-            {/* End of New Summary Statistics Table */}
+              <Separator className="my-6" />
+              {/* End of New Summary Statistics Table */}
 
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Sección de Egresos */}
-              <section className="space-y-3">
-                <h2 className="text-xl font-semibold text-destructive flex items-center gap-2">
-                  <TrendingDown className="h-5 w-5"/> Detalle de Egresos
-                </h2>
-                <Card className="rounded-xl shadow-sm">
-                  <CardHeader className="pb-3 pt-4 px-4">
-                    <CardTitle className="text-base flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 text-muted-foreground"/>Conceptos de Gasto Registrados
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="px-4 pb-4">
-                    {conceptosGastoMes.length > 0 ? (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="text-xs">Concepto</TableHead>
-                            <TableHead className="text-right text-xs">Monto Total (S/.)</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {conceptosGastoMes.map(concepto => (
-                            <TableRow key={concepto.id}>
-                              <TableCell className="text-xs max-w-[200px] truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
-                              <TableCell className="text-right text-xs">{(concepto.montoGasto || 0).toFixed(2)}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    ) : (
-                      <p className="text-xs text-muted-foreground text-center py-3">No hay conceptos de gasto registrados para este mes.</p>
-                    )}
-                    <p className="text-right font-bold mt-3 text-sm">Total Egresos (Conceptos): S/. {totalEgresosConceptos.toFixed(2)}</p>
-                  </CardContent>
-                </Card>
-              </section>
-
-              {/* Sección de Ingresos */}
-              <section className="space-y-3">
-                <h2 className="text-xl font-semibold text-green-600 flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5"/> Detalle de Ingresos
-                </h2>
-                <div className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Sección de Egresos */}
+                <section className="space-y-3">
+                  <h2 className="text-xl font-semibold text-destructive flex items-center gap-2">
+                    <TrendingDown className="h-5 w-5"/> Detalle de Egresos
+                  </h2>
                   <Card className="rounded-xl shadow-sm">
                     <CardHeader className="pb-3 pt-4 px-4">
                       <CardTitle className="text-base flex items-center gap-1.5">
-                        <StoreIcon className="h-4 w-4 text-muted-foreground"/>Alquiler de Locales Comerciales
+                        <FileText className="h-4 w-4 text-muted-foreground"/>Conceptos de Gasto Registrados
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="px-4 pb-4">
-                      <p className="text-xs text-muted-foreground text-center py-3">(Funcionalidad en desarrollo)</p>
-                      <p className="text-right font-bold mt-2 text-sm">Total Ingresos (Locales): S/. {totalIngresosLocales.toFixed(2)}</p>
-                    </CardContent>
-                  </Card>
-                  <Card className="rounded-xl shadow-sm">
-                    <CardHeader className="pb-3 pt-4 px-4">
-                      <CardTitle className="text-base flex items-center gap-1.5">
-                        <UsersIcon className="h-4 w-4 text-muted-foreground"/>Reservas de Áreas Comunes
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="px-4 pb-4">
-                      {reservasMes.length > 0 ? (
+                      {conceptosGastoMes.length > 0 ? (
                         <Table>
                           <TableHeader>
                             <TableRow>
-                              <TableHead className="text-xs">Zona Reservada</TableHead>
-                              <TableHead className="text-right text-xs">Monto (S/.)</TableHead>
+                              <TableHead className="text-xs">Concepto</TableHead>
+                              <TableHead className="text-right text-xs">Monto Total (S/.)</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
-                            {reservasMes.map(reserva => (
-                              <TableRow key={reserva.id}>
-                                <TableCell className="text-xs max-w-[200px] truncate" title={reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}>
-                                  {reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}
-                                </TableCell>
-                                <TableCell className="text-right text-xs">{reserva.montoAlquiler.toFixed(2)}</TableCell>
+                            {conceptosGastoMes.map(concepto => (
+                              <TableRow key={concepto.id}>
+                                <TableCell className="text-xs max-w-[200px] truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
+                                <TableCell className="text-right text-xs">{(concepto.montoGasto || 0).toFixed(2)}</TableCell>
                               </TableRow>
                             ))}
                           </TableBody>
                         </Table>
                       ) : (
-                        <p className="text-xs text-muted-foreground text-center py-3">No hay ingresos por reservas registrados para este mes.</p>
+                        <p className="text-xs text-muted-foreground text-center py-3">No hay conceptos de gasto registrados para este mes.</p>
                       )}
-                      <p className="text-right font-bold mt-3 text-sm">Total Ingresos (Reservas): S/. {totalIngresosReservas.toFixed(2)}</p>
+                      <p className="text-right font-bold mt-3 text-sm">Total Egresos (Conceptos): S/. {totalEgresosConceptos.toFixed(2)}</p>
                     </CardContent>
                   </Card>
-                </div>
-              </section>
-            </div>
-             <p className="text-xs text-muted-foreground text-center mt-6">
-                Este estado económico es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos individuales por parte de los residentes.
-            </p>
-          </CardContent>
-          <CardFooter>
-            <p className="text-xs text-muted-foreground text-center w-full">
-                Próximamente: Selección de periodo (mes/año) y gráficos detallados.
-            </p>
-          </CardFooter>
-        </Card>
+                </section>
+
+                {/* Sección de Ingresos */}
+                <section className="space-y-3">
+                  <h2 className="text-xl font-semibold text-green-600 flex items-center gap-2">
+                    <TrendingUp className="h-5 w-5"/> Detalle de Ingresos
+                  </h2>
+                  <div className="space-y-4">
+                    <Card className="rounded-xl shadow-sm">
+                      <CardHeader className="pb-3 pt-4 px-4">
+                        <CardTitle className="text-base flex items-center gap-1.5">
+                          <StoreIcon className="h-4 w-4 text-muted-foreground"/>Alquiler de Locales Comerciales
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="px-4 pb-4">
+                        <p className="text-xs text-muted-foreground text-center py-3">(Funcionalidad en desarrollo)</p>
+                        <p className="text-right font-bold mt-2 text-sm">Total Ingresos (Locales): S/. {totalIngresosLocales.toFixed(2)}</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="rounded-xl shadow-sm">
+                      <CardHeader className="pb-3 pt-4 px-4">
+                        <CardTitle className="text-base flex items-center gap-1.5">
+                          <UsersIcon className="h-4 w-4 text-muted-foreground"/>Reservas de Áreas Comunes
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="px-4 pb-4">
+                        {reservasMes.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead className="text-xs">Zona Reservada</TableHead>
+                                <TableHead className="text-right text-xs">Monto (S/.)</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {reservasMes.map(reserva => (
+                                <TableRow key={reserva.id}>
+                                  <TableCell className="text-xs max-w-[200px] truncate" title={reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}>
+                                    {reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}
+                                  </TableCell>
+                                  <TableCell className="text-right text-xs">{reserva.montoAlquiler.toFixed(2)}</TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <p className="text-xs text-muted-foreground text-center py-3">No hay ingresos por reservas registrados para este mes.</p>
+                        )}
+                        <p className="text-right font-bold mt-3 text-sm">Total Ingresos (Reservas): S/. {totalIngresosReservas.toFixed(2)}</p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </section>
+              </div>
+               <p className="text-xs text-muted-foreground text-center mt-6">
+                  Este estado económico es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos individuales por parte de los residentes.
+              </p>
+            </CardContent>
+            <CardFooter>
+              <p className="text-xs text-muted-foreground text-center w-full">
+                  Próximamente: Selección de periodo (mes/año) y gráficos detallados.
+              </p>
+            </CardFooter>
+          </Card>
+
+          {/* Placeholder for Deudas por Etapa */}
+          <Card className="shadow-lg rounded-2xl w-full mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Layers className="h-6 w-6 text-primary" />
+                Deudas Consolidadas por Etapa
+              </CardTitle>
+              <CardDescription>
+                Resumen de las deudas pendientes de los residentes, agrupadas por cada etapa del condominio {selectedCondominio.nombre}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-center text-muted-foreground py-6">(Funcionalidad en desarrollo)</p>
+            </CardContent>
+          </Card>
+
+          {/* Placeholder for Deudas por Torre */}
+          <Card className="shadow-lg rounded-2xl w-full mt-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-6 w-6 text-primary" />
+                Deudas Consolidadas por Torre
+              </CardTitle>
+              <CardDescription>
+                Resumen de las deudas pendientes de los residentes, agrupadas por cada torre dentro de las etapas del condominio {selectedCondominio.nombre}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-center text-muted-foreground py-6">(Funcionalidad en desarrollo)</p>
+            </CardContent>
+          </Card>
+        </>
       )}
     </div>
   );
