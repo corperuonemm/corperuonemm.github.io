@@ -40,7 +40,6 @@ interface FormularioSuministroAguaProps {
 
   handleTriggerSuministroSave: () => void;
   isSubmittingSuministro: boolean;
-  // No onSubmitSuministroAgua here, it's handled by handleTriggerSuministroSave and the dialog
 }
 
 const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
