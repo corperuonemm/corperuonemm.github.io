@@ -181,20 +181,55 @@ export default function ContablePage() {
               Estado Económico: {selectedCondominio.nombre} - <span className="capitalize">{currentMonthDisplay}</span>
             </CardTitle>
             <CardDescription>
-              Resumen de ingresos y egresos registrados para el mes actual.
+              Resumen y detalle de ingresos y egresos registrados para el mes actual.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            {/* New Summary Statistics Table */}
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold mb-2 text-center text-primary/90">Resumen Financiero del Mes</h3>
+              <div className="border rounded-xl overflow-hidden shadow">
+                <Table>
+                  <TableBody>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Total Ingresos (Reservas)</TableCell>
+                      <TableCell className="text-right text-green-600">S/. {totalIngresosReservas.toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Total Ingresos (Locales Comerciales)</TableCell>
+                      <TableCell className="text-right text-green-600">S/. {totalIngresosLocales.toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow className="bg-green-100 dark:bg-green-800/30 hover:bg-green-100/80 dark:hover:bg-green-800/40">
+                      <TableCell className="font-semibold text-green-700 dark:text-green-300">Ingresos Totales Consolidados</TableCell>
+                      <TableCell className="text-right font-semibold text-green-700 dark:text-green-300">S/. {(totalIngresosReservas + totalIngresosLocales).toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow className="hover:bg-muted/30">
+                      <TableCell className="font-medium">Total Egresos (Conceptos de Gasto)</TableCell>
+                      <TableCell className="text-right text-red-600 dark:text-red-400">S/. {totalEgresosConceptos.toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow className="bg-primary/10 hover:bg-primary/20 border-t-2 border-primary/30">
+                      <TableCell className="font-bold text-lg text-primary">Saldo del Mes (Estimado)</TableCell>
+                      <TableCell className={`text-right font-bold text-lg ${saldoMes >= 0 ? 'text-primary' : 'text-destructive'}`}>
+                        S/. {saldoMes.toFixed(2)}
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+            <Separator className="my-6" />
+            {/* End of New Summary Statistics Table */}
+
             <div className="grid md:grid-cols-2 gap-6">
               {/* Sección de Egresos */}
               <section className="space-y-3">
                 <h2 className="text-xl font-semibold text-destructive flex items-center gap-2">
-                  <TrendingDown className="h-5 w-5"/> Egresos
+                  <TrendingDown className="h-5 w-5"/> Detalle de Egresos
                 </h2>
                 <Card className="rounded-xl shadow-sm">
                   <CardHeader className="pb-3 pt-4 px-4">
                     <CardTitle className="text-base flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 text-muted-foreground"/>Conceptos de Gasto
+                      <FileText className="h-4 w-4 text-muted-foreground"/>Conceptos de Gasto Registrados
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="px-4 pb-4">
@@ -226,7 +261,7 @@ export default function ContablePage() {
               {/* Sección de Ingresos */}
               <section className="space-y-3">
                 <h2 className="text-xl font-semibold text-green-600 flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5"/> Ingresos
+                  <TrendingUp className="h-5 w-5"/> Detalle de Ingresos
                 </h2>
                 <div className="space-y-4">
                   <Card className="rounded-xl shadow-sm">
@@ -275,23 +310,13 @@ export default function ContablePage() {
                 </div>
               </section>
             </div>
-
-            <Separator className="my-6" />
-
-            <div className="flex justify-end items-center gap-4">
-              <Scale className="h-7 w-7 text-primary"/>
-              <p className="text-xl font-bold">Saldo del Mes (Estimado):</p>
-              <p className={`text-2xl font-bold ${saldoMes >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                S/. {saldoMes.toFixed(2)}
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground text-right mt-1">
-                Este saldo es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos.
+             <p className="text-xs text-muted-foreground text-center mt-6">
+                Este estado económico es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos individuales por parte de los residentes.
             </p>
           </CardContent>
           <CardFooter>
             <p className="text-xs text-muted-foreground text-center w-full">
-                Próximamente: Selección de periodo (mes/año) y gráficos.
+                Próximamente: Selección de periodo (mes/año) y gráficos detallados.
             </p>
           </CardFooter>
         </Card>
