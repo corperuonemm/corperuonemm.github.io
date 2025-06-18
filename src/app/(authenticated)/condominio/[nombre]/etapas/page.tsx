@@ -35,10 +35,10 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogHeader as DialogPrimHeader, // Use DialogPrimHeader for Dialog
-  DialogTitle as DialogPrimTitle,   // Use DialogPrimTitle for Dialog
-  DialogDescription as DialogPrimDescription, // Use DialogPrimDescription for Dialog
-  DialogFooter as DialogPrimFooter, // Use DialogPrimFooter for Dialog
+  DialogHeader as DialogPrimHeader, 
+  DialogTitle as DialogPrimTitle,   
+  DialogDescription as DialogPrimDescription, 
+  DialogFooter as DialogPrimFooter, 
   DialogClose,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -57,7 +57,6 @@ const createEtapaSchema = z.object({
 type CreateEtapaFormValues = z.infer<typeof createEtapaSchema>;
 
 const editEtapaSchema = z.object({
-  // El nombre de la etapa (ID) no se edita aquí
   ingresarDetallesBancariosEtapa: z.boolean().default(false).optional(),
   cuentaRecaudacionEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
@@ -77,7 +76,6 @@ export interface EtapaData {
   bancoRecaudacionEtapa?: string;
 }
 
-// Helper function to create a style object for Excel cells
 const excelCellStyle = (
   font?: Partial<XLSX.SSFCellStyle['font']>, 
   fill?: Partial<XLSX.SSFCellStyle['fill']>,
@@ -85,9 +83,9 @@ const excelCellStyle = (
   border?: Partial<XLSX.SSFCellStyle['border']>
 ): XLSX.SSFCellStyle => ({
   font: { name: 'Arial', sz: 10, ...font },
-  fill: { fgColor: { rgb: "FFFFFFFF" }, ...fill }, // Default white fill
+  fill: { fgColor: { rgb: "FFFFFFFF" }, ...fill }, 
   alignment: { vertical: 'center', horizontal: 'left', wrapText: true, ...alignment },
-  border: { // Default thin border for all sides
+  border: { 
     top: { style: 'thin', color: { auto: 1 } },
     bottom: { style: 'thin', color: { auto: 1 } },
     left: { style: 'thin', color: { auto: 1 } },
@@ -174,7 +172,7 @@ export default function GestionarEtapasPage() {
     setIsLoadingEtapas(true);
     try {
       const etapasCollectionRef = collection(db, "condominios", condominioNombre, "etapas");
-      const q = query(etapasCollectionRef, orderBy("createdAt", "desc"));
+      const q = query(etapasCollectionRef, orderBy("createdAt", "asc")); // Changed to "asc"
       const querySnapshot = await getDocs(q);
       const fetchedEtapas: EtapaData[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -308,12 +306,6 @@ export default function GestionarEtapasPage() {
     setIsDeleting(true);
     try {
       const etapaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToDelete.id);
-      
-      // Antes de eliminar la etapa, necesitas eliminar todas las torres y departamentos dentro de ella (recursivamente).
-      // Esta es una operación compleja y debe manejarse con cuidado.
-      // Por ahora, solo se eliminará el documento de la etapa. La eliminación de subcolecciones NO está implementada aquí.
-      // TODO: Implementar eliminación recursiva de subcolecciones (torres, luego departamentos dentro de cada torre).
-      
       await deleteDoc(etapaDocRef);
       toast({ title: "Etapa Eliminada (Documento)", description: `El documento de la etapa "${etapaToDelete.nombre}" ha sido eliminado. Las torres y departamentos dentro de ella NO fueron eliminados.` });
       fetchEtapas();
@@ -330,7 +322,7 @@ export default function GestionarEtapasPage() {
 
   const handleDownloadStructureTemplate = () => {
     setIsDownloadingStructure(true);
-    const headerStyle = excelCellStyle({ bold: true, color: { rgb: "FFFFFFFF" } }, { fgColor: { rgb: "FF4F4F4F" } }); // Dark Gray fill
+    const headerStyle = excelCellStyle({ bold: true, color: { rgb: "FFFFFFFF" } }, { fgColor: { rgb: "FF4F4F4F" } }); 
     const dataCellStyle = excelCellStyle();
 
     const ws_data = [
@@ -343,14 +335,12 @@ export default function GestionarEtapasPage() {
 
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
 
-    // Apply styles to header row
-    const headerRange = XLSX.utils.decode_range(ws['!ref'] || 'A1'); // Get sheet range
+    const headerRange = XLSX.utils.decode_range(ws['!ref'] || 'A1'); 
     for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
         const cell_address = XLSX.utils.encode_cell({r: 0, c: C});
         if(!ws[cell_address]) continue;
         ws[cell_address].s = headerStyle;
     }
-    // Apply styles to data rows
     for (let R = 1; R < ws_data.length; ++R) {
         for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
             const cell_address = XLSX.utils.encode_cell({r: R, c: C});
@@ -359,12 +349,11 @@ export default function GestionarEtapasPage() {
         }
     }
     
-    // Define column widths
     ws['!cols'] = [
       { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 25 }, { wch: 30 }, { wch: 15 },
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unidad 1
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unidad 2
-      { wch: 18 }, { wch: 18 }, { wch: 10 }  // Unidad 3
+      { wch: 18 }, { wch: 18 }, { wch: 10 }, 
+      { wch: 18 }, { wch: 18 }, { wch: 10 }, 
+      { wch: 18 }, { wch: 18 }, { wch: 10 }  
     ];
 
     const wb = XLSX.utils.book_new();
@@ -417,7 +406,6 @@ export default function GestionarEtapasPage() {
         const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
         const expectedHeaders = ["etapa (identificador)", "torre (identificador)", "n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular", "tipo unidad 1", "número unidad 1", "m² unidad 1", "tipo unidad 2", "número unidad 2", "m² unidad 2", "tipo unidad 3", "número unidad 3", "m² unidad 3"];
         
-        // Check for all expected headers
         const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
         if (missingHeaders.length > 0) {
            throw new Error(`Faltan encabezados o no coinciden (ignora mayúsculas/minúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla descargada.`);
@@ -427,10 +415,6 @@ export default function GestionarEtapasPage() {
         if (rows.length === 0) throw new Error("El archivo no contiene filas de datos después de los encabezados.");
 
         console.log("Datos del Excel para carga masiva:", rows);
-
-        // TODO: Implementar la lógica de escritura en Firestore usando batch
-        // Esta parte es compleja y requiere cuidado para manejar la creación de etapas, torres, y departamentos con sus unidades.
-        // Por ahora, solo se muestra un toast indicando que la funcionalidad de escritura no está implementada.
         
         toast({
           title: "Procesamiento Preliminar Completo",
@@ -580,11 +564,10 @@ export default function GestionarEtapasPage() {
         </Card>
 
         <Card className="shadow-lg mt-6">
-          <CardHeader>
+          <CardHeader className="flex-grow">
             <CardTitle>Etapas Existentes en {condominio.nombre}</CardTitle>
             <CardDescription>
                 Listado de etapas creadas para el condominio. Desde aquí puedes gestionar las torres de cada etapa.
-                La lista se actualizará después de una carga masiva exitosa (cuando se implemente la escritura en DB).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -621,7 +604,6 @@ export default function GestionarEtapasPage() {
         </Card>
       </div>
 
-      {/* Edit Etapa Dialog */}
       {etapaToEdit && (
         <Dialog open={isEditEtapaDialogOpen} onOpenChange={setIsEditEtapaDialogOpen}>
           <DialogContent className="sm:max-w-md">
@@ -670,7 +652,6 @@ export default function GestionarEtapasPage() {
         </Dialog>
       )}
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogPrimContent>
           <AlertDialogPrimHeader>
@@ -706,4 +687,6 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
+    
+
     
