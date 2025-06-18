@@ -136,7 +136,7 @@ export default function FacturacionIndividualPage() {
             <CardContent className="p-4 space-y-3">
                 <div 
                     className={cn(
-                        "flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/30 cursor-pointer transition-all",
+                        "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
                         modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border"
                     )}
                     onClick={() => setModoFacturacion('general')}
@@ -158,7 +158,7 @@ export default function FacturacionIndividualPage() {
 
                 <div 
                      className={cn(
-                        "flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/30 cursor-pointer transition-all",
+                        "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
                         modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border"
                     )}
                     onClick={() => setModoFacturacion('agua')}
