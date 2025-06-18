@@ -53,8 +53,8 @@ const createEtapaSchema = z.object({
   cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   nombreTitularCuentaEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   bancoRecaudacionEtapa: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
-  crearGarita: z.boolean().default(false).optional(),
-  crearAreaComun: z.boolean().default(false).optional(),
+  crearGarita: z.boolean().default(false).optional(), // Boolean for UI switch control
+  crearAreaComun: z.boolean().default(false).optional(), // Boolean for UI switch control
 });
 type CreateEtapaFormValues = z.infer<typeof createEtapaSchema>;
 
@@ -64,7 +64,7 @@ const editEtapaSchema = z.object({
   cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   nombreTitularCuentaEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   bancoRecaudacionEtapa: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
-  // Consider adding crearGarita and crearAreaComun to edit schema if they should be editable post-creation
+  // Note: Editing for garita/area comun name is not included here as per current scope.
 });
 type EditEtapaFormValues = z.infer<typeof editEtapaSchema>;
 
@@ -77,8 +77,8 @@ export interface EtapaData {
   cciEtapa?: string;
   nombreTitularCuentaEtapa?: string;
   bancoRecaudacionEtapa?: string;
-  crearGarita?: boolean;
-  crearAreaComun?: boolean;
+  nombreGarita?: string | null; // Changed from boolean
+  nombreAreaComun?: string | null; // Changed from boolean
 }
 
 const excelCellStyle = (
@@ -248,8 +248,8 @@ export default function GestionarEtapasPage() {
         cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
         nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
         bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
-        crearGarita: data.crearGarita || false,
-        crearAreaComun: data.crearAreaComun || false,
+        nombreGarita: (data.crearGarita && identificador) ? `Garita ${identificador}` : null,
+        nombreAreaComun: (data.crearAreaComun && identificador) ? `Area comun ${identificador}` : null,
       };
 
       await setDoc(etapaDocRef, etapaDataToSave);
@@ -298,6 +298,7 @@ export default function GestionarEtapasPage() {
         cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
         nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
         bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
+        // nombreGarita and nombreAreaComun are not edited here in this version
       };
 
       await updateDoc(etapaDocRef, updateData);
@@ -578,14 +579,14 @@ export default function GestionarEtapasPage() {
                         )}
                         {watchedCrearGarita && (
                            <div className="p-3 border rounded-md bg-green-50 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-center">
-                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Garita por Defecto para</p>
-                            <p className="text-lg font-bold text-green-800 dark:text-green-200">Etapa {watchedIdentificadorEtapa}</p>
+                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Se creará:</p>
+                            <p className="text-lg font-bold text-green-800 dark:text-green-200">Garita {watchedIdentificadorEtapa}</p>
                           </div>
                         )}
                         {watchedCrearAreaComun && (
                            <div className="p-3 border rounded-md bg-purple-50 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700 text-center">
-                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Área Común por Defecto para</p>
-                            <p className="text-lg font-bold text-purple-800 dark:text-purple-200">Etapa {watchedIdentificadorEtapa}</p>
+                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Se creará:</p>
+                            <p className="text-lg font-bold text-purple-800 dark:text-purple-200">Area comun {watchedIdentificadorEtapa}</p>
                           </div>
                         )}
                       </div>
@@ -659,14 +660,14 @@ export default function GestionarEtapasPage() {
                           <Landmark className="h-3 w-3"/>Detalles bancarios definidos.
                         </CardDescription>
                       )}
-                      {etapa.crearGarita && (
+                      {etapa.nombreGarita && (
                         <CardDescription className="text-xs text-blue-600 flex items-center gap-1 mt-1">
-                          <CheckSquare className="h-3 w-3"/>Garita Creada.
+                          <CheckSquare className="h-3 w-3"/>{etapa.nombreGarita}
                         </CardDescription>
                       )}
-                       {etapa.crearAreaComun && (
+                       {etapa.nombreAreaComun && (
                         <CardDescription className="text-xs text-purple-600 flex items-center gap-1 mt-1">
-                          <Square className="h-3 w-3"/>Área Común Creada.
+                          <Square className="h-3 w-3"/>{etapa.nombreAreaComun}
                         </CardDescription>
                       )}
                     </CardHeader>
@@ -776,3 +777,4 @@ export default function GestionarEtapasPage() {
     
 
     
+
