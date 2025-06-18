@@ -121,7 +121,6 @@ export interface EtapaConDetallesInfo {
 export interface TorreInfo { id: string; nombre: string; }
 interface BillingDayConfig { diaEmision?: number; }
 
-// Types for SuministroAgua (if needed by the hook, otherwise they can stay in page.tsx)
 export interface LecturaDetalladaFirestore {
   etapaId?: string | null;
   etapaNombre?: string | null;
@@ -130,6 +129,9 @@ export interface LecturaDetalladaFirestore {
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
+  // Campos para distribución de costo de etapa
+  distribucionCostoEtapa?: 'numero_deptos' | 'porcentaje' | null;
+  numeroDeptosDistribucionEtapa?: number | null;
 }
 export interface DocumentoMesDatosReciboAgua {
   numeroSuministroPrincipal?: string | null;
@@ -174,16 +176,16 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: "cuota", // Valid default
+    tipoConcepto: "cuota", 
     numeroSuministro: "",
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: "division", // Valid default
+    tipoCalculoMonto: "division", 
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: "condominio", // Valid default
+    aplicableA: "condominio", 
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
-    frecuencia: "eliminar_al_facturar", // Valid default
+    frecuencia: "eliminar_al_facturar", 
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
@@ -618,3 +620,4 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog,
   };
 }
+
