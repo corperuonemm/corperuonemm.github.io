@@ -2,18 +2,23 @@
 "use client";
 import React from 'react';
 import Link from "next/link";
+import { Search } from "lucide-react"; // Import Search icon
 import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
   SidebarSeparator,
   SidebarFooter,
-  SidebarTrigger
+  SidebarTrigger,
+  SidebarMenu,      // Import SidebarMenu
+  SidebarMenuItem,  // Import SidebarMenuItem
+  SidebarMenuButton // Import SidebarMenuButton
 } from "@/components/ui/sidebar";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import UserProfileButton from "@/components/auth/UserProfileButton";
 import SidebarMenuItems from './SidebarMenuItems';
 import type { MenuGroup } from '@/app/(authenticated)/layout';
+import { useToast } from '@/hooks/use-toast'; // Import useToast
 
 interface MobileSidebarProps {
   logoHref: string;
@@ -28,6 +33,8 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({
   currentPathname,
   setOpenMobile,
 }) => {
+  const { toast } = useToast(); // Initialize toast
+
   const handleItemClick = () => {
     setOpenMobile(false);
   };
@@ -43,6 +50,19 @@ const MobileSidebar: React.FC<MobileSidebarProps> = ({
       </SidebarHeader>
       <SidebarSeparator />
       <SidebarContent className="p-3">
+        <SidebarMenu className="mb-2">
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => {
+                toast({ title: "Buscar", description: "Funcionalidad de búsqueda próximamente." });
+                handleItemClick(); // Close mobile sidebar
+              }}
+            >
+              <Search />
+              <span>Buscar</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
         <SidebarMenuItems
           menuConfig={menuConfig}
           currentPathname={currentPathname}
