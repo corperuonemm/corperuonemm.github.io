@@ -42,6 +42,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
       </FormLabel>
       {etapasLecturasFields.map((item, index) => {
         const currentLecturaEtapa = watchedLecturasEtapas?.[index];
+        const isEtapaSelected = !!currentLecturaEtapa?.etapaId;
         const tieneLecturaPropiaEtapa = currentLecturaEtapa?.tieneLecturaPropia;
         const lectAntEtapa = Number(currentLecturaEtapa?.lecturaAnterior);
         const lectActEtapa = Number(currentLecturaEtapa?.lecturaActual);
@@ -65,24 +66,26 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
               />
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeEtapaLectura(index)}><Trash className="h-4 w-4 text-destructive" /></Button>
             </div>
-            <FormField
-              control={control}
-              name={`lecturasEtapas.${index}.tieneLecturaPropia`}
-              render={({ field: swField }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50">
-                  <Label htmlFor={`etapa-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label>
-                  <FormControl><Switch id={`etapa-lectura-${index}`} checked={swField.value} onCheckedChange={swField.onChange} /></FormControl>
-                </FormItem>
-              )}
-            />
-            <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs", !tieneLecturaPropiaEtapa && "opacity-60 pointer-events-none")}>
-              <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} disabled={!tieneLecturaPropiaEtapa} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
-              <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaEtapa} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
-              <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={`${tieneLecturaPropiaEtapa ? consumoEtapa.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaEtapa && "opacity-60")} /></div>
-              <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={`S/. ${tieneLecturaPropiaEtapa ? costoEstimadoEtapa.toFixed(2) : '0.00'}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaEtapa && "opacity-60")} /></div>
-            </div>
+            <fieldset disabled={!isEtapaSelected} className={cn(!isEtapaSelected && "opacity-50 pointer-events-none")}>
+              <FormField
+                control={control}
+                name={`lecturasEtapas.${index}.tieneLecturaPropia`}
+                render={({ field: swField }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50">
+                    <Label htmlFor={`etapa-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label>
+                    <FormControl><Switch id={`etapa-lectura-${index}`} checked={swField.value} onCheckedChange={swField.onChange} /></FormControl>
+                  </FormItem>
+                )}
+              />
+              <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs", !tieneLecturaPropiaEtapa && "opacity-60 pointer-events-none")}>
+                <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} disabled={!tieneLecturaPropiaEtapa} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaEtapa} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
+                <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={`${tieneLecturaPropiaEtapa ? consumoEtapa.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaEtapa && "opacity-60")} /></div>
+                <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={`S/. ${tieneLecturaPropiaEtapa ? costoEstimadoEtapa.toFixed(2) : '0.00'}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaEtapa && "opacity-60")} /></div>
+              </div>
+            </fieldset>
           </Card>
         );
       })}
@@ -92,3 +95,5 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
+
+    
