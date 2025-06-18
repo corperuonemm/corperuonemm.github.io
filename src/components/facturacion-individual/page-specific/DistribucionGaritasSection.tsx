@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Aperture, Trash } from "lucide-react"; // Using Aperture as a generic icon for Garita
 import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
+import { Label } from "@/components/ui/label"; // Added this line
 
 interface DistribucionGaritasSectionProps {
   garitasFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasGaritas", "id">['fields'];
