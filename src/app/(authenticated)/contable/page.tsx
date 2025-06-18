@@ -22,8 +22,9 @@ import { collection, getDocs, query as firestoreQuery, Timestamp, orderBy, doc, 
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic';
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 
-// Local definition for AlquilerSUM, mimicking ZonaSUMPage structure for now
+
 interface AlquilerSUMMock {
   id: string;
   tipoZona: string;
@@ -43,6 +44,11 @@ const MOCK_ALQUILERES_SUM: AlquilerSUMMock[] = [
   { id: 'otro1_contable', tipoZona: "Otro (Especificar)", tipoZonaPersonalizado: "Sala de Cine", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Sr. Rodriguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 50.00, createdAt: Date.now()},
 ];
 
+interface DeudaEtapa {
+  id: string;
+  nombre: string;
+  deudaTotal: number;
+}
 
 export default function ContablePage() {
   const { role } = useAuth();
@@ -54,14 +60,20 @@ export default function ContablePage() {
   const [isLoadingDatosContables, setIsLoadingDatosContables] = useState(true);
   const [currentMonthDisplay, setCurrentMonthDisplay] = useState<string>(format(new Date(), "MMMM yyyy", { locale: es }));
 
+  const [deudasEtapa, setDeudasEtapa] = useState<DeudaEtapa[]>([]);
+  const [isLoadingDeudasEtapa, setIsLoadingDeudasEtapa] = useState(true);
+
   const fetchDatosContables = useCallback(async () => {
     if (!selectedCondominio?.id) {
       setConceptosGastoMes([]);
       setReservasMes([]);
+      setDeudasEtapa([]);
       setIsLoadingDatosContables(false);
+      setIsLoadingDeudasEtapa(false);
       return;
     }
     setIsLoadingDatosContables(true);
+    setIsLoadingDeudasEtapa(true);
 
     const today = new Date();
     const year = today.getFullYear();
@@ -82,24 +94,38 @@ export default function ContablePage() {
       setConceptosGastoMes(fetchedConceptos);
 
       // Fetch Reservas (using mock for now)
-      // In a real scenario, fetch from: `condominios/${selectedCondominio.id}/reservas_zonas_comunes`
-      // filtering by month/year
       const start = startOfMonth(today);
       const end = endOfMonth(today);
       const filteredReservasMock = MOCK_ALQUILERES_SUM.filter(reserva => {
-          const reservaDate = new Date(reserva.fecha + "T00:00:00"); // Ensure date is parsed in local timezone correctly
+          const reservaDate = new Date(reserva.fecha + "T00:00:00");
           return reservaDate >= start && reservaDate <= end;
       });
       setReservasMes(filteredReservasMock);
 
+      // Fetch Etapas y simulate debts
+      const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+      const etapasSnapshot = await getDocs(etapasRef);
+      const fetchedDeudasEtapa: DeudaEtapa[] = [];
+      etapasSnapshot.forEach(docSnap => {
+        const etapaData = docSnap.data() as FirestoreEtapaData;
+        fetchedDeudasEtapa.push({
+          id: docSnap.id,
+          nombre: etapaData.nombre,
+          // SIMULATED DEBT - REPLACE WITH ACTUAL CALCULATION
+          deudaTotal: Math.random() * (5000 - 500) + 500, 
+        });
+      });
+      setDeudasEtapa(fetchedDeudasEtapa.sort((a, b) => a.nombre.localeCompare(b.nombre)));
 
     } catch (error) {
       console.error("Error fetching contable data:", error);
       toast({ title: "Error al Cargar Datos", description: "No se pudieron obtener los datos contables.", variant: "destructive" });
       setConceptosGastoMes([]);
       setReservasMes([]);
+      setDeudasEtapa([]);
     } finally {
       setIsLoadingDatosContables(false);
+      setIsLoadingDeudasEtapa(false);
     }
   }, [selectedCondominio, toast]);
 
@@ -110,6 +136,8 @@ export default function ContablePage() {
       setIsLoadingDatosContables(false);
       setConceptosGastoMes([]);
       setReservasMes([]);
+      setIsLoadingDeudasEtapa(false);
+      setDeudasEtapa([]);
     }
   }, [selectedCondominio, fetchDatosContables]);
 
@@ -121,7 +149,7 @@ export default function ContablePage() {
     return reservasMes.reduce((sum, reserva) => sum + reserva.montoAlquiler, 0);
   }, [reservasMes]);
 
-  const totalIngresosLocales = 0; // Placeholder
+  const totalIngresosLocales = 0; 
 
   const saldoMes = useMemo(() => {
     return (totalIngresosReservas + totalIngresosLocales) - totalEgresosConceptos;
@@ -186,7 +214,6 @@ export default function ContablePage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* New Summary Statistics Table */}
               <div className="mb-6">
                 <h3 className="text-lg font-semibold mb-2 text-center text-primary/90">Resumen Financiero del Mes</h3>
                 <div className="border rounded-xl overflow-hidden shadow">
@@ -219,10 +246,8 @@ export default function ContablePage() {
                 </div>
               </div>
               <Separator className="my-6" />
-              {/* End of New Summary Statistics Table */}
 
               <div className="grid md:grid-cols-2 gap-6">
-                {/* Sección de Egresos */}
                 <section className="space-y-3">
                   <h2 className="text-xl font-semibold text-destructive flex items-center gap-2">
                     <TrendingDown className="h-5 w-5"/> Detalle de Egresos
@@ -259,7 +284,6 @@ export default function ContablePage() {
                   </Card>
                 </section>
 
-                {/* Sección de Ingresos */}
                 <section className="space-y-3">
                   <h2 className="text-xl font-semibold text-green-600 flex items-center gap-2">
                     <TrendingUp className="h-5 w-5"/> Detalle de Ingresos
@@ -321,32 +345,64 @@ export default function ContablePage() {
               </p>
             </CardFooter>
           </Card>
-
-          {/* Placeholder for Deudas por Etapa */}
+          
           <Card className="shadow-lg rounded-2xl w-full mt-6">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Layers className="h-6 w-6 text-primary" />
-                Deudas Consolidadas por Etapa
+                Deudas Consolidadas por Etapa - {selectedCondominio.nombre}
               </CardTitle>
               <CardDescription>
-                Resumen de las deudas pendientes de los residentes, agrupadas por cada etapa del condominio {selectedCondominio.nombre}.
+                Resumen simulado de las deudas pendientes de los residentes, agrupadas por cada etapa.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-center text-muted-foreground py-6">Aquí se mostrará el detalle contable de las deudas por etapa. (Funcionalidad en desarrollo)</p>
+              {isLoadingDeudasEtapa ? (
+                <div className="flex justify-center items-center py-6">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <p className="ml-3 text-muted-foreground">Cargando deudas por etapa...</p>
+                </div>
+              ) : deudasEtapa.length === 0 ? (
+                <p className="text-sm text-center text-muted-foreground py-6">No hay etapas o datos de deuda para mostrar.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Nombre de Etapa</TableHead>
+                        <TableHead className="text-right">Deuda Total Estimada (S/.)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {deudasEtapa.map((etapa) => (
+                        <TableRow key={etapa.id}>
+                          <TableCell className="font-medium">{etapa.nombre}</TableCell>
+                          <TableCell className="text-right font-semibold text-destructive">{etapa.deudaTotal.toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                   <p className="text-xs text-muted-foreground text-center mt-3">
+                    Nota: Los montos de deuda mostrados son simulados y para fines ilustrativos.
+                  </p>
+                </div>
+              )}
             </CardContent>
+             <CardFooter>
+                 <p className="text-xs text-muted-foreground text-center w-full">
+                    La funcionalidad real de cálculo de deudas está en desarrollo.
+                 </p>
+            </CardFooter>
           </Card>
 
-          {/* Placeholder for Deudas por Torre */}
           <Card className="shadow-lg rounded-2xl w-full mt-6">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Building2 className="h-6 w-6 text-primary" />
-                Deudas Consolidadas por Torre
+                Deudas Consolidadas por Torre - {selectedCondominio.nombre}
               </CardTitle>
               <CardDescription>
-                Resumen de las deudas pendientes de los residentes, agrupadas por cada torre dentro de las etapas del condominio {selectedCondominio.nombre}.
+                Resumen de las deudas pendientes de los residentes, agrupadas por cada torre dentro de las etapas.
               </CardDescription>
             </CardHeader>
             <CardContent>
