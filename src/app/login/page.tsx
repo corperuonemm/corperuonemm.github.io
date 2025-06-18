@@ -27,17 +27,21 @@ export default function LoginPage() {
     }
   }, [user, authLoading, role, router]);
 
-  const backgroundImageUrl = 'https://firebasestorage.googleapis.com/v0/b/condocentral-rfek2-ct5ox.appspot.com/o/buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg?alt=media';
+  // Constructing URL using the bucket name from the gs:// path
+  const backgroundImageUrl = 'https://firebasestorage.googleapis.com/v0/b/condocentral-rfek2-ct5ox.firebasestorage.app/o/buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg?alt=media';
 
   if (authLoading || (!authLoading && user)) { 
     return (
       <div 
-        className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-secondary"
+        className="flex min-h-screen items-center justify-center" // Removed gradient and p-4 from class
         style={{
+          // Using the new URL construction
           backgroundImage: `url('${backgroundImageUrl}')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
+          backgroundColor: 'hsl(var(--secondary))', // Solid fallback color
+          padding: '1rem', // Re-added padding via style for consistency
         }}
       >
         <div className="text-center p-4 bg-background/70 dark:bg-background/80 backdrop-blur-sm rounded-lg">
@@ -58,12 +62,15 @@ export default function LoginPage() {
   
   return (
     <div 
-      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-background to-secondary p-4"
+      className="flex min-h-screen flex-col items-center justify-center" // Removed gradient and p-4 from class
       style={{
+        // Using the new URL construction
         backgroundImage: `url('${backgroundImageUrl}')`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
+        backgroundColor: 'hsl(var(--secondary))', // Solid fallback color
+        padding: '1rem', // Re-added padding via style for consistency
       }}
     >
       <LoginForm />
