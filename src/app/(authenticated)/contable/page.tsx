@@ -334,7 +334,7 @@ export default function ContablePage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-center text-muted-foreground py-6">(Funcionalidad en desarrollo)</p>
+              <p className="text-sm text-center text-muted-foreground py-6">Aquí se mostrará el detalle contable de las deudas por etapa. (Funcionalidad en desarrollo)</p>
             </CardContent>
           </Card>
 
@@ -350,7 +350,7 @@ export default function ContablePage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-center text-muted-foreground py-6">(Funcionalidad en desarrollo)</p>
+              <p className="text-sm text-center text-muted-foreground py-6">Aquí se mostrará el detalle contable de las deudas por torre. (Funcionalidad en desarrollo)</p>
             </CardContent>
           </Card>
         </>
