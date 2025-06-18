@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Layers, PlusCircle, Building2, Loader2, AlertTriangle, Edit, Trash2, FileUp, FileDown, Download, ShieldAlert, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon } from "lucide-react";
+import { ArrowLeft, Layers, PlusCircle, Building2, Loader2, AlertTriangle, Edit, Trash2, FileUp, FileDown, Download, ShieldAlert, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, CheckSquare, Square, Eye } from "lucide-react"; // Added CheckSquare, Square, Eye
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,8 @@ const createEtapaSchema = z.object({
   cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   nombreTitularCuentaEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   bancoRecaudacionEtapa: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
+  crearGarita: z.boolean().default(false).optional(),
+  crearAreaComun: z.boolean().default(false).optional(),
 });
 type CreateEtapaFormValues = z.infer<typeof createEtapaSchema>;
 
@@ -62,6 +64,7 @@ const editEtapaSchema = z.object({
   cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   nombreTitularCuentaEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
   bancoRecaudacionEtapa: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
+  // Consider adding crearGarita and crearAreaComun to edit schema if they should be editable post-creation
 });
 type EditEtapaFormValues = z.infer<typeof editEtapaSchema>;
 
@@ -74,6 +77,8 @@ export interface EtapaData {
   cciEtapa?: string;
   nombreTitularCuentaEtapa?: string;
   bancoRecaudacionEtapa?: string;
+  crearGarita?: boolean;
+  crearAreaComun?: boolean;
 }
 
 const excelCellStyle = (
@@ -125,9 +130,22 @@ export default function GestionarEtapasPage() {
 
   const formCreate = useForm<CreateEtapaFormValues>({
     resolver: zodResolver(createEtapaSchema),
-    defaultValues: { identificadorEtapa: "", ingresarDetallesBancariosEtapa: false, cuentaRecaudacionEtapa: "", cciEtapa: "", nombreTitularCuentaEtapa: "", bancoRecaudacionEtapa: "" },
+    defaultValues: { 
+        identificadorEtapa: "", 
+        ingresarDetallesBancariosEtapa: false, 
+        cuentaRecaudacionEtapa: "", 
+        cciEtapa: "", 
+        nombreTitularCuentaEtapa: "", 
+        bancoRecaudacionEtapa: "",
+        crearGarita: false,
+        crearAreaComun: false,
+    },
   });
   const watchedIngresarDetallesEtapaCreate = formCreate.watch("ingresarDetallesBancariosEtapa");
+  const watchedCrearGarita = formCreate.watch("crearGarita");
+  const watchedCrearAreaComun = formCreate.watch("crearAreaComun");
+  const watchedIdentificadorEtapa = formCreate.watch("identificadorEtapa");
+
 
   const formEdit = useForm<EditEtapaFormValues>({
     resolver: zodResolver(editEtapaSchema),
@@ -172,7 +190,7 @@ export default function GestionarEtapasPage() {
     setIsLoadingEtapas(true);
     try {
       const etapasCollectionRef = collection(db, "condominios", condominioNombre, "etapas");
-      const q = query(etapasCollectionRef, orderBy("createdAt", "asc")); // Changed to "asc"
+      const q = query(etapasCollectionRef, orderBy("createdAt", "asc")); 
       const querySnapshot = await getDocs(q);
       const fetchedEtapas: EtapaData[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -230,11 +248,22 @@ export default function GestionarEtapasPage() {
         cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
         nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
         bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
+        crearGarita: data.crearGarita || false,
+        crearAreaComun: data.crearAreaComun || false,
       };
 
       await setDoc(etapaDocRef, etapaDataToSave);
       toast({ title: "Etapa Creada", description: `La etapa "${fullEtapaName}" ha sido creada.` });
-      formCreate.reset({ identificadorEtapa: "", ingresarDetallesBancariosEtapa: false, cuentaRecaudacionEtapa: "", cciEtapa: "", nombreTitularCuentaEtapa: "", bancoRecaudacionEtapa: "" });
+      formCreate.reset({ 
+        identificadorEtapa: "", 
+        ingresarDetallesBancariosEtapa: false, 
+        cuentaRecaudacionEtapa: "", 
+        cciEtapa: "", 
+        nombreTitularCuentaEtapa: "", 
+        bancoRecaudacionEtapa: "",
+        crearGarita: false,
+        crearAreaComun: false,
+      });
       fetchEtapas();
     } catch (error) {
       console.error("Error creating etapa:", error);
@@ -418,7 +447,7 @@ export default function GestionarEtapasPage() {
         
         toast({
           title: "Procesamiento Preliminar Completo",
-          description: `Se ${rows.length === 1 ? 'extrajo 1 fila' : `extrajeron ${rows.length} filas`} del Excel. IMPORTANTE: La creación de etapas, torres y departamentos en la base de datos desde el Excel aún no está implementada. Use la creación manual.`,
+          description: `Se ${rows.length === 1 ? 'extrajo 1 fila' : `extrajeron ${rows.length} filas`} del Excel. IMPORTANTE: La creación de estructura en la base de datos desde el Excel aún no está implementada. Use la creación manual.`,
           variant: "default",
           duration: 15000
         });
@@ -440,8 +469,9 @@ export default function GestionarEtapasPage() {
     reader.readAsArrayBuffer(selectedStructureFile);
   };
 
-  const watchedIdentificadorEtapa = formCreate.watch("identificadorEtapa");
+  
   const previewEtapaText = watchedIdentificadorEtapa ? `Etapa ${watchedIdentificadorEtapa}` : 'Etapa ...';
+  const showPreviews = !!watchedIdentificadorEtapa.trim();
 
   if (isLoadingCondominio) {
     return (
@@ -501,6 +531,7 @@ export default function GestionarEtapasPage() {
                       </FormItem>)} />
                     <Button type="submit" disabled={isSupervisor || formCreate.formState.isSubmitting || isDeleting} className="w-full sm:w-auto mt-4 sm:mt-0">{formCreate.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <PlusCircle className="mr-2"/>}Añadir Etapa</Button>
                   </div>
+                  {/* Detalles Bancarios */}
                   {condominio.nivelCobroBancario === 'etapa' && (
                     <div className="space-y-4 pt-4 border-t mt-4">
                       <FormField control={formCreate.control} name="ingresarDetallesBancariosEtapa" render={({ field }) => (
@@ -515,6 +546,49 @@ export default function GestionarEtapasPage() {
                           <FormField control={formCreate.control} name="nombreTitularCuentaEtapa" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Etapa</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Etapa Las Flores SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
                           <FormField control={formCreate.control} name="bancoRecaudacionEtapa" render={({ field }) => (<FormItem><FormLabel>Banco Recaudación Etapa</FormLabel><div className="relative"><Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><FormControl><Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""} disabled={isSupervisor || isDeleting}><SelectTrigger className="pl-10"><SelectValue placeholder="Seleccionar banco"/></SelectTrigger><SelectContent><SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem><SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem><SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem></SelectContent></Select></FormControl></div><FormMessage /></FormItem>)} />
                         </>
+                      )}
+                    </div>
+                  )}
+                  {/* Garita y Área Común */}
+                  <div className="space-y-4 pt-4 border-t mt-4">
+                      <FormField control={formCreate.control} name="crearGarita" render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
+                          <div className="space-y-0.5"><FormLabel>Crear Garita por Defecto</FormLabel><FormDescription className="text-xs">Crea una garita estándar para esta etapa.</FormDescription></div>
+                          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl>
+                        </FormItem>)} />
+                      <FormField control={formCreate.control} name="crearAreaComun" render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
+                          <div className="space-y-0.5"><FormLabel>Crear Área Común por Defecto</FormLabel><FormDescription className="text-xs">Crea un área común estándar para esta etapa.</FormDescription></div>
+                          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl>
+                        </FormItem>)} />
+                  </div>
+                  
+                  {/* Previsualizaciones */}
+                  {showPreviews && (
+                    <div className="mt-6 p-4 border rounded-lg bg-background shadow">
+                      <h4 className="text-md font-semibold mb-3 text-center text-primary flex items-center justify-center gap-2"><Eye className="h-5 w-5"/> Previsualización de Creación</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {watchedIngresarDetallesEtapaCreate && condominio.nivelCobroBancario === 'etapa' && (
+                          <div className="p-3 border rounded-md bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-center">
+                            <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Detalles Bancarios para</p>
+                            <p className="text-lg font-bold text-blue-800 dark:text-blue-200">Etapa {watchedIdentificadorEtapa}</p>
+                          </div>
+                        )}
+                        {watchedCrearGarita && (
+                           <div className="p-3 border rounded-md bg-green-50 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-center">
+                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Garita por Defecto para</p>
+                            <p className="text-lg font-bold text-green-800 dark:text-green-200">Etapa {watchedIdentificadorEtapa}</p>
+                          </div>
+                        )}
+                        {watchedCrearAreaComun && (
+                           <div className="p-3 border rounded-md bg-purple-50 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700 text-center">
+                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Área Común por Defecto para</p>
+                            <p className="text-lg font-bold text-purple-800 dark:text-purple-200">Etapa {watchedIdentificadorEtapa}</p>
+                          </div>
+                        )}
+                      </div>
+                      {!(watchedIngresarDetallesEtapaCreate && condominio.nivelCobroBancario === 'etapa') && !watchedCrearGarita && !watchedCrearAreaComun && (
+                          <p className="text-xs text-muted-foreground text-center mt-2">Activa las opciones para ver previsualizaciones.</p>
                       )}
                     </div>
                   )}
@@ -580,7 +654,17 @@ export default function GestionarEtapasPage() {
                       <CardTitle className="flex items-center gap-2"><Layers className="h-5 text-primary"/>{etapa.nombre}</CardTitle>
                       {condominio.nivelCobroBancario === 'etapa' && etapa.ingresarDetallesBancariosEtapa && (
                         <CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1">
-                          <Landmark className="h-3 w-3"/>Detalles bancarios definidos para esta etapa.
+                          <Landmark className="h-3 w-3"/>Detalles bancarios definidos.
+                        </CardDescription>
+                      )}
+                      {etapa.crearGarita && (
+                        <CardDescription className="text-xs text-blue-600 flex items-center gap-1 mt-1">
+                          <CheckSquare className="h-3 w-3"/>Garita Creada.
+                        </CardDescription>
+                      )}
+                       {etapa.crearAreaComun && (
+                        <CardDescription className="text-xs text-purple-600 flex items-center gap-1 mt-1">
+                          <Square className="h-3 w-3"/>Área Común Creada.
                         </CardDescription>
                       )}
                     </CardHeader>
@@ -609,7 +693,7 @@ export default function GestionarEtapasPage() {
           <DialogContent className="sm:max-w-md">
             <DialogPrimHeader>
               <DialogPrimTitle>Editar Etapa: {etapaToEdit.nombre}</DialogPrimTitle>
-              <DialogPrimDescription>Modifica los detalles bancarios de la etapa. El nombre de la etapa no se puede cambiar aquí.</DialogPrimDescription>
+              <DialogPrimDescription>Modifica los detalles bancarios de la etapa. El nombre, garita y área común no se pueden cambiar aquí.</DialogPrimDescription>
             </DialogPrimHeader>
             <Form {...formEdit}>
               <form onSubmit={formEdit.handleSubmit(onSubmitEditEtapa)} className="space-y-4 py-4">
@@ -687,4 +771,6 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
+    
+
     
