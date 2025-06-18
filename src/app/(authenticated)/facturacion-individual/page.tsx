@@ -623,7 +623,7 @@ export default function FacturacionIndividualPage() {
                               const costoEstimadoEtapa = parseFloat((consumoEtapaMes * precioM3Calculado).toFixed(2));
                               return (
                                 <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end mb-3">
+                                  <div className="grid grid-cols-1 sm:grid-cols-1 gap-3 items-end mb-3">
                                     <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.etapaId`}
                                       render={({ field: etapaField }) => (
                                         <FormItem>
@@ -644,6 +644,8 @@ export default function FacturacionIndividualPage() {
                                       </FormItem>
                                       )}
                                     />
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
                                     <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaAnterior`}
                                       render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : String(field.value)} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                     />
@@ -652,7 +654,7 @@ export default function FacturacionIndividualPage() {
                                     />
                                     <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.nombreUnidad`} render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} value={String(field.value || '')} readOnly/></FormControl></FormItem>)}/>
                                   </div>
-                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
                                     <div className="p-2 border rounded-md bg-background/50">
                                       <FormLabel className="text-xs text-muted-foreground">Consumo Etapa (m³)</FormLabel>
                                       <p className="text-sm font-medium text-foreground">
@@ -708,7 +710,7 @@ export default function FacturacionIndividualPage() {
                             const costoEstimadoAC = parseFloat((consumoACMes * precioM3Calculado).toFixed(2));
                             return (
                               <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end mb-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-1 gap-3 items-end mb-3">
                                   <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.etapaId`}
                                     render={({ field: areaComunEtapaField }) => (
                                       <FormItem>
@@ -734,6 +736,8 @@ export default function FacturacionIndividualPage() {
                                     </FormItem>
                                     )}
                                   />
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
                                   <FormField control={suministroAguaForm.control} name={`lecturasAreasComunes.${index}.lecturaAnterior`}
                                     render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : String(field.value)} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                   />
@@ -797,7 +801,7 @@ export default function FacturacionIndividualPage() {
                             const costoEstimadoGarita = parseFloat((consumoGaritaMes * precioM3Calculado).toFixed(2));
                             return(
                               <Card key={item.id} className="p-3 bg-muted/30 shadow-sm">
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end mb-3">
+                                 <div className="grid grid-cols-1 sm:grid-cols-1 gap-3 items-end mb-3">
                                   <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.etapaId`}
                                     render={({ field: garitaEtapaField }) => (
                                       <FormItem>
@@ -823,6 +827,8 @@ export default function FacturacionIndividualPage() {
                                     </FormItem>
                                     )}
                                   />
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
                                   <FormField control={suministroAguaForm.control} name={`lecturasGaritas.${index}.lecturaAnterior`}
                                     render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : String(field.value)} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                   />
@@ -956,4 +962,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
