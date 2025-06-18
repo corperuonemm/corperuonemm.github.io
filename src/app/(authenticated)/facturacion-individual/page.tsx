@@ -39,8 +39,8 @@ import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type Concept
 import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
+import type { EtapaConDetallesInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
-export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaConDetallesInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic'; // Updated EtapaInfo to EtapaConDetallesInfo
 
 const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
@@ -87,7 +87,7 @@ type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
 interface LecturaDetalladaFirestore {
   etapaId?: string | null;
   etapaNombre?: string | null; 
-  tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor'; // To distinguish
+  tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor'; 
   nombreUnidad: string; 
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
@@ -124,7 +124,7 @@ export default function FacturacionIndividualPage() {
     methodsEdit,
     historialConceptos,
     isLoadingConceptos,
-    etapasDisponibles, // Now EtapaConDetallesInfo[]
+    etapasDisponibles, 
     torresDisponibles,
     isLoadingEtapas,
     isLoadingTorres,
@@ -228,6 +228,7 @@ export default function FacturacionIndividualPage() {
     );
   }, [etapasDisponibles]);
 
+
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) {
       toast({ title: "Error", description: "Selecciona un condominio.", variant: "destructive" });
@@ -299,7 +300,7 @@ export default function FacturacionIndividualPage() {
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
   const watchedTipoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
-  const watchedNumeroSuministroCreate = methodsCreate.watch("numeroSuministro"); // Renamed to avoid conflict
+  const watchedNumeroSuministroCreate = methodsCreate.watch("numeroSuministro");
   const watchedAplicableA = methodsCreate.watch("aplicableA");
   const watchedEtapaId = methodsCreate.watch("etapaSeleccionadaId");
   const watchedTorreId = methodsCreate.watch("torreSeleccionadaId");
@@ -562,7 +563,7 @@ export default function FacturacionIndividualPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 space-y-6">
-                    <FormField
+                     <FormField
                       control={suministroAguaForm.control}
                       name="incluirEtapasEnDistribucion"
                       render={({ field }) => (
@@ -624,7 +625,7 @@ export default function FacturacionIndividualPage() {
                         </CardContent>
                       </Card>
                     )}
-                    
+
                     <FormField
                       control={suministroAguaForm.control}
                       name="incluirAreasComunesEnDistribucion"
@@ -655,9 +656,6 @@ export default function FacturacionIndividualPage() {
                                           areaComunEtapaField.onChange(etapaId);
                                           suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidad);
                                         }} 
-                                        // Use a composite value for the Select, but only store etapaId in the form field if needed for filtering
-                                        // Or, use a specific field for the composite value and parse it.
-                                        // For simplicity, let's assume `etapaId` will store the etapaId, and `nombreUnidad` will be set.
                                         value={areaComunEtapaField.value ? `areaComun:${areaComunEtapaField.value}:${suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)}` : undefined}
                                         disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}
                                       >
@@ -798,8 +796,8 @@ export default function FacturacionIndividualPage() {
               condominioNombre={selectedCondominio.nombre}
               fetchEtapasParaDialog={fetchEtapasForDialog}
               fetchTorresParaDialog={fetchTorresForDialog}
-              proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-              isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+              proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
+              isLoadingBillingDayConfig={isLoadingBillingDayConfig} 
           />
         )}
 
