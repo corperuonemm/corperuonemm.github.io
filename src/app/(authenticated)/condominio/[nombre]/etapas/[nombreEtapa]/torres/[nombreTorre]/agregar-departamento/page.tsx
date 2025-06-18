@@ -155,7 +155,7 @@ export default function AgregarDepartamentoPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const { role } = useAuth(); // Get current user's role
+  const { role } = useAuth(); 
   const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
@@ -544,8 +544,8 @@ export default function AgregarDepartamentoPage() {
     return `${percentage.toFixed(4)}%`;
   }, [condominio?.porcentaje, condominio?.metrajeCondominio]);
 
-  const participacionActualForm = React.useMemo(() => calcularParticipacion(watchedUnidadesRaw), [JSON.stringify(watchedUnidadesRaw), calcularParticipacion]);
-  const participacionEditForm = React.useMemo(() => calcularParticipacion(editWatchedUnidadesRaw), [JSON.stringify(editWatchedUnidadesRaw), calcularParticipacion]);
+  const participacionActualForm = React.useMemo(() => calcularParticipacion(watchedUnidadesRaw), [watchedUnidadesRaw, calcularParticipacion]); // Changed dependency
+  const participacionEditForm = React.useMemo(() => calcularParticipacion(editWatchedUnidadesRaw), [editWatchedUnidadesRaw, calcularParticipacion]); // Changed dependency
 
 
   if (isLoading) {
@@ -573,7 +573,7 @@ export default function AgregarDepartamentoPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         
         <DepartamentoPageHeader

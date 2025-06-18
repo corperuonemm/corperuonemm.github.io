@@ -32,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
 const ZONAS_COMUNES = {
   SUM: "Zona SUM",
@@ -301,186 +302,186 @@ export default function ZonaSUMPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Reservas</h1></div>
-      </div>
+    <ProtectedRouteClient>
+      <div className="flex flex-col gap-6">
+        <div className="bg-secondary p-4 rounded-2xl shadow-md">
+          <div className="flex items-center gap-3"><Users className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Reservas</h1></div>
+        </div>
 
-      {!selectedCondominio ? (
-        <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para gestionar alquileres, primero debes seleccionar un condominio.</p>{role === 'manager' && (<Link href="/condominio" passHref><Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
-      ) : (
-        <>
-          <Card className="shadow-lg rounded-2xl">
-            <CardHeader><CardTitle>{editingAlquiler ? "Editar Reserva de Zona Común" : "Registrar Nueva Reserva de Zona Común"}</CardTitle><CardDescription>Selecciona la zona, fecha, departamento y montos.</CardDescription></CardHeader>
-            <CardContent>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
-                    {/* Columna Izquierda: Campos */}
-                    <div className="space-y-2">
-                      <FormField
-                        control={form.control} name="tipoZona"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Zona a Alquilar</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar zona" /></SelectTrigger></FormControl>
-                              <SelectContent>
-                                {zonaComunOptions.map(zona => (
-                                  <SelectItem key={zona.value} value={zona.value}>
-                                    <span className="flex items-center gap-2"><zona.icon className="h-4 w-4 text-muted-foreground"/>{zona.label}</span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select><FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      {watchedTipoZona === ZONAS_COMUNES.OTRO && (
-                         <FormField
-                            control={form.control}
-                            name="tipoZonaPersonalizado"
-                            render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Especificar Zona</FormLabel>
-                                <FormControl>
-                                  <Input placeholder="Ej: Sala de Juegos, Cancha de Squash" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                      )}
-                      <FormField
-                          control={form.control} name="departamentoId"
+        {!selectedCondominio ? (
+          <Card className="max-w-4xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para gestionar alquileres, primero debes seleccionar un condominio.</p>{role === 'manager' && (<Link href="/condominio" passHref><Button variant="outline" className="rounded-xl"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
+        ) : (
+          <>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader><CardTitle>{editingAlquiler ? "Editar Reserva de Zona Común" : "Registrar Nueva Reserva de Zona Común"}</CardTitle><CardDescription>Selecciona la zona, fecha, departamento y montos.</CardDescription></CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmitAlquiler)}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2">
+                      {/* Columna Izquierda: Campos */}
+                      <div className="space-y-2">
+                        <FormField
+                          control={form.control} name="tipoZona"
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Departamento</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
-                                <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
-                                <SelectContent className="max-h-56">
-                                  {departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}
+                              <FormLabel>Zona a Alquilar</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar zona" /></SelectTrigger></FormControl>
+                                <SelectContent>
+                                  {zonaComunOptions.map(zona => (
+                                    <SelectItem key={zona.value} value={zona.value}>
+                                      <span className="flex items-center gap-2"><zona.icon className="h-4 w-4 text-muted-foreground"/>{zona.label}</span>
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select><FormMessage />
                             </FormItem>
                           )}
                         />
+                        {watchedTipoZona === ZONAS_COMUNES.OTRO && (
+                           <FormField
+                              control={form.control}
+                              name="tipoZonaPersonalizado"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Especificar Zona</FormLabel>
+                                  <FormControl>
+                                    <Input placeholder="Ej: Sala de Juegos, Cancha de Squash" {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                        )}
                         <FormField
-                          control={form.control} name="montoAlquiler"
-                          render={({ field }) => (
-                            <FormItem><FormLabel>Monto Alquiler (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 150.00" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl><FormMessage /></FormItem>
-                          )}
+                            control={form.control} name="departamentoId"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Departamento</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingDepartamentos}>
+                                  <FormControl><SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando deptos..." : "Seleccionar departamento"} /></SelectTrigger></FormControl>
+                                  <SelectContent className="max-h-56">
+                                    {departamentos.map(d => (<SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>))}
+                                  </SelectContent>
+                                </Select><FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control} name="montoAlquiler"
+                            render={({ field }) => (
+                              <FormItem><FormLabel>Monto Alquiler (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 150.00" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl><FormMessage /></FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control} name="montoGarantia"
+                            render={({ field }) => (
+                              <FormItem><FormLabel>Monto Garantía (S/.) (Opcional)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.00" {...field} onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : '')} /></FormControl><FormMessage /></FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control} name="notas"
+                            render={({ field }) => (
+                              <FormItem><FormLabel>Notas (Opcional)</FormLabel><FormControl><Textarea placeholder="Ej: Evento de cumpleaños, se requiere limpieza adicional..." {...field} /></FormControl><FormMessage /></FormItem>
+                            )}
+                          />
+                      </div>
+                      {/* Columna Derecha: Calendario */}
+                      <div className="flex flex-col items-start">
+                         <FormField
+                            control={form.control}
+                            name="fecha"
+                            render={({ field }) => (
+                              <FormItem className="flex flex-col items-start w-full">
+                                  <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
+                                  <FormControl>
+                                     <div> {/* Wrapper div for FormControl's Slot */}
+                                      <Calendar
+                                          mode="single"
+                                          selected={field.value}
+                                          onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
+                                          month={currentDisplayMonth}
+                                          onMonthChange={setCurrentDisplayMonth}
+                                          locale={es}
+                                          disabled={(date) => startOfDay(date) < startOfDay(new Date())}
+                                          footer={footerCalendar}
+                                          className="rounded-md border shadow-sm self-start"
+                                      />
+                                    </div>
+                                  </FormControl>
+                                  <FormMessage className="self-start"/>
+                              </FormItem>
+                            )}
                         />
-                        <FormField
-                          control={form.control} name="montoGarantia"
-                          render={({ field }) => (
-                            <FormItem><FormLabel>Monto Garantía (S/.) (Opcional)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.00" {...field} onChange={e => field.onChange(e.target.value ? parseFloat(e.target.value) : '')} /></FormControl><FormMessage /></FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control} name="notas"
-                          render={({ field }) => (
-                            <FormItem><FormLabel>Notas (Opcional)</FormLabel><FormControl><Textarea placeholder="Ej: Evento de cumpleaños, se requiere limpieza adicional..." {...field} /></FormControl><FormMessage /></FormItem>
-                          )}
-                        />
+                      </div>
                     </div>
-                    {/* Columna Derecha: Calendario */}
-                    <div className="flex flex-col items-start">
-                       <FormField
-                          control={form.control}
-                          name="fecha"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-col items-start w-full">
-                                <FormLabel className="mb-1 self-start">Fecha de la Reserva</FormLabel>
-                                <FormControl>
-                                   <div> {/* Wrapper div for FormControl's Slot */}
-                                    <Calendar
-                                        mode="single"
-                                        selected={field.value}
-                                        onSelect={(date) => { field.onChange(date); handleDateSelect(date); }}
-                                        month={currentDisplayMonth}
-                                        onMonthChange={setCurrentDisplayMonth}
-                                        locale={es}
-                                        disabled={(date) => startOfDay(date) < startOfDay(new Date())}
-                                        footer={footerCalendar}
-                                        className="rounded-md border shadow-sm self-start"
-                                    />
-                                  </div>
-                                </FormControl>
-                                <FormMessage className="self-start"/>
-                            </FormItem>
-                          )}
-                      />
+                    <div className="flex flex-col sm:flex-row gap-2 pt-4 mt-4 border-t">
+                        <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
+                            {editingAlquiler ? "Actualizar Reserva" : "Guardar Reserva"}
+                        </Button>
+                        {(editingAlquiler || form.formState.isDirty) && (
+                            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset(defaultFormValues); setSelectedDate(new Date()); setEditingAlquiler(null); }}>
+                                Limpiar / Cancelar Edición
+                            </Button>
+                        )}
                     </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2 pt-4 mt-4 border-t">
-                      <Button type="submit" className="w-full sm:w-auto" disabled={form.formState.isSubmitting}>
-                          {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/> }
-                          {editingAlquiler ? "Actualizar Reserva" : "Guardar Reserva"}
-                      </Button>
-                      {(editingAlquiler || form.formState.isDirty) && (
-                          <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => { form.reset(defaultFormValues); setSelectedDate(new Date()); setEditingAlquiler(null); }}>
-                              Limpiar / Cancelar Edición
-                          </Button>
-                      )}
-                  </div>
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
 
-          <Card className="shadow-lg rounded-2xl mt-6">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Reservas Registradas {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todas)"}</CardTitle>
-                <CardDescription>Listado de reservas para Zonas Comunes. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todas las reservas."}</CardDescription>
-            </CardHeader>
-            <CardContent>
-            {isLoadingAlquileres ? (<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin"/></div>) :
-             filteredAlquileres.length === 0 ? (<p className="text-muted-foreground text-center py-4">No hay reservas registradas {selectedDate ? "para esta fecha." : "aún."}</p>) :
-             (
-                <div className="overflow-x-auto">
-                    <Table>
-                        <TableHeader><TableRow><TableHead>Zona</TableHead><TableHead>Departamento</TableHead><TableHead>Fecha</TableHead><TableHead className="text-right">Monto Alquiler</TableHead><TableHead className="text-right">Monto Garantía</TableHead><TableHead>Notas</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
-                        <TableBody>
-                            {filteredAlquileres.map(alq => {
-                                const IconoZona = getIconForZona(alq.tipoZona);
-                                const zonaDisplay = alq.tipoZona === ZONAS_COMUNES.OTRO ? (alq.tipoZonaPersonalizado || alq.tipoZona) : alq.tipoZona;
-                                return (
-                                <TableRow key={alq.id}>
-                                    <TableCell className="font-medium">
-                                       <span className="flex items-center gap-1.5"><IconoZona className="h-4 w-4 text-muted-foreground"/> {zonaDisplay}</span>
-                                    </TableCell>
-                                    <TableCell className="font-medium truncate max-w-xs" title={alq.departamentoNombre}>{alq.departamentoNombre}</TableCell>
-                                    <TableCell>{format(parseISO(alq.fecha), 'PPP', {locale:es})}</TableCell>
-                                    <TableCell className="text-right">S/. {alq.montoAlquiler.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">{alq.montoGarantia ? `S/. ${alq.montoGarantia.toFixed(2)}` : '-'}</TableCell>
-                                    <TableCell className="truncate max-w-[100px] sm:max-w-xs" title={alq.notas}>{alq.notas || '-'}</TableCell>
-                                    <TableCell className="text-center">
-                                        <div className="flex gap-2 justify-center">
-                                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleEdit(alq)}><Edit className="h-4 w-4"/></Button>
-                                            <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDeleteRequest(alq.id)}><Trash2 className="h-4 w-4"/></Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                                );
-                            })}
-                        </TableBody>
-                    </Table>
-                </div>
-             )
-            }
-            </CardContent>
-          </Card>
-        </>
-      )}
-      <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>¿Confirmar Eliminación?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará el registro de reserva de la Zona Común.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}Eliminar</AlertDialogAction></AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+            <Card className="shadow-lg rounded-2xl mt-6">
+              <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><List className="h-5 w-5 text-primary"/>Reservas Registradas {selectedDate ? `para el ${format(selectedDate, 'PPP', {locale: es})}` : "(Todas)"}</CardTitle>
+                  <CardDescription>Listado de reservas para Zonas Comunes. {selectedDate ? "Mostrando para la fecha seleccionada." : "Mostrando todas las reservas."}</CardDescription>
+              </CardHeader>
+              <CardContent>
+              {isLoadingAlquileres ? (<div className="flex justify-center py-6"><Loader2 className="h-8 w-8 animate-spin"/></div>) :
+               filteredAlquileres.length === 0 ? (<p className="text-muted-foreground text-center py-4">No hay reservas registradas {selectedDate ? "para esta fecha." : "aún."}</p>) :
+               (
+                  <div className="overflow-x-auto">
+                      <Table>
+                          <TableHeader><TableRow><TableHead>Zona</TableHead><TableHead>Departamento</TableHead><TableHead>Fecha</TableHead><TableHead className="text-right">Monto Alquiler</TableHead><TableHead className="text-right">Monto Garantía</TableHead><TableHead>Notas</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                          <TableBody>
+                              {filteredAlquileres.map(alq => {
+                                  const IconoZona = getIconForZona(alq.tipoZona);
+                                  const zonaDisplay = alq.tipoZona === ZONAS_COMUNES.OTRO ? (alq.tipoZonaPersonalizado || alq.tipoZona) : alq.tipoZona;
+                                  return (
+                                  <TableRow key={alq.id}>
+                                      <TableCell className="font-medium">
+                                         <span className="flex items-center gap-1.5"><IconoZona className="h-4 w-4 text-muted-foreground"/> {zonaDisplay}</span>
+                                      </TableCell>
+                                      <TableCell className="font-medium truncate max-w-xs" title={alq.departamentoNombre}>{alq.departamentoNombre}</TableCell>
+                                      <TableCell>{format(parseISO(alq.fecha), 'PPP', {locale:es})}</TableCell>
+                                      <TableCell className="text-right">S/. {alq.montoAlquiler.toFixed(2)}</TableCell>
+                                      <TableCell className="text-right">{alq.montoGarantia ? `S/. ${alq.montoGarantia.toFixed(2)}` : '-'}</TableCell>
+                                      <TableCell className="truncate max-w-[100px] sm:max-w-xs" title={alq.notas}>{alq.notas || '-'}</TableCell>
+                                      <TableCell className="text-center">
+                                          <div className="flex gap-2 justify-center">
+                                              <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleEdit(alq)}><Edit className="h-4 w-4"/></Button>
+                                              <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleDeleteRequest(alq.id)}><Trash2 className="h-4 w-4"/></Button>
+                                          </div>
+                                      </TableCell>
+                                  </TableRow>
+                                  );
+                              })}
+                          </TableBody>
+                      </Table>
+                  </div>
+               )
+              }
+              </CardContent>
+            </Card>
+          </>
+        )}
+        <AlertDialog open={isConfirmDeleteDialogOpen} onOpenChange={setIsConfirmDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>¿Confirmar Eliminación?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Se eliminará el registro de reserva de la Zona Común.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}Eliminar</AlertDialogAction></AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </ProtectedRouteClient>
   );
 }
-
-    

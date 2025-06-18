@@ -18,6 +18,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp } from 'firebase/firestore';
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
@@ -207,144 +208,145 @@ export default function EmisionRecibosGeneralesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3">
-          <Printer className="h-7 w-7 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">
-            Emisión de Recibos Generales (Cierre de Mes)
-          </h1>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
+      <div className="flex flex-col gap-6">
+        <div className="bg-secondary p-4 rounded-2xl shadow-md">
+          <div className="flex items-center gap-3">
+            <Printer className="h-7 w-7 text-primary" />
+            <h1 className="text-2xl font-bold text-foreground">
+              Emisión de Recibos Generales (Cierre de Mes)
+            </h1>
+          </div>
         </div>
-      </div>
 
-      {!selectedCondominio ? (
-        <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center text-center gap-4 py-8">
-              <AlertTriangle className="h-12 w-12 text-amber-500" />
-              <p className="text-lg font-semibold">No has seleccionado un condominio</p>
-              <p className="text-muted-foreground text-justify px-4 sm:px-8">
-                Para ver la información de esta sección, primero debes seleccionar un condominio activo.
-                {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
-              </p>
-              {role === 'manager' && (
-                <Link href="/condominio" passHref>
-                  <Button variant="outline">
-                    <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <Card className="shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="h-6 w-6 text-primary"/>
-                  Resumen del Cierre Mensual - {selectedCondominio.nombre}
-              </CardTitle>
-              <CardDescription>
-                  Un vistazo general de los montos calculados para la facturación de este mes.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid md:grid-cols-2 gap-4 text-sm">
-                <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
-                    <Users className="h-7 w-7 text-primary"/>
-                    <div>
-                        <p className="text-muted-foreground">N° de Recibos a Emitir:</p>
-                        <p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p>
-                    </div>
-                </div>
-                <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
-                    <FilePieChart className="h-7 w-7 text-primary"/>
-                    <div>
-                        <p className="text-muted-foreground">Monto Total a Facturar (Estimado):</p>
-                        <p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p>
-                    </div>
-                </div>
+        {!selectedCondominio ? (
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center text-center gap-4 py-8">
+                <AlertTriangle className="h-12 w-12 text-amber-500" />
+                <p className="text-lg font-semibold">No has seleccionado un condominio</p>
+                <p className="text-muted-foreground text-justify px-4 sm:px-8">
+                  Para ver la información de esta sección, primero debes seleccionar un condominio activo.
+                  {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
+                </p>
+                {role === 'manager' && (
+                  <Link href="/condominio" passHref>
+                    <Button variant="outline">
+                      <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
+                    </Button>
+                  </Link>
+                )}
+              </div>
             </CardContent>
           </Card>
+        ) : (
+          <>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <TrendingUp className="h-6 w-6 text-primary"/>
+                    Resumen del Cierre Mensual - {selectedCondominio.nombre}
+                </CardTitle>
+                <CardDescription>
+                    Un vistazo general de los montos calculados para la facturación de este mes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid md:grid-cols-2 gap-4 text-sm">
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
+                      <Users className="h-7 w-7 text-primary"/>
+                      <div>
+                          <p className="text-muted-foreground">N° de Recibos a Emitir:</p>
+                          <p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p>
+                      </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
+                      <FilePieChart className="h-7 w-7 text-primary"/>
+                      <div>
+                          <p className="text-muted-foreground">Monto Total a Facturar (Estimado):</p>
+                          <p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p>
+                      </div>
+                  </div>
+              </CardContent>
+            </Card>
 
-          <Card className="shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle>Tabla de Cierre de Mes</CardTitle>
-              <CardDescription>
-                Detalle de los montos calculados para cada departamento. El estado de emisión se actualizará al procesar.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoadingCierre ? (
-                <div className="flex justify-center items-center py-10">
-                  <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                  <p className="ml-4 text-muted-foreground">Calculando datos para el cierre de mes...</p>
-                </div>
-              ) : cierreMesData.length === 0 ? (
-                 <p className="text-muted-foreground text-center py-6">No hay departamentos o datos para procesar el cierre de mes.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="min-w-[250px]">Departamento (Propietario)</TableHead>
-                        <TableHead className="text-right">Consumo Agua (m³)</TableHead>
-                        <TableHead className="text-right">Costo Agua (S/.)</TableHead>
-                        <TableHead className="text-right">Otros Conceptos (S/.)</TableHead>
-                        <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
-                        <TableHead className="text-center">Estado Emisión</TableHead>
-                        <TableHead className="text-center">Acciones</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {cierreMesData.map((item) => (
-                        <TableRow key={item.deptoInfo.id}>
-                          <TableCell>
-                            <div className="font-medium">{item.deptoInfo.nombreCompleto}</div>
-                            <div className="text-xs text-muted-foreground">{item.deptoInfo.propietario}</div>
-                          </TableCell>
-                          <TableCell className="text-right">{item.consumoAguaM3.toFixed(3)}</TableCell>
-                          <TableCell className="text-right">{item.costoAguaSoles.toFixed(2)}</TableCell>
-                          <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
-                          <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
-                          <TableCell className="text-center">
-                            <span className={`px-2 py-0.5 text-xs rounded-full ${
-                              item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : 
-                              item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' :
-                              'bg-red-100 text-red-700'
-                            }`}>
-                              {item.estadoEmision}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-center">
-                             <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref>
-                                <Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo">
-                                  <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle
-                                </Button>
-                              </Link>
-                            {/* Futuro: Botón para emitir recibo individual si es necesario */}
-                          </TableCell>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle>Tabla de Cierre de Mes</CardTitle>
+                <CardDescription>
+                  Detalle de los montos calculados para cada departamento. El estado de emisión se actualizará al procesar.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoadingCierre ? (
+                  <div className="flex justify-center items-center py-10">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                    <p className="ml-4 text-muted-foreground">Calculando datos para el cierre de mes...</p>
+                  </div>
+                ) : cierreMesData.length === 0 ? (
+                   <p className="text-muted-foreground text-center py-6">No hay departamentos o datos para procesar el cierre de mes.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="min-w-[250px]">Departamento (Propietario)</TableHead>
+                          <TableHead className="text-right">Consumo Agua (m³)</TableHead>
+                          <TableHead className="text-right">Costo Agua (S/.)</TableHead>
+                          <TableHead className="text-right">Otros Conceptos (S/.)</TableHead>
+                          <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
+                          <TableHead className="text-center">Estado Emisión</TableHead>
+                          <TableHead className="text-center">Acciones</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-            <CardFooter className="border-t pt-6">
-                <Button 
-                    className="w-full sm:w-auto" 
-                    disabled={isLoadingCierre || cierreMesData.length === 0}
-                    onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}
-                >
-                    <Send className="mr-2 h-4 w-4"/>
-                    Generar y Enviar Todos los Recibos
-                </Button>
-            </CardFooter>
-          </Card>
-        </>
-      )}
-    </div>
+                      </TableHeader>
+                      <TableBody>
+                        {cierreMesData.map((item) => (
+                          <TableRow key={item.deptoInfo.id}>
+                            <TableCell>
+                              <div className="font-medium">{item.deptoInfo.nombreCompleto}</div>
+                              <div className="text-xs text-muted-foreground">{item.deptoInfo.propietario}</div>
+                            </TableCell>
+                            <TableCell className="text-right">{item.consumoAguaM3.toFixed(3)}</TableCell>
+                            <TableCell className="text-right">{item.costoAguaSoles.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
+                            <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
+                            <TableCell className="text-center">
+                              <span className={`px-2 py-0.5 text-xs rounded-full ${
+                                item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : 
+                                item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' :
+                                'bg-red-100 text-red-700'
+                              }`}>
+                                {item.estadoEmision}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-center">
+                               <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref>
+                                  <Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo">
+                                    <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle
+                                  </Button>
+                                </Link>
+                              {/* Futuro: Botón para emitir recibo individual si es necesario */}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="border-t pt-6">
+                  <Button 
+                      className="w-full sm:w-auto" 
+                      disabled={isLoadingCierre || cierreMesData.length === 0}
+                      onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}
+                  >
+                      <Send className="mr-2 h-4 w-4"/>
+                      Generar y Enviar Todos los Recibos
+                  </Button>
+              </CardFooter>
+            </Card>
+          </>
+        )}
+      </div>
+    </ProtectedRouteClient>
   );
 }
-

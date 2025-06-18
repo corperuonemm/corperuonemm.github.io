@@ -406,7 +406,7 @@ export default function CondominioPage() {
   };
 
   return (
-    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         <CondominioHeader title="Gestión de Condominios (Firestore)" />
         <CondominioWelcomeCard selectedCondominio={selectedCondominio} />
@@ -445,4 +445,3 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
-

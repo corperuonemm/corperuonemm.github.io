@@ -412,7 +412,7 @@ export default function GestionarTorresPorEtapaPage() {
   if (notFound || !condominio || !etapa) { return <div className="text-center"><AlertTriangle /><h2>No Encontrado</h2></div>; }
 
   return (
-    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="bg-secondary p-3 rounded-lg shadow-md flex-grow w-full"><div className="flex items-center gap-2"><Building2 className="h-7 text-primary"/> <h1 className="text-2xl font-bold">Torres en Etapa: {etapa.nombre} ({condominio.nombre})</h1></div></div>
@@ -597,4 +597,3 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
-

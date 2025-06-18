@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
-
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; 
 
@@ -415,43 +415,45 @@ export default function ReciboUsuarioPage() {
 
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-lg shadow-md print:hidden">
-        <div className="flex items-center gap-3"> <ScrollText className="h-7 w-7 text-primary" /> <h1 className="text-2xl font-bold text-foreground">Recibo Usuario</h1> </div>
+    <ProtectedRouteClient>
+      <div className="flex flex-col gap-6">
+        <div className="bg-secondary p-4 rounded-lg shadow-md print:hidden">
+          <div className="flex items-center gap-3"> <ScrollText className="h-7 w-7 text-primary" /> <h1 className="text-2xl font-bold text-foreground">Recibo Usuario</h1> </div>
+        </div>
+        <Card className="mx-auto w-full shadow-lg max-w-4xl print:shadow-none print:border-none print:max-w-full">
+          <CardHeader className="print:hidden"> <CardTitle>Visualización y Descarga de Recibo</CardTitle> <CardDescription> Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF. </CardDescription> </CardHeader>
+          <CardContent className="pt-6">
+            {isLoadingCondominioContext ? ( <div className="flex flex-col items-center justify-center h-40 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" /> <p className="text-muted-foreground">Cargando datos del condominio...</p> </div>
+            ) : !selectedCondominio ? ( <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden"> <AlertTriangle className="h-12 w-12 text-amber-500" /> <p className="text-lg font-semibold">No has seleccionado un condominio</p> {role === 'manager' && ( <Link href="/condominio" passHref> <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button> </Link> )} </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 items-center gap-2 mb-6 print:hidden">
+                  <Select onValueChange={setSelectedDepartamentoId} value={selectedDepartamentoId} disabled={isLoadingDepartamentos || registeredDepartamentos.length === 0}>
+                    <SelectTrigger className="flex-1 min-w-[200px] text-sm">
+                      <SelectValue placeholder={ isLoadingDepartamentos ? "Cargando departamentos..." : registeredDepartamentos.length === 0 ? "No hay deptos registrados" : "Seleccionar Departamento" } />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {registeredDepartamentos.length === 0 && !isLoadingDepartamentos && ( <div className="p-2 text-sm text-muted-foreground text-center">No hay departamentos para este condominio.</div> )}
+                      {registeredDepartamentos.map((depto) => ( <SelectItem key={depto.id} value={depto.id} className="text-sm"> {`Etapa ${depto.etapaNombre || 'N/A'} - Torre ${depto.torreNombre || 'N/A'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`} </SelectItem> ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingPrecioAguaM3 || isLoadingConceptos) && selectedCondominio ? (
+                  <div className="flex justify-center items-center py-8 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-3 text-muted-foreground">Cargando detalles...</p> </div>
+                ) : currentDepartamento && selectedCondominio ? (
+                   <ReciboPreview id="recibo-para-pdf-preview" selectedCondominio={condominioParaPreview} currentDepartamento={currentDepartamento} calculatedReceiptDates={calculatedReceiptDates} isLoadingBillingConfig={isLoadingBillingConfig} totalAreaPropiedadesCliente={totalAreaPropiedadesCliente} consumoData={consumoDataCalculado} cargosData={cargosDataDinamicos} totalAPagarData={totalAPagarDataDinamico} verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual} verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior} />
+                ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
+                {currentDepartamento && selectedCondominio && (
+                   <CardFooter className="pt-8 flex flex-col sm:flex-row justify-end gap-3 print:hidden">
+                      <Button onClick={handleSendEmail} disabled={!canDownloadOrEmail || !currentDepartamento?.correo} className="w-full sm:w-auto text-base py-3 px-6" size="lg" variant="outline"> <Mail className="mr-2 h-5 w-5" /> Enviar por Correo </Button>
+                      <Button onClick={handleDownloadPdf} disabled={!canDownloadOrEmail || isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg"> {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />} {isGeneratingPdf ? 'Generando PDF...' : 'Descargar PDF'} </Button>
+                  </CardFooter>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
-      <Card className="mx-auto w-full shadow-lg max-w-4xl print:shadow-none print:border-none print:max-w-full">
-        <CardHeader className="print:hidden"> <CardTitle>Visualización y Descarga de Recibo</CardTitle> <CardDescription> Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF. </CardDescription> </CardHeader>
-        <CardContent className="pt-6">
-          {isLoadingCondominioContext ? ( <div className="flex flex-col items-center justify-center h-40 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" /> <p className="text-muted-foreground">Cargando datos del condominio...</p> </div>
-          ) : !selectedCondominio ? ( <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden"> <AlertTriangle className="h-12 w-12 text-amber-500" /> <p className="text-lg font-semibold">No has seleccionado un condominio</p> {role === 'manager' && ( <Link href="/condominio" passHref> <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button> </Link> )} </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 items-center gap-2 mb-6 print:hidden">
-                <Select onValueChange={setSelectedDepartamentoId} value={selectedDepartamentoId} disabled={isLoadingDepartamentos || registeredDepartamentos.length === 0}>
-                  <SelectTrigger className="flex-1 min-w-[200px] text-sm">
-                    <SelectValue placeholder={ isLoadingDepartamentos ? "Cargando departamentos..." : registeredDepartamentos.length === 0 ? "No hay deptos registrados" : "Seleccionar Departamento" } />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {registeredDepartamentos.length === 0 && !isLoadingDepartamentos && ( <div className="p-2 text-sm text-muted-foreground text-center">No hay departamentos para este condominio.</div> )}
-                    {registeredDepartamentos.map((depto) => ( <SelectItem key={depto.id} value={depto.id} className="text-sm"> {`Etapa ${depto.etapaNombre || 'N/A'} - Torre ${depto.torreNombre || 'N/A'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`} </SelectItem> ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingPrecioAguaM3 || isLoadingConceptos) && selectedCondominio ? (
-                <div className="flex justify-center items-center py-8 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-3 text-muted-foreground">Cargando detalles...</p> </div>
-              ) : currentDepartamento && selectedCondominio ? (
-                 <ReciboPreview id="recibo-para-pdf-preview" selectedCondominio={condominioParaPreview} currentDepartamento={currentDepartamento} calculatedReceiptDates={calculatedReceiptDates} isLoadingBillingConfig={isLoadingBillingConfig} totalAreaPropiedadesCliente={totalAreaPropiedadesCliente} consumoData={consumoDataCalculado} cargosData={cargosDataDinamicos} totalAPagarData={totalAPagarDataDinamico} verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual} verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior} />
-              ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
-              {currentDepartamento && selectedCondominio && (
-                 <CardFooter className="pt-8 flex flex-col sm:flex-row justify-end gap-3 print:hidden">
-                    <Button onClick={handleSendEmail} disabled={!canDownloadOrEmail || !currentDepartamento?.correo} className="w-full sm:w-auto text-base py-3 px-6" size="lg" variant="outline"> <Mail className="mr-2 h-5 w-5" /> Enviar por Correo </Button>
-                    <Button onClick={handleDownloadPdf} disabled={!canDownloadOrEmail || isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg"> {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />} {isGeneratingPdf ? 'Generando PDF...' : 'Descargar PDF'} </Button>
-                </CardFooter>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    </ProtectedRouteClient>
   );
 }

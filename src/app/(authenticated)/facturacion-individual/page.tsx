@@ -22,6 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
@@ -111,154 +112,156 @@ export default function FacturacionIndividualPage() {
   }
 
   return (
-    <div className="flex flex-col gap-5 items-center">
-      <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl">
-        <div className="flex items-center gap-2">
-          <FileText className="h-6 w-6 text-primary" />
-          <h1 className="text-xl font-bold text-foreground">
-            Facturación Individual y Conceptos de Gasto
-          </h1>
-        </div>
-      </div>
-
-      <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-        <CardHeader className="p-4">
-          <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle>
-          <CardDescription className="text-sm">
-            Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
-            Los conceptos creados se guardarán en Firestore para el mes actual.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-4">
-          {!selectedCondominio ? (
-            <div className="flex flex-col items-center text-center gap-3 py-6">
-              <AlertTriangle className="h-10 w-10 text-amber-500" />
-              <p className="text-md font-semibold">No has seleccionado un condominio</p>
-              <p className="text-sm text-muted-foreground px-4">
-                Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
-                {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
-              </p>
-              {role === 'gerente' && (
-                <Link href="/condominio" passHref>
-                  <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
-                    <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
-                  </Button>
-                </Link>
-              )}
-            </div>
-          ) : (
-            <FormProvider {...methodsCreate}>
-              <Form {...methodsCreate} key={formKey}> 
-                <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
-
-                  <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
-                    <ConceptoNombreTipoFields />
-                  </fieldset>
-
-                  <fieldset key="fieldset-alcance" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
-                    <ConceptoAlcanceFields
-                      etapasDisponibles={etapasDisponibles}
-                      torresDisponibles={torresDisponibles}
-                      isLoadingEtapas={isLoadingEtapas}
-                      isLoadingTorres={isLoadingTorres}
-                      condominioNombre={selectedCondominio.nombre}
-                    />
-                  </fieldset>
-
-                  <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
-                    <ConceptoMontoFields />
-                  </fieldset>
-
-                  <fieldset key="fieldset-frecuencia" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
-                    <ConceptoFrecuenciaFields
-                        proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-                        isLoadingBillingDayConfig={isLoadingBillingDayConfig}
-                    />
-                  </fieldset>
-
-                  <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
-                    {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
-                    Crear Concepto
-                  </Button>
-                </form>
-              </Form>
-            </FormProvider>
-          )}
-        </CardContent>
-      </Card>
-
-      {selectedCondominio && (
-        <HistorialConceptosTable
-          conceptos={historialConceptos}
-          condominioNombre={selectedCondominio?.nombre}
-          isLoadingConceptos={isLoadingConceptos}
-          onEdit={handleEditConcepto}
-          onDelete={handleOpenDeleteDialog}
-        />
-      )}
-
-      {conceptoToEdit && selectedCondominio && (
-        <EditConceptoDialog
-            isOpen={isEditDialogOpen}
-            onOpenChange={setIsEditDialogOpen}
-            editForm={methodsEdit}
-            onSubmitEdit={onSubmitEditConcepto}
-            conceptoToEdit={conceptoToEdit as ConceptoHistorialItem}
-            etapasDisponibles={etapasDisponibles}
-            torresDisponibles={torresDisponibles}
-            isLoadingEtapas={isLoadingEtapas}
-            isLoadingTorres={isLoadingTorres}
-            condominioNombre={selectedCondominio.nombre}
-            fetchEtapasParaDialog={fetchEtapasForDialog}
-            fetchTorresParaDialog={fetchTorresForDialog}
-            proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-            isLoadingBillingDayConfig={isLoadingBillingDayConfig}
-        />
-      )}
-
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-                <ShieldAlert className="h-6 w-6 text-destructive"/>
-                ¿Confirmar Eliminación de Concepto?
-            </AlertDialogTitle>
-            <AlertDialogPrimDescription asChild>
-              <div className="text-justify space-y-2">
-                <div>
-                  Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>.
-                  Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
-                </div>
-                <div>
-                  Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
-                </div>
-              </div>
-            </AlertDialogPrimDescription>
-          </AlertDialogHeader>
-          <div className="py-2">
-            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
-            <Input
-              id="delete-confirm-input"
-              placeholder='Escribe "eliminar" aquí'
-              value={deleteConfirmInput}
-              onChange={(e) => setDeleteConfirmInput(e.target.value)}
-              disabled={isDeleting}
-              className="border-destructive focus:ring-destructive/50"
-            />
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
+      <div className="flex flex-col gap-5 items-center">
+        <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl">
+          <div className="flex items-center gap-2">
+            <FileText className="h-6 w-6 text-primary" />
+            <h1 className="text-xl font-bold text-foreground">
+              Facturación Individual y Conceptos de Gasto
+            </h1>
           </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteConcepto}
-              disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
-              className={buttonVariants({ variant: "destructive" })}
-            >
-              {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}
-              Eliminar Concepto
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        </div>
+
+        <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
+          <CardHeader className="p-4">
+            <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle>
+            <CardDescription className="text-sm">
+              Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
+              Los conceptos creados se guardarán en Firestore para el mes actual.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-4">
+            {!selectedCondominio ? (
+              <div className="flex flex-col items-center text-center gap-3 py-6">
+                <AlertTriangle className="h-10 w-10 text-amber-500" />
+                <p className="text-md font-semibold">No has seleccionado un condominio</p>
+                <p className="text-sm text-muted-foreground px-4">
+                  Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
+                  {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
+                </p>
+                {role === 'gerente' && (
+                  <Link href="/condominio" passHref>
+                    <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
+                      <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
+                    </Button>
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <FormProvider {...methodsCreate}>
+                <Form {...methodsCreate} key={formKey}> 
+                  <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
+
+                    <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
+                      <ConceptoNombreTipoFields />
+                    </fieldset>
+
+                    <fieldset key="fieldset-alcance" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
+                      <ConceptoAlcanceFields
+                        etapasDisponibles={etapasDisponibles}
+                        torresDisponibles={torresDisponibles}
+                        isLoadingEtapas={isLoadingEtapas}
+                        isLoadingTorres={isLoadingTorres}
+                        condominioNombre={selectedCondominio.nombre}
+                      />
+                    </fieldset>
+
+                    <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
+                      <ConceptoMontoFields />
+                    </fieldset>
+
+                    <fieldset key="fieldset-frecuencia" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
+                      <ConceptoFrecuenciaFields
+                          proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                          isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                      />
+                    </fieldset>
+
+                    <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
+                      {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
+                      Crear Concepto
+                    </Button>
+                  </form>
+                </Form>
+              </FormProvider>
+            )}
+          </CardContent>
+        </Card>
+
+        {selectedCondominio && (
+          <HistorialConceptosTable
+            conceptos={historialConceptos}
+            condominioNombre={selectedCondominio?.nombre}
+            isLoadingConceptos={isLoadingConceptos}
+            onEdit={handleEditConcepto}
+            onDelete={handleOpenDeleteDialog}
+          />
+        )}
+
+        {conceptoToEdit && selectedCondominio && (
+          <EditConceptoDialog
+              isOpen={isEditDialogOpen}
+              onOpenChange={setIsEditDialogOpen}
+              editForm={methodsEdit}
+              onSubmitEdit={onSubmitEditConcepto}
+              conceptoToEdit={conceptoToEdit as ConceptoHistorialItem}
+              etapasDisponibles={etapasDisponibles}
+              torresDisponibles={torresDisponibles}
+              isLoadingEtapas={isLoadingEtapas}
+              isLoadingTorres={isLoadingTorres}
+              condominioNombre={selectedCondominio.nombre}
+              fetchEtapasParaDialog={fetchEtapasForDialog}
+              fetchTorresParaDialog={fetchTorresForDialog}
+              proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+              isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+          />
+        )}
+
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                  <ShieldAlert className="h-6 w-6 text-destructive"/>
+                  ¿Confirmar Eliminación de Concepto?
+              </AlertDialogTitle>
+              <AlertDialogPrimDescription asChild>
+                <div className="text-justify space-y-2">
+                  <div>
+                    Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>.
+                    Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
+                  </div>
+                  <div>
+                    Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
+                  </div>
+                </div>
+              </AlertDialogPrimDescription>
+            </AlertDialogHeader>
+            <div className="py-2">
+              <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
+              <Input
+                id="delete-confirm-input"
+                placeholder='Escribe "eliminar" aquí'
+                value={deleteConfirmInput}
+                onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                disabled={isDeleting}
+                className="border-destructive focus:ring-destructive/50"
+              />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmDeleteConcepto}
+                disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
+                className={buttonVariants({ variant: "destructive" })}
+              >
+                {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}
+                Eliminar Concepto
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </ProtectedRouteClient>
   );
 }

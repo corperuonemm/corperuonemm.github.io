@@ -209,7 +209,7 @@ export default function CreateCondominioPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente">
+    <ProtectedRouteClient allowedRoles={['gerente']}>
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-lg shadow-md">
           <div className="flex items-center gap-3">

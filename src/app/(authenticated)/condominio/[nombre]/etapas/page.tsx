@@ -468,7 +468,7 @@ export default function GestionarEtapasPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="bg-secondary p-3 rounded-lg shadow-md flex-grow w-full">
@@ -687,6 +687,4 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
-    
-
     

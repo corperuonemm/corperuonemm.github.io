@@ -17,6 +17,7 @@ import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { format, addMonths, setDate, isPast, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
 interface BillingConfig {
   diaEmision?: number; // 1-31
@@ -347,166 +348,167 @@ export default function MiCondominioPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {!selectedCondominio ? (
-        <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center text-center gap-4 py-8">
-              <AlertTriangle className="h-12 w-12 text-amber-500" />
-              {authRole === 'administrador' ? (
-                <><p className="text-lg font-semibold">No tienes un condominio asignado</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Tu cuenta de administrador no está asignada a ningún condominio.</p></>
-              ) : authRole === 'gerente' || authRole === 'supervisor' ? (
-                <><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver y configurar fechas, primero selecciona un condominio.</p><Link href="/condominio" passHref><Button variant="outline"> Ir a Gestión de Condominios</Button></Link></>
-              ) : (
-                 <><p className="text-lg font-semibold">Condominio no disponible</p><p className="text-muted-foreground text-justify px-4 sm:px-8">La información del condominio no está disponible.</p></>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
+      <div className="flex flex-col gap-6">
+        {!selectedCondominio ? (
           <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Building className="h-6 w-6 text-primary"/>
-                Condominio Activo: {selectedCondominio.nombre}
-              </CardTitle>
-              <CardDescription>
-                {selectedCondominio.direccion}
-              </CardDescription>
-            </CardHeader>
-          </Card>
-
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Ciclo de Facturación Mensual</CardTitle>
-              <CardDescription>Establece los parámetros para el ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {isLoadingDates ? (
-                <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
-              ) : (
-                <div className="space-y-6">
-                  {!hasEstablishedDates && !isLoadingDates && (
-                    <Alert variant="destructive" className="rounded-2xl">
-                      <AlertTriangle className="h-4 w-4" />
-                      <AlertTitle>¡Atención!</AlertTitle>
-                      <AlertDescription>No se han establecido los parámetros de facturación para este condominio. Por favor, configúralos a continuación.</AlertDescription>
-                    </Alert>
-                  )}
-                  <Table>
-                    <TableBody>
-                      {configFields.map((item) => (
-                        <TableRow key={item.field}>
-                          <TableCell className="font-medium w-2/5 py-3 align-top">
-                            <Label htmlFor={item.field} className="pt-2 block">{item.label}</Label>
-                          </TableCell>
-                          <TableCell className="py-3 align-top w-3/5">
-                            {item.type === 'day' || item.type === 'plazo' ? (
-                              <>
-                                <Select
-                                  value={item.isCustomActive ? "otro" : (billingConfig[item.field]?.toString() || "")}
-                                  onValueChange={(value) => handleConfigChange(item.field, value)}
-                                  disabled={!isEditingDates || isLoadingDates}
-                                >
-                                  <SelectTrigger id={item.field} className="max-w-xs rounded-xl">
-                                    <SelectValue placeholder={`Seleccionar ${item.type === 'day' ? 'día' : 'plazo'}`} />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    {(item.type === 'day' ? dayOptions : item.options)?.map(opt => (
-                                      <SelectItem key={String(opt.value)} value={String(opt.value)}>{opt.label}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                {item.isCustomActive && (
-                                  <Input
-                                    type="number"
-                                    placeholder={item.customInputPlaceholder || "Días"}
-                                    value={item.customValue}
-                                    onChange={item.onCustomValueChange}
-                                    disabled={!isEditingDates || isLoadingDates}
-                                    className="mt-2 max-w-xs rounded-xl"
-                                    min="0"
-                                  />
-                                )}
-                              </>
-                            ) : item.type === 'currency' ? (
-                               <div className="relative max-w-xs">
-                                <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                <Input
-                                    id={item.field}
-                                    type="number"
-                                    step="0.01"
-                                    placeholder={item.customInputPlaceholder || "0.00"}
-                                    value={billingConfig[item.field]?.toString() || ""}
-                                    onChange={(e) => handleConfigChange(item.field, e.target.value ? parseFloat(e.target.value) : undefined)}
-                                    disabled={!isEditingDates || isLoadingDates}
-                                    className="pl-10 rounded-xl"
-                                    min="0"
-                                />
-                               </div>
-                            ) : null}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-
-                  <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t">
-                    {isEditingDates ? (
-                      <Button onClick={handleSetDates} disabled={isLoadingDates} className="w-full sm:w-auto">
-                        {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        Establecer Parámetros
-                      </Button>
-                    ) : (
-                      <>
-                        <Button onClick={handleClearDates} variant="outline" disabled={isLoadingDates} className="w-full sm:w-auto">
-                          {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-                          Limpiar y Editar
-                        </Button>
-                        <Button onClick={handleEditDates} disabled={isLoadingDates} className="w-full sm:w-auto">
-                          <Edit3 className="mr-2 h-4 w-4" />
-                          Editar Parámetros
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center text-center gap-4 py-8">
+                <AlertTriangle className="h-12 w-12 text-amber-500" />
+                {authRole === 'administrador' ? (
+                  <><p className="text-lg font-semibold">No tienes un condominio asignado</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Tu cuenta de administrador no está asignada a ningún condominio.</p></>
+                ) : authRole === 'gerente' || authRole === 'supervisor' ? (
+                  <><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver y configurar fechas, primero selecciona un condominio.</p><Link href="/condominio" passHref><Button variant="outline"> Ir a Gestión de Condominios</Button></Link></>
+                ) : (
+                   <><p className="text-lg font-semibold">Condominio no disponible</p><p className="text-muted-foreground text-justify px-4 sm:px-8">La información del condominio no está disponible.</p></>
+                )}
+              </div>
             </CardContent>
           </Card>
-
-          {hasEstablishedDates && !isEditingDates && nextCycleDates && (
+        ) : (
+          <>
             <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Resumen de Configuración y Próximo Ciclo</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <Building className="h-6 w-6 text-primary"/>
+                  Condominio Activo: {selectedCondominio.nombre}
+                </CardTitle>
+                <CardDescription>
+                  {selectedCondominio.direccion}
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <h4 className="font-semibold text-muted-foreground mb-2">Parámetros Configurados:</h4>
-                  <ul className="list-disc list-inside space-y-1 text-sm">
-                    <li>Día de Emisión: <span className="font-medium">{billingConfig.diaEmision}</span></li>
-                    <li>Día de Vencimiento: <span className="font-medium">{billingConfig.diaVencimiento}</span></li>
-                    <li>Día de Inicio de Morosidad: <span className="font-medium">{billingConfig.diaInicioMorosidad}</span></li>
-                    <li>Monto de Mora Diaria: <span className="font-medium">S/. {billingConfig.montoMoraDiaria?.toFixed(2) || "0.00"}</span></li>
-                    <li>Plazo para Corte de Servicio: <span className="font-medium">{billingConfig.plazoCorteServicio === 0 ? "Inmediato" : `${billingConfig.plazoCorteServicio} día(s)`}</span> (después del vencimiento)</li>
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-muted-foreground mb-2">Próximo Ciclo de Facturación (Estimado):</h4>
-                  <ul className="list-disc list-inside space-y-1 text-sm">
-                    <li>Próxima Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
-                    <li>Próximo Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
-                    <li>Próximo Inicio de Morosidad: <span className="font-medium text-orange-600">{nextCycleDates.morosidad}</span></li>
-                    <li>Próximo Corte de Servicio (Estimado): <span className="font-medium text-red-700">{nextCycleDates.corte}</span></li>
-                  </ul>
-                </div>
+            </Card>
+
+            <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Ciclo de Facturación Mensual</CardTitle>
+                <CardDescription>Establece los parámetros para el ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoadingDates ? (
+                  <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
+                ) : (
+                  <div className="space-y-6">
+                    {!hasEstablishedDates && !isLoadingDates && (
+                      <Alert variant="destructive" className="rounded-2xl">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>¡Atención!</AlertTitle>
+                        <AlertDescription>No se han establecido los parámetros de facturación para este condominio. Por favor, configúralos a continuación.</AlertDescription>
+                      </Alert>
+                    )}
+                    <Table>
+                      <TableBody>
+                        {configFields.map((item) => (
+                          <TableRow key={item.field}>
+                            <TableCell className="font-medium w-2/5 py-3 align-top">
+                              <Label htmlFor={item.field} className="pt-2 block">{item.label}</Label>
+                            </TableCell>
+                            <TableCell className="py-3 align-top w-3/5">
+                              {item.type === 'day' || item.type === 'plazo' ? (
+                                <>
+                                  <Select
+                                    value={item.isCustomActive ? "otro" : (billingConfig[item.field]?.toString() || "")}
+                                    onValueChange={(value) => handleConfigChange(item.field, value)}
+                                    disabled={!isEditingDates || isLoadingDates}
+                                  >
+                                    <SelectTrigger id={item.field} className="max-w-xs rounded-xl">
+                                      <SelectValue placeholder={`Seleccionar ${item.type === 'day' ? 'día' : 'plazo'}`} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {(item.type === 'day' ? dayOptions : item.options)?.map(opt => (
+                                        <SelectItem key={String(opt.value)} value={String(opt.value)}>{opt.label}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                  {item.isCustomActive && (
+                                    <Input
+                                      type="number"
+                                      placeholder={item.customInputPlaceholder || "Días"}
+                                      value={item.customValue}
+                                      onChange={item.onCustomValueChange}
+                                      disabled={!isEditingDates || isLoadingDates}
+                                      className="mt-2 max-w-xs rounded-xl"
+                                      min="0"
+                                    />
+                                  )}
+                                </>
+                              ) : item.type === 'currency' ? (
+                                 <div className="relative max-w-xs">
+                                  <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                  <Input
+                                      id={item.field}
+                                      type="number"
+                                      step="0.01"
+                                      placeholder={item.customInputPlaceholder || "0.00"}
+                                      value={billingConfig[item.field]?.toString() || ""}
+                                      onChange={(e) => handleConfigChange(item.field, e.target.value ? parseFloat(e.target.value) : undefined)}
+                                      disabled={!isEditingDates || isLoadingDates}
+                                      className="pl-10 rounded-xl"
+                                      min="0"
+                                  />
+                                 </div>
+                              ) : null}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+
+                    <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t">
+                      {isEditingDates ? (
+                        <Button onClick={handleSetDates} disabled={isLoadingDates} className="w-full sm:w-auto">
+                          {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                          Establecer Parámetros
+                        </Button>
+                      ) : (
+                        <>
+                          <Button onClick={handleClearDates} variant="outline" disabled={isLoadingDates} className="w-full sm:w-auto">
+                            {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                            Limpiar y Editar
+                          </Button>
+                          <Button onClick={handleEditDates} disabled={isLoadingDates} className="w-full sm:w-auto">
+                            <Edit3 className="mr-2 h-4 w-4" />
+                            Editar Parámetros
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
-          )}
-        </>
-      )}
-    </div>
+
+            {hasEstablishedDates && !isEditingDates && nextCycleDates && (
+              <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Resumen de Configuración y Próximo Ciclo</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Parámetros Configurados:</h4>
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      <li>Día de Emisión: <span className="font-medium">{billingConfig.diaEmision}</span></li>
+                      <li>Día de Vencimiento: <span className="font-medium">{billingConfig.diaVencimiento}</span></li>
+                      <li>Día de Inicio de Morosidad: <span className="font-medium">{billingConfig.diaInicioMorosidad}</span></li>
+                      <li>Monto de Mora Diaria: <span className="font-medium">S/. {billingConfig.montoMoraDiaria?.toFixed(2) || "0.00"}</span></li>
+                      <li>Plazo para Corte de Servicio: <span className="font-medium">{billingConfig.plazoCorteServicio === 0 ? "Inmediato" : `${billingConfig.plazoCorteServicio} día(s)`}</span> (después del vencimiento)</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Próximo Ciclo de Facturación (Estimado):</h4>
+                    <ul className="list-disc list-inside space-y-1 text-sm">
+                      <li>Próxima Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
+                      <li>Próximo Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
+                      <li>Próximo Inicio de Morosidad: <span className="font-medium text-orange-600">{nextCycleDates.morosidad}</span></li>
+                      <li>Próximo Corte de Servicio (Estimado): <span className="font-medium text-red-700">{nextCycleDates.corte}</span></li>
+                    </ul>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </ProtectedRouteClient>
   );
 }
-

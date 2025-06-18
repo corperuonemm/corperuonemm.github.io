@@ -2,25 +2,26 @@
 "use client";
 
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
-import { useRouter, usePathname } from "next/navigation"; // Added usePathname
+import { useRouter, usePathname } from "next/navigation"; 
 import { useEffect } from "react";
 
 interface ProtectedRouteClientProps {
   children: React.ReactNode;
-  expectedRole?: UserRoleType;
+  allowedRoles?: UserRoleType[]; // Changed from expectedRole
 }
 
-export default function ProtectedRouteClient({ children, expectedRole }: ProtectedRouteClientProps) {
-  const { user, loading: authLoading, role } = useAuth();
+export default function ProtectedRouteClient({ children, allowedRoles }: ProtectedRouteClientProps) {
+  const authInstance = useAuth(); // Use a different name to avoid conflict with the `auth` object from firebase
+  const { user, loading: authLoading, role } = authInstance;
   const router = useRouter();
-  const pathname = usePathname(); // Get current path
+  const pathname = usePathname(); 
 
   useEffect(() => {
     if (authLoading) {
       return; 
     }
 
-    if (!user) {
+    if (!user) { 
       router.push("/login");
       return;
     }
@@ -30,25 +31,22 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
       return;
     }
 
-    if (expectedRole) {
-      if (role === 'gerente') {
-        // Gerente can access any page with an expectedRole
-      } else if (role !== expectedRole) {
-        // If not gerente and role does not match expectedRole, redirect
-        if (role === 'administrador') router.push('/admin-dashboard');
-        else if (role === 'supervisor') router.push('/manager-dashboard'); // Supervisor might have a dashboard, using manager for now or /mi-edificio
-        else if (role === 'agente_lecturas') router.push('/facturacion-agua'); // Agente default
-        else if (role === 'propietario') router.push('/mi-edificio'); // Propietario default
-        else router.push('/'); // Fallback for other roles
+    // If allowedRoles are specified, check against them
+    if (allowedRoles && allowedRoles.length > 0) {
+      if (!role || !allowedRoles.includes(role)) {
+        // User's role is not in the allowed list, redirect to their default dashboard
+        // Use authInstance.role for redirection logic to ensure it's the current user's actual role
+        if (authInstance.role === 'gerente') router.push('/manager-dashboard');
+        else if (authInstance.role === 'administrador') router.push('/admin-dashboard');
+        else if (authInstance.role === 'supervisor') router.push('/manager-dashboard');
+        else if (authInstance.role === 'agente_lecturas') router.push('/facturacion-agua');
+        else if (authInstance.role === 'propietario') router.push('/mi-edificio');
+        else router.push('/'); // Fallback
         return;
       }
     }
-    // If no expectedRole, or if role matches expectedRole (or is gerente), allow access
-    // Specific page restrictions for roles like 'agente_lecturas' on general pages
-    // should be handled by menu visibility or page-level content checks rather than ProtectedRouteClient alone
-    // to avoid overly complex redirection logic here.
-
-  }, [user, authLoading, role, router, expectedRole, pathname]);
+    // If no allowedRoles are specified, or if the role check passed, the user can access.
+  }, [user, authLoading, role, router, allowedRoles, pathname, authInstance.role]); 
 
   if (authLoading) {
     return (
@@ -71,19 +69,16 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
       return null; 
   }
   
-  // If there's an expected role, check if the user's role matches or if the user is a gerente
-  if (expectedRole) {
-    if (role === 'gerente' || role === expectedRole) {
-      return <>{children}</>;
-    }
-    // If no match and not gerente, content is not rendered (and redirection happened in useEffect)
-    return null;
+  if (role === 'pending_approval' || role === 'rejected') {
+      if (pathname === '/') return <>{children}</>; 
+      return null; 
   }
 
-  // If no expectedRole, but user is logged in and role is not pending/rejected
-  if (user && !authLoading && role !== 'pending_approval' && role !== 'rejected') {
-    return <>{children}</>;
+  if (allowedRoles && allowedRoles.length > 0) {
+    if (!role || !allowedRoles.includes(role)) {
+      return null; 
+    }
   }
  
-  return null;
+  return <>{children}</>;
 }

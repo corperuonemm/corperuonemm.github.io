@@ -42,7 +42,7 @@ export default function DepartamentosPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const { role } = useAuth(); // Get current user's role
+  const { role } = useAuth(); 
   const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
@@ -166,7 +166,7 @@ export default function DepartamentosPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 md:gap-4">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 lg:p-4 rounded-lg shadow-md flex-grow min-w-0 w-full">

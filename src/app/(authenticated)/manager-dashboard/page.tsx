@@ -465,7 +465,7 @@ export default function ManagerDashboardPage() {
 
 
   return (
-    <ProtectedRouteClient expectedRole={currentUserRole === 'supervisor' ? "supervisor" : "gerente"}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         {/* Header */}
         <div className="bg-secondary p-4 rounded-2xl shadow-md">

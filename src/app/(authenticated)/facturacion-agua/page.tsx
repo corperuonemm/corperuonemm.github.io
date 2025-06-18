@@ -11,7 +11,7 @@ import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile'; 
 
-// FacturacionAguaHeader is no longer used
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
 import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
@@ -318,88 +318,89 @@ export default function RegistroContometroPage() {
     }
   };
 
+  const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
+
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header removed */}
-      
-      {isLoadingCondominioContext ? (
-        <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
-      ) : !selectedCondominio || !selectedCondominio.id ? (
-        <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><CondominioNotSelectedView role={role} /></CardContent></Card>
-      ) : (
-        <>
-          <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Building2 className="h-6 w-6 text-primary"/>
-                Condominio Activo: {selectedCondominio.nombre}
-              </CardTitle>
-              <CardDescription>
-                {selectedCondominio.direccion}
-              </CardDescription>
-            </CardHeader>
-          </Card>
+    <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
+      <div className="flex flex-col gap-6">
+        {isLoadingCondominioContext ? (
+          <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
+        ) : !selectedCondominio || !selectedCondominio.id ? (
+          <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><CondominioNotSelectedView role={role} /></CardContent></Card>
+        ) : (
+          <>
+            <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="h-6 w-6 text-primary"/>
+                  Condominio Activo: {selectedCondominio.nombre}
+                </CardTitle>
+                <CardDescription>
+                  {selectedCondominio.direccion}
+                </CardDescription>
+              </CardHeader>
+            </Card>
 
-          <PrecioM3ManagementCard
-            selectedCondominioName={selectedCondominio.nombre}
-            isLoadingPrecioM3={isLoadingPrecioM3}
-            isPrecioM3Establecido={isPrecioM3Establecido}
-            isEditingPrecioM3={isEditingPrecioM3}
-            precioM3={precioM3}
-            inputPrecioM3={inputPrecioM3}
-            onInputPrecioM3Change={setInputPrecioM3}
-            isGuardandoPrecioM3={isGuardandoPrecioM3}
-            onGuardarPrecioM3={handleGuardarPrecioM3}
-            onEditPrecio={handleEditPrecio}
-            onCancelEditPrecio={handleCancelEditPrecio}
-            onEliminarPrecioM3={handleEliminarPrecioM3}
-          />
+            <PrecioM3ManagementCard
+              selectedCondominioName={selectedCondominio.nombre}
+              isLoadingPrecioM3={isLoadingPrecioM3}
+              isPrecioM3Establecido={isPrecioM3Establecido}
+              isEditingPrecioM3={isEditingPrecioM3}
+              precioM3={precioM3}
+              inputPrecioM3={inputPrecioM3}
+              onInputPrecioM3Change={setInputPrecioM3}
+              isGuardandoPrecioM3={isGuardandoPrecioM3}
+              onGuardarPrecioM3={handleGuardarPrecioM3}
+              onEditPrecio={handleEditPrecio}
+              onCancelEditPrecio={handleCancelEditPrecio}
+              onEliminarPrecioM3={handleEliminarPrecioM3}
+            />
 
-          <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
-            'opacity-100': isFormularioLecturasHabilitado,
-            'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado || isLoadingPrecioM3
-          })}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">Registrar Lectura de Contómetro</CardTitle>
-              <CardDescription className="text-sm">
-                {!isPrecioM3Establecido && !isLoadingPrecioM3 ? "Debes establecer el precio por m³ antes de registrar lecturas." :
-                 isEditingPrecioM3 && !isLoadingPrecioM3 ? "Guarda o cancela la edición del precio para registrar lecturas." :
-                  "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
-                }
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <FacturacionAguaForm
-                registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
-                selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
-                
-                meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} 
-                handleFileChange={handleFileChange} 
-                fileInputRef={fileInputRef} 
-                fileInputCaptureRef={fileInputCaptureRef} 
-                handleRetakeOrReupload={handleRetakeOrReupload}
-                
-                showLecturaAnterior={showLecturaAnterior} handleToggleLecturaAnterior={handleToggleLecturaAnterior}
-                meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
-                previewUrlAnterior={previewUrlAnterior} 
-                handleFileChangeAnterior={handleFileChangeAnterior} 
-                fileInputRefAnterior={fileInputRefAnterior} 
-                fileInputCaptureRefAnterior={fileInputCaptureRefAnterior} 
-                handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
-                fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
-                setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
-                
-                handleSubmitReading={handleSubmitReading} isSubmitting={isSubmitting}
-                condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
-                isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingPrecioM3}
-                isMobile={isMobile} 
-              />
-            </CardContent>
-          </Card>
-        </>
-      )}
-    </div>
+            <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
+              'opacity-100': isFormularioLecturasHabilitado,
+              'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado || isLoadingPrecioM3
+            })}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">Registrar Lectura de Contómetro</CardTitle>
+                <CardDescription className="text-sm">
+                  {!isPrecioM3Establecido && !isLoadingPrecioM3 ? "Debes establecer el precio por m³ antes de registrar lecturas." :
+                  isEditingPrecioM3 && !isLoadingPrecioM3 ? "Guarda o cancela la edición del precio para registrar lecturas." :
+                    "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
+                  }
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FacturacionAguaForm
+                  registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
+                  selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
+                  
+                  meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} 
+                  handleFileChange={handleFileChange} 
+                  fileInputRef={fileInputRef} 
+                  fileInputCaptureRef={fileInputCaptureRef} 
+                  handleRetakeOrReupload={handleRetakeOrReupload}
+                  
+                  showLecturaAnterior={showLecturaAnterior} handleToggleLecturaAnterior={handleToggleLecturaAnterior}
+                  meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
+                  previewUrlAnterior={previewUrlAnterior} 
+                  handleFileChangeAnterior={handleFileChangeAnterior} 
+                  fileInputRefAnterior={fileInputRefAnterior} 
+                  fileInputCaptureRefAnterior={fileInputCaptureRefAnterior} 
+                  handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+                  fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
+                  setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
+                  
+                  handleSubmitReading={handleSubmitReading} isSubmitting={isSubmitting}
+                  condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
+                  isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingPrecioM3}
+                  isMobile={isMobile} 
+                />
+              </CardContent>
+            </Card>
+          </>
+        )}
+      </div>
+    </ProtectedRouteClient>
   );
 }
-
-    

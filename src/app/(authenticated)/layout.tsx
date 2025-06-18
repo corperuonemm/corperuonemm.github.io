@@ -112,7 +112,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           icon: BookCopy,
           label: "Contable",
           tooltip: "Gestión Contable y Estado Económico",
-          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string) // Updated condition
         },
         {
           href: "/alquiler-locales",
@@ -225,7 +225,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
   }
   
   return (
-    <ProtectedRouteClient>
+    <ProtectedRouteClient> {/* No specific allowedRoles here, basic auth protection */}
       <SidebarProvider>
         <LayoutShell logoHref={logoHref}>
           {children}
