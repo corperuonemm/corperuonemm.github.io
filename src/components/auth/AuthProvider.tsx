@@ -182,10 +182,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const newUser = userCredential.user;
       let userRoleInFirestore: UserRoleType = null;
       let successMessage = "";
-      let requestedRoleForApproval = selectedRole; // Guardar el rol solicitado
+      let requestedRoleForApproval: Extract<UserRoleType, "supervisor" | "administrador" | "agente_lecturas"> | undefined = undefined;
 
       if (selectedRole === 'administrador' || selectedRole === 'supervisor' || selectedRole === 'agente_lecturas') { 
         userRoleInFirestore = 'pending_approval';
+        requestedRoleForApproval = selectedRole;
         successMessage = `Tu cuenta de ${selectedRole} ha sido creada y está pendiente de aprobación por un gerente.`;
       } else if (selectedRole === 'gerente') {
         userRoleInFirestore = 'gerente';
@@ -199,7 +200,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           uid: newUser.uid,
           email: newUser.email,
           role: userRoleInFirestore,
-          requestedRole: userRoleInFirestore === 'pending_approval' ? requestedRoleForApproval : undefined, // Almacenar el rol solicitado
+          requestedRole: requestedRoleForApproval, // Almacenar el rol solicitado si está pendiente
           name: newUser.email.split('@')[0] || 'Usuario',
           createdAt: Timestamp.fromDate(new Date()),
         });
