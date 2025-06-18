@@ -147,13 +147,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: "cuota", 
+    tipoConcepto: "cuota",
     numeroSuministro: "",
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: "division", 
+    tipoCalculoMonto: "division",
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: "condominio", 
+    aplicableA: "condominio",
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
     frecuencia: "eliminar_al_facturar",

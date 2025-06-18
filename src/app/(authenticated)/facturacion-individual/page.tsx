@@ -42,6 +42,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { EtapaConDetallesInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
 
+// Schema for SuministroAguaFormValues
 const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string().optional().nullable(),
@@ -84,6 +85,7 @@ const suministroAguaSchema = z.object({
 
 type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
 
+// Interfaces for Firestore data structures
 interface LecturaDetalladaFirestore {
   etapaId?: string | null;
   etapaNombre?: string | null;
@@ -153,7 +155,7 @@ export default function FacturacionIndividualPage() {
       numeroSuministro: "",
       lecturaAnterior: undefined,
       lecturaActual: undefined,
-      montoTotalRecibo: undefined,
+      montoTotalRecibo: 0, // Changed from undefined as any
       incluirEtapasEnDistribucion: false,
       lecturasEtapas: [],
       incluirAreasComunesEnDistribucion: false,
@@ -475,7 +477,7 @@ export default function FacturacionIndividualPage() {
         )}
 
         {modoFacturacion === 'agua' && (
-          <Form {...suministroAguaForm}>
+          <FormProvider {...suministroAguaForm}>
             <form onSubmit={suministroAguaForm.handleSubmit(onSubmitSuministroAgua)} className="w-full max-w-5xl space-y-4">
               <Card className="shadow-lg rounded-2xl">
                 <CardHeader className="p-4">
@@ -882,7 +884,7 @@ export default function FacturacionIndividualPage() {
                 </div>
               )}
             </form>
-          </Form>
+          </FormProvider>
         )}
 
 
@@ -962,3 +964,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
