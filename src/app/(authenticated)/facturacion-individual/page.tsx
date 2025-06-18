@@ -1,14 +1,14 @@
 
 "use client";
-import React, { useState, useEffect, useMemo } from 'react'; // Added useEffect, useMemo
+import React, { useState, useEffect, useMemo } from 'react'; 
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save } from "lucide-react"; // Added Save
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users } from "lucide-react"; // Added Shield, Users
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider, useForm } from "react-hook-form"; // Added useForm
-import { zodResolver } from "@hookform/resolvers/zod"; // Added zodResolver
-import * as z from "zod"; // Added z
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"; // Added Form components
+import { FormProvider, useForm } from "react-hook-form"; 
+import { zodResolver } from "@hookform/resolvers/zod"; 
+import * as z from "zod"; 
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"; 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -35,9 +35,9 @@ import HistorialConceptosTable from '@/components/facturacion-individual/Histori
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic';
-import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore'; // Added Timestamp, doc, setDoc, getDoc
-import { db } from '@/lib/firebase'; // Added db
-import { useToast } from '@/hooks/use-toast'; // Added useToast
+import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore'; 
+import { db } from '@/lib/firebase'; 
+import { useToast } from '@/hooks/use-toast'; 
 
 export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
@@ -47,6 +47,8 @@ const suministroAguaSchema = z.object({
   lecturaAnterior: z.coerce.number().min(0, "La lectura anterior debe ser no negativa.").optional().default(0),
   lecturaActual: z.coerce.number().min(0, "La lectura actual debe ser no negativa.").optional().default(0),
   montoTotalRecibo: z.coerce.number().min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
+  incluirGaritasEnDistribucion: z.boolean().optional().default(false),
+  incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined) {
     return data.lecturaActual >= data.lecturaAnterior;
@@ -68,6 +70,8 @@ interface DocumentoMesDatosReciboAgua {
   montoTotalReciboAgua?: number | null;
   precioAguaM3Calculado?: number | null;
   datosReciboAguaUpdatedAt?: Timestamp;
+  incluirGaritasEnDistribucion?: boolean;
+  incluirAreasComunesEnDistribucion?: boolean;
 }
 
 
@@ -109,14 +113,18 @@ export default function FacturacionIndividualPage() {
     fetchTorresForDialog,
   } = useFacturacionIndividualLogic(setFormKey);
 
-  const suministroAguaForm = useForm<SuministroAguaFormValues>({
-    resolver: zodResolver(suministroAguaSchema),
-    defaultValues: {
+  const suministroAguaDefaultValues: SuministroAguaFormValues = {
       numeroSuministro: "",
       lecturaAnterior: 0,
       lecturaActual: 0,
       montoTotalRecibo: undefined,
-    },
+      incluirGaritasEnDistribucion: false,
+      incluirAreasComunesEnDistribucion: false,
+  };
+
+  const suministroAguaForm = useForm<SuministroAguaFormValues>({
+    resolver: zodResolver(suministroAguaSchema),
+    defaultValues: suministroAguaDefaultValues,
     mode: "onChange",
   });
 
@@ -162,18 +170,19 @@ export default function FacturacionIndividualPage() {
     try {
       const dataToSave: DocumentoMesDatosReciboAgua = {
         numeroSuministroPrincipal: data.numeroSuministro,
-        fechaReciboAgua: Timestamp.fromDate(today), // Usar fecha actual, o añadir campo de fecha si es necesario
+        fechaReciboAgua: Timestamp.fromDate(today), 
         lecturaMedidorGeneralAnterior: Number(data.lecturaAnterior) || 0,
         lecturaMedidorGeneralActual: Number(data.lecturaActual) || 0,
         consumoMedidorGeneral: consumoCalculado,
         montoTotalReciboAgua: data.montoTotalRecibo,
         precioAguaM3Calculado: precioM3Calculado,
         datosReciboAguaUpdatedAt: Timestamp.now(),
+        incluirGaritasEnDistribucion: data.incluirGaritasEnDistribucion || false,
+        incluirAreasComunesEnDistribucion: data.incluirAreasComunesEnDistribucion || false,
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
-      // Opcional: resetear formulario o mostrar datos guardados.
-      // suministroAguaForm.reset(); 
+      // suministroAguaForm.reset(suministroAguaDefaultValues); // Reset to new defaults
     } catch (error: any) {
       console.error("Error guardando datos del recibo de agua:", error);
       toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
@@ -361,6 +370,7 @@ export default function FacturacionIndividualPage() {
         )}
 
         {modoFacturacion === 'agua' && (
+          <>
             <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
                  <CardHeader className="p-4">
                     <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
@@ -441,16 +451,69 @@ export default function FacturacionIndividualPage() {
                     </Form>
                   )}
                 </CardContent>
-                <CardHeader className="p-4 border-t mt-4">
-                    <CardTitle className="text-md">Más Opciones (Próximamente)</CardTitle>
-                </CardHeader>
-                 <CardContent className="p-4">
-                    <div className="flex flex-col items-center justify-center min-h-[100px] border-2 border-dashed border-muted-foreground/30 rounded-lg bg-muted/20">
-                        <Loader2 className="h-8 w-8 text-primary animate-spin mb-2" />
-                        <p className="text-sm text-muted-foreground">Detalles adicionales y opciones para suministros de agua en construcción...</p>
-                    </div>
-                </CardContent>
             </Card>
+            <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
+              <CardHeader className="p-4">
+                <CardTitle className="text-md">Aplicabilidad del Costo de Agua del Condominio</CardTitle>
+                <CardDescription className="text-sm">
+                  Define si el costo general del agua del condominio se distribuirá también a ciertos tipos de unidades.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 space-y-4">
+                <FormField
+                  control={suministroAguaForm.control}
+                  name="incluirGaritasEnDistribucion"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                      <div className="space-y-0.5">
+                        <FormLabel className="text-sm font-medium flex items-center gap-2">
+                          <Shield className="h-4 w-4 text-primary" />
+                          Distribuir a Garitas
+                        </FormLabel>
+                        <FormDescription className="text-xs">
+                          Si se activa, el costo del agua se considerará para las garitas existentes.
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={isSubmittingSuministro}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={suministroAguaForm.control}
+                  name="incluirAreasComunesEnDistribucion"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                      <div className="space-y-0.5">
+                        <FormLabel className="text-sm font-medium flex items-center gap-2">
+                          <Users className="h-4 w-4 text-primary" />
+                          Distribuir a Áreas Comunes
+                        </FormLabel>
+                        <FormDescription className="text-xs">
+                          Si se activa, el costo del agua se considerará para las áreas comunes.
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={isSubmittingSuministro}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+                <p className="text-xs text-muted-foreground pt-2">
+                  Nota: La lógica exacta de cómo se asigna el consumo a estas unidades (si no tienen medidor propio) se definirá en futuras configuraciones. Por ahora, esto solo indica la intención de incluirlas.
+                </p>
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {selectedCondominio && (
