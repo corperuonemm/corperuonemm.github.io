@@ -498,10 +498,18 @@ export default function GestionarTorresPorEtapaPage() {
                       {condominio.nivelCobroBancario === 'torre' && torre.ingresarDetallesBancariosTorre && (<CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1"><Landmark className="h-3"/>Detalles bancarios definidos</CardDescription>)}
                     </CardHeader>
                     <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
-                      <Link href={`/condominio/${encodeURIComponent(condominioNombre)}/etapas/${encodeURIComponent(etapaNombre)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full"><Button variant="outline" size="sm" className="w-full h-auto py-1.5 text-xs" disabled={isDeleting}>Gestionar Departamentos</Button></Link>
+                      <Link href={`/condominio/${encodeURIComponent(condominioNombre)}/etapas/${encodeURIComponent(etapaNombre)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full">
+                        <Button variant="outline" size="sm" className="w-full text-xs" disabled={isDeleting}>
+                            Gestionar Departamentos
+                        </Button>
+                      </Link>
                       <div className="flex gap-2 w-full">
-                        <Button variant="secondary" size="sm" className="flex-1 h-auto py-1.5 text-xs" onClick={() => handleOpenEditTorreDialog(torre)} disabled={isSupervisor || isDeleting}><Edit className="mr-1.5 h-3.5"/>Editar</Button>
-                        <Button variant="destructive" size="sm" className="flex-1 h-auto py-1.5 text-xs" onClick={() => openDeleteDialog(torre)} disabled={isSupervisor || isDeleting}><TrashIcon className="mr-1.5 h-3.5"/>Eliminar</Button>
+                        <Button variant="secondary" size="sm" className="flex-1 text-xs" onClick={() => handleOpenEditTorreDialog(torre)} disabled={isSupervisor || isDeleting}>
+                            <Edit className="mr-1.5 h-3.5"/>Editar
+                        </Button>
+                        <Button variant="destructive" size="sm" className="flex-1 text-xs" onClick={() => openDeleteDialog(torre)} disabled={isSupervisor || isDeleting}>
+                            <TrashIcon className="mr-1.5 h-3.5"/>Eliminar
+                        </Button>
                       </div>
                     </CardFooter>
                   </Card>
