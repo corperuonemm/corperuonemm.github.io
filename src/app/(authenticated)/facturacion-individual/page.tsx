@@ -69,9 +69,9 @@ const suministroAguaSchema = z.object({
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
   lecturasEtapas: z.array(lecturaDetalladaSchema).optional(),
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
-  lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(), 
+  lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
-  lecturasGaritas: z.array(lecturaDetalladaSchema).optional(), 
+  lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined) {
     return data.lecturaActual >= data.lecturaAnterior;
@@ -205,7 +205,7 @@ export default function FacturacionIndividualPage() {
 
   const memoizedDropdownOptionsEtapas = useMemo(() => {
     return etapasDisponibles.map(etapa => ({
-      value: `etapa:${etapa.id}:${etapa.nombre}`,
+      value: etapa.id, // Simplemente el ID de la etapa
       label: `${etapa.nombre} (Medidor General Etapa)`,
     }));
   }, [etapasDisponibles]);
@@ -563,7 +563,7 @@ export default function FacturacionIndividualPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-4 space-y-6">
-                     <FormField
+                    <FormField
                       control={suministroAguaForm.control}
                       name="incluirEtapasEnDistribucion"
                       render={({ field }) => (
@@ -591,13 +591,14 @@ export default function FacturacionIndividualPage() {
                                         onValueChange={(value) => {
                                           const selectedEtapaData = etapasDisponibles.find(e => e.id === value);
                                           etapaField.onChange(value);
+                                          // Guardar el nombre de la etapa en nombreUnidad para este item
                                           suministroAguaForm.setValue(`lecturasEtapas.${index}.nombreUnidad`, selectedEtapaData?.nombre || "Etapa N/A");
                                         }} 
                                         value={etapaField.value || undefined} 
                                         disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0}
                                       >
-                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Etapa"/></SelectTrigger></FormControl>
-                                        <SelectContent>{memoizedDropdownOptionsEtapas.map(opt => <SelectItem key={opt.value} value={opt.value.split(':')[1]} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder={isLoadingEtapas ? "Cargando..." : (memoizedDropdownOptionsEtapas.length === 0 ? "No hay etapas" : "Seleccionar Etapa")}/></SelectTrigger></FormControl>
+                                        <SelectContent>{memoizedDropdownOptionsEtapas.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
                                       </Select>
                                       <FormMessage className="text-xs"/>
                                   </FormItem>
@@ -651,15 +652,17 @@ export default function FacturacionIndividualPage() {
                                     <FormItem>
                                       <FormLabel className="text-xs">Área Común</FormLabel>
                                       <Select 
-                                        onValueChange={(value) => {
-                                          const [type, etapaId, nombreUnidad] = value.split(':');
-                                          areaComunEtapaField.onChange(etapaId);
-                                          suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidad);
+                                        onValueChange={(valueString) => {
+                                          const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
+                                          areaComunEtapaField.onChange(etapaIdFromValue);
+                                          suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidadFromValue);
                                         }} 
-                                        value={areaComunEtapaField.value ? `areaComun:${areaComunEtapaField.value}:${suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)}` : undefined}
+                                        value={areaComunEtapaField.value && suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`) 
+                                               ? `areaComun:${areaComunEtapaField.value}:${suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)}` 
+                                               : undefined}
                                         disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}
                                       >
-                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Área Común"/></SelectTrigger></FormControl>
+                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder={isLoadingEtapas ? "Cargando..." : (memoizedDropdownOptionsAreasComunes.length === 0 ? "No hay áreas comunes definidas" : "Seleccionar Área Común")}/></SelectTrigger></FormControl>
                                         <SelectContent>{memoizedDropdownOptionsAreasComunes.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
                                       </Select>
                                       <FormMessage className="text-xs"/>
@@ -714,15 +717,17 @@ export default function FacturacionIndividualPage() {
                                     <FormItem>
                                       <FormLabel className="text-xs">Garita</FormLabel>
                                        <Select 
-                                        onValueChange={(value) => {
-                                          const [type, etapaId, nombreUnidad] = value.split(':');
-                                          garitaEtapaField.onChange(etapaId);
-                                          suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, nombreUnidad);
+                                        onValueChange={(valueString) => {
+                                          const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
+                                          garitaEtapaField.onChange(etapaIdFromValue);
+                                          suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, nombreUnidadFromValue);
                                         }} 
-                                        value={garitaEtapaField.value ? `garita:${garitaEtapaField.value}:${suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`)}` : undefined}
+                                        value={garitaEtapaField.value && suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`) 
+                                               ? `garita:${garitaEtapaField.value}:${suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`)}`
+                                               : undefined}
                                         disabled={isLoadingEtapas || memoizedDropdownOptionsGaritas.length === 0}
                                       >
-                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Seleccionar Garita"/></SelectTrigger></FormControl>
+                                        <FormControl><SelectTrigger className="h-9 text-xs"><SelectValue placeholder={isLoadingEtapas ? "Cargando..." : (memoizedDropdownOptionsGaritas.length === 0 ? "No hay garitas definidas" : "Seleccionar Garita")}/></SelectTrigger></FormControl>
                                         <SelectContent>{memoizedDropdownOptionsGaritas.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
                                       </Select>
                                       <FormMessage className="text-xs"/>
