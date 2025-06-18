@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2 } from "lucide-react"; // Loader2 importado
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -330,22 +330,31 @@ export default function ManagerDashboardPage() {
 
   const handleOpenApprovalDialog = (admin: PendingAdmin) => {
     setAdminToApprove(admin);
-    setSelectedFinalRoleForApproval(admin.requestedRole || 'administrador');
+    setSelectedFinalRoleForApproval(admin.requestedRole || 'administrador'); // Default to 'administrador' if requestedRole is missing
     setIsApprovalDialogOpen(true);
   };
 
   const handleConfirmApproval = async () => {
-    if (!isGerente || !adminToApprove || !selectedFinalRoleForApproval || !EDITABLE_ROLES.includes(selectedFinalRoleForApproval) && selectedFinalRoleForApproval !== 'administrador') {
+    if (!isGerente || !adminToApprove || !selectedFinalRoleForApproval ) {
       toast({ title: "Error de Aprobación", description: "Rol final no válido o datos incompletos.", variant: "destructive" });
       return;
     }
+    // Validate that the selectedFinalRoleForApproval is one of the expected approval targets
+    if (!['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)) {
+         toast({ title: "Error de Aprobación", description: `El rol "${selectedFinalRoleForApproval}" no es un rol válido para aprobar.`, variant: "destructive" });
+        return;
+    }
+
     setIsProcessingUserAction(true);
     try {
       const adminDocRef = doc(db, "users", adminToApprove.id);
-      await updateDoc(adminDocRef, { role: selectedFinalRoleForApproval, requestedRole: null });
+      await updateDoc(adminDocRef, { 
+        role: selectedFinalRoleForApproval, 
+        requestedRole: null // Clear the requestedRole field
+      });
       setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminToApprove.id));
       fetchAllRegisteredUsers(); // Refresh the list of registered users
-      toast({ title: "Usuario Aprobado", description: `${adminToApprove.email} aprobado como ${selectedFinalRoleForApproval}.` });
+      toast({ title: "Usuario Aprobado", description: `${adminToApprove.email} aprobado como ${ROLE_DISPLAY_NAMES[selectedFinalRoleForApproval] || selectedFinalRoleForApproval}.` });
     } catch (error) {
       console.error("Error approving admin:", error);
       toast({ title: "Error al Aprobar", variant: "destructive" });
@@ -374,7 +383,7 @@ export default function ManagerDashboardPage() {
   };
 
   const handleOpenEditRoleDialog = (userToEdit: RegisteredUser) => {
-    if (userToEdit.id === currentUserRole?.id) { // Assuming currentUserRole has an id or compare by email
+    if (!user || userToEdit.id === user.uid) { 
         toast({ title: "Acción no permitida", description: "No puedes editar tu propio rol.", variant: "destructive" });
         return;
     }
@@ -393,7 +402,7 @@ export default function ManagerDashboardPage() {
         const userDocRef = doc(db, "users", userToEditRole.id);
         await updateDoc(userDocRef, { role: selectedNewRoleForEdit });
         fetchAllRegisteredUsers(); // Refresh list
-        toast({ title: "Rol Actualizado", description: `El rol de ${userToEditRole.email} ha sido cambiado a ${selectedNewRoleForEdit}.` });
+        toast({ title: "Rol Actualizado", description: `El rol de ${userToEditRole.email} ha sido cambiado a ${ROLE_DISPLAY_NAMES[selectedNewRoleForEdit] || selectedNewRoleForEdit}.` });
     } catch (error) {
         console.error("Error updating user role:", error);
         toast({ title: "Error al Actualizar Rol", variant: "destructive" });
@@ -406,7 +415,7 @@ export default function ManagerDashboardPage() {
   };
 
   const handleOpenDeleteUserDialog = (userToDelete: RegisteredUser) => {
-     if (userToDelete.id === currentUserRole?.id) {
+     if (!user || userToDelete.id === user.uid) {
         toast({ title: "Acción no permitida", description: "No puedes eliminar tu propia cuenta.", variant: "destructive" });
         return;
     }
@@ -565,12 +574,12 @@ export default function ManagerDashboardPage() {
                                                         <p className="text-[10px] text-muted-foreground/80">ID: {u.id}</p>
                                                     </div>
                                                     <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
-                                                        {u.id !== user?.uid && EDITABLE_ROLES.includes(u.role || "") && ( // Gerente no puede editarse a sí mismo ni a otros gerentes
+                                                        {user && u.id !== user.uid && EDITABLE_ROLES.includes(u.role || "") && u.role !== 'gerente' && ( 
                                                           <Button onClick={() => handleOpenEditRoleDialog(u)} variant="outline" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}>
                                                               <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Editar Rol
                                                           </Button>
                                                         )}
-                                                        {u.id !== user?.uid && u.role !== 'gerente' && ( // Gerente no puede eliminarse ni a otros gerentes
+                                                        {user && u.id !== user.uid && u.role !== 'gerente' && ( 
                                                             <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}>
                                                                 <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar
                                                             </Button>
@@ -598,13 +607,13 @@ export default function ManagerDashboardPage() {
             <Select value={selectedFinalRoleForApproval || ""} onValueChange={(value) => setSelectedFinalRoleForApproval(value as UserRoleType)}>
               <SelectTrigger id="final-role-select-approval"><SelectValue placeholder="Seleccionar rol final" /></SelectTrigger>
               <SelectContent>
-                {EDITABLE_ROLES.filter(r => r !== 'propietario' && r !== 'gerente').map(r => (
+                {['supervisor', 'administrador', 'agente_lecturas'].map(r => (
                     <SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>
                 ))}
               </SelectContent>
             </Select></div><DialogFooter>
             <DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose>
-            <Button onClick={handleConfirmApproval} disabled={isProcessingUserAction || !selectedFinalRoleForApproval || !EDITABLE_ROLES.includes(selectedFinalRoleForApproval)}>
+            <Button onClick={handleConfirmApproval} disabled={isProcessingUserAction || !selectedFinalRoleForApproval || !['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)}>
                 {isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Confirmar Aprobación
             </Button>
@@ -623,7 +632,7 @@ export default function ManagerDashboardPage() {
                     <Select value={selectedNewRoleForEdit || ""} onValueChange={(value) => setSelectedNewRoleForEdit(value as UserRoleType)}>
                         <SelectTrigger id="edit-role-select"><SelectValue placeholder="Seleccionar nuevo rol" /></SelectTrigger>
                         <SelectContent>
-                            {EDITABLE_ROLES.map(r => ( // Gerente no puede ser asignado desde aquí
+                            {EDITABLE_ROLES.map(r => (
                                 <SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>
                             ))}
                         </SelectContent>
