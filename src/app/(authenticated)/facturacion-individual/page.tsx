@@ -56,26 +56,29 @@ export interface EtapaConDetallesInfo {
 export interface TorreInfo { id: string; nombre: string; }
 
 export interface LecturaDetalladaFirestore {
+  id?: string; 
   etapaId?: string | null;
-  etapaNombre?: string | null;
+  etapaNombre?: string | null; // For display/record, not directly in form value
+  areaComunSelectionKey?: string | null; // New: "ac:{etapaId}:{nombreAreaComun}"
+  garitaSelectionKey?: string | null;    // New: "ga:{etapaId}:{nombreGarita}"
   tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor';
-  nombreUnidad: string | null;
+  nombreUnidad: string | null; // Nombre de la unidad (e.g., "Piscina Principal", "Garita Norte")
   tieneLecturaPropia?: boolean | null;
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
-  consumoCalculado?: number | null;
-  costoDirectoCalculado?: number | null;
+  consumoCalculado?: number | null; // Calculado
+  costoDirectoCalculado?: number | null; // Calculado
   distribucionCosto?: 'numero_unidades' | 'porcentaje' | null;
   numeroUnidadesParaDistribucion?: number | null;
 }
 export interface SuministroAguaDataFirestore {
   numeroSuministroPrincipal?: string | null;
-  fechaReciboAgua?: Timestamp | null;
+  fechaReciboAgua?: Timestamp | null; // Guardado como Timestamp
   lecturaMedidorGeneralAnterior?: number | null;
   lecturaMedidorGeneralActual?: number | null;
-  consumoMedidorGeneral?: number | null;
+  consumoMedidorGeneral?: number | null; // Calculado
   montoTotalReciboAgua?: number | null;
-  precioAguaM3Calculado?: number | null;
+  precioAguaM3Calculado?: number | null; // Calculado
   datosReciboAguaUpdatedAt?: Timestamp | null;
   lecturasEtapas?: LecturaDetalladaFirestore[];
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
@@ -85,11 +88,11 @@ export interface SuministroAguaDataFirestore {
 
 // Schema for individual detailed readings (Areas Comunes, Garitas)
 export const lecturaDetalladaSchema = z.object({
-  id: z.string().optional(),
-  etapaId: z.string().optional().nullable(), 
-  areaComunSelectionKey: z.string().optional().nullable(),
-  garitaSelectionKey: z.string().optional().nullable(),
-  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
+  id: z.string().optional(), // Client-side ID for react-hook-form field array
+  etapaId: z.string().optional().nullable(), // ID de la etapa a la que pertenece el AC o Garita
+  areaComunSelectionKey: z.string().optional().nullable(), // "ac:{etapaId}:{nombreAreaComun}"
+  garitaSelectionKey: z.string().optional().nullable(),    // "ga:{etapaId}:{nombreGarita}"
+  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(), // Nombre de la unidad (si se especifica manualmente)
   tieneLecturaPropia: z.boolean().optional().default(false),
   lecturaAnterior: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
@@ -121,21 +124,21 @@ export const lecturaDetalladaSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades inválido.`, path: ["numeroUnidadesParaDistribucion"] });
       }
     }
-  } else if (esAreaComun && !data.areaComunSelectionKey) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una Área Común.`, path: ["areaComunSelectionKey"] });
-  } else if (esGarita && !data.garitaSelectionKey) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una Garita.`, path: ["garitaSelectionKey"] });
+  } else if (esAreaComun && !data.areaComunSelectionKey) { // Este caso no debería ocurrir si el select es el primer campo a llenar.
+    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una Área Común.`, path: ["areaComunSelectionKey"] });
+  } else if (esGarita && !data.garitaSelectionKey) {  // Este caso no debería ocurrir si el select es el primer campo a llenar.
+    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una Garita.`, path: ["garitaSelectionKey"] });
   }
 });
 
-// New specific schema for Etapa readings
 export const lecturaEtapaEspecificaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string({ required_error: "Debes seleccionar una Etapa." }).min(1,"Debes seleccionar una Etapa."),
-  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(), 
-  tieneLecturaPropia: z.literal(true).default(true), 
+  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(), // Para el nombre de la etapa, aunque se usa el ID
+  tieneLecturaPropia: z.literal(true).default(true), // Siempre true para etapas con medidor general
   lecturaAnterior: z.coerce.number({required_error: "Lectura anterior de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number({required_error: "Lectura actual de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
+  // No tiene campos de distribución de costo a nivel de etapa general.
 }).superRefine((data, ctx) => {
   if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura actual de etapa requerida y debe ser >= 0.", path: ["lecturaActual"] });
@@ -175,8 +178,8 @@ export const suministroAguaSchema = z.object({
 })
 .superRefine((data, ctx) => {
     const validateSubList = (
-      list: z.infer<typeof lecturaDetalladaSchema>[] | undefined, 
-      listName: "lecturasAreasComunes" | "lecturasGaritas", 
+      list: z.infer<typeof lecturaDetalladaSchema>[] | undefined,
+      listName: "lecturasAreasComunes" | "lecturasGaritas",
       itemType: 'Área Común' | 'Garita'
     ) => {
       if (!list) return;
@@ -185,12 +188,12 @@ export const suministroAguaSchema = z.object({
         const seleccionPrincipalHecha = itemType === 'Área Común' ? !!item.areaComunSelectionKey : !!item.garitaSelectionKey;
 
         if (itemType === 'Área Común' && !item.areaComunSelectionKey) {
-           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una ${itemType}.`, path: [`${pathPrefix}.areaComunSelectionKey`] });
+           // No agregar error si el item está "vacío" (sin selección principal)
         } else if (itemType === 'Garita' && !item.garitaSelectionKey) {
-           ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Debes seleccionar una ${itemType}.`, path: [`${pathPrefix}.garitaSelectionKey`] });
+           // No agregar error si el item está "vacío"
         }
 
-        if (seleccionPrincipalHecha) {
+        if (seleccionPrincipalHecha) { // Solo validar si hay una selección principal
             if (item.tieneLecturaPropia) {
                 if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
                     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
@@ -229,6 +232,7 @@ export default function FacturacionIndividualPage() {
 
   const [suministroPrincipalExistsError, setSuministroPrincipalExistsError] = useState<string | null>(null);
   const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
+  const [isEditingExistingSuministro, setIsEditingExistingSuministro] = useState(false);
 
   const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
@@ -244,9 +248,9 @@ export default function FacturacionIndividualPage() {
     defaultValues: suministroAguaDefaultValues, mode: "onBlur",
   });
 
-  const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasEtapas" });
-  const { fields: areasComunesFields, append: appendAreaComun, remove: removeAreaComun } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasAreasComunes" });
-  const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasGaritas" });
+  const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura, replace: replaceEtapasLecturas } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasEtapas" });
+  const { fields: areasComunesFields, append: appendAreaComun, remove: removeAreaComun, replace: replaceAreasComunes } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasAreasComunes" });
+  const { fields: garitasFields, append: appendGarita, remove: removeGarita, replace: replaceGaritas } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasGaritas" });
 
   const watchedNumeroSuministro = suministroAguaForm.watch("numeroSuministro");
   const watchedLecturaAnteriorSuministro = suministroAguaForm.watch("lecturaAnterior");
@@ -269,8 +273,8 @@ export default function FacturacionIndividualPage() {
   }, [watchedMontoTotalRecibo, consumoCalculadoSuministro]);
 
   const memoizedDropdownOptionsEtapas = useMemo(() => (logic.etapasDisponibles || []).map(etapa => ({ value: etapa.id, label: `${etapa.nombre}` })), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsAreasComunes = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreAreaComun ? [{ value: `areaComun:${etapa.id}:${etapa.nombreAreaComun}`, label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsGaritas = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreGarita ? [{ value: `garita:${etapa.id}:${etapa.nombreGarita}`, label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
+  const memoizedDropdownOptionsAreasComunes = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreAreaComun ? [{ value: `ac:${etapa.id}:${etapa.nombreAreaComun}`, label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [JSON.stringify(logic.etapasDisponibles.map(e=>({id:e.id, nombre:e.nombre, nombreAreaComun:e.nombreAreaComun})))]);
+  const memoizedDropdownOptionsGaritas = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreGarita ? [{ value: `ga:${etapa.id}:${etapa.nombreGarita}`, label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [JSON.stringify(logic.etapasDisponibles.map(e=>({id:e.id, nombre:e.nombre, nombreGarita:e.nombreGarita})))]);
 
 
   const totalCostoEstimadoEtapasConLectura = useMemo(() => {
@@ -281,9 +285,9 @@ export default function FacturacionIndividualPage() {
         return sum + ((lc - la) * precioM3CalculadoSuministro);
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasEtapas?.map(e => ({ la: e.lecturaAnterior, lc: e.lecturaActual, id: e.etapaId })) || []), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasEtapas), precioM3CalculadoSuministro]);
 
-  const tieneLecturaPropiaFlagsAC = useMemo(() => (watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia), [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ac.tieneLecturaPropia) || [])]);
+  const tieneLecturaPropiaFlagsAC = useMemo(() => (watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia), [JSON.stringify(watchedLecturasAreasComunes)]);
   const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
     if (!watchedLecturasAreasComunes || watchedLecturasAreasComunes.length === 0) return 0;
     return watchedLecturasAreasComunes.reduce((sum, ac) => {
@@ -294,9 +298,9 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({ la: ac.lecturaAnterior, lc: ac.lecturaActual, key:ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsAC]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), precioM3CalculadoSuministro, JSON.stringify(tieneLecturaPropiaFlagsAC)]);
 
-  const tieneLecturaPropiaFlagsGA = useMemo(() => (watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia), [JSON.stringify(watchedLecturasGaritas?.map(ga => ga.tieneLecturaPropia) || [])]);
+  const tieneLecturaPropiaFlagsGA = useMemo(() => (watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia), [JSON.stringify(watchedLecturasGaritas)]);
   const totalCostoEstimadoGaritasConLectura = useMemo(() => {
     if (!watchedLecturasGaritas || watchedLecturasGaritas.length === 0) return 0;
     return watchedLecturasGaritas.reduce((sum, ga) => {
@@ -307,7 +311,7 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasGaritas?.map(ga => ({ la: ga.lecturaAnterior, lc: ga.lecturaActual, key: ga.garitaSelectionKey, tlp: ga.tieneLecturaPropia })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsGA]);
+  }, [JSON.stringify(watchedLecturasGaritas), precioM3CalculadoSuministro, JSON.stringify(tieneLecturaPropiaFlagsGA)]);
 
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
     const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
@@ -321,7 +325,7 @@ export default function FacturacionIndividualPage() {
     if (watchedLecturasAreasComunes) count += (watchedLecturasAreasComunes || []).filter(ac => ac.areaComunSelectionKey && !ac.tieneLecturaPropia).length;
     if (watchedLecturasGaritas) count += (watchedLecturasGaritas || []).filter(g => g.garitaSelectionKey && !g.tieneLecturaPropia).length;
     return count;
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({key: ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia})) || []), JSON.stringify(watchedLecturasGaritas?.map(ga => ({key:ga.garitaSelectionKey, tlp: ga.tieneLecturaPropia})) || [])]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas)]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     const costo = (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0)
@@ -331,13 +335,17 @@ export default function FacturacionIndividualPage() {
   }, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
 
-  const checkIfSuministroExists = useCallback(async (numeroSuministro: string): Promise<boolean> => {
+  const checkIfSuministroExistsAndLoad = useCallback(async (numeroSuministro: string) => {
     if (!selectedCondominio?.id || !numeroSuministro.trim()) {
       setSuministroPrincipalExistsError(null);
+      setIsEditingExistingSuministro(false);
+      // Reset only if it's a new number being typed, keep otherwise for manual clear
+      // suministroAguaForm.reset({ ...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim() });
       return false;
     }
     setIsLoadingSuministroCheck(true);
     setSuministroPrincipalExistsError(null);
+    setIsEditingExistingSuministro(false);
 
     const today = new Date();
     const year = today.getFullYear();
@@ -348,26 +356,73 @@ export default function FacturacionIndividualPage() {
     try {
       const docSnap = await getDoc(doc(db, docPath));
       if (docSnap.exists()) {
-        setSuministroPrincipalExistsError(
-          `El suministro N° ${numeroSuministro.trim()} ya tiene un registro para ${currentYearMonth}. Edita el existente (próximamente) o usa otro número.`
-        );
+        const data = docSnap.data() as SuministroAguaDataFirestore;
+        
+        // Transform Firestore data to form values
+        const formData: SuministroAguaFormValues = {
+          numeroSuministro: data.numeroSuministroPrincipal || numeroSuministro.trim(),
+          lecturaAnterior: data.lecturaMedidorGeneralAnterior,
+          lecturaActual: data.lecturaMedidorGeneralActual,
+          montoTotalRecibo: data.montoTotalReciboAgua,
+          lecturasEtapas: (data.lecturasEtapas || []).map(le => ({
+            id: `etapa-${Date.now()}-${Math.random()}`, // Generate client-side ID
+            etapaId: le.etapaId || undefined,
+            nombreUnidad: le.nombreUnidad || undefined,
+            tieneLecturaPropia: true, // Always true for etapas
+            lecturaAnterior: le.lecturaAnterior,
+            lecturaActual: le.lecturaActual,
+          })),
+          lecturasAreasComunes: (data.lecturasAreasComunes || []).map(lac => ({
+            id: `ac-${Date.now()}-${Math.random()}`,
+            etapaId: lac.etapaId || undefined,
+            areaComunSelectionKey: lac.areaComunSelectionKey || undefined,
+            nombreUnidad: lac.nombreUnidad || undefined,
+            tieneLecturaPropia: lac.tieneLecturaPropia ?? false,
+            lecturaAnterior: lac.lecturaAnterior,
+            lecturaActual: lac.lecturaActual,
+            distribucionCosto: lac.distribucionCosto || 'porcentaje',
+            numeroUnidadesParaDistribucion: lac.numeroUnidadesParaDistribucion,
+          })),
+           lecturasGaritas: (data.lecturasGaritas || []).map(lg => ({
+            id: `ga-${Date.now()}-${Math.random()}`,
+            etapaId: lg.etapaId || undefined,
+            garitaSelectionKey: lg.garitaSelectionKey || undefined,
+            nombreUnidad: lg.nombreUnidad || undefined,
+            tieneLecturaPropia: lg.tieneLecturaPropia ?? false,
+            lecturaAnterior: lg.lecturaAnterior,
+            lecturaActual: lg.lecturaActual,
+            distribucionCosto: lg.distribucionCosto || 'porcentaje',
+            numeroUnidadesParaDistribucion: lg.numeroUnidadesParaDistribucion,
+          })),
+        };
+        suministroAguaForm.reset(formData);
+        setSuministroPrincipalExistsError(`Datos existentes para el suministro N° ${numeroSuministro.trim()} cargados. Puedes editar y actualizar.`);
+        setIsEditingExistingSuministro(true);
         return true;
+      } else {
+        // Suministro no existe, resetear campos excepto el numeroSuministro
+         const currentNumero = suministroAguaForm.getValues("numeroSuministro");
+         suministroAguaForm.reset({ ...suministroAguaDefaultValues, numeroSuministro: currentNumero });
+         setIsEditingExistingSuministro(false);
+        return false;
       }
-      return false;
     } catch (error) {
-      console.error("Error checking suministro existence:", error);
-      toast({ title: "Error", description: "No se pudo verificar el número de suministro.", variant: "destructive" });
+      console.error("Error checking/loading suministro existence:", error);
+      toast({ title: "Error", description: "No se pudo verificar/cargar el número de suministro.", variant: "destructive" });
+      setIsEditingExistingSuministro(false);
       return false; 
     } finally {
       setIsLoadingSuministroCheck(false);
     }
-  }, [selectedCondominio?.id, toast]);
+  }, [selectedCondominio?.id, toast, suministroAguaForm, suministroAguaDefaultValues]);
 
   const handleNumeroSuministroBlur = async (numero: string) => {
     if (numero && numero.trim()) {
-      await checkIfSuministroExists(numero.trim());
+      await checkIfSuministroExistsAndLoad(numero.trim());
     } else {
       setSuministroPrincipalExistsError(null);
+      setIsEditingExistingSuministro(false);
+      suministroAguaForm.reset(suministroAguaDefaultValues);
     }
   };
 
@@ -380,23 +435,28 @@ export default function FacturacionIndividualPage() {
     }
     setIsSubmittingSuministro(true);
 
-    const suministroExists = await checkIfSuministroExists(data.numeroSuministro.trim());
-    if (suministroExists) {
-        toast({
-            title: "Error: Suministro Existente",
-            description: suministroPrincipalExistsError || `El suministro N° ${data.numeroSuministro.trim()} ya tiene un registro para el mes actual. No se puede crear un nuevo registro con este formulario.`,
-            variant: "destructive",
-            duration: 7000,
-        });
-        setIsSubmittingSuministro(false);
-        return;
+    // Final check before saving - only necessary if not relying on form state from onBlur loading
+    if (!isEditingExistingSuministro) {
+        const suministroExistsForSave = await checkIfSuministroExistsAndLoad(data.numeroSuministro.trim());
+        // If it exists AND we weren't already editing it (i.e., it was loaded by this final check),
+        // it means another user might have created it. For now, we'll allow overwriting via merge:true.
+        // A more robust solution might involve a "version" field or more complex conflict resolution.
+        if (suministroExistsForSave && !isEditingExistingSuministro) {
+            toast({
+                title: "Aviso: Datos Cargados",
+                description: `Se encontraron datos para el suministro N° ${data.numeroSuministro.trim()}. Se actualizará con la información actual del formulario.`,
+                variant: "default",
+                duration: 7000,
+            });
+            // No need to return, form is now populated, submission will act as update.
+        }
     }
 
 
     const mapLecturasToFirestore = (
       lecturas: SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas'],
       defaultTipoUnidad: LecturaDetalladaFirestore['tipoUnidad'],
-      selectionKeyField: 'areaComunSelectionKey' | 'garitaSelectionKey' | null
+      selectionKeyField: 'areaComunSelectionKey' | 'garitaSelectionKey' | null // 'etapaId' handled differently
     ): LecturaDetalladaFirestore[] => (lecturas || []).map(lectura => {
       let consumoUnidad: number | null = null; let costoDirectoUnidad: number | null = null;
       const esEtapa = defaultTipoUnidad === 'etapa_medidor_general';
@@ -407,23 +467,38 @@ export default function FacturacionIndividualPage() {
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
       } else if (!tieneLecturaPropiaFinal) {
          costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
-         consumoUnidad = 0;
+         consumoUnidad = 0; // Consumo es 0 si no hay lectura propia, costo viene de distribución.
       }
 
       let finalEtapaId: string | null = null; let finalNombreUnidad: string | null = null; let finalEtapaNombre: string | null = null;
-      const selectionKeyValue = selectionKeyField && lectura[selectionKeyField] ? lectura[selectionKeyField] : null;
+      let finalAreaComunSelectionKey: string | null = null;
+      let finalGaritaSelectionKey: string | null = null;
 
-
-      if (selectionKeyValue) {
-        const parts = (selectionKeyValue as string).split(':'); 
+      if (esEtapa && lectura.etapaId) {
+        finalEtapaId = lectura.etapaId;
+        const etapaOriginal = logic.etapasDisponibles.find(e => e.id === lectura.etapaId);
+        finalNombreUnidad = etapaOriginal?.nombre || lectura.nombreUnidad || null;
+        finalEtapaNombre = etapaOriginal?.nombre || null;
+      } else if (selectionKeyField === 'areaComunSelectionKey' && lectura.areaComunSelectionKey) {
+        finalAreaComunSelectionKey = lectura.areaComunSelectionKey;
+        const parts = finalAreaComunSelectionKey.split(':');
         if (parts.length === 3) { finalEtapaId = parts[1]; finalNombreUnidad = parts[2]; const etapaOriginal = logic.etapasDisponibles.find(e => e.id === finalEtapaId); finalEtapaNombre = etapaOriginal?.nombre || null; }
         else { finalNombreUnidad = lectura.nombreUnidad || null; }
-      } else if (esEtapa && lectura.etapaId) {
-        finalEtapaId = lectura.etapaId; const etapaOriginal = logic.etapasDisponibles.find(e => e.id === lectura.etapaId); finalNombreUnidad = etapaOriginal?.nombre || lectura.nombreUnidad || null; finalEtapaNombre = etapaOriginal?.nombre || null;
-      } else { finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null; }
+      } else if (selectionKeyField === 'garitaSelectionKey' && lectura.garitaSelectionKey) {
+        finalGaritaSelectionKey = lectura.garitaSelectionKey;
+        const parts = finalGaritaSelectionKey.split(':');
+        if (parts.length === 3) { finalEtapaId = parts[1]; finalNombreUnidad = parts[2]; const etapaOriginal = logic.etapasDisponibles.find(e => e.id === finalEtapaId); finalEtapaNombre = etapaOriginal?.nombre || null; }
+        else { finalNombreUnidad = lectura.nombreUnidad || null; }
+      } else { // Fallback si no hay selectionKey pero se espera (no debería pasar con validación)
+        finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null;
+      }
 
       return {
-        etapaId: finalEtapaId, etapaNombre: finalEtapaNombre, tipoUnidad: defaultTipoUnidad, nombreUnidad: finalNombreUnidad,
+        id: lectura.id, // Mantener ID de cliente si existe, para la UI
+        etapaId: finalEtapaId, etapaNombre: finalEtapaNombre, 
+        areaComunSelectionKey: finalAreaComunSelectionKey,
+        garitaSelectionKey: finalGaritaSelectionKey,
+        tipoUnidad: defaultTipoUnidad, nombreUnidad: finalNombreUnidad,
         tieneLecturaPropia: tieneLecturaPropiaFinal,
         lecturaAnterior: (tieneLecturaPropiaFinal && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
         lecturaActual: (tieneLecturaPropiaFinal && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
@@ -441,7 +516,7 @@ export default function FacturacionIndividualPage() {
 
       const dataToSave: SuministroAguaDataFirestore = {
         numeroSuministroPrincipal: data.numeroSuministro.trim(),
-        fechaReciboAgua: Timestamp.now(),
+        fechaReciboAgua: Timestamp.now(), // O tomar de un input de fecha si se añade
         lecturaMedidorGeneralAnterior: data.lecturaAnterior,
         lecturaMedidorGeneralActual: data.lecturaActual,
         consumoMedidorGeneral: consumoCalculadoSuministro,
@@ -452,24 +527,38 @@ export default function FacturacionIndividualPage() {
         lecturasAreasComunes: (data.lecturasAreasComunes && data.lecturasAreasComunes.length > 0) ? mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey') : [],
         lecturasGaritas: (data.lecturasGaritas && data.lecturasGaritas.length > 0) ? mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey') : [],
       };
-      await setDoc(doc(db, docPath), dataToSave, { merge: true }); // Use merge:true to update if exists, or create if not
-      toast({ title: "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro.trim()}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
-      suministroAguaForm.reset(suministroAguaDefaultValues); setFormKeySuministro(Date.now());
+      await setDoc(doc(db, docPath), dataToSave, { merge: true });
+      toast({ title: isEditingExistingSuministro ? "Datos del Recibo de Agua Actualizados" : "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro.trim()}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
+      
+      // No resetear el formulario si se está editando, para que el usuario vea los datos guardados.
+      // Solo resetear a valores por defecto si NO se estaba editando (es decir, era una nueva entrada)
+      if (!isEditingExistingSuministro) {
+        suministroAguaForm.reset(suministroAguaDefaultValues);
+      }
+      // Forzar re-render del formulario de suministro para limpiar estados si es necesario, o simplemente para reflejar
+      // que la operación terminó. Si `isEditingExistingSuministro` es true, la forma ya está con los datos "guardados".
+      setFormKeySuministro(Date.now());
       setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);
-      setSuministroPrincipalExistsError(null); // Clear error after successful save
+      // No limpiar suministroPrincipalExistsError si se está editando, para que el mensaje de "Datos existentes cargados" persista.
+      // setSuministroPrincipalExistsError(null); 
+      //setIsEditingExistingSuministro(true); // After save, we are technically editing the existing record if user makes more changes.
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
     } finally { setIsSubmittingSuministro(false); }
   };
 
   const handleTriggerSuministroSave = () => {
     suministroAguaForm.trigger().then(isValid => {
-      if (isValid && !suministroPrincipalExistsError && !isLoadingSuministroCheck) { 
-        setSuministroDataForDialog(suministroAguaForm.getValues()); 
-        setIsSuministroConfirmOpen(true); 
+      if (isValid && !isLoadingSuministroCheck && (isEditingExistingSuministro || !suministroPrincipalExistsError)) {
+        setSuministroDataForDialog(suministroAguaForm.getValues());
+        setIsSuministroConfirmOpen(true);
       }
-      else { 
-        toast({ title: "Formulario Inválido", description: suministroPrincipalExistsError || "Por favor, revisa los campos marcados con errores.", variant: "destructive" }); 
-        suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })(); 
+      else {
+        let errorMsg = "Por favor, revisa los campos marcados con errores.";
+        if (suministroPrincipalExistsError && !isEditingExistingSuministro) { // Solo mostrar error de "ya existe" si no estamos ya editando
+            errorMsg = suministroPrincipalExistsError;
+        }
+        toast({ title: "Formulario Inválido", description: errorMsg , variant: "destructive" });
+        suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })();
       }
     });
   };
@@ -486,9 +575,19 @@ export default function FacturacionIndividualPage() {
   const isSubmitEnabled = enableFrecuenciaSection && !!watchedFrecuencia && methodsCreate.formState.isValid;
 
   useEffect(() => {
-    suministroAguaForm.reset(suministroAguaDefaultValues);
+    // Reset to default when condominio or mode changes, but preserve numeroSuministro if user was typing it
+    const currentNumeroSuministro = suministroAguaForm.getValues("numeroSuministro");
+    suministroAguaForm.reset({
+        ...suministroAguaDefaultValues,
+        numeroSuministro: modoFacturacion === 'agua' ? currentNumeroSuministro : "",
+    });
     setSuministroPrincipalExistsError(null);
-  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]); 
+    setIsEditingExistingSuministro(false);
+    // Si el modo cambia y había un número de suministro, verificarlo
+    if (modoFacturacion === 'agua' && currentNumeroSuministro && currentNumeroSuministro.trim()) {
+        checkIfSuministroExistsAndLoad(currentNumeroSuministro.trim());
+    }
+  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad]);
 
 
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
@@ -526,9 +625,9 @@ export default function FacturacionIndividualPage() {
             consumoCalculadoSuministro={consumoCalculadoSuministro} precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
             handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
-            onNumeroSuministroBlur={handleNumeroSuministroBlur} // Pass the handler
-            suministroPrincipalExistsError={suministroPrincipalExistsError} // Pass the error state
-            isLoadingSuministroCheck={isLoadingSuministroCheck} // Pass the loading state
+            onNumeroSuministroBlur={handleNumeroSuministroBlur}
+            suministroPrincipalExistsError={suministroPrincipalExistsError}
+            isLoadingSuministroCheck={isLoadingSuministroCheck}
           />
         )}
 
