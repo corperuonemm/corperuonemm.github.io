@@ -1,16 +1,132 @@
 
 "use client";
-import type React from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { BookCopy, AlertTriangle, Building, Loader2 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BookCopy, AlertTriangle, Building, Loader2, TrendingUp, TrendingDown, Scale, DollarSign, FileText, Users as UsersIcon, Store as StoreIcon, BarChart3 } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
+import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query as firestoreQuery, Timestamp, orderBy, doc, getDoc } from 'firebase/firestore';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { es } from 'date-fns/locale';
+import type { ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic';
+
+// Local definition for AlquilerSUM, mimicking ZonaSUMPage structure for now
+interface AlquilerSUMMock {
+  id: string;
+  tipoZona: string;
+  tipoZonaPersonalizado?: string;
+  departamentoId: string;
+  departamentoNombre: string;
+  fecha: string; // YYYY-MM-DD
+  montoAlquiler: number;
+  montoGarantia?: number;
+  notas?: string;
+  createdAt: number;
+}
+
+const MOCK_ALQUILERES_SUM: AlquilerSUMMock[] = [
+  { id: 'sum1_contable', tipoZona: "Zona SUM", departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Familia Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 120.00, montoGarantia: 50, notas: 'Fiesta de cumpleaños', createdAt: Date.now() - 200000},
+  { id: 'parrilla1_contable', tipoZona: "Zona Parrillas", departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Sra. Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 1), 'yyyy-MM-dd'), montoAlquiler: 80.00, createdAt: Date.now() - 100000},
+  { id: 'otro1_contable', tipoZona: "Otro (Especificar)", tipoZonaPersonalizado: "Sala de Cine", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Sr. Rodriguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 50.00, createdAt: Date.now()},
+];
+
 
 export default function ContablePage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
+  const { toast } = useToast();
+
+  const [conceptosGastoMes, setConceptosGastoMes] = useState<ConceptoHistorialItem[]>([]);
+  const [reservasMes, setReservasMes] = useState<AlquilerSUMMock[]>([]);
+  const [isLoadingDatosContables, setIsLoadingDatosContables] = useState(true);
+  const [currentMonthDisplay, setCurrentMonthDisplay] = useState<string>(format(new Date(), "MMMM yyyy", { locale: es }));
+
+  const fetchDatosContables = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+      setConceptosGastoMes([]);
+      setReservasMes([]);
+      setIsLoadingDatosContables(false);
+      return;
+    }
+    setIsLoadingDatosContables(true);
+
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    setCurrentMonthDisplay(format(today, "MMMM yyyy", { locale: es }));
+
+    try {
+      // Fetch Conceptos de Gasto
+      const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+      const conceptosCollectionRef = collection(db, conceptosPath);
+      const qConceptos = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+      const conceptosSnapshot = await getDocs(qConceptos);
+      const fetchedConceptos: ConceptoHistorialItem[] = conceptosSnapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...(docSnap.data() as Omit<ConceptoHistorialItem, 'id'>)
+      }));
+      setConceptosGastoMes(fetchedConceptos);
+
+      // Fetch Reservas (using mock for now)
+      // In a real scenario, fetch from: `condominios/${selectedCondominio.id}/reservas_zonas_comunes`
+      // filtering by month/year
+      const start = startOfMonth(today);
+      const end = endOfMonth(today);
+      const filteredReservasMock = MOCK_ALQUILERES_SUM.filter(reserva => {
+          const reservaDate = new Date(reserva.fecha + "T00:00:00"); // Ensure date is parsed in local timezone correctly
+          return reservaDate >= start && reservaDate <= end;
+      });
+      setReservasMes(filteredReservasMock);
+
+
+    } catch (error) {
+      console.error("Error fetching contable data:", error);
+      toast({ title: "Error al Cargar Datos", description: "No se pudieron obtener los datos contables.", variant: "destructive" });
+      setConceptosGastoMes([]);
+      setReservasMes([]);
+    } finally {
+      setIsLoadingDatosContables(false);
+    }
+  }, [selectedCondominio, toast]);
+
+  useEffect(() => {
+    if (selectedCondominio?.id) {
+      fetchDatosContables();
+    } else {
+      setIsLoadingDatosContables(false);
+      setConceptosGastoMes([]);
+      setReservasMes([]);
+    }
+  }, [selectedCondominio, fetchDatosContables]);
+
+  const totalEgresosConceptos = useMemo(() => {
+    return conceptosGastoMes.reduce((sum, concepto) => sum + (concepto.montoGasto || 0), 0);
+  }, [conceptosGastoMes]);
+
+  const totalIngresosReservas = useMemo(() => {
+    return reservasMes.reduce((sum, reserva) => sum + reserva.montoAlquiler, 0);
+  }, [reservasMes]);
+
+  const totalIngresosLocales = 0; // Placeholder
+
+  const saldoMes = useMemo(() => {
+    return (totalIngresosReservas + totalIngresosLocales) - totalEgresosConceptos;
+  }, [totalIngresosReservas, totalIngresosLocales, totalEgresosConceptos]);
+
 
   if (isLoadingCondominio) {
     return (
@@ -23,51 +139,163 @@ export default function ContablePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-lg shadow-md">
+      <div className="bg-secondary p-4 rounded-2xl shadow-md">
         <div className="flex items-center gap-3">
           <BookCopy className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">
-            Módulo Contable
+            Módulo Contable y Estado Económico
           </h1>
         </div>
       </div>
 
-      <Card className="max-w-3xl mx-auto w-full shadow-lg">
-        <CardContent className="pt-6">
-          {!selectedCondominio ? (
+      {!selectedCondominio ? (
+        <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+          <CardContent className="pt-6">
             <div className="flex flex-col items-center text-center gap-4 py-8">
               <AlertTriangle className="h-12 w-12 text-amber-500" />
               <p className="text-lg font-semibold">No has seleccionado un condominio</p>
               <p className="text-muted-foreground text-justify px-4 sm:px-8">
-                Para ver la información de esta sección, primero debes seleccionar un condominio activo desde el panel de gestión.
+                Para ver esta sección, primero selecciona un condominio activo.
                 {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
               </p>
               {role === 'gerente' && (
                 <Link href="/condominio" passHref>
-                  <Button variant="outline">
+                  <Button variant="outline" className="rounded-xl">
                     <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
                   </Button>
                 </Link>
               )}
             </div>
-          ) : (
-            <>
-              <p className="text-muted-foreground text-justify">
-                El módulo contable para el condominio <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span> permitirá registrar y visualizar el estado económico.
+          </CardContent>
+        </Card>
+      ) : isLoadingDatosContables ? (
+        <div className="flex flex-col items-center justify-center h-64">
+          <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+          <p className="text-muted-foreground">Cargando datos contables para {selectedCondominio.nombre}...</p>
+        </div>
+      ) : (
+        <Card className="shadow-lg rounded-2xl w-full">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-6 w-6 text-primary"/>
+              Estado Económico: {selectedCondominio.nombre} - <span className="capitalize">{currentMonthDisplay}</span>
+            </CardTitle>
+            <CardDescription>
+              Resumen de ingresos y egresos registrados para el mes actual.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Sección de Egresos */}
+              <section className="space-y-3">
+                <h2 className="text-xl font-semibold text-destructive flex items-center gap-2">
+                  <TrendingDown className="h-5 w-5"/> Egresos
+                </h2>
+                <Card className="rounded-xl shadow-sm">
+                  <CardHeader className="pb-3 pt-4 px-4">
+                    <CardTitle className="text-base flex items-center gap-1.5">
+                      <FileText className="h-4 w-4 text-muted-foreground"/>Conceptos de Gasto
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="px-4 pb-4">
+                    {conceptosGastoMes.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="text-xs">Concepto</TableHead>
+                            <TableHead className="text-right text-xs">Monto Total (S/.)</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {conceptosGastoMes.map(concepto => (
+                            <TableRow key={concepto.id}>
+                              <TableCell className="text-xs max-w-[200px] truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
+                              <TableCell className="text-right text-xs">{(concepto.montoGasto || 0).toFixed(2)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <p className="text-xs text-muted-foreground text-center py-3">No hay conceptos de gasto registrados para este mes.</p>
+                    )}
+                    <p className="text-right font-bold mt-3 text-sm">Total Egresos (Conceptos): S/. {totalEgresosConceptos.toFixed(2)}</p>
+                  </CardContent>
+                </Card>
+              </section>
+
+              {/* Sección de Ingresos */}
+              <section className="space-y-3">
+                <h2 className="text-xl font-semibold text-green-600 flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5"/> Ingresos
+                </h2>
+                <div className="space-y-4">
+                  <Card className="rounded-xl shadow-sm">
+                    <CardHeader className="pb-3 pt-4 px-4">
+                      <CardTitle className="text-base flex items-center gap-1.5">
+                        <StoreIcon className="h-4 w-4 text-muted-foreground"/>Alquiler de Locales Comerciales
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                      <p className="text-xs text-muted-foreground text-center py-3">(Funcionalidad en desarrollo)</p>
+                      <p className="text-right font-bold mt-2 text-sm">Total Ingresos (Locales): S/. {totalIngresosLocales.toFixed(2)}</p>
+                    </CardContent>
+                  </Card>
+                  <Card className="rounded-xl shadow-sm">
+                    <CardHeader className="pb-3 pt-4 px-4">
+                      <CardTitle className="text-base flex items-center gap-1.5">
+                        <UsersIcon className="h-4 w-4 text-muted-foreground"/>Reservas de Áreas Comunes
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="px-4 pb-4">
+                      {reservasMes.length > 0 ? (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="text-xs">Zona Reservada</TableHead>
+                              <TableHead className="text-right text-xs">Monto (S/.)</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {reservasMes.map(reserva => (
+                              <TableRow key={reserva.id}>
+                                <TableCell className="text-xs max-w-[200px] truncate" title={reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}>
+                                  {reserva.tipoZona === "Otro (Especificar)" ? reserva.tipoZonaPersonalizado : reserva.tipoZona}
+                                </TableCell>
+                                <TableCell className="text-right text-xs">{reserva.montoAlquiler.toFixed(2)}</TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      ) : (
+                        <p className="text-xs text-muted-foreground text-center py-3">No hay ingresos por reservas registrados para este mes.</p>
+                      )}
+                      <p className="text-right font-bold mt-3 text-sm">Total Ingresos (Reservas): S/. {totalIngresosReservas.toFixed(2)}</p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </section>
+            </div>
+
+            <Separator className="my-6" />
+
+            <div className="flex justify-end items-center gap-4">
+              <Scale className="h-7 w-7 text-primary"/>
+              <p className="text-xl font-bold">Saldo del Mes (Estimado):</p>
+              <p className={`text-2xl font-bold ${saldoMes >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                S/. {saldoMes.toFixed(2)}
               </p>
-              <p className="mt-4 text-justify">
-                Aquí se consolidarán los ingresos y egresos, incluyendo:
-              </p>
-              <ul className="list-disc list-inside pl-4 mt-2 text-sm text-muted-foreground space-y-1">
-                <li>Los montos totales de los conceptos de gasto definidos en "Facturación Individual".</li>
-                <li>Ingresos generados por el "Alquiler de Locales Comerciales", si aplica.</li>
-                <li>Ingresos por "Reservas" de áreas comunes (SUM, parrillas, etc.).</li>
-              </ul>
-              <p className="mt-4 text-sm text-center text-muted-foreground">Esta página está en construcción.</p>
-            </>
-          )}
-        </CardContent>
-      </Card>
+            </div>
+            <p className="text-xs text-muted-foreground text-right mt-1">
+                Este saldo es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos.
+            </p>
+          </CardContent>
+          <CardFooter>
+            <p className="text-xs text-muted-foreground text-center w-full">
+                Próximamente: Selección de periodo (mes/año) y gráficos.
+            </p>
+          </CardFooter>
+        </Card>
+      )}
     </div>
   );
 }
