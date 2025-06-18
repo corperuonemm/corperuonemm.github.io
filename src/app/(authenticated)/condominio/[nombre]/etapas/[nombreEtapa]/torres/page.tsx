@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -486,7 +486,7 @@ export default function GestionarTorresPorEtapaPage() {
         </Card>
 
         <Card className="shadow-lg mt-6">
-          <CardHeader><CardTitle>Torres Existentes en Etapa: {etapa.nombre}</CardTitle><CardDescription>Condominio: {condominio.nombre}</CardDescription></CardHeader>
+          <CardHeader className="flex-grow"><CardTitle>Torres Existentes en Etapa: {etapa.nombre}</CardTitle><CardDescription>Condominio: {condominio.nombre}</CardDescription></CardHeader>
           <CardContent>
             {isLoadingTorres ? (<div className="flex justify-center items-center py-8"><Loader2 className="animate-spin h-8 w-8"/></div>)
             : torresList.length === 0 ? (<p className="text-center text-muted-foreground py-4">No hay torres creadas.</p>)
@@ -588,4 +588,5 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
+
 
