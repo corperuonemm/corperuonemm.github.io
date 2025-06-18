@@ -280,7 +280,19 @@ export default function MiCondominioPage() {
         </Card>
       ) : (
         <>
-          <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6 rounded-2xl">
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-6 w-6 text-primary"/>
+                Condominio Activo: {selectedCondominio.nombre}
+              </CardTitle>
+              <CardDescription>
+                {selectedCondominio.direccion}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Días de Facturación Mensual</CardTitle>
               <CardDescription>Establece los días del mes para los eventos clave del ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
@@ -350,7 +362,7 @@ export default function MiCondominioPage() {
           </Card>
 
           {hasEstablishedDates && !isEditingDates && nextCycleDates && (
-            <Card className="max-w-3xl mx-auto w-full shadow-lg mt-6 rounded-2xl">
+            <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Resumen de Configuración y Próximo Ciclo</CardTitle>
               </CardHeader>
@@ -381,3 +393,4 @@ export default function MiCondominioPage() {
     </div>
   );
 }
+
