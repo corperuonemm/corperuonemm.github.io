@@ -6,7 +6,7 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { useToast } from '@/hooks/use-toast';
 import { useAuth, type UserRoleType } from '@/hooks/useAuth'; // Added UserRoleType
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, orderBy } from 'firebase/firestore';
 
 export interface CondominioDisplayData {
   id?: string; 
@@ -50,7 +50,9 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const fetchAllCondominios = useCallback(async (): Promise<CondominioDisplayData[]> => {
     try {
-      const querySnapshot = await getDocs(collection(db, "condominios"));
+      const condominiosCollectionRef = collection(db, "condominios");
+      const q = query(condominiosCollectionRef, orderBy("createdAt", "asc")); // Order by creation date, oldest first
+      const querySnapshot = await getDocs(q);
       const fetchedCondominiosData: CondominioDisplayData[] = [];
       querySnapshot.forEach((docSnap) => {
         fetchedCondominiosData.push({ id: docSnap.id, ...docSnap.data() } as CondominioDisplayData);
