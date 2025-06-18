@@ -24,7 +24,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch"; // Import Switch
+import { Switch } from "@/components/ui/switch"; 
+import { Label } from "@/components/ui/label"; // Added this import
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,8 +35,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"; // Import AlertDialog components
+} from "@/components/ui/alert-dialog"; 
 import { useAuth } from "@/hooks/useAuth";
 import type { UserRoleType } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
@@ -101,7 +101,7 @@ export default function SignUpForm() {
       email: "",
       password: "",
       confirmPassword: "",
-      role: "propietario", // Default to propietario if not unlocking internal roles
+      role: "propietario", 
       managerKey: "",
     },
   });
@@ -169,10 +169,8 @@ export default function SignUpForm() {
       setIsKeyPromptOpen(false);
       setUnlockKeyValue("");
       setUnlockKeyError(null);
-       // If a non-internal role was previously selected (e.g. 'propietario'),
-       // clear it so user is forced to pick an internal one or it defaults to first available internal
       if (form.getValues("role") === "propietario") {
-          form.setValue("role", "gerente"); // Default to 'gerente' or first internal role
+          form.setValue("role", "gerente"); 
       }
     } else {
       setUnlockKeyError("Clave de acceso incorrecta.");
@@ -183,9 +181,6 @@ export default function SignUpForm() {
     setIsKeyPromptOpen(false);
     setUnlockKeyValue("");
     setUnlockKeyError(null);
-    // Also turn the switch off
-    // This requires a way to control the Switch's checked state if it's a controlled component
-    // For now, we'll just reset the internal state, the visual switch might need manual toggling by user
     setShowInternalRolesOptions(false);
     if (form.getValues("role") !== "propietario") {
        form.setValue("role", "propietario", { shouldValidate: true });
@@ -232,7 +227,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
-                          disabled={form.getValues("role") === 'propietario'} // Disabled if only propietario is possible
+                          disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions} 
                         />
                       </FormControl>
                     </div>
@@ -256,7 +251,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => setIsPasswordFocused(false)}
-                           disabled={form.getValues("role") === 'propietario'}
+                           disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
                         />
                       </FormControl>
                     </div>
@@ -280,7 +275,7 @@ export default function SignUpForm() {
                           className="pl-10"
                            onFocus={() => setIsConfirmPasswordFocused(true)}
                            onBlur={() => setIsConfirmPasswordFocused(false)}
-                           disabled={form.getValues("role") === 'propietario'}
+                           disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
                         />
                       </FormControl>
                     </div>
@@ -293,7 +288,7 @@ export default function SignUpForm() {
                  <div className="flex items-center space-x-2">
                     <Switch
                         id="internal-roles-switch"
-                        checked={showInternalRolesOptions} // Control switch state
+                        checked={showInternalRolesOptions} 
                         onCheckedChange={handleInternalRolesSwitchChange}
                     />
                     <Label htmlFor="internal-roles-switch" className="text-sm font-medium">
@@ -350,7 +345,7 @@ export default function SignUpForm() {
                             <FormControl>
                             <RadioGroup
                                 onValueChange={field.onChange}
-                                value={field.value} // Should be "propietario" if switch is off
+                                value={field.value} 
                                 className="grid grid-cols-1 gap-2"
                             >
                                 {roleOptions.filter(opt => !opt.internal).map(option => (
@@ -413,7 +408,7 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || form.getValues("role") === 'propietario'}>
+                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || (form.getValues("role") === 'propietario' && !showInternalRolesOptions)}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
               </div>
@@ -464,4 +459,3 @@ export default function SignUpForm() {
     </>
   );
 }
-
