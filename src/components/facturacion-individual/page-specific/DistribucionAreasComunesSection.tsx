@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Dumbbell, Trash } from "lucide-react";
 import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
+import { Label } from "@/components/ui/label"; // Added this line
 
 interface DistribucionAreasComunesSectionProps {
   areasComunesFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasAreasComunes", "id">['fields'];
@@ -122,3 +123,4 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 };
 
 export default DistribucionAreasComunesSection;
+
