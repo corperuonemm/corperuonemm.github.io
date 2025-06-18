@@ -18,7 +18,7 @@ import CondominioWelcomeCard from '@/components/condominio/CondominioWelcomeCard
 import CondominioList from '@/components/condominio/CondominioList';
 import EditCondominioDialog from '@/components/condominio/EditCondominioDialog';
 import DeleteCondominioDialog from '@/components/condominio/DeleteCondominioDialog';
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth"; 
 
 export interface CondominioDisplayData {
   id?: string;
@@ -38,6 +38,7 @@ export interface CondominioDisplayData {
   mancomunado?: boolean;
   metrajeCondominio?: number | null;
   logoReciboUrl?: string; 
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Nuevo campo
 }
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_EDIT__";
@@ -45,10 +46,15 @@ export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_EDIT__";
 export const editCondominioDialogSchema = z.object({
   nombre: z.string().min(3, { message: "El nombre debe tener al menos 3 caracteres." }).max(100, { message: "El nombre no puede exceder los 100 caracteres." }),
   direccion: z.string().min(5, { message: "La dirección debe tener al menos 5 caracteres." }).max(200, { message: "La dirección no puede exceder los 200 caracteres." }),
+  
+  nivelCobroBancario: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
+  ingresarDetallesBancariosCondominio: z.boolean().default(false).optional(),
+  
   cuentaRecaudacion: z.string().max(100, "Máximo 100 caracteres para la cuenta.").optional().or(z.literal('')),
   cci: z.string().max(100, "Máximo 100 caracteres para el CCI.").optional().or(z.literal('')),
   nombreTitularCuenta: z.string().max(100, "Máximo 100 caracteres para el titular.").optional().or(z.literal('')),
   bancoRecaudacion: z.string().max(50, "Máximo 50 caracteres para el banco.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
+  
   adminEmail: z.string().email({ message: "Email de administrador inválido." }).optional().or(z.literal('')),
   porcentaje: z.boolean().default(false).optional(),
   mancomunado: z.boolean().default(false).optional(),
@@ -82,7 +88,7 @@ export interface AvailableAdmin {
 const MANAGER_KEY = "9898"; 
 
 export default function CondominioPage() {
-  const { role } = useAuth(); // Get current user role
+  const { role } = useAuth(); 
   const isSupervisor = role === 'supervisor';
 
   const [condominiosList, setCondominiosList] = React.useState<CondominioDisplayData[]>([]);
@@ -105,6 +111,8 @@ export default function CondominioPage() {
     defaultValues: {
       nombre: "",
       direccion: "",
+      nivelCobroBancario: "condominio",
+      ingresarDetallesBancariosCondominio: false,
       cuentaRecaudacion: "",
       cci: "",
       nombreTitularCuenta: "",
@@ -152,11 +160,14 @@ export default function CondominioPage() {
   }, [toast]);
 
   const handleOpenEditDialog = (condominio: CondominioDisplayData) => {
-    if (isSupervisor) return; // Supervisor cannot edit
+    if (isSupervisor) return; 
     setCondominioToEdit(condominio);
+    const tieneDetallesBancarios = !!(condominio.cuentaRecaudacion || condominio.cci || condominio.nombreTitularCuenta || condominio.bancoRecaudacion);
     editForm.reset({
       nombre: condominio.nombre,
       direccion: condominio.direccion,
+      nivelCobroBancario: condominio.nivelCobroBancario || "condominio",
+      ingresarDetallesBancariosCondominio: (condominio.nivelCobroBancario === "condominio" || !condominio.nivelCobroBancario) && tieneDetallesBancarios,
       cuentaRecaudacion: condominio.cuentaRecaudacion || "",
       cci: condominio.cci || "",
       nombreTitularCuenta: condominio.nombreTitularCuenta || "",
@@ -211,10 +222,11 @@ export default function CondominioPage() {
       const updatePayload: Partial<CondominioDisplayData> = {
         nombre: data.nombre,
         direccion: data.direccion,
-        cuentaRecaudacion: data.cuentaRecaudacion || "",
-        cci: data.cci || "",
-        nombreTitularCuenta: data.nombreTitularCuenta || "",
-        bancoRecaudacion: data.bancoRecaudacion === NONE_BANK_VALUE ? "" : (data.bancoRecaudacion || ""),
+        nivelCobroBancario: data.nivelCobroBancario,
+        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
+        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
+        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",
+        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || "") : "",
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
@@ -294,7 +306,7 @@ export default function CondominioPage() {
   };
 
   const openDeleteDialog = (nombre: string) => {
-    if (isSupervisor) return; // Supervisor cannot delete
+    if (isSupervisor) return; 
     setCondominioToDeleteName(nombre);
     setDeletePasswordInput("");
     setIsDeleteDialogOpen(true);
@@ -366,7 +378,7 @@ export default function CondominioPage() {
           handleOpenEditDialog={handleOpenEditDialog}
           openDeleteDialog={openDeleteDialog}
           handleSelectCondominio={handleSelectCondominio}
-          isSupervisor={isSupervisor} // Pass isSupervisor
+          isSupervisor={isSupervisor} 
         />
       </div>
 

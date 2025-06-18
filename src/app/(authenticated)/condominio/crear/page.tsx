@@ -4,10 +4,10 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Form } from "@/components/ui/form";
+import { Form, FormField, FormControl, FormLabel, FormItem, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building, Loader2 } from "lucide-react";
+import { Building, Loader2, Bank, Briefcase, Layers, Users as UsersIcon, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, FormProvider } from "react-hook-form"; 
@@ -16,21 +16,28 @@ import * as React from "react";
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, doc, setDoc, getDoc, Timestamp } from 'firebase/firestore';
 
-// Import new modular components
 import CondominioDetailsFormSection from '@/components/condominio/crear/CondominioDetailsFormSection';
 import BankingDetailsFormSection from '@/components/condominio/crear/BankingDetailsFormSection';
 import AdminEmailSelectorFormSection from '@/components/condominio/crear/AdminEmailSelectorFormSection';
 import AdditionalOptionsFormSection from '@/components/condominio/crear/AdditionalOptionsFormSection';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION__"; 
 
 const createCondominioSchema = z.object({
   nombre: z.string().min(3, { message: "El nombre debe tener al menos 3 caracteres." }).max(100, { message: "El nombre no puede exceder los 100 caracteres." }),
   direccion: z.string().min(5, { message: "La dirección debe tener al menos 5 caracteres." }).max(200, { message: "La dirección no puede exceder los 200 caracteres." }),
+  
+  nivelCobroBancario: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
+  ingresarDetallesBancariosCondominio: z.boolean().default(false).optional(), // Para el Switch
+  
   cuentaRecaudacion: z.string().max(100, "Máximo 100 caracteres para la cuenta.").optional().or(z.literal('')),
   cci: z.string().max(100, "Máximo 100 caracteres para el CCI.").optional().or(z.literal('')),
   nombreTitularCuenta: z.string().max(100, "Máximo 100 caracteres para el titular de la cuenta.").optional().or(z.literal('')),
   bancoRecaudacion: z.string().max(50, "Máximo 50 caracteres para el banco.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
+  
   adminEmail: z.string().email({ message: "Email de administrador inválido." }).optional().or(z.literal('')),
   porcentaje: z.boolean().default(false).optional(),
   mancomunado: z.boolean().default(false).optional(),
@@ -38,18 +45,24 @@ const createCondominioSchema = z.object({
 })
 .refine(data => {
   if (data.porcentaje) {
-    if (!data.metrajeCondominio || data.metrajeCondominio.trim() === "") {
-      return false; 
-    }
+    if (!data.metrajeCondominio || data.metrajeCondominio.trim() === "") return false; 
     const num = parseFloat(data.metrajeCondominio);
-    if (isNaN(num) || num <= 0) {
-      return false; 
-    }
+    if (isNaN(num) || num <= 0) return false; 
   }
   return true;
 }, {
   message: "Si 'Cálculo por Porcentaje' está activo, el metraje del condominio es obligatorio y debe ser un número positivo mayor que cero.",
   path: ["metrajeCondominio"],
+})
+.refine(data => {
+  if (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) {
+    if (!data.cuentaRecaudacion?.trim() && !data.cci?.trim() && !data.nombreTitularCuenta?.trim() && (!data.bancoRecaudacion?.trim() || data.bancoRecaudacion === NONE_BANK_VALUE)) {
+      // Si se eligió ingresar datos y todos están vacíos, no es error per se (son opcionales)
+      // Pero si alguno se intenta ingresar, debería ser válido.
+      // La validación individual de los campos bancarios maneja esto.
+    }
+  }
+  return true;
 });
 
 export type CreateCondominioFormValues = z.infer<typeof createCondominioSchema>;
@@ -65,12 +78,14 @@ export default function CreateCondominioPage() {
   const router = useRouter();
   const [availableAdmins, setAvailableAdmins] = React.useState<AvailableAdmin[]>([]);
   const [isLoadingAdmins, setIsLoadingAdmins] = React.useState(true);
-
+  
   const methods = useForm<CreateCondominioFormValues>({ 
     resolver: zodResolver(createCondominioSchema),
     defaultValues: {
       nombre: "",
       direccion: "",
+      nivelCobroBancario: "condominio",
+      ingresarDetallesBancariosCondominio: false,
       cuentaRecaudacion: "",
       cci: "",
       nombreTitularCuenta: "",
@@ -81,6 +96,15 @@ export default function CreateCondominioPage() {
       metrajeCondominio: "",
     },
   });
+  
+  const watchedNivelCobro = methods.watch("nivelCobroBancario");
+  const watchedIngresarDetallesBancariosCondominio = methods.watch("ingresarDetallesBancariosCondominio");
+
+  React.useEffect(() => {
+    if (watchedNivelCobro !== "condominio") {
+      methods.setValue("ingresarDetallesBancariosCondominio", false);
+    }
+  }, [watchedNivelCobro, methods]);
 
   React.useEffect(() => {
     const fetchAdmins = async () => {
@@ -142,13 +166,22 @@ export default function CreateCondominioPage() {
         }
       }
       
-      const condominioDataToSave = {
+      const condominioDataToSave: Omit<CreateCondominioFormValues, 'ingresarDetallesBancariosCondominio'> & {
+        numeroEtapas: number;
+        numeroTorres: number;
+        numeroUnidades: number;
+        createdAt: Timestamp;
+        updatedAt: Timestamp;
+        metrajeCondominio: number | null;
+        // Los campos bancarios se manejarán directamente de `data` si se ingresaron
+      } = {
         nombre: data.nombre,
         direccion: data.direccion,
-        cuentaRecaudacion: data.cuentaRecaudacion || "",
-        cci: data.cci || "",
-        nombreTitularCuenta: data.nombreTitularCuenta || "",
-        bancoRecaudacion: data.bancoRecaudacion === NONE_BANK_VALUE ? "" : (data.bancoRecaudacion || ""),
+        nivelCobroBancario: data.nivelCobroBancario,
+        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
+        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
+        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",
+        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || "") : "",
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
@@ -195,7 +228,7 @@ export default function CreateCondominioPage() {
           <CardHeader>
             <CardTitle>Detalles del Condominio</CardTitle>
             <CardDescription className="text-justify">
-              Ingresa la información para registrar un nuevo condominio en el sistema. Se guardará en Firestore.
+              Ingresa la información para registrar un nuevo condominio en el sistema.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -203,7 +236,70 @@ export default function CreateCondominioPage() {
               <Form {...methods}> 
                 <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-6">
                   <CondominioDetailsFormSection />
-                  <BankingDetailsFormSection />
+                  
+                  <div className="space-y-4 border-t border-border pt-6 mt-6">
+                    <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
+                        <Bank className="h-5 w-5 text-primary"/>
+                        Configuración de Cobros y Detalles Bancarios
+                    </h3>
+                    <FormField
+                        control={methods.control}
+                        name="nivelCobroBancario"
+                        render={({ field }) => (
+                            <FormItem className="space-y-3">
+                            <FormLabel className="text-base">¿A qué nivel se asociarán los detalles bancarios principales para los cobros?</FormLabel>
+                            <FormControl>
+                                <RadioGroup
+                                onValueChange={field.onChange}
+                                value={field.value}
+                                className="flex flex-col space-y-1"
+                                >
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="condominio" /></FormControl>
+                                    <FormLabel className="font-normal flex items-center gap-1"><Building className="h-4 w-4"/> A Nivel Condominio</FormLabel>
+                                </FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="etapa" /></FormControl>
+                                    <FormLabel className="font-normal flex items-center gap-1"><Layers className="h-4 w-4"/> Por Etapas</FormLabel>
+                                </FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0">
+                                    <FormControl><RadioGroupItem value="torre" /></FormControl>
+                                    <FormLabel className="font-normal flex items-center gap-1"><UsersIcon className="h-4 w-4"/> Por Torres</FormLabel>
+                                </FormItem>
+                                </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    {watchedNivelCobro === "condominio" && (
+                        <FormField
+                            control={methods.control}
+                            name="ingresarDetallesBancariosCondominio"
+                            render={({ field }) => (
+                                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                                    <div className="space-y-0.5">
+                                        <FormLabel className="text-sm">Ingresar Detalles Bancarios para este Condominio</FormLabel>
+                                        <FormDescription className="text-xs">
+                                            Activa para añadir la cuenta, CCI, etc., a nivel de condominio.
+                                        </FormDescription>
+                                    </div>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value}
+                                            onCheckedChange={field.onChange}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                            )}
+                        />
+                    )}
+                  </div>
+                  
+                  {watchedNivelCobro === "condominio" && watchedIngresarDetallesBancariosCondominio && (
+                    <BankingDetailsFormSection />
+                  )}
+                  
                   <AdminEmailSelectorFormSection
                     availableAdmins={availableAdmins}
                     isLoadingAdmins={isLoadingAdmins}

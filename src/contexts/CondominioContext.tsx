@@ -25,7 +25,8 @@ export interface CondominioDisplayData {
   porcentaje?: boolean; 
   mancomunado?: boolean; 
   logoReciboUrl?: string;
-  metrajeCondominio?: number | null; // Added from other files
+  metrajeCondominio?: number | null;
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Nuevo campo
 }
 
 interface CondominioContextType {
@@ -67,15 +68,13 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setAllCondominios([]); 
       setSelectedCondominioState(null); 
 
-      // Wait for auth to resolve and ensure user object and UID exist
       if (auth.loading || !auth.user || !auth.user.uid) {
         localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
         setIsLoadingCondominio(false);
         return;
       }
       
-      // Also wait for the role to be determined
-      if (auth.role === null && !auth.loading) { // If role is still null after auth loading is done, it might be a new user or error
+      if (auth.role === null && !auth.loading) { 
         setIsLoadingCondominio(false);
         return;
       }
@@ -97,7 +96,7 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
           }
         }
-        if (fetchedList.length === 0 && !auth.loading) { // Check !auth.loading to avoid premature toast
+        if (fetchedList.length === 0 && !auth.loading && (userRole === 'gerente' || userRole === 'supervisor')) { 
           toast({
             title: "Error al Cargar Lista de Condominios",
             description: "No se pudieron obtener los condominios. No podrás seleccionar uno.",
@@ -130,14 +129,11 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setIsLoadingCondominio(false);
     };
 
-    // Trigger loadContextData only when auth.loading is false, and user/role might be available.
     if (!auth.loading) {
       loadContextData();
     } else {
-      // If auth is still loading, keep CondominioContext loading as well
       setIsLoadingCondominio(true);
     }
-  // Include auth.role in dependencies to re-run when role changes after initial load.
   }, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
@@ -182,3 +178,4 @@ export const useCondominio = (): CondominioContextType => {
   }
   return context;
 };
+
