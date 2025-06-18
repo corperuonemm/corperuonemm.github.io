@@ -25,6 +25,7 @@ export interface CondominioDisplayData {
   porcentaje?: boolean; 
   mancomunado?: boolean; 
   logoReciboUrl?: string;
+  metrajeCondominio?: number | null; // Added from other files
 }
 
 interface CondominioContextType {
@@ -56,7 +57,6 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return fetchedCondominiosData;
     } catch (error) {
       console.error("Error fetching all condominios from Firestore:", error);
-      // Toast removed from here, will be handled by the caller based on context
       return []; 
     }
   }, []);
@@ -67,11 +67,19 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setAllCondominios([]); 
       setSelectedCondominioState(null); 
 
-      if (!auth.user?.uid) {
+      // Wait for auth to resolve and ensure user object and UID exist
+      if (auth.loading || !auth.user || !auth.user.uid) {
         localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
         setIsLoadingCondominio(false);
         return;
       }
+      
+      // Also wait for the role to be determined
+      if (auth.role === null && !auth.loading) { // If role is still null after auth loading is done, it might be a new user or error
+        setIsLoadingCondominio(false);
+        return;
+      }
+
 
       const fetchedList = await fetchAllCondominios();
       setAllCondominios(fetchedList);
@@ -89,8 +97,7 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
           }
         }
-        // If fetchedList is empty and role needs it, show toast
-        if (fetchedList.length === 0) {
+        if (fetchedList.length === 0 && !auth.loading) { // Check !auth.loading to avoid premature toast
           toast({
             title: "Error al Cargar Lista de Condominios",
             description: "No se pudieron obtener los condominios. No podrás seleccionar uno.",
@@ -103,13 +110,13 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         determinedSelectedCondo = assigned || null;
 
         if (!assigned) {
-          if (fetchedList.length === 0 && !auth.loading) { // Check !auth.loading to avoid premature toast
+          if (fetchedList.length === 0 && !auth.loading) { 
             toast({
               title: "Error al Cargar Condominio Asignado",
               description: "No se pudo obtener la lista de condominios para encontrar tu asignación.",
               variant: "destructive",
             });
-          } else if (fetchedList.length > 0 && !auth.loading) { // List fetched, but user not assigned
+          } else if (fetchedList.length > 0 && !auth.loading) { 
             toast({
               title: "Condominio No Asignado",
               description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
@@ -123,12 +130,15 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setIsLoadingCondominio(false);
     };
 
+    // Trigger loadContextData only when auth.loading is false, and user/role might be available.
     if (!auth.loading) {
       loadContextData();
     } else {
+      // If auth is still loading, keep CondominioContext loading as well
       setIsLoadingCondominio(true);
     }
-  }, [auth.loading, auth.user?.uid, auth.role, fetchAllCondominios, toast]);
+  // Include auth.role in dependencies to re-run when role changes after initial load.
+  }, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
     if (condominio) {
