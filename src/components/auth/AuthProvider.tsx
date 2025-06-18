@@ -89,7 +89,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (determinedRoleForToast === 'pending_approval') {
         toast({ 
           title: "Acceso Pendiente", 
-          description: "Tu cuenta de administrador está pendiente de aprobación.", 
+          description: "Tu cuenta está pendiente de aprobación por un gerente.", 
           variant: "default"
         });
       } else if (determinedRoleForToast === 'rejected') {
@@ -176,26 +176,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return { success: false, error: "Registro de propietarios deshabilitado." };
     }
 
-
     let userCredential;
     try {
       userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const newUser = userCredential.user;
       let userRoleInFirestore: UserRoleType = null;
       let successMessage = "";
+      let requestedRoleForApproval = selectedRole; // Guardar el rol solicitado
 
-      if (selectedRole === 'administrador') { 
+      if (selectedRole === 'administrador' || selectedRole === 'supervisor' || selectedRole === 'agente_lecturas') { 
         userRoleInFirestore = 'pending_approval';
-        successMessage = "Tu cuenta de administrador ha sido creada y está pendiente de aprobación por un gerente.";
+        successMessage = `Tu cuenta de ${selectedRole} ha sido creada y está pendiente de aprobación por un gerente.`;
       } else if (selectedRole === 'gerente') {
         userRoleInFirestore = 'gerente';
         successMessage = "Tu cuenta de gerente ha sido creada exitosamente.";
-      } else if (selectedRole === 'supervisor') {
-        userRoleInFirestore = 'supervisor';
-        successMessage = "Tu cuenta de supervisor ha sido creada exitosamente.";
-      } else if (selectedRole === 'agente_lecturas') {
-        userRoleInFirestore = 'agente_lecturas';
-        successMessage = "Tu cuenta de agente de lecturas ha sido creada exitosamente.";
       }
 
 
@@ -205,6 +199,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           uid: newUser.uid,
           email: newUser.email,
           role: userRoleInFirestore,
+          requestedRole: userRoleInFirestore === 'pending_approval' ? requestedRoleForApproval : undefined, // Almacenar el rol solicitado
           name: newUser.email.split('@')[0] || 'Usuario',
           createdAt: Timestamp.fromDate(new Date()),
         });

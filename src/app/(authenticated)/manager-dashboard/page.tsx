@@ -23,6 +23,8 @@ import {
   DialogClose
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 
 interface PendingAdmin {
@@ -30,6 +32,7 @@ interface PendingAdmin {
   email: string;
   name?: string;
   requestDate?: string;
+  requestedRole?: Extract<UserRoleType, "supervisor" | "administrador" | "agente_lecturas">; // Rol que solicitó
 }
 
 interface DashboardCardProps {
@@ -193,18 +196,21 @@ const tutorialPages: TutorialPage[] = [
 
 
 export default function ManagerDashboardPage() {
-  const { user, role } = useAuth(); // Added role
+  const { user, role } = useAuth();
   const { toast } = useToast();
   const { selectedCondominio, isLoadingCondominio } = useCondominio(); 
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
   const [isLoadingAdmins, setIsLoadingAdmins] = React.useState(true);
   const [isTutorialOpen, setIsTutorialOpen] = React.useState(false);
   const [currentTutorialPage, setCurrentTutorialPage] = React.useState(0);
+  const [isApprovalDialogOpen, setIsApprovalDialogOpen] = React.useState(false);
+  const [adminToApprove, setAdminToApprove] = React.useState<PendingAdmin | null>(null);
+  const [selectedFinalRole, setSelectedFinalRole] = React.useState<UserRoleType | null>(null);
 
   const isGerente = role === 'gerente';
 
   const fetchPendingAdmins = React.useCallback(async () => {
-    if (!isGerente) { // Only gerente can fetch pending admins
+    if (!isGerente) { 
         setIsLoadingAdmins(false);
         setPendingAdmins([]);
         return;
@@ -221,6 +227,7 @@ export default function ManagerDashboardPage() {
           email: data.email,
           name: data.name || data.email.split('@')[0],
           requestDate: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toLocaleDateString() : 'N/A',
+          requestedRole: data.requestedRole as PendingAdmin['requestedRole'] // Castear a tipo esperado
         });
       });
       setPendingAdmins(fetchedAdmins);
@@ -241,42 +248,62 @@ export default function ManagerDashboardPage() {
     fetchPendingAdmins();
   }, [fetchPendingAdmins]);
 
-  const handleApproveAdmin = async (adminId: string, adminEmail: string) => {
-    if (!isGerente) return;
+  const handleOpenApprovalDialog = (admin: PendingAdmin) => {
+    setAdminToApprove(admin);
+    setSelectedFinalRole(admin.requestedRole || 'administrador'); // Preseleccionar el rol solicitado o default
+    setIsApprovalDialogOpen(true);
+  };
+  
+  const handleConfirmApproval = async () => {
+    if (!isGerente || !adminToApprove || !selectedFinalRole || selectedFinalRole === 'pending_approval' || selectedFinalRole === 'rejected' || selectedFinalRole === 'gerente' || selectedFinalRole === 'propietario') {
+      toast({ title: "Error de Aprobación", description: "Rol final no válido o datos incompletos.", variant: "destructive" });
+      return;
+    }
     try {
-      const adminDocRef = doc(db, "users", adminId);
-      await updateDoc(adminDocRef, { role: "administrador" }); 
-      setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId));
+      const adminDocRef = doc(db, "users", adminToApprove.id);
+      await updateDoc(adminDocRef, { 
+        role: selectedFinalRole,
+        requestedRole: null // Limpiar el campo requestedRole
+      });
+      setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminToApprove.id));
       toast({
-        title: "Administrador Aprobado",
-        description: `El administrador ${adminEmail} ha sido aprobado. Ahora podrá iniciar sesión.`,
+        title: "Usuario Aprobado",
+        description: `El usuario ${adminToApprove.email} ha sido aprobado con el rol de ${selectedFinalRole}.`,
       });
     } catch (error) {
       console.error("Error approving admin in Firestore:", error);
       toast({
         title: "Error al Aprobar",
-        description: "No se pudo aprobar al administrador en Firestore.",
+        description: "No se pudo aprobar al usuario en Firestore.",
         variant: "destructive",
       });
+    } finally {
+      setIsApprovalDialogOpen(false);
+      setAdminToApprove(null);
+      setSelectedFinalRole(null);
     }
   };
+
 
   const handleRejectAdmin = async (adminId: string, adminEmail: string) => {
      if (!isGerente) return;
      try {
       const adminDocRef = doc(db, "users", adminId);
-      await updateDoc(adminDocRef, { role: "rejected" });
+      await updateDoc(adminDocRef, { 
+          role: "rejected",
+          requestedRole: null // Limpiar el campo requestedRole
+        });
       setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId));
       toast({
         title: "Solicitud Rechazada",
-        description: `La solicitud del administrador ${adminEmail} ha sido rechazada.`,
+        description: `La solicitud del usuario ${adminEmail} ha sido rechazada.`,
         variant: "default",
       });
     } catch (error) {
       console.error("Error rejecting admin in Firestore:", error);
       toast({
         title: "Error al Rechazar",
-        description: "No se pudo rechazar la solicitud del administrador en Firestore.",
+        description: "No se pudo rechazar la solicitud del usuario en Firestore.",
         variant: "destructive",
       });
     }
@@ -417,7 +444,7 @@ export default function ManagerDashboardPage() {
             icon={Layers}
             link={selectedCondominio ? `/condominio/${encodeURIComponent(selectedCondominio.id || selectedCondominio.nombre)}/etapas` : "/condominio"}
             buttonText="Gestionar Etapas"
-            disabled={isAnyFunctionDisabled} // Supervisor can view, but this link goes to a management page.
+            disabled={isAnyFunctionDisabled} 
           />
           <DashboardCard
             title="Configuración de Recibos"
@@ -476,14 +503,14 @@ export default function ManagerDashboardPage() {
           <Card className="shadow-lg w-full rounded-2xl">
             <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
               <ShieldAlert className="h-5 w-5 text-primary" />
-              <CardTitle className="text-base font-semibold">Aprobaciones de Administradores Pendientes</CardTitle>
+              <CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-4">
               {isLoadingAdmins ? (
                 <p className="text-xs text-muted-foreground text-center py-3">Cargando solicitudes...</p>
               ) : pendingAdmins.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-3">
-                  No hay solicitudes de aprobación de administrador pendientes en este momento.
+                  No hay solicitudes de aprobación pendientes en este momento.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -493,12 +520,17 @@ export default function ManagerDashboardPage() {
                         <div>
                           <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre asignado'}</p>
                           <p className="text-xs text-muted-foreground">{admin.email}</p>
+                           {admin.requestedRole && (
+                            <p className="text-xs text-muted-foreground/80">
+                                Solicitó rol: <span className="font-medium text-foreground/90">{admin.requestedRole}</span>
+                            </p>
+                          )}
                           {admin.requestDate && (
                             <p className="text-[10px] text-muted-foreground/80">Solicitado: {admin.requestDate}</p>
                           )}
                         </div>
                         <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
-                          <Button onClick={() => handleApproveAdmin(admin.id, admin.email)} size="sm" className="rounded-md text-xs py-1 h-auto">
+                          <Button onClick={() => handleOpenApprovalDialog(admin)} size="sm" className="rounded-md text-xs py-1 h-auto">
                             <UserCheck className="mr-1.5 h-3.5 w-3.5" />
                             Aprobar
                           </Button>
@@ -516,6 +548,43 @@ export default function ManagerDashboardPage() {
           </Card>
         )}
       </div>
+      
+      {adminToApprove && (
+        <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Aprobar Usuario: {adminToApprove.email}</DialogTitle>
+              <DialogDescription>
+                Confirma el rol final para este usuario. Solicitó: <strong className="text-foreground">{adminToApprove.requestedRole || 'No especificado'}</strong>.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-2">
+              <Label htmlFor="final-role-select">Asignar Rol Final</Label>
+              <Select
+                value={selectedFinalRole || ""}
+                onValueChange={(value) => setSelectedFinalRole(value as UserRoleType)}
+              >
+                <SelectTrigger id="final-role-select">
+                  <SelectValue placeholder="Seleccionar rol final" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="supervisor">Supervisor</SelectItem>
+                  <SelectItem value="administrador">Administrador</SelectItem>
+                  <SelectItem value="agente_lecturas">Agente de Lecturas</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancelar</Button>
+              </DialogClose>
+              <Button onClick={handleConfirmApproval} disabled={!selectedFinalRole || selectedFinalRole === 'pending_approval' || selectedFinalRole === 'rejected' || selectedFinalRole === 'gerente' || selectedFinalRole === 'propietario'}>
+                Confirmar Aprobación
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </ProtectedRouteClient>
   );
 }
