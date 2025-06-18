@@ -189,11 +189,22 @@ export default function GestionarTorresPorEtapaPage() {
         toast({ title: "Error", description: "No se ha cargado la información del condominio o etapa.", variant: "destructive" });
         return;
     }
-    const identificador = data.nombreTorre.trim();
+
+    let identificador = data.nombreTorre.trim().toUpperCase();
     if (!identificador) {
         formCreate.setError("nombreTorre", { type: "manual", message: "El identificador de la torre no puede estar vacío."});
         return;
     }
+
+    // Normalizar el identificador: si empieza con "TORRE ", quitarlo para evitar "Torre TORRE X"
+    if (identificador.startsWith("TORRE ")) {
+      identificador = identificador.substring(6).trim();
+    }
+    if (!identificador) { // Verificar de nuevo después de quitar "TORRE "
+        formCreate.setError("nombreTorre", { type: "manual", message: "El identificador de la torre es inválido después de 'Torre '."});
+        return;
+    }
+    
     const fullTorreName = `Torre ${identificador}`;
 
     try {
@@ -285,8 +296,6 @@ export default function GestionarTorresPorEtapaPage() {
     setIsDeleting(true);
     try {
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id);
-      // TODO: Considerar eliminar recursivamente departamentos y sus datos asociados.
-      // Por ahora, solo se elimina el documento de la torre.
       await deleteDoc(torreDocRef);
       toast({ title: "Torre Eliminada", description: `La torre "${torreToDelete.nombre}" ha sido eliminada. (Departamentos asociados NO eliminados).` });
       fetchTorres();
@@ -588,5 +597,3 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
-
-
