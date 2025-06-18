@@ -64,12 +64,13 @@ export interface LecturaDetalladaFirestore {
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
-  costoDirectoCalculado?: number | null;
+  costoDirectoCalculado?: number | null; 
   distribucionCosto?: 'numero_unidades' | 'porcentaje' | null; 
   numeroUnidadesParaDistribucion?: number | null; 
 }
 
-export interface DocumentoMesDatosReciboAgua {
+// Interface for the detailed document in Agua/{yearMonth}/Suministros/{numeroSuministro}
+export interface SuministroAguaDataFirestore {
   numeroSuministroPrincipal?: string | null;
   fechaReciboAgua?: Timestamp | null;
   lecturaMedidorGeneralAnterior?: number | null;
@@ -169,7 +170,7 @@ export const suministroAguaSchema = z.object({
         }
         
         if (seleccionPrincipalHecha) {
-            const requiereLecturas = esEtapa || item.tieneLecturaPropia;
+            const requiereLecturas = esEtapa || item.tieneLecturaPropia; // Para etapas, lecturas son siempre requeridas si se añade
             if (requiereLecturas) {
                 if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
                     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
@@ -181,7 +182,7 @@ export const suministroAguaSchema = z.object({
                      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
                 }
             }
-            if (!esEtapa && item.distribucionCosto === 'numero_unidades') {
+            if (!esEtapa && data.distribucionCosto === "numero_unidades") {
                 if (item.numeroUnidadesParaDistribucion === undefined || item.numeroUnidadesParaDistribucion === null || item.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(item.numeroUnidadesParaDistribucion)) {
                     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades para ${itemType} inválido.`, path: [`${pathPrefix}.numeroUnidadesParaDistribucion`] });
                 }
@@ -201,13 +202,14 @@ export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const { toast } = useToast();
-  const [formKey, setFormKey] = useState(Date.now());
+  const [formKeyConceptoGeneral, setFormKeyConceptoGeneral] = useState(Date.now());
+  const [formKeySuministro, setFormKeySuministro] = useState(Date.now()); 
   const [modoFacturacion, setModoFacturacion] = useState<'general' | 'agua'>('general');
   const [isSubmittingSuministro, setIsSubmittingSuministro] = useState(false);
   const [isSuministroConfirmOpen, setIsSuministroConfirmOpen] = useState(false);
   const [suministroDataForDialog, setSuministroDataForDialog] = useState<SuministroAguaFormValues | null>(null);
 
-  const logic = useFacturacionIndividualLogic(setFormKey);
+  const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
   const suministroAguaDefaultValues: SuministroAguaFormValues = {
     numeroSuministro: "", lecturaAnterior: undefined, lecturaActual: undefined, montoTotalRecibo: undefined,
@@ -253,11 +255,12 @@ export default function FacturacionIndividualPage() {
     if (!watchedLecturasEtapas || watchedLecturasEtapas.length === 0) return 0;
     return watchedLecturasEtapas.reduce((sum, etapa) => {
       const la = Number(etapa.lecturaAnterior); const lc = Number(etapa.lecturaActual);
+      // Para etapas, se asume que 'tieneLecturaPropia' es true si se añade a la lista.
       if (etapa.etapaId && !isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
         return sum + ((lc - la) * precioM3CalculadoSuministro);
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasEtapas?.map(e => ({ la: e.lecturaAnterior, lc: e.lecturaActual, id: e.etapaId }))), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasEtapas?.map(e => ({ la: e.lecturaAnterior, lc: e.lecturaActual, id: e.etapaId })) || []), precioM3CalculadoSuministro]);
   
   const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
     if (!watchedLecturasAreasComunes || watchedLecturasAreasComunes.length === 0) return 0;
@@ -269,7 +272,7 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({ la: ac.lecturaAnterior, lc: ac.lecturaActual, tlp: ac.tieneLecturaPropia, key:ac.areaComunSelectionKey }))), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({ la: ac.lecturaAnterior, lc: ac.lecturaActual, tlp: ac.tieneLecturaPropia, key:ac.areaComunSelectionKey })) || []), precioM3CalculadoSuministro]);
 
   const totalCostoEstimadoGaritasConLectura = useMemo(() => {
     if (!watchedLecturasGaritas || watchedLecturasGaritas.length === 0) return 0;
@@ -281,7 +284,7 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasGaritas?.map(ga => ({ la: ga.lecturaAnterior, lc: ga.lecturaActual, tlp: ga.tieneLecturaPropia, key: ga.garitaSelectionKey }))), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasGaritas?.map(ga => ({ la: ga.lecturaAnterior, lc: ga.lecturaActual, tlp: ga.tieneLecturaPropia, key: ga.garitaSelectionKey })) || []), precioM3CalculadoSuministro]);
   
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
     const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
@@ -294,7 +297,7 @@ export default function FacturacionIndividualPage() {
     if (watchedLecturasAreasComunes) count += (watchedLecturasAreasComunes || []).filter(ac => ac.areaComunSelectionKey && !ac.tieneLecturaPropia).length;
     if (watchedLecturasGaritas) count += (watchedLecturasGaritas || []).filter(g => g.garitaSelectionKey && !g.tieneLecturaPropia).length;
     return count;
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({key: ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia}))), JSON.stringify(watchedLecturasGaritas?.map(ga => ({key:ga.garitaSelectionKey, tlp:ga.tieneLecturaPropia})))]);
+  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({key: ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia})) || []), JSON.stringify(watchedLecturasGaritas?.map(ga => ({key:ga.garitaSelectionKey, tlp:ga.tieneLecturaPropia})) || [])]);
   
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     return (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0) 
@@ -304,6 +307,10 @@ export default function FacturacionIndividualPage() {
 
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive" }); return; }
+    if (!data.numeroSuministro || data.numeroSuministro.trim() === "") {
+        toast({ title: "Error", description: "El Número de Suministro Principal es obligatorio.", variant: "destructive" });
+        return;
+    }
     setIsSubmittingSuministro(true);
     
     const mapLecturasToFirestore = (
@@ -313,14 +320,15 @@ export default function FacturacionIndividualPage() {
     ): LecturaDetalladaFirestore[] => (lecturas || []).map(lectura => {
       let consumoUnidad: number | null = null; let costoDirectoUnidad: number | null = null;
       const esEtapa = defaultTipoUnidad === 'etapa_medidor_general';
+      // Para etapas, 'tieneLecturaPropia' siempre es true si se añade el ítem.
       const tieneLecturaPropiaFinal = esEtapa ? true : !!lectura.tieneLecturaPropia;
 
       if (tieneLecturaPropiaFinal && lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null && !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
-      } else if (!tieneLecturaPropiaFinal) { // Si no tiene lectura propia, su costo es el asignado equitativamente
+      } else if (!tieneLecturaPropiaFinal) { 
          costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
-         consumoUnidad = 0; // No hay consumo propio medido
+         consumoUnidad = 0; 
       }
       
       let finalEtapaId: string | null = null; let finalNombreUnidad: string | null = null; let finalEtapaNombre: string | null = null;
@@ -339,8 +347,8 @@ export default function FacturacionIndividualPage() {
         tieneLecturaPropia: tieneLecturaPropiaFinal,
         lecturaAnterior: (tieneLecturaPropiaFinal && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
         lecturaActual: (tieneLecturaPropiaFinal && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
-        consumoCalculado: (tieneLecturaPropiaFinal && typeof consumoUnidad === 'number') ? consumoUnidad : (tieneLecturaPropiaFinal === false ? 0 : null), // Si no tiene lectura, consumo es 0
-        costoDirectoCalculado: (typeof costoDirectoUnidad === 'number' && !isNaN(costoDirectoUnidad)) ? costoDirectoUnidad : null, // Usar el costo asignado si no tiene lectura
+        consumoCalculado: (tieneLecturaPropiaFinal && typeof consumoUnidad === 'number') ? consumoUnidad : (tieneLecturaPropiaFinal === false ? 0 : null),
+        costoDirectoCalculado: (typeof costoDirectoUnidad === 'number' && !isNaN(costoDirectoUnidad)) ? costoDirectoUnidad : null, 
         distribucionCosto: esEtapa ? null : (lectura.distribucionCosto || 'porcentaje'), 
         numeroUnidadesParaDistribucion: esEtapa ? null : ((lectura.distribucionCosto === 'numero_unidades' && typeof lectura.numeroUnidadesParaDistribucion === 'number') ? lectura.numeroUnidadesParaDistribucion : null),
       };
@@ -348,19 +356,25 @@ export default function FacturacionIndividualPage() {
 
     try {
       const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
-      const currentYearMonth = `${year}-${month}`; const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
-      const dataToSave: DocumentoMesDatosReciboAgua = {
-        numeroSuministroPrincipal: data.numeroSuministro, fechaReciboAgua: Timestamp.now(),
-        lecturaMedidorGeneralAnterior: data.lecturaAnterior, lecturaMedidorGeneralActual: data.lecturaActual,
-        consumoMedidorGeneral: consumoCalculadoSuministro, montoTotalReciboAgua: data.montoTotalRecibo,
-        precioAguaM3Calculado: precioM3CalculadoSuministro, datosReciboAguaUpdatedAt: Timestamp.now(),
+      const currentYearMonth = `${year}-${month}`; 
+      const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro}`;
+      
+      const dataToSave: SuministroAguaDataFirestore = {
+        numeroSuministroPrincipal: data.numeroSuministro, 
+        fechaReciboAgua: Timestamp.now(), // Se podría añadir un campo de fecha del recibo al form
+        lecturaMedidorGeneralAnterior: data.lecturaAnterior, 
+        lecturaMedidorGeneralActual: data.lecturaActual,
+        consumoMedidorGeneral: consumoCalculadoSuministro, 
+        montoTotalReciboAgua: data.montoTotalRecibo,
+        precioAguaM3Calculado: precioM3CalculadoSuministro, 
+        datosReciboAguaUpdatedAt: Timestamp.now(),
         lecturasEtapas: (data.lecturasEtapas && data.lecturasEtapas.length > 0) ? mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null) : [],
         lecturasAreasComunes: (data.lecturasAreasComunes && data.lecturasAreasComunes.length > 0) ? mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey') : [],
         lecturasGaritas: (data.lecturasGaritas && data.lecturasGaritas.length > 0) ? mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey') : [],
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
-      toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3CalculadoSuministro.toFixed(3)} por m³.` });
-      suministroAguaForm.reset(suministroAguaDefaultValues); setFormKey(Date.now());
+      toast({ title: "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
+      suministroAguaForm.reset(suministroAguaDefaultValues); setFormKeySuministro(Date.now());
       setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
     } finally { setIsSubmittingSuministro(false); }
@@ -384,6 +398,13 @@ export default function FacturacionIndividualPage() {
   const enableFrecuenciaSection = enableMontoSection && isMontoGastoValid && isNumeroDeptosValid;
   const isSubmitEnabled = enableFrecuenciaSection && !!watchedFrecuencia && methodsCreate.formState.isValid;
 
+  // Effect to reset Suministro form when condominio changes or form mode changes
+  useEffect(() => {
+    suministroAguaForm.reset(suministroAguaDefaultValues);
+    setFormKeySuministro(Date.now()); // Force re-render if needed
+  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]);
+
+
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
 
   return (
@@ -393,7 +414,7 @@ export default function FacturacionIndividualPage() {
         <ModoFacturacionSelector modoFacturacion={modoFacturacion} setModoFacturacion={setModoFacturacion} />
         {modoFacturacion === 'general' && (
           <FormularioConceptoGeneral
-            selectedCondominio={selectedCondominio} role={role} formKey={formKey} methodsCreate={methodsCreate}
+            selectedCondominio={selectedCondominio} role={role} formKey={formKeyConceptoGeneral} methodsCreate={methodsCreate}
             etapasDisponibles={etapasDisponibles} torresDisponibles={torresDisponibles}
             isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres}
             proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
@@ -406,6 +427,7 @@ export default function FacturacionIndividualPage() {
         )}
         {modoFacturacion === 'agua' && (
           <FormularioSuministroAgua
+            key={formKeySuministro} // Add key here
             selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
             etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
             memoizedDropdownOptionsEtapas={memoizedDropdownOptionsEtapas} isLoadingEtapas={isLoadingEtapas}
