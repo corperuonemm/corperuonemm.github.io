@@ -38,19 +38,19 @@ interface AlquilerSUMMock {
   createdAt: number;
 }
 
-const MOCK_ALQUILERES_SUM: AlquilerSUMMock[] = [
-  { id: 'sum1_contable', tipoZona: "Zona SUM", departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Familia Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 120.00, montoGarantia: 50, notas: 'Fiesta de cumpleaños', createdAt: Date.now() - 200000},
-  { id: 'parrilla1_contable', tipoZona: "Zona Parrillas", departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Sra. Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 1), 'yyyy-MM-dd'), montoAlquiler: 80.00, createdAt: Date.now() - 100000},
-  { id: 'otro1_contable', tipoZona: "Otro (Especificar)", tipoZonaPersonalizado: "Sala de Cine", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Sr. Rodriguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 50.00, createdAt: Date.now()},
-];
-
 interface DeudaEtapa {
   id: string;
   nombre: string;
-  // deudaTotal: number; // No more simulated debt
+  // No actual debt calculation here
 }
 
 export default function ContablePage() {
+  const MOCK_ALQUILERES_SUM: AlquilerSUMMock[] = useMemo(() => [
+    { id: 'sum1_contable', tipoZona: "Zona SUM", departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Familia Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 120.00, montoGarantia: 50, notas: 'Fiesta de cumpleaños', createdAt: Date.now() - 200000},
+    { id: 'parrilla1_contable', tipoZona: "Zona Parrillas", departamentoId: 'mockDepto2', departamentoNombre: 'Depto B-202 (Sra. Gonzales)', fecha: format(new Date(Date.now() + 86400000 * 1), 'yyyy-MM-dd'), montoAlquiler: 80.00, createdAt: Date.now() - 100000},
+    { id: 'otro1_contable', tipoZona: "Otro (Especificar)", tipoZonaPersonalizado: "Sala de Cine", departamentoId: 'mockDepto3', departamentoNombre: 'Depto C-303 (Sr. Rodriguez)', fecha: format(new Date(Date.now() + 86400000 * 3), 'yyyy-MM-dd'), montoAlquiler: 50.00, createdAt: Date.now()},
+  ], []);
+
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const { toast } = useToast();
@@ -60,7 +60,7 @@ export default function ContablePage() {
   const [isLoadingDatosContables, setIsLoadingDatosContables] = useState(true);
   const [currentMonthDisplay, setCurrentMonthDisplay] = useState<string>(format(new Date(), "MMMM yyyy", { locale: es }));
 
-  const [etapasExistentes, setEtapasExistentes] = useState<Pick<DeudaEtapa, 'id' | 'nombre'>[]>([]); // Store only id and name
+  const [etapasExistentes, setEtapasExistentes] = useState<Pick<DeudaEtapa, 'id' | 'nombre'>[]>([]);
   const [isLoadingEtapasParaDeuda, setIsLoadingEtapasParaDeuda] = useState(true);
 
   const fetchDatosContablesYEtapas = useCallback(async () => {
@@ -93,11 +93,11 @@ export default function ContablePage() {
       }));
       setConceptosGastoMes(fetchedConceptos);
 
-      // Fetch Reservas (using mock for now)
+      // Fetch Reservas (using mock)
       const start = startOfMonth(today);
       const end = endOfMonth(today);
       const filteredReservasMock = MOCK_ALQUILERES_SUM.filter(reserva => {
-          const reservaDate = new Date(reserva.fecha + "T00:00:00");
+          const reservaDate = new Date(reserva.fecha + "T00:00:00"); // Ensure date is parsed correctly
           return reservaDate >= start && reservaDate <= end;
       });
       setReservasMes(filteredReservasMock);
@@ -125,7 +125,7 @@ export default function ContablePage() {
       setIsLoadingDatosContables(false);
       setIsLoadingEtapasParaDeuda(false);
     }
-  }, [selectedCondominio, toast]);
+  }, [selectedCondominio, toast, MOCK_ALQUILERES_SUM]);
 
   useEffect(() => {
     if (selectedCondominio?.id) {
@@ -147,7 +147,7 @@ export default function ContablePage() {
     return reservasMes.reduce((sum, reserva) => sum + reserva.montoAlquiler, 0);
   }, [reservasMes]);
 
-  const totalIngresosLocales = 0; 
+  const totalIngresosLocales = 0; // Placeholder
 
   const saldoMes = useMemo(() => {
     return (totalIngresosReservas + totalIngresosLocales) - totalEgresosConceptos;
@@ -208,7 +208,7 @@ export default function ContablePage() {
                 Estado Económico: {selectedCondominio.nombre} - <span className="capitalize">{currentMonthDisplay}</span>
               </CardTitle>
               <CardDescription>
-                Resumen de ingresos y egresos registrados para el mes actual. Aquí se consolidarán los montos totales de los conceptos de gasto de "Facturación Individual", ingresos de "Alquiler de Locales" y de "Reservas".
+                Resumen de ingresos y egresos registrados para el mes actual. Aquí se consolidan los montos totales de los conceptos de gasto de "Facturación Individual", ingresos de "Alquiler de Locales" (futuro) y de "Reservas" (simulado).
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -218,7 +218,7 @@ export default function ContablePage() {
                   <Table>
                     <TableBody>
                       <TableRow className="hover:bg-muted/30">
-                        <TableCell className="font-medium">Total Ingresos (Reservas)</TableCell>
+                        <TableCell className="font-medium">Total Ingresos (Reservas - Simulado)</TableCell>
                         <TableCell className="text-right text-green-600">S/. {totalIngresosReservas.toFixed(2)}</TableCell>
                       </TableRow>
                       <TableRow className="hover:bg-muted/30">
@@ -301,7 +301,7 @@ export default function ContablePage() {
                     <Card className="rounded-xl shadow-sm">
                       <CardHeader className="pb-3 pt-4 px-4">
                         <CardTitle className="text-base flex items-center gap-1.5">
-                          <UsersIcon className="h-4 w-4 text-muted-foreground"/>Reservas de Áreas Comunes
+                          <UsersIcon className="h-4 w-4 text-muted-foreground"/>Reservas de Áreas Comunes (Simulado)
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="px-4 pb-4">
@@ -325,7 +325,7 @@ export default function ContablePage() {
                             </TableBody>
                           </Table>
                         ) : (
-                          <p className="text-xs text-muted-foreground text-center py-3">No hay ingresos por reservas registrados para este mes.</p>
+                          <p className="text-xs text-muted-foreground text-center py-3">No hay ingresos por reservas (simulados) para este mes.</p>
                         )}
                         <p className="text-right font-bold mt-3 text-sm">Total Ingresos (Reservas): S/. {totalIngresosReservas.toFixed(2)}</p>
                       </CardContent>
@@ -334,7 +334,7 @@ export default function ContablePage() {
                 </section>
               </div>
                <p className="text-xs text-muted-foreground text-center mt-6">
-                  Este estado económico es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos individuales por parte de los residentes.
+                  Este estado económico es una estimación basada en los datos registrados y no incluye detalles de pagos de recibos individuales por parte de los residentes. Los ingresos por reservas son simulados.
               </p>
             </CardContent>
             <CardFooter>
@@ -351,7 +351,7 @@ export default function ContablePage() {
                 Deudas Consolidadas por Etapa - {selectedCondominio.nombre}
               </CardTitle>
               <CardDescription>
-                Resumen de las deudas pendientes de los residentes, agrupadas por cada etapa.
+                Resumen de las deudas pendientes de los residentes, agrupadas por cada etapa del condominio {selectedCondominio.nombre}.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -363,15 +363,14 @@ export default function ContablePage() {
               ) : etapasExistentes.length === 0 ? (
                 <p className="text-sm text-center text-muted-foreground py-6">No hay etapas definidas para este condominio.</p>
               ) : (
-                <div className="text-sm text-center text-muted-foreground py-6">
-                  El cálculo de deudas reales por etapa está en desarrollo.
-                  Se listarán las etapas aquí ({etapasExistentes.map(e => e.nombre).join(', ')}), y sus respectivas deudas se mostrarán una vez implementada la funcionalidad.
-                </div>
+                <p className="text-sm text-center text-muted-foreground py-6">
+                  El cálculo de deudas reales por etapa está en desarrollo. Se listarán las etapas ({etapasExistentes.map(e => e.nombre).join(', ')}), y sus respectivas deudas se mostrarán una vez implementada la funcionalidad.
+                </p>
               )}
             </CardContent>
              <CardFooter>
                  <p className="text-xs text-muted-foreground text-center w-full">
-                    La funcionalidad para calcular y mostrar la deuda real está en desarrollo.
+                    La funcionalidad para calcular y mostrar la deuda real por etapa está en desarrollo.
                  </p>
             </CardFooter>
           </Card>
@@ -383,7 +382,7 @@ export default function ContablePage() {
                 Deudas Consolidadas por Torre - {selectedCondominio.nombre}
               </CardTitle>
               <CardDescription>
-                Resumen de las deudas pendientes de los residentes, agrupadas por cada torre dentro de las etapas.
+                Resumen de las deudas pendientes de los residentes, agrupadas por cada torre dentro de las etapas del condominio {selectedCondominio.nombre}.
               </CardDescription>
             </CardHeader>
             <CardContent>
