@@ -647,22 +647,26 @@ export default function FacturacionIndividualPage() {
                                      <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.nombreUnidad`} render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} value={String(field.value || '')} readOnly/></FormControl></FormItem>)}/>
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
-                                    <div>
-                                      <FormLabel className="text-xs">Consumo Etapa (m³)</FormLabel>
-                                      <Input type="text" value={`${consumoEtapaMes.toFixed(3)} m³`} readOnly className="h-9 text-xs bg-background mt-1"/>
-                                    </div>
-                                    <div>
-                                      <FormLabel className="text-xs">Costo Estimado Etapa (S/.)</FormLabel>
-                                      <Input type="text" value={`S/. ${costoEstimadoEtapa.toFixed(2)}`} readOnly className="h-9 text-xs bg-background mt-1"/>
-                                    </div>
-                                  </div>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                                     <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaAnterior`}
                                       render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : String(field.value)} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                     />
                                      <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaActual`}
                                       render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : String(field.value)} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                     />
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end mb-3">
+                                    <div>
+                                      <FormLabel className="text-xs">Consumo Etapa (m³)</FormLabel>
+                                      <div className="mt-1 px-3 py-2 h-9 rounded-md border border-input bg-muted text-sm font-medium flex items-center">
+                                        {`${consumoEtapaMes.toFixed(3)} m³`}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <FormLabel className="text-xs">Costo Estimado Etapa (S/.)</FormLabel>
+                                       <div className="mt-1 px-3 py-2 h-9 rounded-md border border-input bg-muted text-sm font-medium flex items-center">
+                                        {`S/. ${costoEstimadoEtapa.toFixed(2)}`}
+                                      </div>
+                                    </div>
                                   </div>
                                   <div className="mt-3 flex justify-end">
                                     <Button type="button" variant="destructive" size="sm" onClick={() => removeEtapaLectura(index)} className="h-9 text-xs">
@@ -901,3 +905,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
