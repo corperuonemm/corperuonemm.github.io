@@ -68,9 +68,9 @@ const suministroAguaSchema = z.object({
   lecturaActual: z.coerce.number().min(0, "La lectura actual debe ser no negativa.").optional().default(0),
   montoTotalRecibo: z.coerce.number().min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
-  lecturasGaritas: z.array(lecturaDetalladaSchema.extend({ nombreGarita: z.string() /* alias for nombreUnidad */ })).optional(),
+  lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
-  lecturasAreasComunes: z.array(lecturaDetalladaSchema.extend({ nombreAreaComun: z.string() /* alias for nombreUnidad */ })).optional(),
+  lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined) {
     return data.lecturaActual >= data.lecturaAnterior;
@@ -225,7 +225,7 @@ export default function FacturacionIndividualPage() {
         return {
           etapaId: lectura.etapaId || null,
           etapaNombre: etapaSeleccionada?.nombre || null,
-          nombreUnidad: (lectura as any).nombreGarita || (lectura as any).nombreAreaComun || "N/A",
+          nombreUnidad: (lectura as any).nombreUnidad || "N/A", // Use nombreUnidad from the item itself
           lecturaAnterior: lectura.lecturaAnterior !== undefined ? lectura.lecturaAnterior : null,
           lecturaActual: lectura.lecturaActual !== undefined ? lectura.lecturaActual : null,
           consumoCalculado: consumoUnidad,
