@@ -1,7 +1,7 @@
 
 "use client";
 import * as React from 'react';
-import { Loader2 } from "lucide-react"; 
+import { Loader2, Building2 } from "lucide-react"; 
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -11,7 +11,7 @@ import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile'; 
 
-import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
+// FacturacionAguaHeader is no longer used
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
 import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
@@ -320,7 +320,7 @@ export default function RegistroContometroPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <FacturacionAguaHeader />
+      {/* Header removed */}
       
       {isLoadingCondominioContext ? (
         <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
@@ -328,6 +328,18 @@ export default function RegistroContometroPage() {
         <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><CondominioNotSelectedView role={role} /></CardContent></Card>
       ) : (
         <>
+          <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-6 w-6 text-primary"/>
+                Condominio Activo: {selectedCondominio.nombre}
+              </CardTitle>
+              <CardDescription>
+                {selectedCondominio.direccion}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+
           <PrecioM3ManagementCard
             selectedCondominioName={selectedCondominio.nombre}
             isLoadingPrecioM3={isLoadingPrecioM3}
