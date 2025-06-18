@@ -4,7 +4,6 @@
 import type React from 'react';
 import { useFormContext, type UseFieldArrayReturn, Controller } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
-// Switch import removed as it's no longer used here
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,12 +42,24 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
       {etapasLecturasFields.map((item, index) => {
         const currentLecturaEtapa = watchedLecturasEtapas?.[index];
         const isEtapaSelected = !!currentLecturaEtapa?.etapaId;
-        // Para Etapas, asumimos que siempre tiene lectura propia si se añade.
-        // El switch "tieneLecturaPropia" se ha eliminado para esta sección.
-        const lectAntEtapa = Number(currentLecturaEtapa?.lecturaAnterior);
-        const lectActEtapa = Number(currentLecturaEtapa?.lecturaActual);
-        const consumoEtapa = (!isNaN(lectActEtapa) && !isNaN(lectAntEtapa) && lectActEtapa >= lectAntEtapa) ? (lectActEtapa - lectAntEtapa) : 0;
-        const costoEstimadoEtapa = consumoEtapa * precioM3CalculadoSuministro;
+        
+        let consumoEtapa_Num = 0;
+        let costoEstimadoEtapa_Num = 0;
+
+        if (isEtapaSelected) {
+            const lectAntEtapa = Number(currentLecturaEtapa?.lecturaAnterior);
+            const lectActEtapa = Number(currentLecturaEtapa?.lecturaActual);
+            if (!isNaN(lectActEtapa) && !isNaN(lectAntEtapa) && lectActEtapa >= lectAntEtapa) {
+                consumoEtapa_Num = lectActEtapa - lectAntEtapa;
+                if (precioM3CalculadoSuministro > 0) {
+                    costoEstimadoEtapa_Num = consumoEtapa_Num * precioM3CalculadoSuministro;
+                }
+            }
+        }
+        
+        const displayConsumoEtapa = isEtapaSelected ? `${consumoEtapa_Num.toFixed(3)} m³` : 'N/A';
+        const displayCostoEstimadoEtapa = isEtapaSelected ? `S/. ${costoEstimadoEtapa_Num.toFixed(2)}` : 'S/. 0.00';
+
 
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
@@ -68,16 +79,14 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
               <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeEtapaLectura(index)}><Trash className="h-4 w-4 text-destructive" /></Button>
             </div>
             <fieldset disabled={!isEtapaSelected} className={cn(!isEtapaSelected && "opacity-50 pointer-events-none")}>
-              {/* El switch "Tiene Lectura Propia?" ha sido eliminado para Etapas */}
               <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                 <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
                 <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
-                <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={`${consumoEtapa.toFixed(3)} m³`} readOnly className={cn("h-7 bg-background/50 font-medium")} /></div>
-                <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoEtapa.toFixed(2)}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary")} /></div>
+                <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={displayConsumoEtapa} readOnly className={cn("h-7 bg-background/50 font-medium", !isEtapaSelected && "opacity-50")} /></div>
+                <div><Label className="text-[11px]">Costo Estimado Etapa (S/.)</Label><Input type="text" value={displayCostoEstimadoEtapa} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !isEtapaSelected && "opacity-50")} /></div>
               </div>
-               {/* Las opciones de distribución de costo de etapa se han eliminado */}
             </fieldset>
           </Card>
         );

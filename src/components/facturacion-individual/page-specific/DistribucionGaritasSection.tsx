@@ -48,25 +48,34 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
         const currentLecturaGA = watchedLecturasGaritas?.[index];
         const isGaritaSelected = !!currentLecturaGA?.garitaSelectionKey;
         const tieneLecturaPropiaGA = currentLecturaGA?.tieneLecturaPropia;
-        let costoEstimadoGA_Display = 0;
-        let consumoGA = 0;
+        
+        let consumoGA_Num = 0;
+        let costoEstimadoGA_Num = 0;
 
-        if (tieneLecturaPropiaGA) {
-          const lectAntGA = Number(currentLecturaGA?.lecturaAnterior);
-          const lectActGA = Number(currentLecturaGA?.lecturaActual);
-          if (!isNaN(lectAntGA) && !isNaN(lectActGA) && lectActGA >= lectAntGA && precioM3CalculadoSuministro > 0) {
-            consumoGA = lectActGA - lectAntGA;
-            costoEstimadoGA_Display = consumoGA * precioM3CalculadoSuministro;
+        if (isGaritaSelected) {
+          if (tieneLecturaPropiaGA) {
+            const lectAntGA = Number(currentLecturaGA?.lecturaAnterior);
+            const lectActGA = Number(currentLecturaGA?.lecturaActual);
+            if (!isNaN(lectAntGA) && !isNaN(lectActGA) && lectActGA >= lectAntGA) {
+              consumoGA_Num = lectActGA - lectAntGA;
+              if (precioM3CalculadoSuministro > 0) {
+                costoEstimadoGA_Num = consumoGA_Num * precioM3CalculadoSuministro;
+              }
+            }
+          } else {
+            consumoGA_Num = 0;
+            costoEstimadoGA_Num = costoEstimadoPorUnidadSinLectura;
           }
-        } else {
-          costoEstimadoGA_Display = costoEstimadoPorUnidadSinLectura;
         }
+        
+        const displayConsumoGA = isGaritaSelected ? `${consumoGA_Num.toFixed(3)} m³` : 'N/A';
+        const displayCostoEstimadoGA = isGaritaSelected ? `S/. ${costoEstimadoGA_Num.toFixed(2)}` : 'S/. 0.00';
 
         const distribucionCostoGA = currentLecturaGA?.distribucionCosto;
         const numUnidadesGA = Number(currentLecturaGA?.numeroUnidadesParaDistribucion);
         let costoPorUnidadGA = 0;
-        if (distribucionCostoGA === 'numero_unidades' && costoEstimadoGA_Display > 0 && !isNaN(numUnidadesGA) && numUnidadesGA > 0) {
-          costoPorUnidadGA = costoEstimadoGA_Display / numUnidadesGA;
+        if (distribucionCostoGA === 'numero_unidades' && costoEstimadoGA_Num > 0 && !isNaN(numUnidadesGA) && numUnidadesGA > 0) {
+          costoPorUnidadGA = costoEstimadoGA_Num / numUnidadesGA;
         }
 
         return (
@@ -93,10 +102,10 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                 <FormField control={control} name={`lecturasGaritas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Garita (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaGA} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
-                <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={`${tieneLecturaPropiaGA ? consumoGA.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && "opacity-60")} /></div>
-                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoGA_Display.toFixed(2)}`} readOnly className="h-7 bg-background/50 font-bold text-primary" /></div>
+                <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={displayConsumoGA} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && isGaritaSelected && "opacity-60", !isGaritaSelected && "opacity-50")} /></div>
+                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={displayCostoEstimadoGA} readOnly className="h-7 bg-background/50 font-bold text-primary" /></div>
               </div>
-              {!tieneLecturaPropiaGA && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
+              {!tieneLecturaPropiaGA && isGaritaSelected && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
               <Separator className="my-2" />
               <FormField control={control} name={`lecturasGaritas.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)} />
               {getValues(`lecturasGaritas.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasGaritas.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} className="h-7 text-xs" /></FormControl><FormMessage className="text-[10px]" /></FormItem>)} /><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadGA.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold" /></div></>)}
@@ -113,5 +122,3 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 };
 
 export default DistribucionGaritasSection;
-
-    

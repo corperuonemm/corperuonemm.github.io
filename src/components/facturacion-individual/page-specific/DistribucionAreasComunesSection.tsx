@@ -48,25 +48,36 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
         const currentLecturaAC = watchedLecturasAreasComunes?.[index];
         const isAreaComunSelected = !!currentLecturaAC?.areaComunSelectionKey;
         const tieneLecturaPropiaAC = currentLecturaAC?.tieneLecturaPropia;
-        let costoEstimadoAC_Display = 0;
-        let consumoAC = 0;
+        
+        let consumoAC_Num = 0;
+        let costoEstimadoAC_Num = 0;
 
-        if (tieneLecturaPropiaAC) {
-          const lectAntAC = Number(currentLecturaAC?.lecturaAnterior);
-          const lectActAC = Number(currentLecturaAC?.lecturaActual);
-          if (!isNaN(lectAntAC) && !isNaN(lectActAC) && lectActAC >= lectAntAC && precioM3CalculadoSuministro > 0) {
-            consumoAC = lectActAC - lectAntAC;
-            costoEstimadoAC_Display = consumoAC * precioM3CalculadoSuministro;
+        if (isAreaComunSelected) {
+          if (tieneLecturaPropiaAC) {
+            const lectAntAC = Number(currentLecturaAC?.lecturaAnterior);
+            const lectActAC = Number(currentLecturaAC?.lecturaActual);
+            if (!isNaN(lectAntAC) && !isNaN(lectActAC) && lectActAC >= lectAntAC) {
+              consumoAC_Num = lectActAC - lectAntAC;
+              if (precioM3CalculadoSuministro > 0) {
+                costoEstimadoAC_Num = consumoAC_Num * precioM3CalculadoSuministro;
+              }
+            }
+          } else {
+            // Si no tiene lectura propia, el consumo directo es 0, y el costo es el asignado del sobrante
+            consumoAC_Num = 0;
+            costoEstimadoAC_Num = costoEstimadoPorUnidadSinLectura;
           }
-        } else {
-          costoEstimadoAC_Display = costoEstimadoPorUnidadSinLectura;
         }
+
+        const displayConsumoAC = isAreaComunSelected ? `${consumoAC_Num.toFixed(3)} m³` : 'N/A';
+        const displayCostoEstimadoAC = isAreaComunSelected ? `S/. ${costoEstimadoAC_Num.toFixed(2)}` : 'S/. 0.00';
+
 
         const distribucionCostoAC = currentLecturaAC?.distribucionCosto;
         const numUnidadesAC = Number(currentLecturaAC?.numeroUnidadesParaDistribucion);
         let costoPorUnidadAC = 0;
-        if (distribucionCostoAC === 'numero_unidades' && costoEstimadoAC_Display > 0 && !isNaN(numUnidadesAC) && numUnidadesAC > 0) {
-          costoPorUnidadAC = costoEstimadoAC_Display / numUnidadesAC;
+        if (distribucionCostoAC === 'numero_unidades' && costoEstimadoAC_Num > 0 && !isNaN(numUnidadesAC) && numUnidadesAC > 0) {
+          costoPorUnidadAC = costoEstimadoAC_Num / numUnidadesAC;
         }
 
         return (
@@ -93,10 +104,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaAC} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
-                <div><Label className="text-[11px]">Consumo Área (m³)</Label><Input type="text" value={`${tieneLecturaPropiaAC ? consumoAC.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaAC && "opacity-60")} /></div>
-                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoAC_Display.toFixed(2)}`} readOnly className="h-7 bg-background/50 font-bold text-primary" /></div>
+                <div><Label className="text-[11px]">Consumo Área (m³)</Label><Input type="text" value={displayConsumoAC} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaAC && isAreaComunSelected && "opacity-60", !isAreaComunSelected && "opacity-50")} /></div>
+                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={displayCostoEstimadoAC} readOnly className="h-7 bg-background/50 font-bold text-primary" /></div>
               </div>
-              {!tieneLecturaPropiaAC && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
+              {!tieneLecturaPropiaAC && isAreaComunSelected && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
               <Separator className="my-2" />
               <FormField control={control} name={`lecturasAreasComunes.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)} />
               {getValues(`lecturasAreasComunes.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasAreasComunes.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} className="h-7 text-xs" /></FormControl><FormMessage className="text-[10px]" /></FormItem>)} /><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadAC.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold" /></div></>)}
