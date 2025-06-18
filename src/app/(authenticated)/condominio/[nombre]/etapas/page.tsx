@@ -14,7 +14,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, addDoc, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -250,6 +250,11 @@ export default function GestionarEtapasPage() {
         toast({ title: "Etapa Duplicada", description: `La etapa "${fullEtapaName}" ya existe en este condominio.`, variant: "destructive" });
         return;
       }
+
+      const batch = writeBatch(db);
+      
+      const nombreGaritaAGuardar = (data.crearGarita && identificador) ? `Garita ${identificador}` : null;
+      const nombreAreaComunAGuardar = (data.crearAreaComun && identificador) ? `Area comun ${identificador}` : null;
       
       const etapaDataToSave: Omit<EtapaData, 'id'> = {
         nombre: fullEtapaName,
@@ -259,11 +264,22 @@ export default function GestionarEtapasPage() {
         cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
         nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
         bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
-        nombreGarita: (data.crearGarita && identificador) ? `Garita ${identificador}` : null,
-        nombreAreaComun: (data.crearAreaComun && identificador) ? `Area comun ${identificador}` : null,
+        nombreGarita: nombreGaritaAGuardar,
+        nombreAreaComun: nombreAreaComunAGuardar,
       };
+      batch.set(etapaDocRef, etapaDataToSave);
 
-      await setDoc(etapaDocRef, etapaDataToSave);
+      if (nombreGaritaAGuardar) {
+        const garitaDocRef = doc(db, "condominios", condominioNombre, "etapas", fullEtapaName, "garitas", nombreGaritaAGuardar);
+        batch.set(garitaDocRef, { nombre: nombreGaritaAGuardar, createdAt: Timestamp.now() });
+      }
+      if (nombreAreaComunAGuardar) {
+        const areaComunDocRef = doc(db, "condominios", condominioNombre, "etapas", fullEtapaName, "areas_comunes", nombreAreaComunAGuardar);
+        batch.set(areaComunDocRef, { nombre: nombreAreaComunAGuardar, createdAt: Timestamp.now() });
+      }
+
+      await batch.commit();
+
       toast({ title: "Etapa Creada", description: `La etapa "${fullEtapaName}" ha sido creada.` });
       formCreate.reset({ 
         identificadorEtapa: "", 
@@ -303,8 +319,12 @@ export default function GestionarEtapasPage() {
       return;
     }
     try {
+      const batch = writeBatch(db);
       const etapaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToEdit.id);
-      const identificadorEtapa = etapaToEdit.nombre.replace(/^Etapa\s+/i, '').trim(); // Use .nombre instead of .id
+      const identificadorEtapa = etapaToEdit.nombre.replace(/^Etapa\s+/i, '').trim();
+      
+      const newNombreGarita = (data.crearGarita && identificadorEtapa) ? `Garita ${identificadorEtapa}` : null;
+      const newNombreAreaComun = (data.crearAreaComun && identificadorEtapa) ? `Area comun ${identificadorEtapa}` : null;
       
       const updateData: Partial<EtapaData> = {
         ingresarDetallesBancariosEtapa: condominio.nivelCobroBancario === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
@@ -312,11 +332,35 @@ export default function GestionarEtapasPage() {
         cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
         nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
         bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
-        nombreGarita: (data.crearGarita && identificadorEtapa) ? `Garita ${identificadorEtapa}` : null,
-        nombreAreaComun: (data.crearAreaComun && identificadorEtapa) ? `Area comun ${identificadorEtapa}` : null,
+        nombreGarita: newNombreGarita,
+        nombreAreaComun: newNombreAreaComun,
       };
+      batch.update(etapaDocRef, updateData);
 
-      await updateDoc(etapaDocRef, updateData);
+      // Crear garita si se activó y no existía o el nombre cambió
+      if (data.crearGarita && newNombreGarita && newNombreGarita !== etapaToEdit.nombreGarita) {
+        const garitaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToEdit.id, "garitas", newNombreGarita);
+        // Verificar si ya existe para evitar sobreescribir si el nombre es el mismo pero antes estaba null
+        const garitaSnap = await getDoc(garitaDocRef);
+        if (!garitaSnap.exists()){
+            batch.set(garitaDocRef, { nombre: newNombreGarita, createdAt: Timestamp.now() });
+        }
+      } 
+      // Si se desactiva, el `updateData` con `nombreGarita: null` ya quita la referencia. 
+      // La eliminación del documento de la subcolección no se implementa aquí.
+
+      // Crear área común si se activó y no existía o el nombre cambió
+      if (data.crearAreaComun && newNombreAreaComun && newNombreAreaComun !== etapaToEdit.nombreAreaComun) {
+        const areaComunDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToEdit.id, "areas_comunes", newNombreAreaComun);
+        const areaComunSnap = await getDoc(areaComunDocRef);
+        if(!areaComunSnap.exists()){
+            batch.set(areaComunDocRef, { nombre: newNombreAreaComun, createdAt: Timestamp.now() });
+        }
+      }
+      // Similar a garita, la desactivación solo actualiza el campo en EtapaData.
+
+      await batch.commit();
+
       toast({ title: "Etapa Actualizada", description: `Los detalles de la etapa "${etapaToEdit.nombre}" han sido actualizados.` });
       setIsEditEtapaDialogOpen(false);
       setEtapaToEdit(null);
@@ -350,13 +394,16 @@ export default function GestionarEtapasPage() {
     }
     setIsDeleting(true);
     try {
+      // Eliminar el documento de la etapa. 
+      // No se eliminan las subcolecciones (torres, garitas, areas_comunes, departamentos) recursivamente aquí.
+      // Firebase Functions sería una mejor solución para borrado recursivo.
       const etapaDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaToDelete.id);
       await deleteDoc(etapaDocRef);
-      toast({ title: "Etapa Eliminada (Documento)", description: `El documento de la etapa "${etapaToDelete.nombre}" ha sido eliminado. Las torres y departamentos dentro de ella NO fueron eliminados.` });
+      toast({ title: "Documento de Etapa Eliminado", description: `El documento de la etapa "${etapaToDelete.nombre}" ha sido eliminado. Sus subcolecciones (torres, etc.) NO fueron eliminadas automáticamente.` });
       fetchEtapas();
     } catch (error: any) {
       console.error("Error deleting etapa:", error);
-      toast({ title: "Error al Eliminar Etapa", description: error.message || "No se pudo eliminar la etapa.", variant: "destructive" });
+      toast({ title: "Error al Eliminar Etapa", description: error.message || "No se pudo eliminar el documento de la etapa.", variant: "destructive" });
     } finally {
       setIsDeleting(false);
       setIsDeleteDialogOpen(false);
@@ -597,13 +644,13 @@ export default function GestionarEtapasPage() {
                         )}
                         {watchedCrearGaritaCreate && (
                            <div className="p-3 border rounded-md bg-green-50 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-center">
-                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Se creará:</p>
+                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Se creará doc. para:</p>
                             <p className="text-lg font-bold text-green-800 dark:text-green-200">Garita {watchedIdentificadorEtapaCreate}</p>
                           </div>
                         )}
                         {watchedCrearAreaComunCreate && (
                            <div className="p-3 border rounded-md bg-purple-50 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700 text-center">
-                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Se creará:</p>
+                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Se creará doc. para:</p>
                             <p className="text-lg font-bold text-purple-800 dark:text-purple-200">Area comun {watchedIdentificadorEtapaCreate}</p>
                           </div>
                         )}
@@ -749,12 +796,12 @@ export default function GestionarEtapasPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField control={formEdit.control} name="crearGarita" render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
-                          <div className="space-y-0.5"><FormLabel>Gestionar Garita por Defecto</FormLabel><FormDescription className="text-xs">Activar para crear/mantener. Desactivar para eliminar (si existe).</FormDescription></div>
+                          <div className="space-y-0.5"><FormLabel>Gestionar Garita por Defecto</FormLabel><FormDescription className="text-xs">Activar para crear/mantener. Desactivar para quitar referencia (no borra doc.).</FormDescription></div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl>
                         </FormItem>)} />
                       <FormField control={formEdit.control} name="crearAreaComun" render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
-                          <div className="space-y-0.5"><FormLabel>Gestionar Área Común por Defecto</FormLabel><FormDescription className="text-xs">Activar para crear/mantener. Desactivar para eliminar (si existe).</FormDescription></div>
+                          <div className="space-y-0.5"><FormLabel>Gestionar Área Común por Defecto</FormLabel><FormDescription className="text-xs">Activar para crear/mantener. Desactivar para quitar referencia (no borra doc.).</FormDescription></div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl>
                         </FormItem>)} />
                     </div>
@@ -771,13 +818,13 @@ export default function GestionarEtapasPage() {
                         )}
                         {watchedCrearGaritaEdit && (
                            <div className="p-3 border rounded-md bg-green-50 dark:bg-green-900/30 border-green-300 dark:border-green-700 text-center">
-                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Se creará/mantendrá:</p>
+                            <p className="text-sm font-medium text-green-700 dark:text-green-300">Se creará/mantendrá doc. para:</p>
                             <p className="text-lg font-bold text-green-800 dark:text-green-200">Garita {identificadorEtapaEdit}</p>
                           </div>
                         )}
                         {watchedCrearAreaComunEdit && (
                            <div className="p-3 border rounded-md bg-purple-50 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700 text-center">
-                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Se creará/mantendrá:</p>
+                            <p className="text-sm font-medium text-purple-700 dark:text-purple-300">Se creará/mantendrá doc. para:</p>
                             <p className="text-lg font-bold text-purple-800 dark:text-purple-200">Area comun {identificadorEtapaEdit}</p>
                           </div>
                         )}
@@ -804,7 +851,7 @@ export default function GestionarEtapasPage() {
           <AlertDialogPrimHeader>
             <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert/>Confirmar Eliminación</AlertDialogPrimTitle>
             <AlertDialogPrimDescription>
-              Estás a punto de eliminar la etapa <strong className="text-foreground">{etapaToDelete?.nombre}</strong> y todo su contenido (torres, departamentos). Esta acción es irreversible.
+              Estás a punto de eliminar el documento principal de la etapa <strong className="text-foreground">{etapaToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">NO eliminará automáticamente sus subcolecciones</strong> (torres, departamentos, garitas, áreas comunes).
               Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
             </AlertDialogPrimDescription>
           </AlertDialogPrimHeader>
@@ -826,7 +873,7 @@ export default function GestionarEtapasPage() {
               disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
               className={buttonVariants({ variant: "destructive" })}
             >
-              {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <Trash2 className="mr-2"/>}Eliminar Etapa
+              {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <Trash2 className="mr-2"/>}Eliminar Documento de Etapa
             </AlertDialogAction>
           </AlertDialogPrimFooter>
         </AlertDialogPrimContent>
