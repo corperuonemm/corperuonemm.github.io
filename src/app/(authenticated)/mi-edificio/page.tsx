@@ -256,12 +256,7 @@ export default function MiCondominioPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="bg-secondary p-4 rounded-2xl shadow-md">
-        <div className="flex items-center gap-3">
-          <CalendarDays className="h-7 w-7 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Configuración del Ciclo de Facturación</h1>
-        </div>
-      </div>
+      {/* Header section removed */}
 
       {!selectedCondominio ? (
         <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
