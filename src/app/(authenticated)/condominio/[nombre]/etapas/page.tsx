@@ -573,6 +573,9 @@ export default function GestionarEtapasPage() {
               </Button>
             </fieldset>
             {isSupervisor && (<p className="text-xs text-destructive mt-2 text-center">Los supervisores no pueden realizar cargas masivas.</p>)}
+            <p className="text-xs text-muted-foreground text-center whitespace-normal">
+              IMPORTANTE: La creación de estructura en la base de datos desde el Excel aún no está implementada. Use la creación manual.
+            </p>
           </CardContent>
         </Card>
 
@@ -637,7 +640,10 @@ export default function GestionarEtapasPage() {
                       name="ingresarDetallesBancariosEtapa"
                       render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                          <FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel>
+                          <div className="space-y-0.5">
+                            <FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel>
+                            <CardDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</CardDescription>
+                          </div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl>
                         </FormItem>
                       )}
@@ -656,7 +662,7 @@ export default function GestionarEtapasPage() {
                 )}
                 <DialogPrimFooter className="pt-4">
                   <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
-                  <Button type="submit" disabled={formEdit.formState.isSubmitting || condominio.nivelCobroBancario !== 'etapa'}>
+                  <Button type="submit" disabled={formEdit.formState.isSubmitting || (condominio.nivelCobroBancario !== 'etapa' && watchedIngresarDetallesEtapaEdit) }>
                     {formEdit.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Guardar Cambios
                   </Button>
                 </DialogPrimFooter>
