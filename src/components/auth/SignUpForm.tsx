@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
-import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User } from "lucide-react"; 
+import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User, KeySquare } from "lucide-react";
 import { useState, useRef } from "react";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import CatSVG from "@/components/CatSVG";
@@ -24,21 +24,33 @@ import {
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch"; // Import Switch
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"; // Import AlertDialog components
 import { useAuth } from "@/hooks/useAuth";
-import type { UserRoleType } from "@/components/auth/AuthProvider"; 
+import type { UserRoleType } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
 
 const signUpFormSchema = z.object({
   email: z.string().email({ message: "Dirección de correo electrónico inválida." })
-    .refine(email => { 
+    .refine(email => {
       if (email.startsWith('admin@') || email.endsWith('@admin.kosslisoft.com')) {
-        return true; 
+        return true;
       }
-      return true; 
+      return true;
     }, { message: "El email de administrador debe ser admin@example.com o tuemail@admin.kosslisoft.com (ejemplo)."}).optional(),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
   confirmPassword: z.string().min(6, {message: "La confirmación de contraseña debe tener al menos 6 caracteres."}),
-  role: z.enum(["gerente", "administrador", "supervisor", "agente_lecturas", "propietario"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">>, 
+  role: z.enum(["gerente", "administrador", "supervisor", "agente_lecturas", "propietario"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">>,
   managerKey: z.string().optional(),
 })
 .refine((data) => data.password === data.confirmPassword, {
@@ -54,7 +66,7 @@ const signUpFormSchema = z.object({
   message: "Clave de Gerente incorrecta. La clave es '9898'.",
   path: ["managerKey"],
 })
-.refine((data) => { 
+.refine((data) => {
   if ((data.role === "administrador" || data.role === "gerente" || data.role === "supervisor" || data.role === "agente_lecturas") && !data.email) {
     return false;
   }
@@ -64,16 +76,23 @@ const signUpFormSchema = z.object({
   path: ["email"],
 });
 
+const INTERNAL_ACCESS_KEY = "9898";
+
 export default function SignUpForm() {
   const { signUpUser, loading: authLoading } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
 
   const [isEmailFocused, setIsEmailFocused] = useState(false);
-  const [isPasswordFocused, setIsPasswordFocused] = useState(false); 
-  const [isConfirmPasswordFocused, setIsConfirmPasswordFocused] = useState(false); 
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const [isConfirmPasswordFocused, setIsConfirmPasswordFocused] = useState(false);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailInputVCenter, setEmailInputVCenter] = useState<number | null>(null);
+
+  const [showInternalRolesOptions, setShowInternalRolesOptions] = useState(false);
+  const [isKeyPromptOpen, setIsKeyPromptOpen] = useState(false);
+  const [unlockKeyValue, setUnlockKeyValue] = useState("");
+  const [unlockKeyError, setUnlockKeyError] = useState<string | null>(null);
 
 
   const form = useForm<z.infer<typeof signUpFormSchema>>({
@@ -82,20 +101,23 @@ export default function SignUpForm() {
       email: "",
       password: "",
       confirmPassword: "",
-      role: undefined, 
+      role: "propietario", // Default to propietario if not unlocking internal roles
       managerKey: "",
     },
   });
 
   const selectedRole = form.watch("role");
   const currentEmailLength = form.watch("email")?.length || 0;
-  
   const actualPasswordFocus = isPasswordFocused || isConfirmPasswordFocused;
 
 
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
+    if (!showInternalRolesOptions && values.role !== "propietario") {
+        form.setError("role", { type: "manual", message: "Selecciona un rol válido o activa las opciones internas."});
+        return;
+    }
     if (values.role === 'propietario') {
-      form.setError("role", { type: "manual", message: "El registro de propietarios no está habilitado."});
+      form.setError("role", { type: "manual", message: "El registro de propietarios no está habilitado en este momento."});
       return;
     }
     setIsSubmitting(true);
@@ -120,13 +142,56 @@ export default function SignUpForm() {
   };
   const handleEmailBlur = () => setIsEmailFocused(false);
 
-  const roleOptions: { value: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, label: string, icon: React.ElementType, disabled?: boolean }[] = [
-    { value: "gerente", label: "Gerente", icon: Briefcase },
-    { value: "administrador", label: "Administrador", icon: UserCog },
-    { value: "supervisor", label: "Supervisor", icon: Eye },
-    { value: "agente_lecturas", label: "Agente de Lecturas", icon: User },
-    { value: "propietario", label: "Propietario (Próximamente)", icon: User, disabled: true },
+  const roleOptions: { value: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, label: string, icon: React.ElementType, disabled?: boolean, internal?: boolean }[] = [
+    { value: "gerente", label: "Gerente", icon: Briefcase, internal: true },
+    { value: "administrador", label: "Administrador", icon: UserCog, internal: true },
+    { value: "supervisor", label: "Supervisor", icon: Eye, internal: true },
+    { value: "agente_lecturas", label: "Agente de Lecturas", icon: User, internal: true },
+    { value: "propietario", label: "Propietario (Próximamente)", icon: User, disabled: true, internal: false },
   ];
+
+  const handleInternalRolesSwitchChange = (checked: boolean) => {
+    if (checked) {
+      setIsKeyPromptOpen(true);
+    } else {
+      setShowInternalRolesOptions(false);
+      setUnlockKeyValue("");
+      setUnlockKeyError(null);
+      if (form.getValues("role") !== "propietario") {
+          form.setValue("role", "propietario", { shouldValidate: true });
+      }
+    }
+  };
+
+  const handleUnlockKeySubmit = () => {
+    if (unlockKeyValue === INTERNAL_ACCESS_KEY) {
+      setShowInternalRolesOptions(true);
+      setIsKeyPromptOpen(false);
+      setUnlockKeyValue("");
+      setUnlockKeyError(null);
+       // If a non-internal role was previously selected (e.g. 'propietario'),
+       // clear it so user is forced to pick an internal one or it defaults to first available internal
+      if (form.getValues("role") === "propietario") {
+          form.setValue("role", "gerente"); // Default to 'gerente' or first internal role
+      }
+    } else {
+      setUnlockKeyError("Clave de acceso incorrecta.");
+    }
+  };
+  
+  const handleCancelKeyPrompt = () => {
+    setIsKeyPromptOpen(false);
+    setUnlockKeyValue("");
+    setUnlockKeyError(null);
+    // Also turn the switch off
+    // This requires a way to control the Switch's checked state if it's a controlled component
+    // For now, we'll just reset the internal state, the visual switch might need manual toggling by user
+    setShowInternalRolesOptions(false);
+    if (form.getValues("role") !== "propietario") {
+       form.setValue("role", "propietario", { shouldValidate: true });
+    }
+  };
+
 
   return (
     <>
@@ -167,7 +232,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
-                          disabled={selectedRole === 'propietario'}
+                          disabled={form.getValues("role") === 'propietario'} // Disabled if only propietario is possible
                         />
                       </FormControl>
                     </div>
@@ -191,7 +256,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => setIsPasswordFocused(false)}
-                          disabled={selectedRole === 'propietario'}
+                           disabled={form.getValues("role") === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -215,7 +280,7 @@ export default function SignUpForm() {
                           className="pl-10"
                            onFocus={() => setIsConfirmPasswordFocused(true)}
                            onBlur={() => setIsConfirmPasswordFocused(false)}
-                           disabled={selectedRole === 'propietario'}
+                           disabled={form.getValues("role") === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -224,49 +289,104 @@ export default function SignUpForm() {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Selecciona tu Rol</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="grid grid-cols-1 sm:grid-cols-2 gap-2"
-                      >
-                        {roleOptions.map(option => (
-                          <FormItem 
-                            key={option.value} 
-                            className={cn(
-                              "flex items-center space-x-2 space-y-0 p-3 border rounded-md transition-colors",
-                              option.disabled ? "opacity-50 cursor-not-allowed bg-muted/50" : "hover:bg-muted/20 cursor-pointer",
-                              field.value === option.value && !option.disabled && "bg-primary/10 border-primary"
-                            )}
-                          >
+              <div className="space-y-2 pt-2">
+                 <div className="flex items-center space-x-2">
+                    <Switch
+                        id="internal-roles-switch"
+                        checked={showInternalRolesOptions} // Control switch state
+                        onCheckedChange={handleInternalRolesSwitchChange}
+                    />
+                    <Label htmlFor="internal-roles-switch" className="text-sm font-medium">
+                        Registrar como Personal Interno (requiere clave)
+                    </Label>
+                 </div>
+                  {showInternalRolesOptions && (
+                    <FormField
+                        control={form.control}
+                        name="role"
+                        render={({ field }) => (
+                        <FormItem className="space-y-3 pt-2">
+                            <FormLabel className="font-semibold">Selecciona tu Rol Interno</FormLabel>
                             <FormControl>
-                              <RadioGroupItem value={option.value} id={`role-${option.value}`} disabled={option.disabled} />
-                            </FormControl>
-                            <FormLabel 
-                              htmlFor={`role-${option.value}`} 
-                              className={cn("font-normal flex items-center w-full", option.disabled ? "cursor-not-allowed" : "cursor-pointer")}
+                            <RadioGroup
+                                onValueChange={field.onChange}
+                                value={field.value}
+                                className="grid grid-cols-1 sm:grid-cols-2 gap-2"
                             >
-                              <option.icon className={cn("mr-2 h-4 w-4", option.disabled ? "text-muted-foreground" : "text-primary")} /> {option.label}
-                            </FormLabel>
-                          </FormItem>
-                        ))}
-                      </RadioGroup>
-                    </FormControl>
-                    <FormDescription>
-                      El rol de administrador requiere aprobación. Propietario no disponible aún.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
+                                {roleOptions.filter(opt => opt.internal).map(option => (
+                                <FormItem
+                                    key={option.value}
+                                    className={cn(
+                                    "flex items-center space-x-2 space-y-0 p-3 border rounded-md transition-colors",
+                                    option.disabled ? "opacity-50 cursor-not-allowed bg-muted/50" : "hover:bg-muted/20 cursor-pointer",
+                                    field.value === option.value && !option.disabled && "bg-primary/10 border-primary"
+                                    )}
+                                >
+                                    <FormControl>
+                                    <RadioGroupItem value={option.value} id={`role-${option.value}`} disabled={option.disabled} />
+                                    </FormControl>
+                                    <FormLabel
+                                    htmlFor={`role-${option.value}`}
+                                    className={cn("font-normal flex items-center w-full", option.disabled ? "cursor-not-allowed" : "cursor-pointer")}
+                                    >
+                                    <option.icon className={cn("mr-2 h-4 w-4", option.disabled ? "text-muted-foreground" : "text-primary")} /> {option.label}
+                                    </FormLabel>
+                                </FormItem>
+                                ))}
+                            </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                  )}
+                {!showInternalRolesOptions && (
+                     <FormField
+                        control={form.control}
+                        name="role"
+                        render={({ field }) => (
+                        <FormItem className="space-y-3 pt-2">
+                            <FormLabel className="font-semibold">Rol a Registrar</FormLabel>
+                            <FormControl>
+                            <RadioGroup
+                                onValueChange={field.onChange}
+                                value={field.value} // Should be "propietario" if switch is off
+                                className="grid grid-cols-1 gap-2"
+                            >
+                                {roleOptions.filter(opt => !opt.internal).map(option => (
+                                <FormItem
+                                    key={option.value}
+                                    className={cn(
+                                    "flex items-center space-x-2 space-y-0 p-3 border rounded-md transition-colors",
+                                    option.disabled ? "opacity-50 cursor-not-allowed bg-muted/50" : "hover:bg-muted/20 cursor-pointer",
+                                    field.value === option.value && !option.disabled && "bg-primary/10 border-primary"
+                                    )}
+                                >
+                                    <FormControl>
+                                    <RadioGroupItem value={option.value} id={`role-${option.value}`} disabled={option.disabled} />
+                                    </FormControl>
+                                    <FormLabel
+                                    htmlFor={`role-${option.value}`}
+                                    className={cn("font-normal flex items-center w-full", option.disabled ? "cursor-not-allowed" : "cursor-pointer")}
+                                    >
+                                    <option.icon className={cn("mr-2 h-4 w-4", option.disabled ? "text-muted-foreground" : "text-primary")} /> {option.label}
+                                    </FormLabel>
+                                </FormItem>
+                                ))}
+                            </RadioGroup>
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
                 )}
-              />
+                 <FormDescription className="text-xs pt-1">
+                    El rol de administrador requiere aprobación. Propietario no disponible aún.
+                 </FormDescription>
+              </div>
 
-              {selectedRole === "gerente" && (
+
+              {showInternalRolesOptions && selectedRole === "gerente" && (
                 <FormField
                   control={form.control}
                   name="managerKey"
@@ -293,7 +413,7 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || selectedRole === 'propietario'}>
+                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || form.getValues("role") === 'propietario'}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
               </div>
@@ -311,6 +431,37 @@ export default function SignUpForm() {
             </Link>
         </CardFooter>
       </Card>
+
+      <AlertDialog open={isKeyPromptOpen} onOpenChange={(open) => { if (!open) handleCancelKeyPrompt(); else setIsKeyPromptOpen(true); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desbloquear Roles Internos</AlertDialogTitle>
+            <AlertDialogDescription>
+              Ingresa la clave de acceso para mostrar las opciones de registro de personal interno.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="unlock-key-input">Clave de Acceso</Label>
+            <div className="relative">
+                <KeySquare className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                id="unlock-key-input"
+                type="password"
+                placeholder="Ingresa la clave"
+                value={unlockKeyValue}
+                onChange={(e) => setUnlockKeyValue(e.target.value)}
+                className="pl-10"
+                />
+            </div>
+            {unlockKeyError && <p className="text-sm text-destructive">{unlockKeyError}</p>}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={handleCancelKeyPrompt}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUnlockKeySubmit}>Desbloquear</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
+
