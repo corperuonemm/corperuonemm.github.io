@@ -86,7 +86,7 @@ export interface SuministroAguaDataFirestore {
 // Schema for individual detailed readings (Areas Comunes, Garitas)
 export const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
-  etapaId: z.string().optional().nullable(), // Contextual, derived from selectionKey
+  etapaId: z.string().optional().nullable(), 
   areaComunSelectionKey: z.string().optional().nullable(),
   garitaSelectionKey: z.string().optional().nullable(),
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
@@ -132,8 +132,8 @@ export const lecturaDetalladaSchema = z.object({
 export const lecturaEtapaEspecificaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string({ required_error: "Debes seleccionar una Etapa." }).min(1,"Debes seleccionar una Etapa."),
-  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(), // Nombre de la etapa, se puede autocompletar
-  tieneLecturaPropia: z.literal(true).default(true), // Siempre true, el switch fue removido
+  nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(), 
+  tieneLecturaPropia: z.literal(true).default(true), 
   lecturaAnterior: z.coerce.number({required_error: "Lectura anterior de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number({required_error: "Lectura actual de etapa requerida.", invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
 }).superRefine((data, ctx) => {
@@ -175,8 +175,8 @@ export const suministroAguaSchema = z.object({
 })
 .superRefine((data, ctx) => {
     const validateSubList = (
-      list: z.infer<typeof lecturaDetalladaSchema>[] | undefined, // Usar lecturaDetalladaSchema para AC y Garitas
-      listName: "lecturasAreasComunes" | "lecturasGaritas", // Tipado más estricto para listName
+      list: z.infer<typeof lecturaDetalladaSchema>[] | undefined, 
+      listName: "lecturasAreasComunes" | "lecturasGaritas", 
       itemType: 'Área Común' | 'Garita'
     ) => {
       if (!list) return;
@@ -227,6 +227,9 @@ export default function FacturacionIndividualPage() {
   const [isSuministroConfirmOpen, setIsSuministroConfirmOpen] = useState(false);
   const [suministroDataForDialog, setSuministroDataForDialog] = useState<SuministroAguaFormValues | null>(null);
 
+  const [suministroPrincipalExistsError, setSuministroPrincipalExistsError] = useState<string | null>(null);
+  const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
+
   const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
   const suministroAguaDefaultValues: SuministroAguaFormValues = useMemo(() => ({
@@ -245,6 +248,7 @@ export default function FacturacionIndividualPage() {
   const { fields: areasComunesFields, append: appendAreaComun, remove: removeAreaComun } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasAreasComunes" });
   const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasGaritas" });
 
+  const watchedNumeroSuministro = suministroAguaForm.watch("numeroSuministro");
   const watchedLecturaAnteriorSuministro = suministroAguaForm.watch("lecturaAnterior");
   const watchedLecturaActualSuministro = suministroAguaForm.watch("lecturaActual");
   const watchedMontoTotalRecibo = suministroAguaForm.watch("montoTotalRecibo");
@@ -327,6 +331,47 @@ export default function FacturacionIndividualPage() {
   }, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
 
+  const checkIfSuministroExists = useCallback(async (numeroSuministro: string): Promise<boolean> => {
+    if (!selectedCondominio?.id || !numeroSuministro.trim()) {
+      setSuministroPrincipalExistsError(null);
+      return false;
+    }
+    setIsLoadingSuministroCheck(true);
+    setSuministroPrincipalExistsError(null);
+
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${numeroSuministro.trim()}`;
+
+    try {
+      const docSnap = await getDoc(doc(db, docPath));
+      if (docSnap.exists()) {
+        setSuministroPrincipalExistsError(
+          `El suministro N° ${numeroSuministro.trim()} ya tiene un registro para ${currentYearMonth}. Edita el existente (próximamente) o usa otro número.`
+        );
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Error checking suministro existence:", error);
+      toast({ title: "Error", description: "No se pudo verificar el número de suministro.", variant: "destructive" });
+      return false; 
+    } finally {
+      setIsLoadingSuministroCheck(false);
+    }
+  }, [selectedCondominio?.id, toast]);
+
+  const handleNumeroSuministroBlur = async (numero: string) => {
+    if (numero && numero.trim()) {
+      await checkIfSuministroExists(numero.trim());
+    } else {
+      setSuministroPrincipalExistsError(null);
+    }
+  };
+
+
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive" }); return; }
     if (!data.numeroSuministro || data.numeroSuministro.trim() === "") {
@@ -334,6 +379,19 @@ export default function FacturacionIndividualPage() {
         return;
     }
     setIsSubmittingSuministro(true);
+
+    const suministroExists = await checkIfSuministroExists(data.numeroSuministro.trim());
+    if (suministroExists) {
+        toast({
+            title: "Error: Suministro Existente",
+            description: suministroPrincipalExistsError || `El suministro N° ${data.numeroSuministro.trim()} ya tiene un registro para el mes actual. No se puede crear un nuevo registro con este formulario.`,
+            variant: "destructive",
+            duration: 7000,
+        });
+        setIsSubmittingSuministro(false);
+        return;
+    }
+
 
     const mapLecturasToFirestore = (
       lecturas: SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas'],
@@ -379,10 +437,10 @@ export default function FacturacionIndividualPage() {
     try {
       const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
       const currentYearMonth = `${year}-${month}`;
-      const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro}`;
+      const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro.trim()}`;
 
       const dataToSave: SuministroAguaDataFirestore = {
-        numeroSuministroPrincipal: data.numeroSuministro,
+        numeroSuministroPrincipal: data.numeroSuministro.trim(),
         fechaReciboAgua: Timestamp.now(),
         lecturaMedidorGeneralAnterior: data.lecturaAnterior,
         lecturaMedidorGeneralActual: data.lecturaActual,
@@ -394,18 +452,25 @@ export default function FacturacionIndividualPage() {
         lecturasAreasComunes: (data.lecturasAreasComunes && data.lecturasAreasComunes.length > 0) ? mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey') : [],
         lecturasGaritas: (data.lecturasGaritas && data.lecturasGaritas.length > 0) ? mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey') : [],
       };
-      await setDoc(doc(db, docPath), dataToSave, { merge: true });
-      toast({ title: "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
+      await setDoc(doc(db, docPath), dataToSave, { merge: true }); // Use merge:true to update if exists, or create if not
+      toast({ title: "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro.trim()}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
       suministroAguaForm.reset(suministroAguaDefaultValues); setFormKeySuministro(Date.now());
       setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);
+      setSuministroPrincipalExistsError(null); // Clear error after successful save
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
     } finally { setIsSubmittingSuministro(false); }
   };
 
   const handleTriggerSuministroSave = () => {
     suministroAguaForm.trigger().then(isValid => {
-      if (isValid) { setSuministroDataForDialog(suministroAguaForm.getValues()); setIsSuministroConfirmOpen(true); }
-      else { toast({ title: "Formulario Inválido", description: "Por favor, revisa los campos marcados con errores.", variant: "destructive" }); suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })(); }
+      if (isValid && !suministroPrincipalExistsError && !isLoadingSuministroCheck) { 
+        setSuministroDataForDialog(suministroAguaForm.getValues()); 
+        setIsSuministroConfirmOpen(true); 
+      }
+      else { 
+        toast({ title: "Formulario Inválido", description: suministroPrincipalExistsError || "Por favor, revisa los campos marcados con errores.", variant: "destructive" }); 
+        suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })(); 
+      }
     });
   };
 
@@ -422,8 +487,8 @@ export default function FacturacionIndividualPage() {
 
   useEffect(() => {
     suministroAguaForm.reset(suministroAguaDefaultValues);
-    // No es necesario forzar re-render con setFormKeySuministro aquí si las dependencias del form son correctas
-  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]); // suministroAguaDefaultValues is memoized
+    setSuministroPrincipalExistsError(null);
+  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]); 
 
 
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
@@ -461,10 +526,12 @@ export default function FacturacionIndividualPage() {
             consumoCalculadoSuministro={consumoCalculadoSuministro} precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
             handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
+            onNumeroSuministroBlur={handleNumeroSuministroBlur} // Pass the handler
+            suministroPrincipalExistsError={suministroPrincipalExistsError} // Pass the error state
+            isLoadingSuministroCheck={isLoadingSuministroCheck} // Pass the loading state
           />
         )}
 
-        {/* Historial y Diálogos Condicionales */}
         {modoFacturacion === 'general' && selectedCondominio && (
           <>
             <HistorialConceptosTable
@@ -522,7 +589,7 @@ export default function FacturacionIndividualPage() {
           <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
             <CardHeader className="p-4">
               <div className="flex items-center gap-2">
-                <Droplets className="h-6 w-6 text-primary" /> {/* Example icon */}
+                <Droplets className="h-6 w-6 text-primary" />
                 <CardTitle className="text-lg">Historial de Suministros de Agua Registrados (Mes Actual)</CardTitle>
               </div>
               <CardDescription className="text-sm">
@@ -531,7 +598,7 @@ export default function FacturacionIndividualPage() {
             </CardHeader>
             <CardContent className="p-4">
               <p className="text-muted-foreground text-center py-4">
-                Funcionalidad para mostrar historial de suministros de agua en desarrollo.
+                Funcionalidad para mostrar historial de suministros de agua en desarrollo. Aquí podrás editar registros existentes.
               </p>
             </CardContent>
           </Card>

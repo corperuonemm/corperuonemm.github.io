@@ -6,17 +6,23 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Hash, TrendingUp } from "lucide-react";
+import { Hash, TrendingUp, AlertTriangle, Loader2 } from "lucide-react"; // Added AlertTriangle, Loader2
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface SuministroPrincipalFieldsProps {
   consumoCalculadoSuministro: number;
   precioM3CalculadoSuministro: number;
+  onNumeroSuministroBlur: (numero: string) => void; // New prop
+  suministroPrincipalExistsError: string | null; // New prop
+  isLoadingSuministroCheck: boolean; // New prop
 }
 
 const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   consumoCalculadoSuministro,
   precioM3CalculadoSuministro,
+  onNumeroSuministroBlur, // Destructure
+  suministroPrincipalExistsError, // Destructure
+  isLoadingSuministroCheck, // Destructure
 }) => {
   const { control, getValues } = useFormContext<SuministroAguaFormValues>();
 
@@ -29,8 +35,21 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
           <FormItem>
             <FormLabel>Número de Suministro Principal</FormLabel>
             <FormControl>
-              <Input placeholder="Ej: 9876543" {...field} />
+              <Input 
+                placeholder="Ej: 9876543" 
+                {...field} 
+                onBlur={(e) => {
+                  field.onBlur(); // Call original onBlur
+                  onNumeroSuministroBlur(e.target.value); // Call our custom handler
+                }}
+              />
             </FormControl>
+            {isLoadingSuministroCheck && <p className="text-xs text-muted-foreground flex items-center mt-1"><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Verificando...</p>}
+            {suministroPrincipalExistsError && !isLoadingSuministroCheck && (
+                <p className="text-xs text-destructive mt-1 flex items-center gap-1">
+                    <AlertTriangle className="h-3 w-3" /> {suministroPrincipalExistsError}
+                </p>
+            )}
             <FormMessage />
           </FormItem>
         )}
