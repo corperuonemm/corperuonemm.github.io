@@ -1,3 +1,4 @@
+
 "use client";
 import * as React from 'react';
 import { Loader2, Building2 } from "lucide-react"; 
@@ -139,7 +140,6 @@ export default function RegistroContometroPage() {
     fetchDatosReciboAgua();
   }, [fetchDatosReciboAgua]);
 
-  // Fetch Departamentos (sin cambios)
   React.useEffect(() => {
     if (!selectedCondominio || !selectedCondominio.id) {
       setIsLoadingDepartamentos(false); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
@@ -207,7 +207,7 @@ export default function RegistroContometroPage() {
     if (consumoTotal <= 0) {
       toast({ title: "Consumo Cero o Negativo", description: "El consumo total del condominio debe ser mayor a cero para calcular el precio.", variant: "destructive" }); return;
     }
-    const precioCalculado = parseFloat((montoRec / consumoTotal).toFixed(3)); // Redondeo a 3 decimales
+    const precioCalculado = parseFloat((montoRec / consumoTotal).toFixed(3));
 
     setIsProcessingDatosRecibo(true);
     const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
@@ -245,22 +245,21 @@ export default function RegistroContometroPage() {
 
   const handleEditDatosRecibo = () => {
     setIsEditingDatosReciboAgua(true);
-    if (datosReciboGuardados) {
-        setFechaReciboInput(datosReciboGuardados.fechaReciboAgua ? new Date(datosReciboGuardados.fechaReciboAgua) : undefined);
-        setLecturaAnteriorGeneralInput(datosReciboGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
-        setLecturaActualGeneralInput(datosReciboGuardados.lecturaMedidorGeneralActual?.toString() || "");
-        setMontoReciboInput(datosReciboGuardados.montoTotalReciboAgua?.toString() || "");
+    if (datosReciboAguaGuardados) {
+        setFechaReciboInput(datosReciboAguaGuardados.fechaReciboAgua ? new Date(datosReciboAguaGuardados.fechaReciboAgua) : undefined);
+        setLecturaAnteriorGeneralInput(datosReciboAguaGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
+        setLecturaActualGeneralInput(datosReciboAguaGuardados.lecturaMedidorGeneralActual?.toString() || "");
+        setMontoReciboInput(datosReciboAguaGuardados.montoTotalReciboAgua?.toString() || "");
     }
   };
   
   const handleCancelEditDatosRecibo = () => {
     setIsEditingDatosReciboAgua(false);
-    // Restaurar inputs a los valores guardados si existen, o limpiar si no
-    if (datosReciboGuardados) {
-        setFechaReciboInput(datosReciboGuardados.fechaReciboAgua ? new Date(datosReciboGuardados.fechaReciboAgua) : undefined);
-        setLecturaAnteriorGeneralInput(datosReciboGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
-        setLecturaActualGeneralInput(datosReciboGuardados.lecturaMedidorGeneralActual?.toString() || "");
-        setMontoReciboInput(datosReciboGuardados.montoTotalReciboAgua?.toString() || "");
+    if (datosReciboAguaGuardados) {
+        setFechaReciboInput(datosReciboAguaGuardados.fechaReciboAgua ? new Date(datosReciboAguaGuardados.fechaReciboAgua) : undefined);
+        setLecturaAnteriorGeneralInput(datosReciboAguaGuardados.lecturaMedidorGeneralAnterior?.toString() || "");
+        setLecturaActualGeneralInput(datosReciboAguaGuardados.lecturaMedidorGeneralActual?.toString() || "");
+        setMontoReciboInput(datosReciboAguaGuardados.montoTotalReciboAgua?.toString() || "");
     } else {
         setFechaReciboInput(undefined); setLecturaAnteriorGeneralInput(""); setLecturaActualGeneralInput(""); setMontoReciboInput("");
     }
@@ -273,8 +272,6 @@ export default function RegistroContometroPage() {
     const currentYearMonth = `${year}-${month}`;
     const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
     try {
-      // Borra los campos específicos en lugar de todo el documento del mes,
-      // ya que podría haber otros conceptos de gasto.
       await updateDoc(doc(db, docPath), {
         fechaReciboAgua: null,
         lecturaMedidorGeneralAnterior: null,
@@ -296,9 +293,8 @@ export default function RegistroContometroPage() {
     }
   };
   
-  const isFormularioLecturasHabilitado = !!datosReciboGuardados?.precioAguaM3Calculado && !isEditingDatosReciboAgua && !isLoadingDatosReciboAgua;
+  const isFormularioLecturasHabilitado = !!datosReciboAguaGuardados?.precioAguaM3Calculado && !isEditingDatosReciboAgua && !isLoadingDatosReciboAgua;
 
-  // Lógica para submit de lectura de departamento (sin cambios)
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
   const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
   const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
