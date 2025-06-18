@@ -40,9 +40,9 @@ export default function BancoPage() {
               <p className="text-lg font-semibold">No has seleccionado un condominio</p>
               <p className="text-muted-foreground text-justify px-4 sm:px-8">
                 Para ver la información de esta sección, primero debes seleccionar un condominio activo desde el panel de gestión.
-                {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
+                {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
               </p>
-              {role === 'manager' && (
+              {role === 'gerente' && (
                 <Link href="/condominio" passHref>
                   <Button variant="outline">
                     <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios

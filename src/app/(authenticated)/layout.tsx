@@ -49,7 +49,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
-      condition: (currentRole) => currentRole === 'manager',
+      condition: (currentRole) => currentRole === 'gerente', // Updated role
       items: [
         { href: "/condominio", icon: LayoutDashboard, label: "Condominio", tooltip: "Condominio" },
       ]
@@ -95,7 +95,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
             <SidebarTrigger />
             <div className="flex-1 flex justify-center">
               <Link href={logoHref}>
-                <KossliSoftLogo iconSize={28} textSize="text-xl" />
+                <KossliSoftLogo textSize="text-xl" />
               </Link>
             </div>
             <div className="w-8"></div>
@@ -119,12 +119,23 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
 
 export default function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const { role, loading: authLoading } = useAuth();
-  let logoHref = "/mi-edificio";
+  let logoHref = "/mi-edificio"; // Default for most users
+
   if (!authLoading) {
-    if (role === 'admin') {
-      logoHref = '/admin-dashboard';
-    } else if (role === 'manager') {
-      logoHref = '/manager-dashboard';
+    switch (role) {
+      case 'administrador':
+        logoHref = '/admin-dashboard';
+        break;
+      case 'gerente':
+        logoHref = '/manager-dashboard';
+        break;
+      case 'supervisor':
+      case 'agente_lecturas':
+      case 'propietario':
+        logoHref = '/mi-edificio'; // Or a specific dashboard if they have one
+        break;
+      default:
+        logoHref = '/mi-edificio'; // Fallback
     }
   }
   

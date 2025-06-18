@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState } from 'react'; // Import useState
+import React, { useState } from 'react'; 
 import Link from 'next/link';
 import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -38,7 +38,7 @@ export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreIn
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
-  const [formKey, setFormKey] = useState(Date.now()); // State for re-mounting form
+  const [formKey, setFormKey] = useState(Date.now()); 
 
   const {
     methodsCreate,
@@ -68,9 +68,8 @@ export default function FacturacionIndividualPage() {
     confirmDeleteConcepto,
     fetchEtapasForDialog,
     fetchTorresForDialog,
-  } = useFacturacionIndividualLogic(setFormKey); // Pass setFormKey to the hook
+  } = useFacturacionIndividualLogic(setFormKey); 
 
-  // Watch fields for progressive enablement
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
   const watchedTipoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
@@ -81,7 +80,6 @@ export default function FacturacionIndividualPage() {
   const watchedMontoGasto = methodsCreate.watch("montoGasto");
   const watchedFrecuencia = methodsCreate.watch("frecuencia");
 
-  // Enablement flags
   const isNombreTipoSectionValid =
     !!(watchedConceptoGeneral && watchedConceptoGeneral.trim().length >= 3 && watchedTipoConcepto) &&
     (watchedTipoConcepto !== 'otros' || (!!watchedTipoPersonalizado && watchedTipoPersonalizado.trim().length > 0)) &&
@@ -138,9 +136,9 @@ export default function FacturacionIndividualPage() {
               <p className="text-md font-semibold">No has seleccionado un condominio</p>
               <p className="text-sm text-muted-foreground px-4">
                 Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
-                {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
+                {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
               </p>
-              {role === 'manager' && (
+              {role === 'gerente' && (
                 <Link href="/condominio" passHref>
                   <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
                     <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
@@ -150,8 +148,8 @@ export default function FacturacionIndividualPage() {
             </div>
           ) : (
             <FormProvider {...methodsCreate}>
-              <Form {...methodsCreate} key={formKey}> {/* Apply key here */}
-                <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> {/* Added static key here */}
+              <Form {...methodsCreate} key={formKey}> 
+                <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
 
                   <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
                     <ConceptoNombreTipoFields />
@@ -264,4 +262,3 @@ export default function FacturacionIndividualPage() {
     </div>
   );
 }
-    

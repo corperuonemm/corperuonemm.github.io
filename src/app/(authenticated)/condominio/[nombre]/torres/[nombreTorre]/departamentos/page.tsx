@@ -25,7 +25,6 @@ import {
 import type { UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 
-// Updated DepartamentoData to align with agregar-departamento/page.tsx for consistency
 export interface DepartamentoData {
   id: string; 
   numero: string; 
@@ -36,7 +35,6 @@ export interface DepartamentoData {
   unidadesAdicionales?: Omit<UnidadInmobiliariaAdicional, 'id'>[]; 
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
-  // Removed metrosCuadrados as it's now part of unidadesAdicionales
 }
 
 export default function DepartamentosPage() {
@@ -165,7 +163,7 @@ export default function DepartamentosPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 md:gap-4">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 lg:p-4 rounded-lg shadow-md flex-grow min-w-0 w-full">

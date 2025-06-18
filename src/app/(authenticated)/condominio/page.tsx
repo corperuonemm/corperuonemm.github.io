@@ -36,7 +36,7 @@ export interface CondominioDisplayData {
   porcentaje?: boolean;
   mancomunado?: boolean;
   metrajeCondominio?: number | null;
-  logoReciboUrl?: string; // Added for receipt logo
+  logoReciboUrl?: string; 
 }
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_EDIT__";
@@ -78,7 +78,7 @@ export interface AvailableAdmin {
   name?: string;
 }
 
-const MANAGER_KEY = "9898";
+const MANAGER_KEY = "9898"; // This is the 'gerente' key now
 
 export default function CondominioPage() {
   const [condominiosList, setCondominiosList] = React.useState<CondominioDisplayData[]>([]);
@@ -123,7 +123,7 @@ export default function CondominioPage() {
   const fetchAdminsForDialog = React.useCallback(async () => {
     setIsLoadingAdmins(true);
     try {
-      const q = query(collection(db, "users"), where("role", "==", "admin"));
+      const q = query(collection(db, "users"), where("role", "==", "administrador")); // Changed to 'administrador'
       const querySnapshot = await getDocs(q);
       const fetchedAdmins: AvailableAdmin[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -197,7 +197,6 @@ export default function CondominioPage() {
         ? parseFloat(data.metrajeCondominio)
         : null;
 
-      // Preserve existing logoReciboUrl unless specifically changed by a new logo uploader component (not part of this form)
       const currentLogoUrl = condominioToEdit.logoReciboUrl;
 
       const updatePayload: Partial<CondominioDisplayData> = {
@@ -212,7 +211,7 @@ export default function CondominioPage() {
         mancomunado: data.mancomunado || false,
         metrajeCondominio: metrajeParaGuardar,
         updatedAt: Timestamp.fromDate(new Date()),
-        logoReciboUrl: currentLogoUrl, // Preserve existing logo
+        logoReciboUrl: currentLogoUrl, 
       };
 
 
@@ -229,9 +228,9 @@ export default function CondominioPage() {
         }
 
         const newDocumentData: CondominioDisplayData = {
-          ...condominioToEdit, // Start with all fields from the original
-          ...updatePayload,   // Overwrite with fields from the form/updatePayload
-          id: data.nombre,    // New ID
+          ...condominioToEdit, 
+          ...updatePayload,   
+          id: data.nombre,    
         };
 
 
@@ -251,7 +250,7 @@ export default function CondominioPage() {
           setSelectedCondominio({ ...newDocumentData } as CondominioDisplayData);
         }
 
-      } else { // Name didn't change, update existing document
+      } else { 
         await setDoc(doc(db, "condominios", originalCondominioId), updatePayload, { merge: true });
         toast({
           title: "Condominio Actualizado",
@@ -342,7 +341,7 @@ export default function CondominioPage() {
   };
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-6">
         <CondominioHeader title="Gestión de Condominios (Firestore)" />
         <CondominioWelcomeCard selectedCondominio={selectedCondominio} />

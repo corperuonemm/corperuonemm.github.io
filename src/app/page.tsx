@@ -19,10 +19,12 @@ export default function HomePage() {
   useEffect(() => {
     if (!loading) { 
       if (user) { 
-        if (role === 'admin') {
+        if (role === 'administrador') {
           router.push('/admin-dashboard');
-        } else if (role === 'manager') {
+        } else if (role === 'gerente') {
           router.push('/manager-dashboard');
+        } else if (role && ['supervisor', 'agente_lecturas', 'propietario'].includes(role) && role !== 'pending_approval' && role !== 'rejected') {
+           router.push('/mi-edificio');
         } else if (role && role !== 'pending_approval' && role !== 'rejected' && role !== null) {
           router.push('/mi-edificio');
         }
@@ -52,8 +54,7 @@ export default function HomePage() {
     if (role === 'pending_approval') {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
-          {/* ThemeToggle eliminado de aquí */}
-          <KossliSoftLogo iconSize={48} textSize="text-3xl" className="mb-6" />
+          <KossliSoftLogo textSize="text-3xl" className="mb-6" />
           <CatSVG width="100" height="100" className="mb-6" />
           <div className="bg-card p-8 rounded-lg shadow-xl max-w-lg w-full">
             <ShieldCheck className="h-12 w-12 text-amber-500 mx-auto mb-4" />
@@ -71,8 +72,7 @@ export default function HomePage() {
     if (role === 'rejected') {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
-          {/* ThemeToggle eliminado de aquí */}
-          <KossliSoftLogo iconSize={48} textSize="text-3xl" className="mb-6" />
+          <KossliSoftLogo textSize="text-3xl" className="mb-6" />
           <CatSVG width="100" height="100" className="mb-6" />
           <div className="bg-card p-8 rounded-lg shadow-xl max-w-lg w-full">
             <ShieldX className="h-12 w-12 text-destructive mx-auto mb-4" />
@@ -89,8 +89,7 @@ export default function HomePage() {
     if (role === null && user.email) { 
        return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
-          {/* ThemeToggle eliminado de aquí */}
-          <KossliSoftLogo iconSize={48} textSize="text-3xl" className="mb-6" />
+          <KossliSoftLogo textSize="text-3xl" className="mb-6" />
           <CatSVG width="100" height="100" className="mb-6" />
           <div className="bg-card p-8 rounded-lg shadow-xl max-w-lg w-full">
             <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />

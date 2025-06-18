@@ -64,7 +64,6 @@ export default function GestionarTorresPorEtapaPage() {
   const [torresList, setTorresList] = React.useState<TorreData[]>([]);
   const [isLoadingTorres, setIsLoadingTorres] = React.useState(true);
 
-  // State for Delete Dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [torreToDelete, setTorreToDelete] = React.useState<TorreData | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
@@ -198,7 +197,6 @@ export default function GestionarTorresPorEtapaPage() {
       const batch = writeBatch(db);
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id);
       
-      // Delete departments within the tower
       const deptosPath = `condominios/${condominioNombre}/etapas/${etapaNombre}/torres/${torreToDelete.id}/departamentos`;
       const deptosQuery = query(collection(db, deptosPath));
       const deptosSnap = await getDocs(deptosQuery);
@@ -206,7 +204,6 @@ export default function GestionarTorresPorEtapaPage() {
         batch.delete(deptoDoc.ref);
       });
       
-      // Delete the tower itself
       batch.delete(torreDocRef);
       
       await batch.commit();
@@ -251,7 +248,7 @@ export default function GestionarTorresPorEtapaPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -439,6 +436,3 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
-
-
-    

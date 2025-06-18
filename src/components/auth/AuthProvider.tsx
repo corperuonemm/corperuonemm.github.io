@@ -15,7 +15,7 @@ import {
 import { doc, setDoc, getDoc, Timestamp, updateDoc } from 'firebase/firestore'; 
 import { useToast } from '@/hooks/use-toast';
 
-export type UserRoleType = 'admin' | 'manager' | 'pending_approval' | 'rejected' | null;
+export type UserRoleType = 'gerente' | 'supervisor' | 'administrador' | 'agente_lecturas' | 'propietario' | 'pending_approval' | 'rejected' | null;
 
 export interface AuthContextType {
   user: User | null;
@@ -27,7 +27,7 @@ export interface AuthContextType {
   signUpUser: (
     email: string, 
     pass: string, 
-    role: Extract<UserRoleType, "admin" | "manager">, 
+    role: Extract<UserRoleType, "gerente" | "administrador">, 
     managerKey?: string
   ) => Promise<{ success: boolean; user?: User | null; error?: string }>;
 }
@@ -36,7 +36,7 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true); // Tracks initial auth state resolution
+  const [loading, setLoading] = useState(true); 
   const [role, setRole] = useState<UserRoleType>(null);
   const router = useRouter();
   const { toast } = useToast();
@@ -67,7 +67,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [toast]);
 
   useEffect(() => {
-    // setLoading(true) // Initial state is true, no need to set it again here unless it could be false from a previous render cycle
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         const userRole = await determineRole(fbUser); 
@@ -77,7 +76,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setUser(null);
         setRole(null);
       }
-      setLoading(false); // Mark initial auth state (including role) as resolved
+      setLoading(false); 
     });
     return () => unsubscribe();
   }, [determineRole]);
@@ -105,7 +104,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           description: `No se pudo verificar el estado de tu cuenta (${userCredential.user.email}). Por favor, contacta a soporte.`,
           variant: "destructive",
         });
-      } else if (determinedRoleForToast === 'admin' || determinedRoleForToast === 'manager') {
+      } else if (determinedRoleForToast === 'administrador' || determinedRoleForToast === 'gerente' || determinedRoleForToast === 'supervisor' || determinedRoleForToast === 'agente_lecturas' || determinedRoleForToast === 'propietario') {
         toast({ title: "Inicio de Sesión Exitoso", description: `¡Bienvenido de nuevo!` });
       } else {
          toast({ title: "Inicio de Sesión Completado", description: "No tienes un rol asignado para acceder a funciones específicas." });
@@ -131,7 +130,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         errorTitle = "Error de Conexión con Firebase";
         errorMessage = "Firebase no pudo realizar una comprobación interna (visibility-check-was-unavailable). Por favor, inténtalo de nuevo. Si el problema persiste, revisa tu conexión y la configuración del proyecto Firebase, o contacta a soporte.";
       } else if (error.message) {
-        // Use Firebase's message if available and not one of our custom ones
         errorMessage = error.message;
       }
       
@@ -166,10 +164,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signUpUser = async (
     email: string, 
     pass: string, 
-    selectedRole: Extract<UserRoleType, "admin" | "manager">, 
+    selectedRole: Extract<UserRoleType, "gerente" | "administrador">, 
     managerKey?: string
   ): Promise<{ success: boolean; user?: User | null; error?: string }> => {
-    if (selectedRole === 'manager' && managerKey !== "9898") {
+    if (selectedRole === 'gerente' && managerKey !== "9898") {
       toast({ title: "Error de Registro", description: "Clave de Gerente incorrecta.", variant: "destructive" });
       return { success: false, error: "Clave de Gerente incorrecta." };
     }
@@ -181,11 +179,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       let userRoleInFirestore: UserRoleType = null;
       let successMessage = "";
 
-      if (selectedRole === 'admin') { 
+      if (selectedRole === 'administrador') { 
         userRoleInFirestore = 'pending_approval';
         successMessage = "Tu cuenta de administrador ha sido creada y está pendiente de aprobación por un gerente.";
-      } else if (selectedRole === 'manager') {
-        userRoleInFirestore = 'manager';
+      } else if (selectedRole === 'gerente') {
+        userRoleInFirestore = 'gerente';
         successMessage = "Tu cuenta de gerente ha sido creada exitosamente.";
       }
 
@@ -234,4 +232,3 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     </AuthContext.Provider>
   );
 };
-

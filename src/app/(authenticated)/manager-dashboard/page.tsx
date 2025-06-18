@@ -5,7 +5,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight } from "lucide-react";
-import { useAuth } from "@/hooks/useAuth";
+import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
 import { db } from '@/lib/firebase';
@@ -237,7 +237,7 @@ export default function ManagerDashboardPage() {
   const handleApproveAdmin = async (adminId: string, adminEmail: string) => {
     try {
       const adminDocRef = doc(db, "users", adminId);
-      await updateDoc(adminDocRef, { role: "admin" });
+      await updateDoc(adminDocRef, { role: "administrador" }); // Changed to 'administrador'
       setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId));
       toast({
         title: "Administrador Aprobado",
@@ -285,7 +285,7 @@ export default function ManagerDashboardPage() {
 
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-2xl shadow-md">
           <div className="flex items-center gap-3">
@@ -508,4 +508,3 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
-

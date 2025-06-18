@@ -9,7 +9,7 @@ import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage'; 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import { useIsMobile } from '@/hooks/use-mobile'; // Importar useIsMobile
+import { useIsMobile } from '@/hooks/use-mobile'; 
 
 import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
@@ -41,7 +41,7 @@ export default function RegistroContometroPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
   const { toast } = useToast();
-  const isMobile = useIsMobile(); // Usar el hook
+  const isMobile = useIsMobile(); 
 
   const [registeredDepartamentos, setRegisteredDepartamentos] = React.useState<DepartamentoInfo[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
@@ -338,7 +338,7 @@ export default function RegistroContometroPage() {
             onInputPrecioM3Change={setInputPrecioM3}
             isGuardandoPrecioM3={isGuardandoPrecioM3}
             onGuardarPrecioM3={handleGuardarPrecioM3}
-            onEditPrecio={handleEditPrecio}
+            onEditPrecio={onEditPrecio}
             onCancelEditPrecio={handleCancelEditPrecio}
             onEliminarPrecioM3={handleEliminarPrecioM3}
           />
@@ -380,7 +380,7 @@ export default function RegistroContometroPage() {
                 handleSubmitReading={handleSubmitReading} isSubmitting={isSubmitting}
                 condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
                 isFormularioHabilitado={isFormularioLecturasHabilitado && !isLoadingPrecioM3}
-                isMobile={isMobile} // Pasar isMobile al formulario
+                isMobile={isMobile} 
               />
             </CardContent>
           </Card>
@@ -389,4 +389,3 @@ export default function RegistroContometroPage() {
     </div>
   );
 }
-

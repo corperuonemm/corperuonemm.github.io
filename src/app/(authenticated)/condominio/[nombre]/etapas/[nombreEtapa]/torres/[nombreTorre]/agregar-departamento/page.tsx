@@ -57,8 +57,8 @@ export interface UnidadInmobiliariaAdicional {
 }
 
 export interface DepartamentoData {
-  id: string; // Firestore document ID (e.g., "A-101")
-  numero: string; // User-entered number part (e.g., "101")
+  id: string; 
+  numero: string; 
   propietarioNombre: string;
   inquilinoNombre?: string;
   correo: string;
@@ -78,7 +78,7 @@ export interface DepartamentoData {
 
 const unidadAdicionalSchema = z.object({
   id: z.string().optional(), 
-  tipo: z.enum(["departamento", "estacionamiento", "deposito", ""], { // Added empty string to allow initial unselected state
+  tipo: z.enum(["departamento", "estacionamiento", "deposito", ""], { 
     errorMap: () => ({ message: "Selecciona un tipo válido." }),
   }),
   numero: z.string().min(1, "El número es obligatorio.").max(20, "Máximo 20 caracteres."),
@@ -134,7 +134,6 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
 });
 
 
-// Schema for editing (numero is not part of data to be changed, it's the ID)
 const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object(baseDepartamentoFieldsSchema)
   .superRefine((data, ctx) => {
     if (condominioPorcentaje) {
@@ -181,11 +180,9 @@ export default function AgregarDepartamentoPage() {
   const [departamentosList, setDepartamentosList] = React.useState<DepartamentoData[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
 
-  // State for Edit Dialog
   const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const [currentEditingDepartamento, setCurrentEditingDepartamento] = React.useState<DepartamentoData | null>(null);
 
-  // State for Delete Dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [currentDeletingDepartamento, setCurrentDeletingDepartamento] = React.useState<DepartamentoData | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
@@ -559,7 +556,7 @@ export default function AgregarDepartamentoPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         
         <DepartamentoPageHeader
@@ -631,7 +628,6 @@ export default function AgregarDepartamentoPage() {
 
       </div>
 
-      {/* Edit Departamento Dialog */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
@@ -821,7 +817,6 @@ export default function AgregarDepartamentoPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Departamento Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogPrimContent>
           <AlertDialogPrimHeader>
@@ -869,4 +864,3 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
-

@@ -37,7 +37,7 @@ const signUpFormSchema = z.object({
     }, { message: "El email de administrador debe ser admin@example.com o tuemail@admin.kosslisoft.com (ejemplo)."}).optional(),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
   confirmPassword: z.string().min(6, {message: "La confirmación de contraseña debe tener al menos 6 caracteres."}),
-  role: z.enum(["manager", "admin"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "admin" | "manager">>, 
+  role: z.enum(["gerente", "administrador"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador">>, 
   managerKey: z.string().optional(),
 })
 .refine((data) => data.password === data.confirmPassword, {
@@ -45,7 +45,7 @@ const signUpFormSchema = z.object({
   path: ["confirmPassword"],
 })
 .refine((data) => {
-  if (data.role === "manager" && data.managerKey !== "9898") {
+  if (data.role === "gerente" && data.managerKey !== "9898") {
     return false;
   }
   return true;
@@ -54,7 +54,7 @@ const signUpFormSchema = z.object({
   path: ["managerKey"],
 })
 .refine((data) => { 
-  if ((data.role === "admin" || data.role === "manager") && !data.email) {
+  if ((data.role === "administrador" || data.role === "gerente") && !data.email) {
     return false;
   }
   return true;
@@ -222,17 +222,17 @@ export default function SignUpForm() {
                       >
                         <FormItem className="flex items-center space-x-2 space-y-0">
                           <FormControl>
-                            <RadioGroupItem value="manager" id="role-manager" />
+                            <RadioGroupItem value="gerente" id="role-gerente" />
                           </FormControl>
-                          <FormLabel htmlFor="role-manager" className="font-normal flex items-center">
+                          <FormLabel htmlFor="role-gerente" className="font-normal flex items-center">
                             <Briefcase className="mr-2 h-4 w-4 text-primary" /> Gerente
                           </FormLabel>
                         </FormItem>
                         <FormItem className="flex items-center space-x-2 space-y-0">
                           <FormControl>
-                            <RadioGroupItem value="admin" id="role-admin" />
+                            <RadioGroupItem value="administrador" id="role-administrador" />
                           </FormControl>
-                          <FormLabel htmlFor="role-admin" className="font-normal flex items-center">
+                          <FormLabel htmlFor="role-administrador" className="font-normal flex items-center">
                             <UserCog className="mr-2 h-4 w-4 text-primary" /> Administrador
                           </FormLabel>
                         </FormItem>
@@ -246,7 +246,7 @@ export default function SignUpForm() {
                 )}
               />
 
-              {selectedRole === "manager" && (
+              {selectedRole === "gerente" && (
                 <FormField
                   control={form.control}
                   name="managerKey"

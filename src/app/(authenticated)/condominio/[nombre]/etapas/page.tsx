@@ -46,8 +46,8 @@ export interface EtapaData {
 
 const excelCellStyle = {
   header: {
-    font: { bold: true, color: { rgb: "FFFFFFFF" } }, // White text
-    fill: { fgColor: { rgb: "FF4F81BD" } }, // Blue background
+    font: { bold: true, color: { rgb: "FFFFFFFF" } }, 
+    fill: { fgColor: { rgb: "FF4F81BD" } }, 
     alignment: { horizontal: "center", vertical: "center" },
     border: {
       top: { style: "thin", color: { rgb: "FF000000" } },
@@ -89,7 +89,6 @@ export default function GestionarEtapasPage() {
 
   const [isDownloadingStructure, setIsDownloadingStructure] = React.useState(false);
 
-  // State for Delete Dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [etapaToDelete, setEtapaToDelete] = React.useState<EtapaData | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
@@ -399,10 +398,10 @@ export default function GestionarEtapasPage() {
         for (const row of rows) {
           const rowData = row as any[];
           const nombreEtapaRaw = rowData[headerIndices["etapa"]]?.toString().trim();
-          const nombreTorreRaw = rowData[headerIndices["torre"]]?.toString().trim(); // This is the identifier, e.g., "A"
+          const nombreTorreRaw = rowData[headerIndices["torre"]]?.toString().trim(); 
           
           const nombreEtapa = `Etapa ${nombreEtapaRaw}`;
-          const nombreTorre = `Torre ${nombreTorreRaw}`; // Full tower name for Firestore path, e.g., "Torre A"
+          const nombreTorre = `Torre ${nombreTorreRaw}`; 
 
           const numeroDeptoFromExcel = rowData[headerIndices["numero de departamento"]]?.toString().trim();
           const propietarioNombre = rowData[headerIndices["propietario"]]?.toString().trim();
@@ -456,22 +455,20 @@ export default function GestionarEtapasPage() {
             torresOmitidas++;
           }
           
-          // Corrected Department ID generation
           const departmentDocumentId = `${nombreTorreRaw.toUpperCase()}-${numeroDeptoFromExcel}`;
           const deptoDocRef = doc(db, "condominios", condominioNombre, "etapas", nombreEtapa, "torres", nombreTorre, "departamentos", departmentDocumentId);
           const deptoSnap = await getDoc(deptoDocRef);
 
           if (!deptoSnap.exists()) {
             const deptoDataToSave: FirestoreDepartamentoData = { 
-              id: departmentDocumentId, // Firestore document ID
-              numero: numeroDeptoFromExcel, // User-entered number part
+              id: departmentDocumentId, 
+              numero: numeroDeptoFromExcel, 
               propietarioNombre, 
               inquilinoNombre, 
               correo, 
               celular,
               createdAt: Timestamp.now(),
               unidadesAdicionales: unidadesAdicionalesArray,
-              // Initialize other optional fields from FirestoreDepartamentoData as undefined
               updatedAt: undefined,
               lectura_actual_contometro: undefined,
               fecha_lectura_actual: undefined,
@@ -546,7 +543,7 @@ export default function GestionarEtapasPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -745,4 +742,3 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
-    

@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LogOut, UserCircle, Settings, PanelLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { useSidebar, SidebarMenuSkeleton } from "@/components/ui/sidebar"; // Added SidebarMenuSkeleton
+import { useSidebar, SidebarMenuSkeleton } from "@/components/ui/sidebar"; 
 import {
   Dialog,
   DialogContent,
@@ -21,11 +21,11 @@ import { usePalette } from '@/contexts/PaletteContext';
 import PaletteSelector from "@/components/settings/PaletteSelector";
 import SidebarWidthSettings from "@/components/settings/SidebarWidthSettings";
 import ReciboLogoUploader from "@/components/settings/ReciboLogoUploader";
-import { Skeleton } from '@/components/ui/skeleton'; // Import Skeleton
+import { Skeleton } from '@/components/ui/skeleton'; 
 import { cn } from "@/lib/utils";
 
 export default function UserProfileButton() {
-  const { user, signOutUser, role, loading: authLoading } = useAuth(); // Get authLoading
+  const { user, signOutUser, role, loading: authLoading } = useAuth(); 
   const { state: sidebarState, expandedWidth, setExpandedWidth, collapsedWidth, setCollapsedWidth } = useSidebar();
   const { selectedPaletteId, setSelectedPaletteId, availablePalettes } = usePalette();
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
@@ -62,10 +62,16 @@ export default function UserProfileButton() {
   const displayUsername = user?.displayName || (user?.email ? user.email.split('@')[0] : 'Usuario');
 
   const getRoleDisplayName = (userRole: UserRoleType): string => {
-    if (userRole === 'admin') return 'Administrador';
-    if (userRole === 'manager') return 'Gerente';
-    if (userRole === 'pending_approval') return 'Pendiente Aprobación';
-    return 'Usuario';
+    switch (userRole) {
+      case 'administrador': return 'Administrador';
+      case 'gerente': return 'Gerente';
+      case 'supervisor': return 'Supervisor';
+      case 'agente_lecturas': return 'Agente de Lecturas';
+      case 'propietario': return 'Propietario';
+      case 'pending_approval': return 'Pendiente Aprobación';
+      case 'rejected': return 'Rechazado';
+      default: return 'Usuario';
+    }
   }
 
   const handleApplySettings = () => {
@@ -96,7 +102,7 @@ export default function UserProfileButton() {
     );
   }
 
-  if (!user) return null; // Should not happen if authLoading is false and protected route is working
+  if (!user) return null; 
 
   const userInitials = getInitials(user?.email, user?.displayName);
 
@@ -196,7 +202,6 @@ export default function UserProfileButton() {
             {sidebarState === 'expanded' && <span className="ml-2">Cerrar sesión</span>}
           </Button>
           
-          {/* Versión del Software */}
           <div
             className={cn(
               "pt-2 text-xs text-sidebar-foreground/60",

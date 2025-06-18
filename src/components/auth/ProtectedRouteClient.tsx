@@ -16,7 +16,7 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
 
   useEffect(() => {
     if (authLoading) {
-      return; // Wait for AuthProvider to resolve auth state and role
+      return; 
     }
 
     if (!user) {
@@ -24,29 +24,24 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
       return;
     }
 
-    // User is authenticated with Firebase
-    // Now check application-level role
     if (role === 'pending_approval' || role === 'rejected') {
-      router.push('/'); // Redirect to home page which shows status messages
+      router.push('/'); 
       return;
     }
 
     if (expectedRole && role !== expectedRole) {
-      // Role mismatch, redirect to an appropriate default page
-      if (role === 'admin') router.push('/admin-dashboard');
-      else if (role === 'manager') router.push('/manager-dashboard');
-      else router.push('/'); // Fallback for other roles or if current page isn't their default
+      if (role === 'administrador') router.push('/admin-dashboard');
+      else if (role === 'gerente') router.push('/manager-dashboard');
+      else if (role === 'supervisor' || role === 'agente_lecturas' || role === 'propietario') router.push('/mi-edificio');
+      else router.push('/'); 
       return;
     }
-
-    // If user and role are okay for this route, no redirection needed.
-    // The component will proceed to render children.
 
   }, [user, authLoading, role, router, expectedRole]);
 
   if (authLoading) {
     return (
-       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-secondary"> {/* Reverted to min-h-screen */}
+       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-secondary"> 
         <div className="text-center">
           <div role="status">
             <svg aria-hidden="true" className="inline w-10 h-10 text-primary animate-spin fill-accent" viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -61,22 +56,13 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
     );
   }
 
-  // If authLoading is false, and user is null (useEffect would have redirected to /login)
-  // or if user is valid for the route, render children.
-  // If redirection is in progress, children might briefly render then get unmounted.
-  if (!user && !authLoading) { // Explicitly check if user is null after loading.
-      return null; // Or a minimal loader if preferred, but redirect should be fast from useEffect.
+  if (!user && !authLoading) { 
+      return null; 
   }
 
-  // If user is present, and auth is not loading, and all role checks in useEffect passed (no redirect triggered),
-  // then render children.
   if (user && !authLoading && (role === expectedRole || (!expectedRole && role !== 'pending_approval' && role !== 'rejected'))) {
     return <>{children}</>;
   }
-
-  // Fallback, usually means redirection is happening or auth state is inconsistent.
-  // A spinner here might be redundant if useEffect is handling redirects.
+ 
   return null;
 }
-
-    

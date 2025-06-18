@@ -34,16 +34,16 @@ const createCondominioSchema = z.object({
   adminEmail: z.string().email({ message: "Email de administrador inválido." }).optional().or(z.literal('')),
   porcentaje: z.boolean().default(false).optional(),
   mancomunado: z.boolean().default(false).optional(),
-  metrajeCondominio: z.string().optional().or(z.literal('')), // Será string del input, luego se parsea
+  metrajeCondominio: z.string().optional().or(z.literal('')), 
 })
 .refine(data => {
   if (data.porcentaje) {
     if (!data.metrajeCondominio || data.metrajeCondominio.trim() === "") {
-      return false; // Required if porcentaje is true
+      return false; 
     }
     const num = parseFloat(data.metrajeCondominio);
     if (isNaN(num) || num <= 0) {
-      return false; // Must be a positive number
+      return false; 
     }
   }
   return true;
@@ -86,7 +86,7 @@ export default function CreateCondominioPage() {
     const fetchAdmins = async () => {
       setIsLoadingAdmins(true);
       try {
-        const q = query(collection(db, "users"), where("role", "==", "admin"));
+        const q = query(collection(db, "users"), where("role", "==", "administrador")); // Changed to 'administrador'
         const querySnapshot = await getDocs(q);
         const fetchedAdmins: AvailableAdmin[] = [];
         querySnapshot.forEach((doc) => {
@@ -152,9 +152,9 @@ export default function CreateCondominioPage() {
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
-        metrajeCondominio: data.porcentaje && data.metrajeCondominio ? parseFloat(data.metrajeCondominio) : null, // Use null for undefined
-        numeroEtapas: 0, // Initialized to 0
-        numeroTorres: 0, // Initialized to 0
+        metrajeCondominio: data.porcentaje && data.metrajeCondominio ? parseFloat(data.metrajeCondominio) : null, 
+        numeroEtapas: 0, 
+        numeroTorres: 0, 
         numeroUnidades: 0, 
         createdAt: Timestamp.fromDate(new Date()),
         updatedAt: Timestamp.fromDate(new Date()),
@@ -182,7 +182,7 @@ export default function CreateCondominioPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-lg shadow-md">
           <div className="flex items-center gap-3">

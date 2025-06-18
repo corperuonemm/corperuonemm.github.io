@@ -7,31 +7,30 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 export default function LoginPage() {
-  const { user, loading: authLoading, role } = useAuth(); // Get role from useAuth
+  const { user, loading: authLoading, role } = useAuth(); 
   const router = useRouter();
 
   useEffect(() => {
     if (!authLoading && user) {
-      // Use the role from AuthContext for redirection
-      if (role === 'admin') {
+      if (role === 'administrador') {
         router.push('/admin-dashboard');
-      } else if (role === 'manager') {
+      } else if (role === 'gerente') {
         router.push('/manager-dashboard');
-      } else if (role && role !== 'pending_approval' && role !== 'rejected') { // Ensure user has a valid, approved role
+      } else if (role && role !== 'pending_approval' && role !== 'rejected' && ['supervisor', 'agente_lecturas', 'propietario'].includes(role)) {
+        router.push('/mi-edificio'); 
+      } else if (role && role !== 'pending_approval' && role !== 'rejected') { 
         router.push('/mi-edificio'); 
       } else {
-        // If role is pending, rejected, or null but user exists,
-        // HomePage handles showing status messages.
         router.push('/'); 
       }
     }
   }, [user, authLoading, role, router]);
-
-  // Constructing URL using the bucket name from the gs:// path and the provided token
+ 
   const bucketName = "condocentral-rfek2-ct5ox.firebasestorage.app";
   const imageName = "buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg";
   const token = "64722134-70f4-4188-8e5a-b4d0db260d94";
   const backgroundImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(imageName)}?alt=media&token=${token}`;
+
 
   if (authLoading || (!authLoading && user)) { 
     return (
