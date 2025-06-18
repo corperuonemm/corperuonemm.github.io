@@ -2,14 +2,14 @@
 "use client";
 
 import type React from 'react';
-import { useFormContext, type UseFieldArrayReturn, Controller } from 'react-hook-form';
+import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Layers, Trash } from "lucide-react";
-import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
 
@@ -31,7 +31,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   precioM3CalculadoSuministro,
 }) => {
   const { control, watch } = useFormContext<SuministroAguaFormValues>();
-  const watchedLecturasEtapas = watch("lecturasEtapas");
+  const watchedAllLecturasEtapas = watch("lecturasEtapas");
 
   return (
     <div className="space-y-3">
@@ -40,15 +40,15 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         Lecturas de Medidores Generales de Etapas (Opcional)
       </FormLabel>
       {etapasLecturasFields.map((item, index) => {
-        const currentLecturaEtapa = watchedLecturasEtapas?.[index];
-        const isEtapaSelected = !!currentLecturaEtapa?.etapaId;
+        const currentItemEtapaId = watchedAllLecturasEtapas?.[index]?.etapaId;
+        const isEtapaSelected = !!currentItemEtapaId;
         
         let consumoEtapa_Num = 0;
         let costoEstimadoEtapa_Num = 0;
 
         if (isEtapaSelected) {
-            const lectAntEtapa = Number(currentLecturaEtapa?.lecturaAnterior);
-            const lectActEtapa = Number(currentLecturaEtapa?.lecturaActual);
+            const lectAntEtapa = Number(watchedAllLecturasEtapas?.[index]?.lecturaAnterior);
+            const lectActEtapa = Number(watchedAllLecturasEtapas?.[index]?.lecturaActual);
             if (!isNaN(lectActEtapa) && !isNaN(lectAntEtapa) && lectActEtapa >= lectAntEtapa) {
                 consumoEtapa_Num = lectActEtapa - lectAntEtapa;
                 if (precioM3CalculadoSuministro > 0) {
@@ -60,6 +60,16 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         const displayConsumoEtapa = isEtapaSelected ? `${consumoEtapa_Num.toFixed(3)} m³` : 'N/A';
         const displayCostoEstimadoEtapa = isEtapaSelected ? `S/. ${costoEstimadoEtapa_Num.toFixed(2)}` : 'S/. 0.00';
 
+        const availableEtapaOptions = memoizedDropdownOptionsEtapas.filter(
+          option => {
+            // Allow the current item's selected value
+            if (option.value === currentItemEtapaId) return true;
+            // Check if the option is selected in any *other* item
+            return !watchedAllLecturasEtapas?.some(
+              (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.etapaId === option.value
+            );
+          }
+        );
 
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
@@ -71,7 +81,12 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                   <FormItem className="flex-1 mr-2">
                     <Select onValueChange={etapaField.onChange} value={etapaField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0}>
                       <FormControl><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar Etapa" /></SelectTrigger></FormControl>
-                      <SelectContent>{memoizedDropdownOptionsEtapas.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                      <SelectContent>
+                        {availableEtapaOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
+                        {availableEtapaOptions.length === 0 && !currentItemEtapaId && (
+                            <div className="p-2 text-xs text-muted-foreground text-center">No hay más etapas disponibles.</div>
+                        )}
+                      </SelectContent>
                     </Select><FormMessage />
                   </FormItem>
                 )}
@@ -97,3 +112,5 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
+
+    

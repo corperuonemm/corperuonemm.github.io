@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Aperture, Trash } from "lucide-react";
-import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
 
@@ -36,7 +36,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   costoEstimadoPorUnidadSinLectura,
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
-  const watchedLecturasGaritas = watch("lecturasGaritas");
+  const watchedAllLecturasGaritas = watch("lecturasGaritas");
 
   return (
     <div className="space-y-3">
@@ -45,8 +45,9 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
             Lecturas de Medidores de Garitas (Opcional)
         </FormLabel>
       {garitasFields.map((item, index) => {
-        const currentLecturaGA = watchedLecturasGaritas?.[index];
-        const isGaritaSelected = !!currentLecturaGA?.garitaSelectionKey;
+        const currentLecturaGA = watchedAllLecturasGaritas?.[index];
+        const currentItemGaritaKey = currentLecturaGA?.garitaSelectionKey;
+        const isGaritaSelected = !!currentItemGaritaKey;
         const tieneLecturaPropiaGA = currentLecturaGA?.tieneLecturaPropia;
         
         let consumoGA_Num = 0;
@@ -78,6 +79,15 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
           costoPorUnidadGA = costoEstimadoGA_Num / numUnidadesGA;
         }
 
+        const availableGaritaOptions = memoizedDropdownOptionsGaritas.filter(
+          option => {
+            if (option.value === currentItemGaritaKey) return true;
+            return !watchedAllLecturasGaritas?.some(
+              (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.garitaSelectionKey === option.value
+            );
+          }
+        );
+
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
             <div className="flex justify-between items-center mb-2">
@@ -88,7 +98,12 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                   <FormItem className="flex-1 mr-2">
                     <Select onValueChange={garitaSelectField.onChange} value={garitaSelectField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsGaritas.length === 0}>
                       <FormControl><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar Garita" /></SelectTrigger></FormControl>
-                      <SelectContent>{memoizedDropdownOptionsGaritas.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                      <SelectContent>
+                        {availableGaritaOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
+                        {availableGaritaOptions.length === 0 && !currentItemGaritaKey && (
+                            <div className="p-2 text-xs text-muted-foreground text-center">No hay más garitas disponibles.</div>
+                        )}
+                      </SelectContent>
                     </Select><FormMessage />
                   </FormItem>
                 )}
@@ -122,3 +137,5 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 };
 
 export default DistribucionGaritasSection;
+
+    

@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Dumbbell, Trash } from "lucide-react";
-import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
 
@@ -36,7 +36,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   costoEstimadoPorUnidadSinLectura,
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
-  const watchedLecturasAreasComunes = watch("lecturasAreasComunes");
+  const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
 
   return (
     <div className="space-y-3">
@@ -45,8 +45,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
             Lecturas de Medidores de Áreas Comunes (Opcional)
         </FormLabel>
       {areasComunesFields.map((item, index) => {
-        const currentLecturaAC = watchedLecturasAreasComunes?.[index];
-        const isAreaComunSelected = !!currentLecturaAC?.areaComunSelectionKey;
+        const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
+        const currentItemACKey = currentLecturaAC?.areaComunSelectionKey;
+        const isAreaComunSelected = !!currentItemACKey;
         const tieneLecturaPropiaAC = currentLecturaAC?.tieneLecturaPropia;
         
         let consumoAC_Num = 0;
@@ -63,7 +64,6 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
               }
             }
           } else {
-            // Si no tiene lectura propia, el consumo directo es 0, y el costo es el asignado del sobrante
             consumoAC_Num = 0;
             costoEstimadoAC_Num = costoEstimadoPorUnidadSinLectura;
           }
@@ -72,13 +72,21 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
         const displayConsumoAC = isAreaComunSelected ? `${consumoAC_Num.toFixed(3)} m³` : 'N/A';
         const displayCostoEstimadoAC = isAreaComunSelected ? `S/. ${costoEstimadoAC_Num.toFixed(2)}` : 'S/. 0.00';
 
-
         const distribucionCostoAC = currentLecturaAC?.distribucionCosto;
         const numUnidadesAC = Number(currentLecturaAC?.numeroUnidadesParaDistribucion);
         let costoPorUnidadAC = 0;
         if (distribucionCostoAC === 'numero_unidades' && costoEstimadoAC_Num > 0 && !isNaN(numUnidadesAC) && numUnidadesAC > 0) {
           costoPorUnidadAC = costoEstimadoAC_Num / numUnidadesAC;
         }
+
+        const availableACOptions = memoizedDropdownOptionsAreasComunes.filter(
+          option => {
+            if (option.value === currentItemACKey) return true;
+            return !watchedAllLecturasAreasComunes?.some(
+              (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.areaComunSelectionKey === option.value
+            );
+          }
+        );
 
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
@@ -90,7 +98,12 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                   <FormItem className="flex-1 mr-2">
                     <Select onValueChange={areaSelectField.onChange} value={areaSelectField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}>
                       <FormControl><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar Área Común" /></SelectTrigger></FormControl>
-                      <SelectContent>{memoizedDropdownOptionsAreasComunes.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}</SelectContent>
+                      <SelectContent>
+                        {availableACOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
+                        {availableACOptions.length === 0 && !currentItemACKey && (
+                            <div className="p-2 text-xs text-muted-foreground text-center">No hay más áreas disponibles.</div>
+                        )}
+                      </SelectContent>
                     </Select><FormMessage />
                   </FormItem>
                 )}
