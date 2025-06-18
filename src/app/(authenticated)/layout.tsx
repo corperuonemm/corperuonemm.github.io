@@ -16,7 +16,9 @@ import {
   Users,
   LayoutDashboard,
   ScrollText,
-  CalendarDays 
+  CalendarDays,
+  BookCopy, // Added
+  Store,    // Added
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
@@ -72,7 +74,6 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
         },
         { 
           href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario",
-          // Visible to all active roles that are not pending/rejected
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
         { 
@@ -83,6 +84,26 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
+      ]
+    },
+    {
+      groupLabel: "Servicios Adicionales",
+      condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string),
+      items: [
+        {
+          href: "/contable",
+          icon: BookCopy,
+          label: "Contable",
+          tooltip: "Gestión Contable",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+        },
+        {
+          href: "/alquiler-locales",
+          icon: Store,
+          label: "Alquiler Locales",
+          tooltip: "Gestión de Alquiler de Locales",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+        }
       ]
     },
     {
@@ -164,7 +185,7 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
         logoHref = '/manager-dashboard';
         break;
       case 'supervisor':
-        logoHref = '/manager-dashboard'; // Supervisor can see a version of manager's dash or common dash
+        logoHref = '/manager-dashboard'; 
         break;
       case 'agente_lecturas':
         logoHref = '/facturacion-agua';
