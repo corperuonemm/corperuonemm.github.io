@@ -2,13 +2,14 @@
 "use client";
 import React, { useState } from 'react'; 
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets } from "lucide-react"; // Added Droplets
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import { FormProvider } from "react-hook-form";
 import { Form } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Label } from "@/components/ui/label"; // Keep Label
+import { Switch } from "@/components/ui/switch"; // Added Switch
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import {
@@ -40,6 +41,8 @@ export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const [formKey, setFormKey] = useState(Date.now()); 
+  const [modoFacturacion, setModoFacturacion] = useState<'general' | 'agua'>('general');
+
 
   const {
     methodsCreate,
@@ -124,70 +127,144 @@ export default function FacturacionIndividualPage() {
         </div>
 
         <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
-          <CardHeader className="p-4">
-            <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto</CardTitle>
-            <CardDescription className="text-sm">
-              Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
-              Los conceptos creados se guardarán en Firestore para el mes actual.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4">
-            {!selectedCondominio ? (
-              <div className="flex flex-col items-center text-center gap-3 py-6">
-                <AlertTriangle className="h-10 w-10 text-amber-500" />
-                <p className="text-md font-semibold">No has seleccionado un condominio</p>
-                <p className="text-sm text-muted-foreground px-4">
-                  Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
-                  {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
-                </p>
-                {role === 'gerente' && (
-                  <Link href="/condominio" passHref>
-                    <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
-                      <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            ) : (
-              <FormProvider {...methodsCreate}>
-                <Form {...methodsCreate} key={formKey}> 
-                  <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
+            <CardHeader className="p-4">
+                <CardTitle className="text-lg">Seleccionar Tipo de Registro</CardTitle>
+                <CardDescription className="text-sm">
+                Elige si deseas registrar un concepto de gasto general o un suministro de agua.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 space-y-3">
+                <div 
+                    className={cn(
+                        "flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/30 cursor-pointer transition-all",
+                        modoFacturacion === 'general' ? "bg-accent border-primary ring-2 ring-primary" : "border-border"
+                    )}
+                    onClick={() => setModoFacturacion('general')}
+                    tabIndex={0}
+                    role="radio"
+                    aria-checked={modoFacturacion === 'general'}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('general'); }}
+                >
+                    <Switch
+                        id="modo-general-switch"
+                        checked={modoFacturacion === 'general'}
+                        onCheckedChange={() => setModoFacturacion('general')}
+                        aria-labelledby="label-modo-general"
+                    />
+                    <Label htmlFor="modo-general-switch" id="label-modo-general" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
+                        <FileText className="h-5 w-5 text-primary"/> Concepto General
+                    </Label>
+                </div>
 
-                    <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
-                      <ConceptoNombreTipoFields />
-                    </fieldset>
-
-                    <fieldset key="fieldset-alcance" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
-                      <ConceptoAlcanceFields
-                        etapasDisponibles={etapasDisponibles}
-                        torresDisponibles={torresDisponibles}
-                        isLoadingEtapas={isLoadingEtapas}
-                        isLoadingTorres={isLoadingTorres}
-                        condominioNombre={selectedCondominio.nombre}
-                      />
-                    </fieldset>
-
-                    <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
-                      <ConceptoMontoFields />
-                    </fieldset>
-
-                    <fieldset key="fieldset-frecuencia" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
-                      <ConceptoFrecuenciaFields
-                          proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-                          isLoadingBillingDayConfig={isLoadingBillingDayConfig}
-                      />
-                    </fieldset>
-
-                    <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
-                      {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
-                      Crear Concepto
-                    </Button>
-                  </form>
-                </Form>
-              </FormProvider>
-            )}
-          </CardContent>
+                <div 
+                     className={cn(
+                        "flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/30 cursor-pointer transition-all",
+                        modoFacturacion === 'agua' ? "bg-accent border-primary ring-2 ring-primary" : "border-border"
+                    )}
+                    onClick={() => setModoFacturacion('agua')}
+                    tabIndex={0}
+                    role="radio"
+                    aria-checked={modoFacturacion === 'agua'}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setModoFacturacion('agua'); }}
+                >
+                    <Switch
+                        id="modo-agua-switch"
+                        checked={modoFacturacion === 'agua'}
+                        onCheckedChange={() => setModoFacturacion('agua')}
+                        aria-labelledby="label-modo-agua"
+                    />
+                    <Label htmlFor="modo-agua-switch" id="label-modo-agua" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
+                        <Droplets className="h-5 w-5 text-blue-500"/> Suministro de Agua
+                    </Label>
+                </div>
+            </CardContent>
         </Card>
+
+
+        {modoFacturacion === 'general' && (
+            <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
+            <CardHeader className="p-4">
+                <CardTitle className="text-lg">Crear Nuevo Concepto de Gasto General</CardTitle>
+                <CardDescription className="text-sm">
+                Define los detalles para un nuevo concepto de gasto aplicable al condominio, etapa o torre.
+                Los conceptos creados se guardarán en Firestore para el mes actual.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4">
+                {!selectedCondominio ? (
+                <div className="flex flex-col items-center text-center gap-3 py-6">
+                    <AlertTriangle className="h-10 w-10 text-amber-500" />
+                    <p className="text-md font-semibold">No has seleccionado un condominio</p>
+                    <p className="text-sm text-muted-foreground px-4">
+                    Para usar esta función, primero selecciona un condominio activo desde el panel de gestión.
+                    {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
+                    </p>
+                    {role === 'gerente' && (
+                    <Link href="/condominio" passHref>
+                        <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
+                        <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
+                        </Button>
+                    </Link>
+                    )}
+                </div>
+                ) : (
+                <FormProvider {...methodsCreate}>
+                    <Form {...methodsCreate} key={formKey}> 
+                    <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
+
+                        <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
+                        <ConceptoNombreTipoFields />
+                        </fieldset>
+
+                        <fieldset key="fieldset-alcance" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableAlcanceSection, "opacity-50 pointer-events-none": !enableAlcanceSection })} disabled={!enableAlcanceSection}>
+                        <ConceptoAlcanceFields
+                            etapasDisponibles={etapasDisponibles}
+                            torresDisponibles={torresDisponibles}
+                            isLoadingEtapas={isLoadingEtapas}
+                            isLoadingTorres={isLoadingTorres}
+                            condominioNombre={selectedCondominio.nombre}
+                        />
+                        </fieldset>
+
+                        <fieldset key="fieldset-monto" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableMontoSection, "opacity-50 pointer-events-none": !enableMontoSection })} disabled={!enableMontoSection}>
+                        <ConceptoMontoFields />
+                        </fieldset>
+
+                        <fieldset key="fieldset-frecuencia" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": enableFrecuenciaSection, "opacity-50 pointer-events-none": !enableFrecuenciaSection })} disabled={!enableFrecuenciaSection}>
+                        <ConceptoFrecuenciaFields
+                            proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                            isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                        />
+                        </fieldset>
+
+                        <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
+                        {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
+                        Crear Concepto
+                        </Button>
+                    </form>
+                    </Form>
+                </FormProvider>
+                )}
+            </CardContent>
+            </Card>
+        )}
+
+        {modoFacturacion === 'agua' && (
+            <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
+                 <CardHeader className="p-4">
+                    <CardTitle className="text-lg">Registro de Suministro de Agua</CardTitle>
+                    <CardDescription className="text-sm">
+                        Esta sección está en construcción. Próximamente podrás registrar y gestionar los suministros de agua aquí.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="p-4">
+                    <div className="flex flex-col items-center justify-center min-h-[200px] border-2 border-dashed border-muted-foreground/30 rounded-lg bg-muted/20">
+                        <Loader2 className="h-10 w-10 text-primary animate-spin mb-3" />
+                        <p className="text-muted-foreground">Funcionalidad en construcción...</p>
+                    </div>
+                </CardContent>
+            </Card>
+        )}
 
         {selectedCondominio && (
           <HistorialConceptosTable
@@ -265,3 +342,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
