@@ -2,12 +2,12 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Building2, AlertTriangle, Building, Loader2, Save, Edit3, Trash2, Settings2, CalendarDays, DollarSign } from "lucide-react"; // Added DollarSign
+import { Building, AlertTriangle, Loader2, Save, Edit3, Trash2, Settings2, CalendarDays, Coins } from "lucide-react"; // Changed DollarSign to Coins
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input'; // Added Input
+import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useAuth } from '@/hooks/useAuth';
@@ -22,7 +22,7 @@ interface BillingConfig {
   diaEmision?: number; // 1-31
   diaVencimiento?: number; // 1-31
   diaInicioMorosidad?: number; // 1-31
-  montoMoraDiaria?: number; // New field
+  montoMoraDiaria?: number;
   plazoCorteServicio?: number; // 0 for Inmediato, 30, 60, 90, or custom days
 }
 
@@ -30,7 +30,7 @@ interface FirestoreBillingConfig {
   diaEmision?: number;
   diaVencimiento?: number;
   diaInicioMorosidad?: number;
-  montoMoraDiaria?: number; // New field
+  montoMoraDiaria?: number;
   plazoCorteServicio?: number;
   updatedAt: Timestamp;
 }
@@ -141,13 +141,11 @@ export default function MiCondominioPage() {
     if (field === 'plazoCorteServicio') {
       if (value === "otro") {
         setIsCustomPlazoActive(true);
-        // Don't set billingConfig.plazoCorteServicio yet, wait for custom input
-        // If there was a previous custom value, prefill it
         const currentCustom = billingConfig.plazoCorteServicio;
         if (typeof currentCustom === 'number' && !plazoOptions.some(opt => opt.value === currentCustom)) {
              setCustomPlazoValue(currentCustom.toString());
         } else {
-            setCustomPlazoValue("15"); // Default custom placeholder
+            setCustomPlazoValue("15"); 
         }
       } else {
         setIsCustomPlazoActive(false);
@@ -165,7 +163,7 @@ export default function MiCondominioPage() {
     if (!isNaN(numVal) && numVal >= 0) {
       setBillingConfig(prev => ({ ...prev, plazoCorteServicio: numVal }));
     } else {
-      setBillingConfig(prev => ({ ...prev, plazoCorteServicio: undefined })); // Or keep previous if invalid
+      setBillingConfig(prev => ({ ...prev, plazoCorteServicio: undefined })); 
     }
   };
 
@@ -210,7 +208,6 @@ export default function MiCondominioPage() {
       toast({ title: "Guardado", description: "Configuración de facturación establecida." });
       setIsEditingDates(false);
       setHasEstablishedDates(true);
-      // Ensure billingConfig reflects the saved finalPlazoCorteServicio
       setBillingConfig(prev => ({...prev, plazoCorteServicio: finalPlazoCorteServicio}));
     } catch (error) {
       console.error("Error setting billing dates:", error);
@@ -222,7 +219,6 @@ export default function MiCondominioPage() {
 
   const handleEditDates = () => {
     setIsEditingDates(true);
-    // Ensure customPlazoValue is correctly set if current plazo is custom
     const currentPlazo = billingConfig.plazoCorteServicio;
     const isPredefined = plazoOptions.some(opt => typeof opt.value === 'number' && opt.value === currentPlazo);
     if (!isPredefined && typeof currentPlazo === 'number') {
@@ -256,8 +252,8 @@ export default function MiCondominioPage() {
   const configFields: {
     label: string;
     field: keyof BillingConfig;
-    type: 'day' | 'plazo' | 'currency'; // Added 'currency'
-    options?: { value: number | string; label: string }[]; // Allow string for "otro"
+    type: 'day' | 'plazo' | 'currency'; 
+    options?: { value: number | string; label: string }[]; 
     isCustomActive?: boolean;
     customValue?: string;
     onCustomValueChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -330,13 +326,13 @@ export default function MiCondominioPage() {
     }
 
     const nextCorteDate = addDays(nextVencimientoDate, billingConfig.plazoCorteServicio);
-    const formatDate = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
+    const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
 
     return {
-      emision: formatDate(nextEmisionDate),
-      vencimiento: formatDate(nextVencimientoDate),
-      morosidad: formatDate(nextMorosidadDate),
-      corte: formatDate(nextCorteDate),
+      emision: formatDateFns(nextEmisionDate),
+      vencimiento: formatDateFns(nextVencimientoDate),
+      morosidad: formatDateFns(nextMorosidadDate),
+      corte: formatDateFns(nextCorteDate),
     };
   }, [billingConfig]);
 
@@ -357,9 +353,9 @@ export default function MiCondominioPage() {
           <CardContent className="pt-6">
             <div className="flex flex-col items-center text-center gap-4 py-8">
               <AlertTriangle className="h-12 w-12 text-amber-500" />
-              {authRole === 'admin' ? (
+              {authRole === 'administrador' ? (
                 <><p className="text-lg font-semibold">No tienes un condominio asignado</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Tu cuenta de administrador no está asignada a ningún condominio.</p></>
-              ) : authRole === 'manager' ? (
+              ) : authRole === 'gerente' || authRole === 'supervisor' ? (
                 <><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver y configurar fechas, primero selecciona un condominio.</p><Link href="/condominio" passHref><Button variant="outline"> Ir a Gestión de Condominios</Button></Link></>
               ) : (
                  <><p className="text-lg font-semibold">Condominio no disponible</p><p className="text-muted-foreground text-justify px-4 sm:px-8">La información del condominio no está disponible.</p></>
@@ -372,7 +368,7 @@ export default function MiCondominioPage() {
           <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Building2 className="h-6 w-6 text-primary"/>
+                <Building className="h-6 w-6 text-primary"/>
                 Condominio Activo: {selectedCondominio.nombre}
               </CardTitle>
               <CardDescription>
@@ -436,7 +432,7 @@ export default function MiCondominioPage() {
                               </>
                             ) : item.type === 'currency' ? (
                                <div className="relative max-w-xs">
-                                <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                 <Input
                                     id={item.field}
                                     type="number"
