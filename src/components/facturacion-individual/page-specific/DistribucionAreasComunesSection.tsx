@@ -1,7 +1,6 @@
-
 "use client";
 
-import React, { useState, useEffect } from 'react'; // Added useEffect
+import React, { useState, useEffect } from 'react';
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
@@ -28,7 +27,7 @@ interface DistribucionAreasComunesSectionProps {
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
-  isEditingExistingSuministro: boolean; // New prop
+  isEditingExistingSuministro: boolean;
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -39,7 +38,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   isLoadingEtapas,
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
-  isEditingExistingSuministro, // Destructure
+  isEditingExistingSuministro,
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
@@ -60,7 +59,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, areasComunesFields.length]); // Re-run if isEditingExistingSuministro or number of fields change
+  }, [isEditingExistingSuministro, areasComunesFields.length, watchedAllLecturasAreasComunes]);
 
   const toggleAnteriorEditable = (index: number) => {
     setEditableAnteriorIndices(prev => {
@@ -125,6 +124,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
         const isAnteriorCurrentlyEditableAC = editableAnteriorIndices.has(index);
         const hasActualReadingForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
         const disableAnteriorFieldsAC = !tieneLecturaPropiaAC || hasActualReadingForItemAC || (!isAnteriorCurrentlyEditableAC && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
+        const disableActualFieldsAC = !tieneLecturaPropiaAC || (hasActualReadingForItemAC && isEditingExistingSuministro);
 
 
         return (
@@ -197,7 +197,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     </FormItem>
                   )}
                 />
-                <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaAC} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsAC} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                 <div><Label className="text-[11px]">Consumo Área (m³)</Label><Input type="text" value={displayConsumoAC} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaAC && isAreaComunSelected && "opacity-60", !isAreaComunSelected && "opacity-50")} /></div>
@@ -216,7 +216,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
       })}
       <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
           appendAreaComun({ id: `ac-${Date.now()}`, areaComunSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined });
-          setEditableAnteriorIndices(prev => new Set(prev).add(areasComunesFields.length)); // New item's anterior is editable if tieneLecturaPropia
+          setEditableAnteriorIndices(prev => new Set(prev).add(areasComunesFields.length));
       }}>Añadir Lectura de Área Común</Button>
     </div>
   );

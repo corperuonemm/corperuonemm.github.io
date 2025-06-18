@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -22,7 +21,7 @@ interface SuministroPrincipalFieldsProps {
   suministroPrincipalExistsError: string | null;
   isLoadingSuministroCheck: boolean;
   isSuministroPrincipalCerrado: boolean;
-  isEditingExistingSuministro: boolean; // Added prop
+  isEditingExistingSuministro: boolean; 
 }
 
 const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
@@ -32,23 +31,35 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   suministroPrincipalExistsError,
   isLoadingSuministroCheck,
   isSuministroPrincipalCerrado,
-  isEditingExistingSuministro, // Destructure new prop
+  isEditingExistingSuministro,
 }) => {
   const { control, getValues, watch } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!isEditingExistingSuministro);
 
   const watchedLecturaAnterior = watch("lecturaAnterior");
+  const watchedLecturaActual = watch("lecturaActual"); // Watch for changes in actual reading
 
   useEffect(() => {
-    // If loading an existing supply, and it has an anterior reading, lock it initially.
-    // If it's a new supply, or an existing one without an anterior reading, keep it editable.
-    setIsEditingAnteriorLocal(!isEditingExistingSuministro || watchedLecturaAnterior === undefined || watchedLecturaAnterior === null);
+    // When loading existing data OR when a new actual reading is entered,
+    // and we are not explicitly in "edit anterior" mode, lock the anterior fields.
+    if (isEditingExistingSuministro) {
+        setIsEditingAnteriorLocal(watchedLecturaAnterior === undefined || watchedLecturaAnterior === null);
+    } else {
+        setIsEditingAnteriorLocal(true); // Always editable for new entries
+    }
   }, [isEditingExistingSuministro, watchedLecturaAnterior]);
 
+  // Lock "Anterior" fields if an "Actual" reading has been entered for this Suministro (and it's not a new Suministro where user is still filling out)
+  // OR if the Suministro is marked as "cerrado" from DB.
+  const disableAnteriorFields = isSuministroPrincipalCerrado || (isEditingExistingSuministro && !isEditingAnteriorLocal) || (watchedLecturaActual !== null && watchedLecturaActual !== undefined && isEditingExistingSuministro);
+  const disableActualAndMontoFields = isSuministroPrincipalCerrado;
 
-  const showEditAnteriorButton = isEditingExistingSuministro && !isEditingAnteriorLocal && !isSuministroPrincipalCerrado && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null);
-  const isAnteriorGeneralDisabled = isSuministroPrincipalCerrado || (isEditingExistingSuministro && !isEditingAnteriorLocal);
+  const showEditAnteriorButton = isEditingExistingSuministro && 
+                                 !isEditingAnteriorLocal && 
+                                 !isSuministroPrincipalCerrado && 
+                                 (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) &&
+                                 (watchedLecturaActual === null || watchedLecturaActual === undefined);
 
 
   return (
@@ -91,11 +102,11 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                 <FormControl>
                   <Input type="number" step="0.001" placeholder="Ej: 15000.000" {...field}
                     onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                    disabled={isAnteriorGeneralDisabled}
+                    disabled={disableAnteriorFields}
                   />
                 </FormControl>
                 {showEditAnteriorButton && (
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={() => setIsEditingAnteriorLocal(true)} title="Editar Lectura Anterior">
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={() => setIsEditingAnteriorLocal(true)} title="Editar Lectura Anterior y Fecha">
                         <Edit3 className="h-4 w-4"/>
                     </Button>
                 )}
@@ -116,7 +127,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                     <Button
                       variant={"outline"}
                       className={cn("w-full justify-start text-left font-normal h-9", !field.value && "text-muted-foreground")}
-                      disabled={isAnteriorGeneralDisabled}
+                      disabled={disableAnteriorFields}
                     >
                       <CalendarDays className="mr-2 h-4 w-4" />
                       {field.value ? format(field.value, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
@@ -128,7 +139,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                     mode="single"
                     selected={field.value}
                     onSelect={(date) => {field.onChange(date); setIsDatePickerOpen(false);}}
-                    disabled={(date) =>date > new Date() || date < new Date("2000-01-01") || isAnteriorGeneralDisabled}
+                    disabled={(date) =>date > new Date() || date < new Date("2000-01-01") || disableAnteriorFields}
                     initialFocus
                   />
                 </PopoverContent>
@@ -149,10 +160,10 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
               <FormControl>
                 <Input type="number" step="0.001" placeholder="Ej: 15120.500" {...field}
                   onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                  disabled={isSuministroPrincipalCerrado}
+                  disabled={disableActualAndMontoFields}
                 />
               </FormControl>
-              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada para este suministro. No se puede modificar aquí.</p>}
+              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada y cerrada.</p>}
               <FormMessage />
             </FormItem>
           )}
@@ -168,12 +179,12 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                 <FormControl>
                   <Input type="number" step="0.01" placeholder="Ej: 850.75" {...field}
                     onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                    disabled={isSuministroPrincipalCerrado}
+                    disabled={disableActualAndMontoFields}
                     className="pl-10"
                   />
                 </FormControl>
               </div>
-              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Monto ya registrado. No se puede modificar aquí.</p>}
+              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Monto ya registrado y cerrado.</p>}
               <FormMessage />
             </FormItem>
           )}

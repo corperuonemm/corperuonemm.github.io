@@ -1,7 +1,6 @@
-
 "use client";
 
-import React, { useState, useEffect } from 'react'; // Added useEffect
+import React, { useState, useEffect } from 'react';
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
@@ -28,7 +27,7 @@ interface DistribucionGaritasSectionProps {
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
-  isEditingExistingSuministro: boolean; // New prop
+  isEditingExistingSuministro: boolean;
 }
 
 const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
@@ -39,7 +38,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   isLoadingEtapas,
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
-  isEditingExistingSuministro, // Destructure
+  isEditingExistingSuministro,
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasGaritas = watch("lecturasGaritas");
@@ -60,7 +59,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, garitasFields.length]); // Re-run if isEditingExistingSuministro or number of fields change
+  }, [isEditingExistingSuministro, garitasFields.length, watchedAllLecturasGaritas]);
 
   const toggleAnteriorEditable = (index: number) => {
     setEditableAnteriorIndices(prev => {
@@ -125,6 +124,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
         const isAnteriorCurrentlyEditableGA = editableAnteriorIndices.has(index);
         const hasActualReadingForItemGA = currentLecturaGA?.lecturaActual !== undefined && currentLecturaGA?.lecturaActual !== null;
         const disableAnteriorFieldsGA = !tieneLecturaPropiaGA || hasActualReadingForItemGA || (!isAnteriorCurrentlyEditableGA && (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null));
+        const disableActualFieldsGA = !tieneLecturaPropiaGA || (hasActualReadingForItemGA && isEditingExistingSuministro);
 
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
@@ -196,7 +196,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                     </FormItem>
                   )}
                 />
-                <FormField control={control} name={`lecturasGaritas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Garita (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaGA} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={control} name={`lecturasGaritas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Garita (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsGA} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                 <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={displayConsumoGA} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && isGaritaSelected && "opacity-60", !isGaritaSelected && "opacity-50")} /></div>
@@ -215,7 +215,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
       })}
       <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
           appendGarita({ id: `ga-${Date.now()}`, garitaSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined });
-          setEditableAnteriorIndices(prev => new Set(prev).add(garitasFields.length)); // New item's anterior is editable if tieneLecturaPropia
+          setEditableAnteriorIndices(prev => new Set(prev).add(garitasFields.length));
       }}>Añadir Lectura de Garita</Button>
     </div>
   );

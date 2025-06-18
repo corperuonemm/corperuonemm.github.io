@@ -1,7 +1,6 @@
-
 "use client";
 
-import React, { useState, useEffect } from 'react'; // Added useEffect
+import React, { useState, useEffect } from 'react';
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
@@ -24,7 +23,7 @@ interface DistribucionEtapasSectionProps {
   memoizedDropdownOptionsEtapas: { value: string; label: string; }[];
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
-  isEditingExistingSuministro: boolean; // New prop
+  isEditingExistingSuministro: boolean; 
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -34,30 +33,26 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   memoizedDropdownOptionsEtapas,
   isLoadingEtapas,
   precioM3CalculadoSuministro,
-  isEditingExistingSuministro, // Destructure
+  isEditingExistingSuministro,
 }) => {
   const { control, watch } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
   
-  // State to manage which item's anterior fields are editable
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    // Initialize editable state based on whether existing data is being loaded
     const initialEditableSet = new Set<number>();
     if (isEditingExistingSuministro) {
       watchedAllLecturasEtapas?.forEach((etapa, index) => {
-        // If it's an existing suministro and this etapa has a saved anterior reading, it's initially locked.
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
       });
     } else {
-      // If it's a new suministro, all anterior fields are editable by default.
       watchedAllLecturasEtapas?.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, etapasLecturasFields.length]); // Re-run if isEditingExistingSuministro or number of fields change
+  }, [isEditingExistingSuministro, etapasLecturasFields.length, watchedAllLecturasEtapas]);
 
   const toggleAnteriorEditable = (index: number) => {
     setEditableAnteriorIndices(prev => {
@@ -111,6 +106,8 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         const isAnteriorCurrentlyEditable = editableAnteriorIndices.has(index);
         const hasActualReadingForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
         const disableAnteriorFields = hasActualReadingForItem || (!isAnteriorCurrentlyEditable && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
+        const disableActualFields = hasActualReadingForItem && isEditingExistingSuministro;
+
 
         return (
           <Card key={item.id} className="p-3 bg-muted/30">
@@ -181,7 +178,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     </FormItem>
                   )}
                 />
-                <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" disabled={disableActualFields} /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                 <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={displayConsumoEtapa} readOnly className={cn("h-7 bg-background/50 font-medium", !isEtapaSelected && "opacity-50")} /></div>
@@ -193,7 +190,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
       })}
       <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
           appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
-          setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); // New item's anterior is editable
+          setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); 
       }}>Añadir Lectura de Etapa</Button>
     </div>
   );
