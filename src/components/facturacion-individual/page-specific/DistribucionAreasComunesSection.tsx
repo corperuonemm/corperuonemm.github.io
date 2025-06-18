@@ -11,10 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash } from "lucide-react";
+import { Dumbbell, Trash, CalendarDays } from "lucide-react"; // Added CalendarDays
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'; // Added
+import { Calendar } from '@/components/ui/calendar'; // Added
+import { format } from 'date-fns'; // Added
+import { es } from 'date-fns/locale'; // Added
 
 interface DistribucionAreasComunesSectionProps {
   areasComunesFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasAreasComunes", "id">['fields'];
@@ -114,6 +118,33 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
               <FormField control={control} name={`lecturasAreasComunes.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50"><Label htmlFor={`ac-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ac-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
               <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs", !tieneLecturaPropiaAC && "opacity-60 pointer-events-none")}>
                 <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} disabled={!tieneLecturaPropiaAC} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField
+                  control={control}
+                  name={`lecturasAreasComunes.${index}.fechaLecturaAnterior`}
+                  render={({ field: dateField }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel className="text-[11px]">Fecha Lect. Anterior</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground", !tieneLecturaPropiaAC && "opacity-60 pointer-events-none")}
+                              disabled={!tieneLecturaPropiaAC}
+                            >
+                              <CalendarDays className="mr-1 h-3 w-3" />
+                              {dateField.value ? format(dateField.value, "PPP", {locale: es}) : <span>Seleccionar</span>}
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <Calendar mode="single" selected={dateField.value} onSelect={dateField.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={!tieneLecturaPropiaAC} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
@@ -131,11 +162,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           </Card>
         );
       })}
-      <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => appendAreaComun({ id: `ac-${Date.now()}`, areaComunSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined })}>Añadir Lectura de Área Común</Button>
+      <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => appendAreaComun({ id: `ac-${Date.now()}`, areaComunSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined })}>Añadir Lectura de Área Común</Button>
     </div>
   );
 };
 
 export default DistribucionAreasComunesSection;
-
-    

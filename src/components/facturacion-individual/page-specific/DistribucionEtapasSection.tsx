@@ -8,10 +8,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash } from "lucide-react";
+import { Layers, Trash, CalendarDays } from "lucide-react"; // Added CalendarDays
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'; // Added
+import { Calendar } from '@/components/ui/calendar'; // Added
+import { format } from 'date-fns'; // Added
+import { es } from 'date-fns/locale'; // Added
 
 interface DistribucionEtapasSectionProps {
   etapasLecturasFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['fields'];
@@ -62,9 +66,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
         const availableEtapaOptions = memoizedDropdownOptionsEtapas.filter(
           option => {
-            // Allow the current item's selected value
             if (option.value === currentItemEtapaId) return true;
-            // Check if the option is selected in any *other* item
             return !watchedAllLecturasEtapas?.some(
               (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.etapaId === option.value
             );
@@ -96,6 +98,32 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
             <fieldset disabled={!isEtapaSelected} className={cn(!isEtapaSelected && "opacity-50 pointer-events-none")}>
               <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                 <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                <FormField
+                  control={control}
+                  name={`lecturasEtapas.${index}.fechaLecturaAnterior`}
+                  render={({ field: dateField }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel className="text-[11px]">Fecha Lect. Anterior</FormLabel>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button
+                              variant={"outline"}
+                              className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground")}
+                            >
+                              <CalendarDays className="mr-1 h-3 w-3" />
+                              {dateField.value ? format(dateField.value, "PPP", {locale: es}) : <span>Seleccionar</span>}
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0">
+                          <Calendar mode="single" selected={dateField.value} onSelect={dateField.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
@@ -106,11 +134,9 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           </Card>
         );
       })}
-      <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, lecturaActual: undefined })}>Añadir Lectura de Etapa</Button>
+      <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined })}>Añadir Lectura de Etapa</Button>
     </div>
   );
 };
 
 export default DistribucionEtapasSection;
-
-    

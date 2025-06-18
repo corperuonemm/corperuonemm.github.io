@@ -40,9 +40,10 @@ interface FormularioSuministroAguaProps {
 
   handleTriggerSuministroSave: () => void;
   isSubmittingSuministro: boolean;
-  onNumeroSuministroBlur: (numero: string) => void; // New prop
-  suministroPrincipalExistsError: string | null; // New prop
-  isLoadingSuministroCheck: boolean; // New prop
+  onNumeroSuministroBlur: (numero: string) => void; 
+  suministroPrincipalExistsError: string | null; 
+  isLoadingSuministroCheck: boolean; 
+  isSuministroPrincipalCerrado: boolean; // New prop
 }
 
 const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
@@ -53,14 +54,15 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
   garitasFields, appendGarita, removeGarita, memoizedDropdownOptionsGaritas,
   consumoCalculadoSuministro, precioM3CalculadoSuministro, costoEstimadoPorUnidadSinLectura,
   handleTriggerSuministroSave, isSubmittingSuministro,
-  onNumeroSuministroBlur, // Destructure new prop
-  suministroPrincipalExistsError, // Destructure new prop
-  isLoadingSuministroCheck, // Destructure new prop
+  onNumeroSuministroBlur, 
+  suministroPrincipalExistsError, 
+  isLoadingSuministroCheck,
+  isSuministroPrincipalCerrado, // Destructure new prop
 }) => {
   return (
     <FormProvider {...suministroAguaForm}>
       <form onSubmit={(e) => e.preventDefault()} className="w-full max-w-5xl space-y-4">
-        <Card className="shadow-lg rounded-2xl">
+        <Card className="shadow-lg rounded-2xl" id="form-suministro-agua-card">
           <CardHeader className="p-4">
             <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
             <CardDescription className="text-sm">
@@ -77,9 +79,10 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={onNumeroSuministroBlur} // Pass down
-                suministroPrincipalExistsError={suministroPrincipalExistsError} // Pass down
-                isLoadingSuministroCheck={isLoadingSuministroCheck} // Pass down
+                onNumeroSuministroBlur={onNumeroSuministroBlur} 
+                suministroPrincipalExistsError={suministroPrincipalExistsError} 
+                isLoadingSuministroCheck={isLoadingSuministroCheck}
+                isSuministroPrincipalCerrado={isSuministroPrincipalCerrado} // Pass down
               />
             )}
           </CardContent>
@@ -134,9 +137,9 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
               type="button"
               onClick={handleTriggerSuministroSave}
               className="w-full sm:w-auto"
-              disabled={isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || !!suministroPrincipalExistsError || isLoadingSuministroCheck}
+              disabled={isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || (!!suministroPrincipalExistsError && !suministroAguaForm.getValues("isEditingExistingSuministro")) || isLoadingSuministroCheck}
             >
-              {isSubmittingSuministro || isLoadingSuministroCheck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+              {isLoadingSuministroCheck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               {isLoadingSuministroCheck ? "Verificando..." : isSubmittingSuministro ? "Guardando..." : "Guardar Datos del Recibo de Agua"}
             </Button>
           </div>
