@@ -70,10 +70,8 @@ const suministroAguaSchema = z.object({
 
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
   lecturasEtapas: z.array(lecturaDetalladaSchema).optional(),
-
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
   lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
-
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
   lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
 }).refine(data => {
@@ -576,7 +574,7 @@ export default function FacturacionIndividualPage() {
                                   </FormItem>
                                   )}
                                 />
-                                 <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.nombreUnidad`} render={({ field }) => (<FormItem><FormLabel className="text-xs sr-only">Nombre Etapa (Auto)</FormLabel><FormControl><Input {...field} value={field.value || ''} className="h-9 text-xs hidden" readOnly/></FormControl><FormMessage className="text-xs"/></FormItem>)}/>
+                                 <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.nombreUnidad`} render={({ field }) => (<FormItem className="hidden"><FormControl><Input {...field} value={field.value || ''} readOnly/></FormControl></FormItem>)}/>
 
                                 <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaAnterior`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Anterior Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
@@ -584,7 +582,11 @@ export default function FacturacionIndividualPage() {
                                  <FormField control={suministroAguaForm.control} name={`lecturasEtapas.${index}.lecturaActual`}
                                   render={({ field }) => (<FormItem><FormLabel className="text-xs">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} value={field.value === undefined || field.value === null ? '' : field.value} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-9 text-xs"/></FormControl><FormMessage className="text-xs"/></FormItem>)}
                                 />
-                                <Button type="button" variant="destructive" size="sm" onClick={() => removeEtapaLectura(index)} className="h-9 text-xs mt-auto sm:col-span-2 md:col-span-1"><Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Lectura de Etapa</Button>
+                              </div>
+                              <div className="mt-3 flex justify-end">
+                                <Button type="button" variant="destructive" size="sm" onClick={() => removeEtapaLectura(index)} className="h-9 text-xs">
+                                  <Trash className="mr-1.5 h-3.5 w-3.5"/>Quitar Lectura de Etapa
+                                </Button>
                               </div>
                             </Card>
                           ))}
@@ -594,7 +596,7 @@ export default function FacturacionIndividualPage() {
                         </CardContent>
                       </Card>
                     )}
-
+                    
                     <FormField
                       control={suministroAguaForm.control}
                       name="incluirAreasComunesEnDistribucion"
