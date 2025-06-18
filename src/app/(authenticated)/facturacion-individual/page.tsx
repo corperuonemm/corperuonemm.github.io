@@ -79,6 +79,24 @@ const lecturaDetalladaSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si distribuyes por N° Unidades, debes ingresar un número entero válido (0 o más).", path: ["numeroUnidadesParaDistribucion"] });
     }
   }
+}).refine(data => {
+    if (data.etapaId === null && (data.areaComunSelectionKey || data.garitaSelectionKey)) {
+        // This condition is for Areas Comunes or Garitas, their specific selection key should be checked
+        if (data.areaComunSelectionKey && data.distribucionCosto && !data.areaComunSelectionKey.startsWith("areaComun:")) {
+             //This condition is only to satisfy TypeScript, it should not occur due to select logic
+        } else if (data.garitaSelectionKey && data.distribucionCosto && !data.garitaSelectionKey.startsWith("garita:")) {
+            //This condition is only to satisfy TypeScript, it should not occur due to select logic
+        }
+    } else if (data.etapaId && data.distribucionCosto) {
+        // This is for Etapas
+    } else if (!data.etapaId && !data.areaComunSelectionKey && !data.garitaSelectionKey && data.distribucionCosto) {
+        // This means no selection was made but distribucionCosto might be set by default
+        // return false; // Or add a specific check based on which type of unit it is
+    }
+    return true;
+}, {
+    message: "Debe seleccionar una unidad (Etapa, Área Común o Garita) si define una distribución de costo.",
+    path: ["etapaId"], // General path, could be more specific if we know the unit type
 });
 
 
@@ -89,13 +107,13 @@ const suministroAguaSchema = z.object({
   montoTotalRecibo: z.coerce.number({required_error: "Monto total del recibo es requerido.", invalid_type_error: "Debe ser un número."}).min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
 
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
-  lecturasEtapas: z.array(lecturaDetalladaSchema.refine(data => !data.etapaId && data.distribucionCosto ? false : true, { message: "Debe seleccionar una etapa.", path: ["etapaId"]})).optional(),
+  lecturasEtapas: z.array(lecturaDetalladaSchema.refine(data => data.incluirEtapasEnDistribucion && !data.etapaId && data.distribucionCosto ? false : true, { message: "Debe seleccionar una etapa.", path: ["etapaId"]})).optional(),
   
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
-  lecturasAreasComunes: z.array(lecturaDetalladaSchema.refine(data => !data.areaComunSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar un área común.", path: ["areaComunSelectionKey"]})).optional(),
+  lecturasAreasComunes: z.array(lecturaDetalladaSchema.refine(data => data.incluirAreasComunesEnDistribucion && !data.areaComunSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar un área común.", path: ["areaComunSelectionKey"]})).optional(),
 
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
-  lecturasGaritas: z.array(lecturaDetalladaSchema.refine(data => !data.garitaSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar una garita.", path: ["garitaSelectionKey"]})).optional(),
+  lecturasGaritas: z.array(lecturaDetalladaSchema.refine(data => data.incluirGaritasEnDistribucion && !data.garitaSelectionKey && data.distribucionCosto ? false : true, { message: "Debe seleccionar una garita.", path: ["garitaSelectionKey"]})).optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined && data.lecturaActual !== null && data.lecturaAnterior !== null) {
     return data.lecturaActual >= data.lecturaAnterior;
@@ -104,6 +122,34 @@ const suministroAguaSchema = z.object({
 }, {
   message: "La lectura actual del suministro principal no puede ser menor que la anterior.",
   path: ["lecturaActual"],
+})
+.superRefine((data, ctx) => { // Global form validation
+  let valid = true;
+  if (data.incluirEtapasEnDistribucion && data.lecturasEtapas) {
+    data.lecturasEtapas.forEach((etapa, index) => {
+      if (!etapa.etapaId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debe seleccionar una etapa.", path: [`lecturasEtapas.${index}.etapaId`] });
+        valid = false;
+      }
+    });
+  }
+  if (data.incluirAreasComunesEnDistribucion && data.lecturasAreasComunes) {
+    data.lecturasAreasComunes.forEach((ac, index) => {
+      if (!ac.areaComunSelectionKey) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debe seleccionar un área común.", path: [`lecturasAreasComunes.${index}.areaComunSelectionKey`] });
+        valid = false;
+      }
+    });
+  }
+  if (data.incluirGaritasEnDistribucion && data.lecturasGaritas) {
+    data.lecturasGaritas.forEach((g, index) => {
+      if (!g.garitaSelectionKey) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debe seleccionar una garita.", path: [`lecturasGaritas.${index}.garitaSelectionKey`] });
+        valid = false;
+      }
+    });
+  }
+  return valid;
 });
 
 type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
@@ -239,7 +285,7 @@ export default function FacturacionIndividualPage() {
     if (!watchedIncluirEtapas || !watchedLecturasEtapas) return 0;
     return watchedLecturasEtapas.reduce((sum, etapa) => {
       if (etapa.tieneLecturaPropia) {
-        const la = Number(etapa.lecturaAnterior);
+        const la = Number(etapa.lecturaAnterior); // Coerce here if not already a number
         const lc = Number(etapa.lecturaActual);
         if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
           const consumoEtapa = lc - la;
@@ -311,7 +357,7 @@ export default function FacturacionIndividualPage() {
   }, [watchedIncluirAreasComunes, watchedLecturasAreasComunes, watchedIncluirGaritas, watchedLecturasGaritas]);
   
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
-    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa > 0) {
+    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0) { // Allow montoRestante to be 0
       return montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto;
     }
     return 0;
@@ -332,10 +378,19 @@ export default function FacturacionIndividualPage() {
     ): LecturaDetalladaFirestore[] => {
       return (lecturas || []).map(lectura => {
         let consumoUnidad: number | null = null;
+        let costoDirectoUnidad: number | null = null;
         if (lectura.tieneLecturaPropia && 
             lectura.lecturaActual !== undefined && lectura.lecturaActual !== null &&
-            lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null) {
-          consumoUnidad = lectura.lecturaActual - lectura.lecturaAnterior;
+            lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null &&
+            !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
+          const la = Number(lectura.lecturaAnterior);
+          const lc = Number(lectura.lecturaActual);
+          if (lc >= la) {
+            consumoUnidad = lc - la;
+            if (precioM3CalculadoSuministro > 0) {
+                 costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro;
+            }
+          }
         }
 
         let finalEtapaId: string | null = null;
@@ -348,9 +403,9 @@ export default function FacturacionIndividualPage() {
             const parts = selectionKeyValue.split(':'); 
             if (parts.length === 3) { 
                 finalEtapaId = parts[1];
-                finalNombreUnidad = parts[2];
+                finalNombreUnidad = parts[2]; // Este es el nombre específico del área o garita
                 const etapaOriginal = etapasDisponibles.find(e => e.id === finalEtapaId);
-                finalEtapaNombre = etapaOriginal?.nombre || null;
+                finalEtapaNombre = etapaOriginal?.nombre || null; // Nombre de la etapa a la que pertenece
             } else {
                 finalNombreUnidad = lectura.nombreUnidad || null; 
             }
@@ -373,6 +428,7 @@ export default function FacturacionIndividualPage() {
           lecturaAnterior: (lectura.tieneLecturaPropia && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
           lecturaActual: (lectura.tieneLecturaPropia && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
           consumoCalculado: (lectura.tieneLecturaPropia && typeof consumoUnidad === 'number') ? consumoUnidad : null,
+          costoDirectoCalculado: (lectura.tieneLecturaPropia && typeof costoDirectoUnidad === 'number') ? costoDirectoUnidad : null,
           distribucionCosto: lectura.distribucionCosto || 'porcentaje',
           numeroUnidadesParaDistribucion: (lectura.distribucionCosto === 'numero_unidades' && typeof lectura.numeroUnidadesParaDistribucion === 'number')
               ? lectura.numeroUnidadesParaDistribucion
@@ -432,6 +488,10 @@ export default function FacturacionIndividualPage() {
           description: "Por favor, revisa los campos marcados con errores antes de continuar.",
           variant: "destructive"
         });
+        suministroAguaForm.handleSubmit(
+            () => {}, // onSuccess (no-op because we handle it with trigger)
+            (errors) => { console.log("Errores de validación del formulario de suministro:", errors); } // onError
+        )(); // Immediately invoke to log errors
       }
     });
   };
@@ -798,7 +858,7 @@ export default function FacturacionIndividualPage() {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                                 <div><Label className="text-[11px]">Consumo Área (m³)</Label><Input type="text" value={`${tieneLecturaPropiaAC ? consumoAC.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaAC && "opacity-60")}/></div>
-                                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoAC_Display.toFixed(2)}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaAC && "opacity-60")}/></div>
+                                <div><Label className="text-[11px]">Costo Estimado Área (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoAC_Display.toFixed(2)}`} readOnly className="h-7 bg-background/50 font-bold text-primary"/></div>
                             </div>
                             {!tieneLecturaPropiaAC && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                             <Separator className="my-2" />
@@ -863,7 +923,7 @@ export default function FacturacionIndividualPage() {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                                 <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={`${tieneLecturaPropiaGA ? consumoGA.toFixed(3) : '0.000'} m³`} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && "opacity-60")}/></div>
-                                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoGA_Display.toFixed(2)}`} readOnly className={cn("h-7 bg-background/50 font-bold text-primary", !tieneLecturaPropiaGA && "opacity-60")}/></div>
+                                <div><Label className="text-[11px]">Costo Estimado Garita (S/.)</Label><Input type="text" value={`S/. ${costoEstimadoGA_Display.toFixed(2)}`} readOnly className="h-7 bg-background/50 font-bold text-primary"/></div>
                             </div>
                             {!tieneLecturaPropiaGA && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                             <Separator className="my-2" />
@@ -1040,9 +1100,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-    
-
-
-
-
     
