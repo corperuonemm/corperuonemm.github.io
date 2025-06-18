@@ -112,7 +112,7 @@ export interface ConceptoHistorialItem {
   estado: 'pendiente' | 'activo' | 'facturado';
 }
 
-export interface EtapaConDetallesInfo { // Updated interface
+export interface EtapaConDetallesInfo { 
   id: string;
   nombre: string;
   nombreGarita?: string | null;
@@ -129,7 +129,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   const [historialConceptos, setHistorialConceptos] = useState<ConceptoHistorialItem[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = useState(false);
 
-  const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaConDetallesInfo[]>([]); // Use new interface
+  const [etapasDisponibles, setEtapasDisponibles] = useState<EtapaConDetallesInfo[]>([]);
   const [torresDisponibles, setTorresDisponibles] = useState<TorreInfo[]>([]);
   const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
   const [isLoadingTorres, setIsLoadingTorres] = useState(false);
@@ -147,16 +147,16 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: undefined,
+    tipoConcepto: "cuota", 
     numeroSuministro: "",
     tipoConceptoPersonalizado: "",
     tipoCalculoMonto: "division", 
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: undefined,
+    aplicableA: "condominio", 
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
-    frecuencia: undefined,
+    frecuencia: "eliminar_al_facturar",
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
@@ -239,7 +239,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       const q = firestoreQuery(etapasRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
       const fetchedEtapas: EtapaConDetallesInfo[] = snapshot.docs.map(docSnap => {
-        const data = docSnap.data() as EtapaData; // EtapaData should have nombreGarita/AreaComun
+        const data = docSnap.data() as EtapaData; 
         return {
           id: docSnap.id,
           nombre: data.nombre,
@@ -274,14 +274,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   }, [selectedCondominio?.id, toast]);
 
   useEffect(() => {
-    if (selectedCondominio?.id) { // Fetch etapas for all relevant scenarios (general, agua)
+    if (selectedCondominio?.id) { 
       fetchEtapas();
     } else {
       setEtapasDisponibles([]);
     }
   }, [selectedCondominio?.id, fetchEtapas]);
   
-  // This useEffect fetches torres when applicableA is 'torre' and etapaIdCreate is selected
   useEffect(() => {
     if (watchedAplicableACreate === 'torre' && watchedEtapaIdCreate) {
       fetchTorres(watchedEtapaIdCreate);
@@ -304,7 +303,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
     const conceptosCollectionRef = collection(db, conceptosPath);
-
     const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
     try {
@@ -429,7 +427,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-        await fetchEtapas(); // fetchEtapas now fetches EtapaConDetallesInfo
+        await fetchEtapas(); 
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaSeleccionadaId) {
         await fetchTorres(concepto.etapaSeleccionadaId);

@@ -715,9 +715,14 @@ export default function FacturacionIndividualPage() {
                                         <FormLabel className="text-xs">Área Común</FormLabel>
                                         <Select
                                           onValueChange={(valueString) => {
-                                            const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
-                                            areaComunEtapaField.onChange(etapaIdFromValue);
-                                            suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidadFromValue);
+                                            if (valueString) {
+                                              const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
+                                              areaComunEtapaField.onChange(etapaIdFromValue);
+                                              suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, nombreUnidadFromValue);
+                                            } else {
+                                              areaComunEtapaField.onChange(undefined);
+                                              suministroAguaForm.setValue(`lecturasAreasComunes.${index}.nombreUnidad`, "");
+                                            }
                                           }}
                                           value={ (areaComunEtapaField.value && suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)) ? `areaComun:${areaComunEtapaField.value}:${suministroAguaForm.getValues(`lecturasAreasComunes.${index}.nombreUnidad`)}` : undefined}
                                           disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}
@@ -799,9 +804,14 @@ export default function FacturacionIndividualPage() {
                                         <FormLabel className="text-xs">Garita</FormLabel>
                                          <Select
                                           onValueChange={(valueString) => {
-                                            const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
-                                            garitaEtapaField.onChange(etapaIdFromValue);
-                                            suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, nombreUnidadFromValue);
+                                            if (valueString) {
+                                              const [type, etapaIdFromValue, nombreUnidadFromValue] = valueString.split(':');
+                                              garitaEtapaField.onChange(etapaIdFromValue);
+                                              suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, nombreUnidadFromValue);
+                                            } else {
+                                              garitaEtapaField.onChange(undefined);
+                                              suministroAguaForm.setValue(`lecturasGaritas.${index}.nombreUnidad`, "");
+                                            }
                                           }}
                                           value={ (garitaEtapaField.value && suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`)) ? `garita:${garitaEtapaField.value}:${suministroAguaForm.getValues(`lecturasGaritas.${index}.nombreUnidad`)}` : undefined}
                                           disabled={isLoadingEtapas || memoizedDropdownOptionsGaritas.length === 0}
