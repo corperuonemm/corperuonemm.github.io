@@ -232,8 +232,7 @@ export default function FacturacionIndividualPage() {
       }] : []
     );
   }, [etapasDisponibles]);
-
-  // Nuevos cálculos para distribuir el costo restante
+  
   const montoTotalReciboSuministro = Number(watchedMontoTotalRecibo) || 0;
 
   const totalCostoEstimadoEtapasConLectura = useMemo(() => {
@@ -251,9 +250,44 @@ export default function FacturacionIndividualPage() {
     }, 0);
   }, [watchedIncluirEtapas, watchedLecturasEtapas, precioM3CalculadoSuministro]);
 
-  const montoRestanteParaAreasYGaritas = useMemo(() => {
-    return Math.max(0, montoTotalReciboSuministro - totalCostoEstimadoEtapasConLectura);
-  }, [montoTotalReciboSuministro, totalCostoEstimadoEtapasConLectura]);
+  const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
+    if (!watchedIncluirAreasComunes || !watchedLecturasAreasComunes) return 0;
+    return watchedLecturasAreasComunes.reduce((sum, ac) => {
+      if (ac.tieneLecturaPropia) {
+        const la = Number(ac.lecturaAnterior);
+        const lc = Number(ac.lecturaActual);
+        if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
+          const consumoAC = lc - la;
+          return sum + (consumoAC * precioM3CalculadoSuministro);
+        }
+      }
+      return sum;
+    }, 0);
+  }, [watchedIncluirAreasComunes, watchedLecturasAreasComunes, precioM3CalculadoSuministro]);
+
+  const totalCostoEstimadoGaritasConLectura = useMemo(() => {
+    if (!watchedIncluirGaritas || !watchedLecturasGaritas) return 0;
+    return watchedLecturasGaritas.reduce((sum, ga) => {
+      if (ga.tieneLecturaPropia) {
+        const la = Number(ga.lecturaAnterior);
+        const lc = Number(ga.lecturaActual);
+        if (!isNaN(la) && !isNaN(lc) && lc >= la && precioM3CalculadoSuministro > 0) {
+          const consumoGA = lc - la;
+          return sum + (consumoGA * precioM3CalculadoSuministro);
+        }
+      }
+      return sum;
+    }, 0);
+  }, [watchedIncluirGaritas, watchedLecturasGaritas, precioM3CalculadoSuministro]);
+
+  const montoRestanteParaDistribucionEquitativa = useMemo(() => {
+    return Math.max(0, 
+      montoTotalReciboSuministro - 
+      totalCostoEstimadoEtapasConLectura -
+      totalCostoEstimadoAreasComunesConLectura -
+      totalCostoEstimadoGaritasConLectura
+    );
+  }, [montoTotalReciboSuministro, totalCostoEstimadoEtapasConLectura, totalCostoEstimadoAreasComunesConLectura, totalCostoEstimadoGaritasConLectura]);
 
   const countAreasComunesSinLectura = useMemo(() => {
     if (!watchedIncluirAreasComunes || !watchedLecturasAreasComunes) return 0;
@@ -264,7 +298,7 @@ export default function FacturacionIndividualPage() {
     if (!watchedIncluirGaritas || !watchedLecturasGaritas) return 0;
     return watchedLecturasGaritas.filter(g => !g.tieneLecturaPropia).length;
   }, [watchedIncluirGaritas, watchedLecturasGaritas]);
-
+  
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => {
     let count = 0;
     if (watchedIncluirAreasComunes && watchedLecturasAreasComunes) {
@@ -277,12 +311,11 @@ export default function FacturacionIndividualPage() {
   }, [watchedIncluirAreasComunes, watchedLecturasAreasComunes, watchedIncluirGaritas, watchedLecturasGaritas]);
   
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
-    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaAreasYGaritas > 0) {
-      return montoRestanteParaAreasYGaritas / totalUnidadesSinLecturaParaDistribuirResto;
+    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa > 0) {
+      return montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto;
     }
     return 0;
-  }, [montoRestanteParaAreasYGaritas, totalUnidadesSinLecturaParaDistribuirResto]);
-
+  }, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
 
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
@@ -311,22 +344,22 @@ export default function FacturacionIndividualPage() {
         
         const selectionKeyValue = selectionKeyField ? lectura[selectionKeyField] : null;
 
-        if (selectionKeyValue) { // Para Areas Comunes y Garitas
+        if (selectionKeyValue) { 
             const parts = selectionKeyValue.split(':'); 
-            if (parts.length === 3) { // "tipo:etapaId:nombreUnidadOriginal"
+            if (parts.length === 3) { 
                 finalEtapaId = parts[1];
                 finalNombreUnidad = parts[2];
                 const etapaOriginal = etapasDisponibles.find(e => e.id === finalEtapaId);
                 finalEtapaNombre = etapaOriginal?.nombre || null;
             } else {
-                finalNombreUnidad = lectura.nombreUnidad || null; // Fallback si la key no es parseable
+                finalNombreUnidad = lectura.nombreUnidad || null; 
             }
-        } else if (defaultTipoUnidad === 'etapa_medidor_general' && lectura.etapaId) { // Para Etapas
+        } else if (defaultTipoUnidad === 'etapa_medidor_general' && lectura.etapaId) { 
              finalEtapaId = lectura.etapaId;
              const etapaOriginal = etapasDisponibles.find(e => e.id === lectura.etapaId);
              finalNombreUnidad = etapaOriginal?.nombre || lectura.nombreUnidad || null; 
              finalEtapaNombre = etapaOriginal?.nombre || null;
-        } else { // Fallback general
+        } else { 
             finalEtapaId = lectura.etapaId || null;
             finalNombreUnidad = lectura.nombreUnidad || null;
         }
@@ -358,7 +391,7 @@ export default function FacturacionIndividualPage() {
         
         const dataToSave: DocumentoMesDatosReciboAgua = {
             numeroSuministroPrincipal: data.numeroSuministro,
-            fechaReciboAgua: Timestamp.now(), // Podrías considerar una fecha del recibo real si la tuvieras
+            fechaReciboAgua: Timestamp.now(), 
             lecturaMedidorGeneralAnterior: data.lecturaAnterior,
             lecturaMedidorGeneralActual: data.lecturaActual,
             consumoMedidorGeneral: consumoCalculadoSuministro,
@@ -995,7 +1028,7 @@ export default function FacturacionIndividualPage() {
                     </div>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => { setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);}} disabled={isSubmittingSuministro}>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => onSubmitSuministroAgua(suministroDataForDialog!)} disabled={isSubmittingSuministro}> {/* Added non-null assertion for suministroDataForDialog */}
+                        <AlertDialogAction onClick={() => onSubmitSuministroAgua(suministroDataForDialog!)} disabled={isSubmittingSuministro}>
                             {isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
                             Confirmar Guardado
                         </AlertDialogAction>
@@ -1010,3 +1043,6 @@ export default function FacturacionIndividualPage() {
     
 
 
+
+
+    
