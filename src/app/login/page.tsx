@@ -12,16 +12,20 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      if (role === 'administrador') {
-        router.push('/admin-dashboard');
-      } else if (role === 'gerente') {
+      if (role === 'gerente') {
         router.push('/manager-dashboard');
-      } else if (role && role !== 'pending_approval' && role !== 'rejected' && ['supervisor', 'agente_lecturas', 'propietario'].includes(role)) {
-        router.push('/mi-edificio'); 
+      } else if (role === 'administrador') {
+        router.push('/admin-dashboard');
+      } else if (role === 'supervisor') {
+        router.push('/manager-dashboard'); // Supervisor could go to a general dashboard or manager's view
+      } else if (role === 'agente_lecturas') {
+        router.push('/facturacion-agua'); 
+      } else if (role === 'propietario') {
+        router.push('/mi-edificio');
       } else if (role && role !== 'pending_approval' && role !== 'rejected') { 
-        router.push('/mi-edificio'); 
+        router.push('/mi-edificio'); // Fallback for other valid roles
       } else {
-        router.push('/'); 
+        router.push('/'); // For pending_approval, rejected, or null role after login
       }
     }
   }, [user, authLoading, role, router]);

@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -154,6 +155,8 @@ export default function AgregarDepartamentoPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { role } = useAuth(); // Get current user's role
+  const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
     const nombreParam = params?.nombre;
@@ -342,6 +345,10 @@ export default function AgregarDepartamentoPage() {
 
 
   async function onSubmitDepartamento(data: DepartamentoFormValues) {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden registrar departamentos.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre || !torreNombre || !torre) {
       toast({ title: "Error de Contexto", description: "Falta información del condominio, etapa o torre para guardar.", variant: "destructive" });
       return;
@@ -420,6 +427,7 @@ export default function AgregarDepartamentoPage() {
   }
 
   const handleOpenEditDialog = (depto: DepartamentoData) => {
+    if (isSupervisor) return;
     setCurrentEditingDepartamento(depto);
     let unidadesParaForm = Array.isArray(depto.unidadesAdicionales) 
       ? depto.unidadesAdicionales.map(ua => ({...ua, id: `client-${Date.now()}-${Math.random()}`})) 
@@ -438,6 +446,10 @@ export default function AgregarDepartamentoPage() {
   };
 
   async function onSubmitEdit(data: EditDepartamentoFormValues) {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden editar departamentos.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre || !torreNombre || !currentEditingDepartamento) {
       toast({ title: "Error de Contexto", description: "Falta información para actualizar.", variant: "destructive" });
       return;
@@ -477,12 +489,17 @@ export default function AgregarDepartamentoPage() {
   }
 
   const handleOpenDeleteDialog = (depto: DepartamentoData) => {
+    if (isSupervisor) return;
     setCurrentDeletingDepartamento(depto);
     setDeleteConfirmInput("");
     setIsDeleteDialogOpen(true);
   };
 
   const confirmDeleteDepartamento = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar departamentos.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre || !torreNombre || !currentDeletingDepartamento || deleteConfirmInput.toLowerCase() !== "eliminar") {
       toast({
         title: "Confirmación Incorrecta",
@@ -556,7 +573,7 @@ export default function AgregarDepartamentoPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         
         <DepartamentoPageHeader
@@ -566,56 +583,58 @@ export default function AgregarDepartamentoPage() {
           backLinkHref={`/condominio/${encodeURIComponent(condominio.nombre)}/etapas/${encodeURIComponent(etapa.nombre)}/torres`}
         />
         
-        <Card className="shadow-lg w-full">
-          <CardHeader>
-            <CardTitle>Registrar Departamentos y Propietarios</CardTitle>
-            <CardDescription className="whitespace-normal">
-              Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
-              Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
-              {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje.</span>}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ToggleRegistrationFormButton
-              isFormVisible={isFormVisible}
-              onClick={() => setIsFormVisible(!isFormVisible)}
-            />
+        {!isSupervisor && (
+          <Card className="shadow-lg w-full">
+            <CardHeader>
+              <CardTitle>Registrar Departamentos y Propietarios</CardTitle>
+              <CardDescription className="whitespace-normal">
+                Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
+                Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
+                {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje.</span>}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ToggleRegistrationFormButton
+                isFormVisible={isFormVisible}
+                onClick={() => setIsFormVisible(!isFormVisible)}
+              />
 
-            {isFormVisible && (
-              <>
-                <DepartamentoRegistrationForm
-                  form={form}
-                  onSubmit={onSubmitDepartamento}
-                  unidadesFieldArray={unidadesFieldArray}
-                  torreNombreParaVistaPrevia={torreNombreParaVistaPrevia}
-                  previewText={previewText}
-                  torreNombreOriginal={torre.nombre}
-                  etapaNombreOriginal={etapa.nombre}
-                  condominioPorcentaje={condominio.porcentaje || false}
-                />
-                {condominio.porcentaje && (
-                  <div className="mt-4 p-3 border rounded-md bg-muted/30">
-                    <Label className="text-sm font-medium text-foreground flex items-center gap-2">
-                      <Percent className="h-4 w-4 text-primary" />
-                      Porcentaje de Participación Calculado:
-                    </Label>
-                    <Input
-                      readOnly
-                      value={participacionActualForm}
-                      className="mt-1 text-sm font-semibold text-center bg-background"
-                    />
-                     <p className="text-xs text-muted-foreground mt-1">
-                       Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
-                     </p>
-                  </div>
-                )}
-              </>
-            )}
-             <p className="text-xs text-muted-foreground text-center pt-6">
-                Funcionalidad de carga masiva por Excel no disponible en esta vista.
-            </p>
-          </CardContent>
-        </Card>
+              {isFormVisible && (
+                <>
+                  <DepartamentoRegistrationForm
+                    form={form}
+                    onSubmit={onSubmitDepartamento}
+                    unidadesFieldArray={unidadesFieldArray}
+                    torreNombreParaVistaPrevia={torreNombreParaVistaPrevia}
+                    previewText={previewText}
+                    torreNombreOriginal={torre.nombre}
+                    etapaNombreOriginal={etapa.nombre}
+                    condominioPorcentaje={condominio.porcentaje || false}
+                  />
+                  {condominio.porcentaje && (
+                    <div className="mt-4 p-3 border rounded-md bg-muted/30">
+                      <Label className="text-sm font-medium text-foreground flex items-center gap-2">
+                        <Percent className="h-4 w-4 text-primary" />
+                        Porcentaje de Participación Calculado:
+                      </Label>
+                      <Input
+                        readOnly
+                        value={participacionActualForm}
+                        className="mt-1 text-sm font-semibold text-center bg-background"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
+              <p className="text-xs text-muted-foreground text-center pt-6">
+                  Funcionalidad de carga masiva por Excel no disponible en esta vista.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <DepartamentosListTable
           torreNombre={torre.nombre}
@@ -624,242 +643,245 @@ export default function AgregarDepartamentoPage() {
           isLoadingDepartamentos={isLoadingDepartamentos}
           handleOpenEditDialog={handleOpenEditDialog}
           handleOpenDeleteDialog={handleOpenDeleteDialog}
+          isSupervisor={isSupervisor}
         />
 
       </div>
 
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Editar Departamento: {currentEditingDepartamento?.id}</DialogTitle>
-            <DialogDescription>
-              Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
-              {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. La primera unidad es obligatoria.</span>}
-            </DialogDescription>
-          </DialogHeader>
-          {currentEditingDepartamento && (
+      {!isSupervisor && currentEditingDepartamento && (
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Editar Departamento: {currentEditingDepartamento?.id}</DialogTitle>
+              <DialogDescription>
+                Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
+                {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. La primera unidad es obligatoria.</span>}
+              </DialogDescription>
+            </DialogHeader>
             <Form {...editForm}>
-              <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
-                <FormField
-                  control={editForm.control}
-                  name="propietarioNombre"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre del Propietario (Titular)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej: Juan Pérez González" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={editForm.control}
-                  name="inquilinoNombre"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nombre del Inquilino (Opcional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej: María Luna Vargas" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={editForm.control}
-                  name="correo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Correo Electrónico</FormLabel>
-                      <FormControl>
-                        <Input type="email" placeholder="Ej: correo@ejemplo.com" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={editForm.control}
-                  name="celular"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Celular</FormLabel>
-                      <FormControl>
-                        <Input type="tel" placeholder="Ej: 987654321" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
+                  <FormField
+                    control={editForm.control}
+                    name="propietarioNombre"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nombre del Propietario (Titular)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ej: Juan Pérez González" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="inquilinoNombre"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nombre del Inquilino (Opcional)</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Ej: María Luna Vargas" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="correo"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Correo Electrónico</FormLabel>
+                        <FormControl>
+                          <Input type="email" placeholder="Ej: correo@ejemplo.com" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="celular"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Celular</FormLabel>
+                        <FormControl>
+                          <Input type="tel" placeholder="Ej: 987654321" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <div className="mt-6 space-y-4 border-t pt-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-medium">Unidades Adicionales</h3>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
-                    >
-                      <PlusCircle className="mr-2 h-4 w-4" />
-                      Agregar Unidad
-                    </Button>
-                  </div>
-                  {editUnidadesFields.map((item, index) => (
-                    <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
-                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
-                        <FormField
-                          control={editForm.control}
-                          name={`unidadesAdicionales.${index}.tipo`}
-                          render={({ field: tipoField }) => (
-                            <FormItem>
-                              <FormLabel>Tipo Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Departamento Principal - Requerido)" : ""}</FormLabel>
-                              <Select 
-                                onValueChange={tipoField.onChange} 
-                                defaultValue={tipoField.value}
-                                disabled={condominio?.porcentaje && index === 0}
-                              >
-                                <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
-                                <SelectContent>
-                                  <SelectItem value="departamento">Departamento</SelectItem>
-                                  <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
-                                  <SelectItem value="deposito">Depósito</SelectItem>
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={editForm.control}
-                          name={`unidadesAdicionales.${index}.numero`}
-                          render={({ field: numeroField }) => (
-                            <FormItem>
-                              <FormLabel>Número Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  placeholder="Ej: E-10" 
-                                  {...numeroField} 
-                                  onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={editForm.control}
-                          name={`unidadesAdicionales.${index}.metrosCuadrados`}
-                          render={({ field: m2Field }) => (
-                            <FormItem>
-                              <FormLabel>m² Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
-                              <FormControl>
-                                <Input 
-                                  type="number" 
-                                  placeholder="Ej: 12.5" 
-                                  {...m2Field}
-                                  onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      <Button 
-                        type="button" 
-                        variant="destructive" 
-                        size="sm" 
-                        onClick={() => editRemoveUnidad(index)} 
-                        className="mt-3"
-                        disabled={condominio?.porcentaje && index === 0}
+                  <div className="mt-6 space-y-4 border-t pt-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-medium">Unidades Adicionales</h3>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
                       >
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                        Quitar Unidad {index + 1}
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Agregar Unidad
                       </Button>
-                    </Card>
-                  ))}
-                   {editUnidadesFields.length === 0 && (
-                    <p className="text-sm text-muted-foreground text-center py-2">
-                      {condominio?.porcentaje ? "Agregue la unidad principal (departamento)." : "No hay unidades inmobiliarias adicionales."}
-                    </p>
-                  )}
-                </div>
-                 {condominio?.porcentaje && (
-                  <div className="mt-4 p-3 border rounded-md bg-muted/30">
-                    <Label className="text-sm font-medium text-foreground flex items-center gap-2">
-                      <Percent className="h-4 w-4 text-primary" />
-                      Porcentaje de Participación Calculado:
-                    </Label>
-                    <Input
-                      readOnly
-                      value={participacionEditForm}
-                      className="mt-1 text-sm font-semibold text-center bg-background"
-                    />
-                     <p className="text-xs text-muted-foreground mt-1">
-                       Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
-                     </p>
+                    </div>
+                    {editUnidadesFields.map((item, index) => (
+                      <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.tipo`}
+                            render={({ field: tipoField }) => (
+                              <FormItem>
+                                <FormLabel>Tipo Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Departamento Principal - Requerido)" : ""}</FormLabel>
+                                <Select 
+                                  onValueChange={tipoField.onChange} 
+                                  defaultValue={tipoField.value}
+                                  disabled={condominio?.porcentaje && index === 0}
+                                >
+                                  <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="departamento">Departamento</SelectItem>
+                                    <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
+                                    <SelectItem value="deposito">Depósito</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.numero`}
+                            render={({ field: numeroField }) => (
+                              <FormItem>
+                                <FormLabel>Número Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    placeholder="Ej: E-10" 
+                                    {...numeroField} 
+                                    onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.metrosCuadrados`}
+                            render={({ field: m2Field }) => (
+                              <FormItem>
+                                <FormLabel>m² Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    type="number" 
+                                    placeholder="Ej: 12.5" 
+                                    {...m2Field}
+                                    onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <Button 
+                          type="button" 
+                          variant="destructive" 
+                          size="sm" 
+                          onClick={() => editRemoveUnidad(index)} 
+                          className="mt-3"
+                          disabled={condominio?.porcentaje && index === 0}
+                        >
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                          Quitar Unidad {index + 1}
+                        </Button>
+                      </Card>
+                    ))}
+                    {editUnidadesFields.length === 0 && (
+                      <p className="text-sm text-muted-foreground text-center py-2">
+                        {condominio?.porcentaje ? "Agregue la unidad principal (departamento)." : "No hay unidades inmobiliarias adicionales."}
+                      </p>
+                    )}
                   </div>
-                )}
-                <DialogFooter className="pt-4">
-                  <DialogClose asChild>
-                    <Button type="button" variant="outline">Cancelar</Button>
-                  </DialogClose>
-                  <Button type="submit" disabled={editForm.formState.isSubmitting}>
-                    {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Guardar Cambios
-                  </Button>
-                </DialogFooter>
-              </form>
+                  {condominio?.porcentaje && (
+                    <div className="mt-4 p-3 border rounded-md bg-muted/30">
+                      <Label className="text-sm font-medium text-foreground flex items-center gap-2">
+                        <Percent className="h-4 w-4 text-primary" />
+                        Porcentaje de Participación Calculado:
+                      </Label>
+                      <Input
+                        readOnly
+                        value={participacionEditForm}
+                        className="mt-1 text-sm font-semibold text-center bg-background"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
+                      </p>
+                    </div>
+                  )}
+                  <DialogFooter className="pt-4">
+                    <DialogClose asChild>
+                      <Button type="button" variant="outline">Cancelar</Button>
+                    </DialogClose>
+                    <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                      {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      Guardar Cambios
+                    </Button>
+                  </DialogFooter>
+                </form>
             </Form>
-          )}
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
+      )}
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <AlertDialogPrimContent>
-          <AlertDialogPrimHeader>
-            <AlertDialogPrimTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-6 w-6 text-destructive"/>
-              ¿Confirmar Eliminación de Departamento?
-            </AlertDialogPrimTitle>
-            <AlertDialogPrimDescription asChild>
-                <div className="text-justify space-y-2">
-                    <div>
-                        Estás a punto de eliminar el departamento N° <strong className="text-foreground">{currentDeletingDepartamento?.id}</strong>.
-                        Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
-                    </div>
-                    <div>
-                        Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
-                    </div>
-                </div>
-            </AlertDialogPrimDescription>
-          </AlertDialogPrimHeader>
-          <div className="py-2">
-            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
-            <Input
-              id="delete-confirm-input"
-              placeholder='Escribe "eliminar" aquí'
-              value={deleteConfirmInput}
-              onChange={(e) => setDeleteConfirmInput(e.target.value)}
-              disabled={isDeleting}
-              className="border-destructive focus:ring-destructive/50"
-            />
-          </div>
-          <AlertDialogPrimFooter>
-            <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={confirmDeleteDepartamento}
-              disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
-              className={buttonVariants({ variant: "destructive" })}
-            >
-              {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-              Eliminar Departamento
-            </AlertDialogAction>
-          </AlertDialogPrimFooter>
-        </AlertDialogPrimContent>
-      </AlertDialog>
+      {!isSupervisor && currentDeletingDepartamento && (
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogPrimContent>
+            <AlertDialogPrimHeader>
+              <AlertDialogPrimTitle className="flex items-center gap-2">
+                <ShieldAlert className="h-6 w-6 text-destructive"/>
+                ¿Confirmar Eliminación de Departamento?
+              </AlertDialogPrimTitle>
+              <AlertDialogPrimDescription asChild>
+                  <div className="text-justify space-y-2">
+                      <div>
+                          Estás a punto de eliminar el departamento N° <strong className="text-foreground">{currentDeletingDepartamento?.id}</strong>.
+                          Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
+                      </div>
+                      <div>
+                          Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
+                      </div>
+                  </div>
+              </AlertDialogPrimDescription>
+            </AlertDialogPrimHeader>
+            <div className="py-2">
+              <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
+              <Input
+                id="delete-confirm-input"
+                placeholder='Escribe "eliminar" aquí'
+                value={deleteConfirmInput}
+                onChange={(e) => setDeleteConfirmInput(e.target.value)}
+                disabled={isDeleting}
+                className="border-destructive focus:ring-destructive/50"
+              />
+            </div>
+            <AlertDialogPrimFooter>
+              <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={confirmDeleteDepartamento}
+                disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
+                className={buttonVariants({ variant: "destructive" })}
+              >
+                {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                Eliminar Departamento
+              </AlertDialogAction>
+            </AlertDialogPrimFooter>
+          </AlertDialogPrimContent>
+        </AlertDialog>
+      )}
 
     </ProtectedRouteClient>
   );

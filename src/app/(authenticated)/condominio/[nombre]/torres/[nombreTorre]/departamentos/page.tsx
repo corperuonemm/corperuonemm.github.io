@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -41,6 +42,8 @@ export default function DepartamentosPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { role } = useAuth(); // Get current user's role
+  const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
     const nombreParam = params?.nombre;
@@ -163,7 +166,7 @@ export default function DepartamentosPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3 md:gap-4">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 lg:p-4 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -200,7 +203,7 @@ export default function DepartamentosPage() {
           <CardHeader>
             <CardTitle>Departamentos Registrados en {torre.nombre} (Etapa: {etapa.nombre})</CardTitle>
             <CardDescription className="whitespace-normal">
-              Lista de departamentos registrados. Para modificar o agregar, usa el botón de "Gestionar Departamentos".
+              Lista de departamentos registrados. {isSupervisor ? 'Como supervisor, solo puedes ver los detalles.' : 'Para modificar o agregar, usa el botón de "Gestionar Departamentos".'}
               El área total de las unidades de cada departamento (m²) se gestiona en la página de detalles.
             </CardDescription>
           </CardHeader>
@@ -238,7 +241,7 @@ export default function DepartamentosPage() {
                         <TableCell className="text-center">
                           <Link href={manageDepartmentsLink}>
                             <Button variant="outline" size="sm">
-                              <Info className="mr-2 h-4 w-4" /> Ver/Editar Detalles
+                              <Info className="mr-2 h-4 w-4" /> Ver{isSupervisor ? "" : "/Editar"} Detalles
                             </Button>
                           </Link>
                         </TableCell>

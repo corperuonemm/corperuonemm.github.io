@@ -18,6 +18,7 @@ import CondominioWelcomeCard from '@/components/condominio/CondominioWelcomeCard
 import CondominioList from '@/components/condominio/CondominioList';
 import EditCondominioDialog from '@/components/condominio/EditCondominioDialog';
 import DeleteCondominioDialog from '@/components/condominio/DeleteCondominioDialog';
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 
 export interface CondominioDisplayData {
   id?: string;
@@ -78,9 +79,12 @@ export interface AvailableAdmin {
   name?: string;
 }
 
-const MANAGER_KEY = "9898"; // This is the 'gerente' key now
+const MANAGER_KEY = "9898"; 
 
 export default function CondominioPage() {
+  const { role } = useAuth(); // Get current user role
+  const isSupervisor = role === 'supervisor';
+
   const [condominiosList, setCondominiosList] = React.useState<CondominioDisplayData[]>([]);
   const [isLoadingCondominios, setIsLoadingCondominios] = React.useState(true);
   const { toast } = useToast();
@@ -123,7 +127,7 @@ export default function CondominioPage() {
   const fetchAdminsForDialog = React.useCallback(async () => {
     setIsLoadingAdmins(true);
     try {
-      const q = query(collection(db, "users"), where("role", "==", "administrador")); // Changed to 'administrador'
+      const q = query(collection(db, "users"), where("role", "==", "administrador")); 
       const querySnapshot = await getDocs(q);
       const fetchedAdmins: AvailableAdmin[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -148,6 +152,7 @@ export default function CondominioPage() {
   }, [toast]);
 
   const handleOpenEditDialog = (condominio: CondominioDisplayData) => {
+    if (isSupervisor) return; // Supervisor cannot edit
     setCondominioToEdit(condominio);
     editForm.reset({
       nombre: condominio.nombre,
@@ -166,6 +171,10 @@ export default function CondominioPage() {
   };
 
   const onSubmitEditDialog = async (data: EditCondominioDialogFormValues) => {
+    if (isSupervisor) {
+        toast({ title: "Acción no permitida", description: "Los supervisores no pueden editar condominios.", variant: "destructive"});
+        return;
+    }
     if (!condominioToEdit || !condominioToEdit.id) {
       toast({ title: "Error", description: "No se ha especificado qué condominio editar.", variant: "destructive" });
       return;
@@ -285,12 +294,17 @@ export default function CondominioPage() {
   };
 
   const openDeleteDialog = (nombre: string) => {
+    if (isSupervisor) return; // Supervisor cannot delete
     setCondominioToDeleteName(nombre);
     setDeletePasswordInput("");
     setIsDeleteDialogOpen(true);
   };
 
   const handleConfirmDelete = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive"});
+      return;
+    }
     if (deletePasswordInput !== MANAGER_KEY) {
       toast({
         title: "Error de Autenticación",
@@ -341,7 +355,7 @@ export default function CondominioPage() {
   };
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-6">
         <CondominioHeader title="Gestión de Condominios (Firestore)" />
         <CondominioWelcomeCard selectedCondominio={selectedCondominio} />
@@ -352,6 +366,7 @@ export default function CondominioPage() {
           handleOpenEditDialog={handleOpenEditDialog}
           openDeleteDialog={openDeleteDialog}
           handleSelectCondominio={handleSelectCondominio}
+          isSupervisor={isSupervisor} // Pass isSupervisor
         />
       </div>
 

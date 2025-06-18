@@ -33,11 +33,12 @@ export interface MenuItem {
   icon: React.ElementType;
   label: string;
   tooltip: string;
+  condition?: (role: UserRoleType) => boolean; // Added condition for individual items
 }
 
 export interface MenuGroup {
   groupLabel?: string;
-  condition?: (role: UserRoleType) => boolean;
+  condition?: (role: UserRoleType) => boolean; // Condition for the whole group
   items: MenuItem[];
 }
 
@@ -49,7 +50,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const menuConfig: MenuGroup[] = [
     {
       groupLabel: "Gestión",
-      condition: (currentRole) => currentRole === 'gerente', // Updated role
+      condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor',
       items: [
         { href: "/condominio", icon: LayoutDashboard, label: "Condominio", tooltip: "Condominio" },
       ]
@@ -57,32 +58,65 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
     {
       groupLabel: "Principal",
       items: [
-        { href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Fecha Facturación" },
-        { href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registro Contómetro" },
-        { href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual" },
-        { href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario" },
-        { href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación" },
-        { href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos" },
+        { 
+          href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Fecha Facturación",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+        },
+        { 
+          href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registro Contómetro",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador', 'agente_lecturas'].includes(currentRole as string)
+        },
+        { 
+          href: "/facturacion-individual", icon: FileText, label: "Facturación Individual", tooltip: "Facturación Individual",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+        },
+        { 
+          href: "/recibo-usuario", icon: ScrollText, label: "Recibo Usuario", tooltip: "Recibo Usuario",
+          // Visible to all active roles that are not pending/rejected
+          condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        },
+        { 
+          href: "/otros-abonos", icon: CreditCard, label: "Proceso de facturación", tooltip: "Proceso de facturación",
+          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+        },
+        { 
+          href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Mis Recibos",
+          condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        },
       ]
     },
     {
       groupLabel: "Otros",
       items: [
-        { href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservas" },
+        { 
+          href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservas",
+          condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        },
       ]
     }
   ];
+
+  const finalMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
+    if (group.condition === undefined || (role && group.condition(role))) {
+      const filteredItems = group.items.filter(item => item.condition === undefined || (role && item.condition(role)));
+      if (filteredItems.length > 0) {
+        acc.push({ ...group, items: filteredItems });
+      }
+    }
+    return acc;
+  }, []);
+
 
   return (
     <>
       <DesktopSidebar
         logoHref={logoHref}
-        menuConfig={menuConfig}
+        menuConfig={finalMenuConfig}
         currentPathname={pathname}
       />
       <MobileSidebar
         logoHref={logoHref}
-        menuConfig={menuConfig}
+        menuConfig={finalMenuConfig}
         currentPathname={pathname}
         setOpenMobile={setOpenMobile}
       />
@@ -130,9 +164,13 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
         logoHref = '/manager-dashboard';
         break;
       case 'supervisor':
+        logoHref = '/manager-dashboard'; // Supervisor can see a version of manager's dash or common dash
+        break;
       case 'agente_lecturas':
+        logoHref = '/facturacion-agua';
+        break;
       case 'propietario':
-        logoHref = '/mi-edificio'; // Or a specific dashboard if they have one
+        logoHref = '/mi-edificio'; 
         break;
       default:
         logoHref = '/mi-edificio'; // Fallback

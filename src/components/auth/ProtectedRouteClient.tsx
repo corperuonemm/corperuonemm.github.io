@@ -2,7 +2,7 @@
 "use client";
 
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation"; // Added usePathname
 import { useEffect } from "react";
 
 interface ProtectedRouteClientProps {
@@ -13,6 +13,7 @@ interface ProtectedRouteClientProps {
 export default function ProtectedRouteClient({ children, expectedRole }: ProtectedRouteClientProps) {
   const { user, loading: authLoading, role } = useAuth();
   const router = useRouter();
+  const pathname = usePathname(); // Get current path
 
   useEffect(() => {
     if (authLoading) {
@@ -25,19 +26,29 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
     }
 
     if (role === 'pending_approval' || role === 'rejected') {
-      router.push('/'); 
+      if (pathname !== '/') router.push('/'); 
       return;
     }
 
-    if (expectedRole && role !== expectedRole) {
-      if (role === 'administrador') router.push('/admin-dashboard');
-      else if (role === 'gerente') router.push('/manager-dashboard');
-      else if (role === 'supervisor' || role === 'agente_lecturas' || role === 'propietario') router.push('/mi-edificio');
-      else router.push('/'); 
-      return;
+    if (expectedRole) {
+      if (role === 'gerente') {
+        // Gerente can access any page with an expectedRole
+      } else if (role !== expectedRole) {
+        // If not gerente and role does not match expectedRole, redirect
+        if (role === 'administrador') router.push('/admin-dashboard');
+        else if (role === 'supervisor') router.push('/manager-dashboard'); // Supervisor might have a dashboard, using manager for now or /mi-edificio
+        else if (role === 'agente_lecturas') router.push('/facturacion-agua'); // Agente default
+        else if (role === 'propietario') router.push('/mi-edificio'); // Propietario default
+        else router.push('/'); // Fallback for other roles
+        return;
+      }
     }
+    // If no expectedRole, or if role matches expectedRole (or is gerente), allow access
+    // Specific page restrictions for roles like 'agente_lecturas' on general pages
+    // should be handled by menu visibility or page-level content checks rather than ProtectedRouteClient alone
+    // to avoid overly complex redirection logic here.
 
-  }, [user, authLoading, role, router, expectedRole]);
+  }, [user, authLoading, role, router, expectedRole, pathname]);
 
   if (authLoading) {
     return (
@@ -59,8 +70,18 @@ export default function ProtectedRouteClient({ children, expectedRole }: Protect
   if (!user && !authLoading) { 
       return null; 
   }
+  
+  // If there's an expected role, check if the user's role matches or if the user is a gerente
+  if (expectedRole) {
+    if (role === 'gerente' || role === expectedRole) {
+      return <>{children}</>;
+    }
+    // If no match and not gerente, content is not rendered (and redirection happened in useEffect)
+    return null;
+  }
 
-  if (user && !authLoading && (role === expectedRole || (!expectedRole && role !== 'pending_approval' && role !== 'rejected'))) {
+  // If no expectedRole, but user is logged in and role is not pending/rejected
+  if (user && !authLoading && role !== 'pending_approval' && role !== 'rejected') {
     return <>{children}</>;
   }
  

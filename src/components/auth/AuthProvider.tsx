@@ -27,7 +27,7 @@ export interface AuthContextType {
   signUpUser: (
     email: string, 
     pass: string, 
-    role: Extract<UserRoleType, "gerente" | "administrador">, 
+    role: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, 
     managerKey?: string
   ) => Promise<{ success: boolean; user?: User | null; error?: string }>;
 }
@@ -104,7 +104,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           description: `No se pudo verificar el estado de tu cuenta (${userCredential.user.email}). Por favor, contacta a soporte.`,
           variant: "destructive",
         });
-      } else if (determinedRoleForToast === 'administrador' || determinedRoleForToast === 'gerente' || determinedRoleForToast === 'supervisor' || determinedRoleForToast === 'agente_lecturas' || determinedRoleForToast === 'propietario') {
+      } else if (['gerente', 'administrador', 'supervisor', 'agente_lecturas', 'propietario'].includes(determinedRoleForToast as string) ) {
         toast({ title: "Inicio de Sesión Exitoso", description: `¡Bienvenido de nuevo!` });
       } else {
          toast({ title: "Inicio de Sesión Completado", description: "No tienes un rol asignado para acceder a funciones específicas." });
@@ -164,13 +164,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signUpUser = async (
     email: string, 
     pass: string, 
-    selectedRole: Extract<UserRoleType, "gerente" | "administrador">, 
+    selectedRole: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, 
     managerKey?: string
   ): Promise<{ success: boolean; user?: User | null; error?: string }> => {
     if (selectedRole === 'gerente' && managerKey !== "9898") {
       toast({ title: "Error de Registro", description: "Clave de Gerente incorrecta.", variant: "destructive" });
       return { success: false, error: "Clave de Gerente incorrecta." };
     }
+    if (selectedRole === 'propietario') {
+      toast({ title: "Registro Deshabilitado", description: "El registro de propietarios no está disponible en este momento.", variant: "default" });
+      return { success: false, error: "Registro de propietarios deshabilitado." };
+    }
+
 
     let userCredential;
     try {
@@ -185,7 +190,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else if (selectedRole === 'gerente') {
         userRoleInFirestore = 'gerente';
         successMessage = "Tu cuenta de gerente ha sido creada exitosamente.";
+      } else if (selectedRole === 'supervisor') {
+        userRoleInFirestore = 'supervisor';
+        successMessage = "Tu cuenta de supervisor ha sido creada exitosamente.";
+      } else if (selectedRole === 'agente_lecturas') {
+        userRoleInFirestore = 'agente_lecturas';
+        successMessage = "Tu cuenta de agente de lecturas ha sido creada exitosamente.";
       }
+
 
       if (newUser && newUser.email && userRoleInFirestore) {
         const userDocRef = doc(db, "users", newUser.uid);
@@ -198,7 +210,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
         toast({ title: "Cuenta Creada", description: successMessage });
       } else {
-        throw new Error("No se pudo crear el perfil de usuario en Firestore. El objeto newUser o su email es nulo.");
+        throw new Error("No se pudo crear el perfil de usuario en Firestore. El objeto newUser o su email es nulo, o el rol no es válido.");
       }
       
       await signOut(auth); 

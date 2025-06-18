@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Loader2, Edit, Trash2 } from "lucide-react";
+import { Loader2, Edit, Trash2, Info } from "lucide-react"; // Added Info icon
 import type { DepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 interface DepartamentosListTableProps {
@@ -22,6 +22,7 @@ interface DepartamentosListTableProps {
   isLoadingDepartamentos: boolean;
   handleOpenEditDialog: (depto: DepartamentoData) => void;
   handleOpenDeleteDialog: (depto: DepartamentoData) => void;
+  isSupervisor: boolean; // New prop
 }
 
 const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
@@ -31,6 +32,7 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
   isLoadingDepartamentos,
   handleOpenEditDialog,
   handleOpenDeleteDialog,
+  isSupervisor, // Destructure
 }) => {
   return (
     <Card className="shadow-lg w-full mt-6">
@@ -75,11 +77,11 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
                     <TableCell>{depto.celular}</TableCell>
                     <TableCell className="text-center">
                       <div className="flex items-center justify-center gap-2">
-                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDialog(depto)}>
-                          <Edit className="h-4 w-4" />
-                          <span className="sr-only">Editar</span>
+                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDialog(depto)} disabled={isSupervisor}>
+                          {isSupervisor ? <Info className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                          <span className="sr-only">{isSupervisor ? "Ver detalles" : "Editar"}</span>
                         </Button>
-                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleOpenDeleteDialog(depto)}>
+                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleOpenDeleteDialog(depto)} disabled={isSupervisor}>
                           <Trash2 className="h-4 w-4" />
                           <span className="sr-only">Eliminar</span>
                         </Button>

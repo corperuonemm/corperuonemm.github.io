@@ -86,7 +86,7 @@ export default function CreateCondominioPage() {
     const fetchAdmins = async () => {
       setIsLoadingAdmins(true);
       try {
-        const q = query(collection(db, "users"), where("role", "==", "administrador")); // Changed to 'administrador'
+        const q = query(collection(db, "users"), where("role", "==", "administrador")); 
         const querySnapshot = await getDocs(q);
         const fetchedAdmins: AvailableAdmin[] = [];
         querySnapshot.forEach((doc) => {
@@ -182,7 +182,7 @@ export default function CreateCondominioPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole="gerente"> 
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-lg shadow-md">
           <div className="flex items-center gap-3">

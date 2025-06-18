@@ -19,15 +19,20 @@ export default function HomePage() {
   useEffect(() => {
     if (!loading) { 
       if (user) { 
-        if (role === 'administrador') {
-          router.push('/admin-dashboard');
-        } else if (role === 'gerente') {
+        if (role === 'gerente') {
           router.push('/manager-dashboard');
-        } else if (role && ['supervisor', 'agente_lecturas', 'propietario'].includes(role) && role !== 'pending_approval' && role !== 'rejected') {
+        } else if (role === 'administrador') {
+          router.push('/admin-dashboard');
+        } else if (role === 'supervisor') {
+          router.push('/manager-dashboard'); // Or a specific supervisor dashboard if created
+        } else if (role === 'agente_lecturas') {
+           router.push('/facturacion-agua');
+        } else if (role === 'propietario') {
            router.push('/mi-edificio');
         } else if (role && role !== 'pending_approval' && role !== 'rejected' && role !== null) {
-          router.push('/mi-edificio');
+          router.push('/mi-edificio'); // Fallback for other valid roles
         }
+        // If role is 'pending_approval' or 'rejected', they stay on this page to see the message.
       } else { 
         router.push('/login'); 
       }
@@ -60,7 +65,7 @@ export default function HomePage() {
             <ShieldCheck className="h-12 w-12 text-amber-500 mx-auto mb-4" />
             <h1 className="text-2xl font-semibold text-foreground mb-3">Acceso Pendiente de Aprobación</h1>
             <p className="text-muted-foreground mb-6">
-              Tu cuenta de administrador ({user.email}) ha sido creada, pero necesita ser aprobada por un gerente antes de que puedas acceder.
+              Tu cuenta ({user.email}) ha sido creada con el rol solicitado, pero necesita ser aprobada por un gerente antes de que puedas acceder.
               Se ha notificado al Gerente para que revise tu solicitud.
             </p>
             <Button onClick={signOutUser} variant="outline" className="w-full sm:w-auto">Cerrar Sesión</Button>
@@ -104,6 +109,8 @@ export default function HomePage() {
       );
     }
 
+    // If user is logged in and role is determined & not pending/rejected, redirection happens in useEffect.
+    // This part is a fallback or for when useEffect hasn't kicked in yet.
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <p className="text-muted-foreground">Redirigiendo...</p>
@@ -111,6 +118,7 @@ export default function HomePage() {
     );
   }
 
+  // If !loading and !user, redirection to /login happens in useEffect.
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
         <p className="text-muted-foreground">Redirigiendo a inicio de sesión...</p>

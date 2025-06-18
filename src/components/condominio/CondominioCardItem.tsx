@@ -14,9 +14,10 @@ interface CondominioCardItemProps {
   onEdit: (condominio: CondominioDisplayData) => void;
   onDelete: (nombre: string) => void;
   onSelect: (condominio: CondominioDisplayData) => void;
+  isSupervisor: boolean; // New prop
 }
 
-const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isSelected, onEdit, onDelete, onSelect }) => {
+const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isSelected, onEdit, onDelete, onSelect, isSupervisor }) => {
   return (
     <Card className={`shadow-md flex flex-col rounded-2xl ${isSelected ? 'border-2 border-primary' : ''}`}>
       <CardHeader className="flex-grow min-w-0">
@@ -104,6 +105,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
                   size="sm" 
                   className="w-full md:w-auto rounded-md"
                   onClick={() => onEdit(condominio)}
+                  disabled={isSupervisor}
               >
                   <Edit className="h-4 w-4 mr-1" /> Editar
               </Button>
@@ -112,6 +114,7 @@ const CondominioCardItem: React.FC<CondominioCardItemProps> = ({ condominio, isS
                   size="sm" 
                   className="w-full md:w-auto rounded-md"
                   onClick={() => condominio.id && onDelete(condominio.id)}
+                  disabled={isSupervisor}
               >
                   <Trash2 className="h-4 w-4 mr-1" /> Eliminar
               </Button>

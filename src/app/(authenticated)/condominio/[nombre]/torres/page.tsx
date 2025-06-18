@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, addDoc, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -36,6 +37,9 @@ export default function GestionarTorresPorEtapaPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { role } = useAuth(); // Get current user's role
+  const isSupervisor = role === 'supervisor';
+
 
   const condominioNombre = React.useMemo(() => {
     const nombreParam = params?.nombre;
@@ -135,6 +139,10 @@ export default function GestionarTorresPorEtapaPage() {
   }, [condominio, etapa, notFound, fetchTorres]);
 
   async function onSubmitTorre(data: CreateTorreFormValues) {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden crear torres.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre) return;
     try {
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", data.nombreTorre);
@@ -158,6 +166,10 @@ export default function GestionarTorresPorEtapaPage() {
   }
   
   const handleDeleteTorre = async (torreId: string) => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar torres.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre || !torreId) return;
     // TODO: Add confirmation, potentially with manager key
     if (confirm(`¿Estás seguro de que quieres eliminar la torre "${torreId}" de la etapa "${etapaNombre}"? Esta acción no se puede deshacer y también eliminará todos los departamentos asociados (funcionalidad futura).`)) {
@@ -209,6 +221,10 @@ export default function GestionarTorresPorEtapaPage() {
   };
 
   const handleProcessUpload = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden cargar archivos masivos.", variant: "destructive"});
+      return;
+    }
     if (!selectedExcelFile) {
       toast({ title: "Error", description: "No se ha seleccionado ningún archivo.", variant: "destructive" });
       return;
@@ -313,7 +329,7 @@ export default function GestionarTorresPorEtapaPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -338,26 +354,31 @@ export default function GestionarTorresPorEtapaPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4 items-center">
-                <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplate}>
-                    <FileDown className="mr-2 h-4 w-4" /> Descargar Plantilla Excel
-                </Button>
-                <div className="w-full sm:flex-1">
-                    <Label htmlFor="excel-file-torres" className="sr-only">Seleccionar archivo Excel</Label>
-                    <Input 
-                      id="excel-file-torres" 
-                      ref={fileInputRef}
-                      type="file" 
-                      accept=".xlsx, .xls" 
-                      onChange={handleFileChange}
-                      disabled={isProcessingUpload}
-                    />
-                </div>
-            </div>
-            <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full">
-                {isProcessingUpload ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                {isProcessingUpload ? "Procesando..." : "Subir y Procesar Archivo"}
-            </Button>
+            <fieldset disabled={isSupervisor}>
+              <div className="flex flex-col sm:flex-row gap-4 items-center">
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplate} disabled={isSupervisor}>
+                      <FileDown className="mr-2 h-4 w-4" /> Descargar Plantilla Excel
+                  </Button>
+                  <div className="w-full sm:flex-1">
+                      <Label htmlFor="excel-file-torres" className="sr-only">Seleccionar archivo Excel</Label>
+                      <Input 
+                        id="excel-file-torres" 
+                        ref={fileInputRef}
+                        type="file" 
+                        accept=".xlsx, .xls" 
+                        onChange={handleFileChange}
+                        disabled={isSupervisor || isProcessingUpload}
+                      />
+                  </div>
+              </div>
+              <Button onClick={handleProcessUpload} disabled={isSupervisor || isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
+                  {isProcessingUpload ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                  {isProcessingUpload ? "Procesando..." : "Subir y Procesar Archivo"}
+              </Button>
+            </fieldset>
+            {isSupervisor && (
+                <p className="text-xs text-destructive mt-2 text-center">Los supervisores no pueden realizar cargas masivas.</p>
+            )}
             <p className="text-xs text-muted-foreground text-center whitespace-normal">
               El procesamiento cargará las torres y departamentos para la etapa <span className="font-semibold">{etapa.nombre}</span>. El guardado en base de datos es un paso futuro.
             </p>
@@ -370,27 +391,32 @@ export default function GestionarTorresPorEtapaPage() {
             <CardDescription className="whitespace-normal">Ingresa el nombre para una nueva torre en {condominio.nombre}, Etapa {etapa.nombre}.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 items-start">
-                <FormField
-                  control={form.control}
-                  name="nombreTorre"
-                  render={({ field }) => (
-                    <FormItem className="flex-grow w-full sm:w-auto">
-                      <FormLabel htmlFor="nombreTorre" className="sr-only">Nombre de la Torre</FormLabel>
-                      <FormControl>
-                        <Input id="nombreTorre" placeholder="Ej: Torre A, Torre Norte" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" disabled={form.formState.isSubmitting} className="w-full sm:w-auto flex-shrink-0">
-                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                  Añadir Torre
-                </Button>
-              </form>
-            </Form>
+            <fieldset disabled={isSupervisor}>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 items-start">
+                  <FormField
+                    control={form.control}
+                    name="nombreTorre"
+                    render={({ field }) => (
+                      <FormItem className="flex-grow w-full sm:w-auto">
+                        <FormLabel htmlFor="nombreTorre" className="sr-only">Nombre de la Torre</FormLabel>
+                        <FormControl>
+                          <Input id="nombreTorre" placeholder="Ej: Torre A, Torre Norte" {...field} disabled={isSupervisor} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting} className="w-full sm:w-auto flex-shrink-0">
+                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                    Añadir Torre
+                  </Button>
+                </form>
+              </Form>
+            </fieldset>
+             {isSupervisor && (
+                <p className="text-xs text-destructive mt-2">Los supervisores no pueden añadir torres manualmente.</p>
+            )}
           </CardContent>
         </Card>
 
@@ -452,6 +478,7 @@ export default function GestionarTorresPorEtapaPage() {
                         size="sm"
                         onClick={() => handleDeleteTorre(torre.id)} 
                         className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
+                        disabled={isSupervisor}
                       >
                         Eliminar Torre
                       </Button>

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -45,6 +46,8 @@ export default function GestionarTorresPorEtapaPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { role } = useAuth(); // Get current user's role
+  const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
     const nombreParam = params?.nombre;
@@ -144,6 +147,10 @@ export default function GestionarTorresPorEtapaPage() {
   }, [condominio, etapa, notFound, fetchTorres]);
 
   async function onSubmitTorre(data: CreateTorreFormValues) {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden crear torres.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre) return;
 
     const torreIdentifier = data.nombreTorre.trim().toUpperCase(); 
@@ -175,12 +182,17 @@ export default function GestionarTorresPorEtapaPage() {
   }
   
   const openDeleteDialog = (torre: TorreData) => {
+    if (isSupervisor) return;
     setTorreToDelete(torre);
     setDeleteConfirmInput("");
     setIsDeleteDialogOpen(true);
   };
 
   const confirmDeleteTorre = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar torres.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaNombre || !torreToDelete || deleteConfirmInput.toLowerCase() !== "eliminar") {
       toast({
         title: "Confirmación Incorrecta",
@@ -248,7 +260,7 @@ export default function GestionarTorresPorEtapaPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -270,46 +282,51 @@ export default function GestionarTorresPorEtapaPage() {
             <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva torre en {condominio.nombre}, Etapa {etapa.nombre}. El nombre final será "Torre [identificador]".</CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
-                <FormField
-                  control={form.control}
-                  name="nombreTorre"
-                  render={({ field }) => (
-                    <FormItem className="flex-grow w-full">
-                      <FormLabel htmlFor="nombreTorreIdentifier" className="sr-only">Identificador de la Torre</FormLabel>
-                       <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-                        <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
-                          Torre&nbsp;
-                        </span>
-                        <FormControl className="flex-grow">
-                          <Input
-                            id="nombreTorreIdentifier"
-                            placeholder="Ej: A, B, C, D, E"
-                            {...field}
-                            value={field.value} 
-                            onChange={(e) => {
-                              field.onChange(e.target.value.toUpperCase()); 
-                            }}
-                            className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
-                            autoComplete="off"
-                            disabled={isDeleting}
-                          />
-                        </FormControl>
-                        <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
-                          {previewTorreText}
-                        </span>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" disabled={form.formState.isSubmitting || isDeleting} className="w-full sm:w-auto flex-shrink-0">
-                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                  Añadir Torre
-                </Button>
-              </form>
-            </Form>
+            <fieldset disabled={isSupervisor}>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
+                  <FormField
+                    control={form.control}
+                    name="nombreTorre"
+                    render={({ field }) => (
+                      <FormItem className="flex-grow w-full">
+                        <FormLabel htmlFor="nombreTorreIdentifier" className="sr-only">Identificador de la Torre</FormLabel>
+                        <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                          <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
+                            Torre&nbsp;
+                          </span>
+                          <FormControl className="flex-grow">
+                            <Input
+                              id="nombreTorreIdentifier"
+                              placeholder="Ej: A, B, C, D, E"
+                              {...field}
+                              value={field.value} 
+                              onChange={(e) => {
+                                field.onChange(e.target.value.toUpperCase()); 
+                              }}
+                              className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
+                              autoComplete="off"
+                              disabled={isSupervisor || isDeleting}
+                            />
+                          </FormControl>
+                          <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
+                            {previewTorreText}
+                          </span>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isDeleting} className="w-full sm:w-auto flex-shrink-0">
+                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                    Añadir Torre
+                  </Button>
+                </form>
+              </Form>
+            </fieldset>
+            {isSupervisor && (
+                <p className="text-xs text-destructive mt-2">Los supervisores no pueden añadir torres.</p>
+            )}
           </CardContent>
         </Card>
 
@@ -372,7 +389,7 @@ export default function GestionarTorresPorEtapaPage() {
                         size="sm"
                         onClick={() => openDeleteDialog(torre)} 
                         className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
-                        disabled={form.formState.isSubmitting || isDeleting}
+                        disabled={isSupervisor || form.formState.isSubmitting || isDeleting}
                       >
                         <TrashIcon className="mr-2 h-4 w-4" /> Eliminar Torre
                       </Button>

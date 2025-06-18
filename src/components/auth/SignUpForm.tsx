@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
-import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft } from "lucide-react"; 
+import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User } from "lucide-react"; 
 import { useState, useRef } from "react";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import CatSVG from "@/components/CatSVG";
@@ -26,6 +26,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import type { UserRoleType } from "@/components/auth/AuthProvider"; 
+import { cn } from "@/lib/utils";
 
 const signUpFormSchema = z.object({
   email: z.string().email({ message: "Dirección de correo electrónico inválida." })
@@ -37,7 +38,7 @@ const signUpFormSchema = z.object({
     }, { message: "El email de administrador debe ser admin@example.com o tuemail@admin.kosslisoft.com (ejemplo)."}).optional(),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
   confirmPassword: z.string().min(6, {message: "La confirmación de contraseña debe tener al menos 6 caracteres."}),
-  role: z.enum(["gerente", "administrador"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador">>, 
+  role: z.enum(["gerente", "administrador", "supervisor", "agente_lecturas", "propietario"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">>, 
   managerKey: z.string().optional(),
 })
 .refine((data) => data.password === data.confirmPassword, {
@@ -54,7 +55,7 @@ const signUpFormSchema = z.object({
   path: ["managerKey"],
 })
 .refine((data) => { 
-  if ((data.role === "administrador" || data.role === "gerente") && !data.email) {
+  if ((data.role === "administrador" || data.role === "gerente" || data.role === "supervisor" || data.role === "agente_lecturas") && !data.email) {
     return false;
   }
   return true;
@@ -93,6 +94,10 @@ export default function SignUpForm() {
 
 
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
+    if (values.role === 'propietario') {
+      form.setError("role", { type: "manual", message: "El registro de propietarios no está habilitado."});
+      return;
+    }
     setIsSubmitting(true);
     try {
       const result = await signUpUser(values.email!, values.password, values.role, values.managerKey);
@@ -115,6 +120,14 @@ export default function SignUpForm() {
   };
   const handleEmailBlur = () => setIsEmailFocused(false);
 
+  const roleOptions: { value: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, label: string, icon: React.ElementType, disabled?: boolean }[] = [
+    { value: "gerente", label: "Gerente", icon: Briefcase },
+    { value: "administrador", label: "Administrador", icon: UserCog },
+    { value: "supervisor", label: "Supervisor", icon: Eye },
+    { value: "agente_lecturas", label: "Agente de Lecturas", icon: User },
+    { value: "propietario", label: "Propietario (Próximamente)", icon: User, disabled: true },
+  ];
+
   return (
     <>
       <div className="flex justify-center">
@@ -130,7 +143,7 @@ export default function SignUpForm() {
       <Card className="w-full max-w-lg shadow-xl -mt-4 relative z-10">
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex justify-center">
-            <KossliSoftLogo iconSize={48} textSize="text-3xl" />
+            <KossliSoftLogo textSize="text-3xl" />
           </div>
           <CardTitle className="text-3xl font-headline">Crear Nueva Cuenta</CardTitle>
           <CardDescription>Completa el formulario para registrarte.</CardDescription>
@@ -154,6 +167,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
+                          disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -177,6 +191,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => setIsPasswordFocused(false)}
+                          disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -200,6 +215,7 @@ export default function SignUpForm() {
                           className="pl-10"
                            onFocus={() => setIsConfirmPasswordFocused(true)}
                            onBlur={() => setIsConfirmPasswordFocused(false)}
+                           disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -218,28 +234,32 @@ export default function SignUpForm() {
                       <RadioGroup
                         onValueChange={field.onChange}
                         defaultValue={field.value}
-                        className="flex flex-col space-y-1 sm:flex-row sm:space-y-0 sm:space-x-4"
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-2"
                       >
-                        <FormItem className="flex items-center space-x-2 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem value="gerente" id="role-gerente" />
-                          </FormControl>
-                          <FormLabel htmlFor="role-gerente" className="font-normal flex items-center">
-                            <Briefcase className="mr-2 h-4 w-4 text-primary" /> Gerente
-                          </FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-2 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem value="administrador" id="role-administrador" />
-                          </FormControl>
-                          <FormLabel htmlFor="role-administrador" className="font-normal flex items-center">
-                            <UserCog className="mr-2 h-4 w-4 text-primary" /> Administrador
-                          </FormLabel>
-                        </FormItem>
+                        {roleOptions.map(option => (
+                          <FormItem 
+                            key={option.value} 
+                            className={cn(
+                              "flex items-center space-x-2 space-y-0 p-3 border rounded-md transition-colors",
+                              option.disabled ? "opacity-50 cursor-not-allowed bg-muted/50" : "hover:bg-muted/20 cursor-pointer",
+                              field.value === option.value && !option.disabled && "bg-primary/10 border-primary"
+                            )}
+                          >
+                            <FormControl>
+                              <RadioGroupItem value={option.value} id={`role-${option.value}`} disabled={option.disabled} />
+                            </FormControl>
+                            <FormLabel 
+                              htmlFor={`role-${option.value}`} 
+                              className={cn("font-normal flex items-center w-full", option.disabled ? "cursor-not-allowed" : "cursor-pointer")}
+                            >
+                              <option.icon className={cn("mr-2 h-4 w-4", option.disabled ? "text-muted-foreground" : "text-primary")} /> {option.label}
+                            </FormLabel>
+                          </FormItem>
+                        ))}
                       </RadioGroup>
                     </FormControl>
                     <FormDescription>
-                      El rol de administrador requiere aprobación de un gerente.
+                      El rol de administrador requiere aprobación. Propietario no disponible aún.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -273,7 +293,7 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting}>
+                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || selectedRole === 'propietario'}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
               </div>

@@ -193,7 +193,7 @@ const tutorialPages: TutorialPage[] = [
 
 
 export default function ManagerDashboardPage() {
-  const { user } = useAuth();
+  const { user, role } = useAuth(); // Added role
   const { toast } = useToast();
   const { selectedCondominio, isLoadingCondominio } = useCondominio(); 
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
@@ -201,7 +201,14 @@ export default function ManagerDashboardPage() {
   const [isTutorialOpen, setIsTutorialOpen] = React.useState(false);
   const [currentTutorialPage, setCurrentTutorialPage] = React.useState(0);
 
+  const isGerente = role === 'gerente';
+
   const fetchPendingAdmins = React.useCallback(async () => {
+    if (!isGerente) { // Only gerente can fetch pending admins
+        setIsLoadingAdmins(false);
+        setPendingAdmins([]);
+        return;
+    }
     setIsLoadingAdmins(true);
     try {
       const q = query(collection(db, "users"), where("role", "==", "pending_approval"));
@@ -228,16 +235,17 @@ export default function ManagerDashboardPage() {
     } finally {
       setIsLoadingAdmins(false);
     }
-  }, [toast]);
+  }, [toast, isGerente]);
 
   React.useEffect(() => {
     fetchPendingAdmins();
   }, [fetchPendingAdmins]);
 
   const handleApproveAdmin = async (adminId: string, adminEmail: string) => {
+    if (!isGerente) return;
     try {
       const adminDocRef = doc(db, "users", adminId);
-      await updateDoc(adminDocRef, { role: "administrador" }); // Changed to 'administrador'
+      await updateDoc(adminDocRef, { role: "administrador" }); 
       setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId));
       toast({
         title: "Administrador Aprobado",
@@ -254,6 +262,7 @@ export default function ManagerDashboardPage() {
   };
 
   const handleRejectAdmin = async (adminId: string, adminEmail: string) => {
+     if (!isGerente) return;
      try {
       const adminDocRef = doc(db, "users", adminId);
       await updateDoc(adminDocRef, { role: "rejected" });
@@ -285,7 +294,7 @@ export default function ManagerDashboardPage() {
 
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-2xl shadow-md">
           <div className="flex items-center gap-3">
@@ -293,7 +302,7 @@ export default function ManagerDashboardPage() {
             <h1 className="text-2xl font-bold text-foreground">Central de Operaciones</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Bienvenido, {user?.email?.split('@')[0] || 'Gerente'}. Desde aquí puedes supervisar y gestionar los condominios.
+            Bienvenido, {user?.email?.split('@')[0] || 'Usuario'}. Rol: {role}. Desde aquí puedes supervisar y gestionar los condominios.
           </p>
         </div>
 
@@ -400,6 +409,7 @@ export default function ManagerDashboardPage() {
             icon={Building}
             link="/condominio"
             buttonText="Administrar Condominios"
+            disabled={role === 'supervisor'}
           />
           <DashboardCard
             title="Configurar Estructura"
@@ -407,7 +417,7 @@ export default function ManagerDashboardPage() {
             icon={Layers}
             link={selectedCondominio ? `/condominio/${encodeURIComponent(selectedCondominio.id || selectedCondominio.nombre)}/etapas` : "/condominio"}
             buttonText="Gestionar Etapas"
-            disabled={isAnyFunctionDisabled}
+            disabled={isAnyFunctionDisabled} // Supervisor can view, but this link goes to a management page.
           />
           <DashboardCard
             title="Configuración de Recibos"
@@ -462,48 +472,49 @@ export default function ManagerDashboardPage() {
             />
         </div>
 
-
-        <Card className="shadow-lg w-full rounded-2xl">
-          <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
-            <ShieldAlert className="h-5 w-5 text-primary" />
-            <CardTitle className="text-base font-semibold">Aprobaciones de Administradores Pendientes</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            {isLoadingAdmins ? (
-              <p className="text-xs text-muted-foreground text-center py-3">Cargando solicitudes...</p>
-            ) : pendingAdmins.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-3">
-                No hay solicitudes de aprobación de administrador pendientes en este momento.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {pendingAdmins.map((admin) => (
-                  <Card key={admin.id} className="p-3 shadow-sm rounded-lg">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre asignado'}</p>
-                        <p className="text-xs text-muted-foreground">{admin.email}</p>
-                        {admin.requestDate && (
-                          <p className="text-[10px] text-muted-foreground/80">Solicitado: {admin.requestDate}</p>
-                        )}
+        {isGerente && (
+          <Card className="shadow-lg w-full rounded-2xl">
+            <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
+              <ShieldAlert className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base font-semibold">Aprobaciones de Administradores Pendientes</CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              {isLoadingAdmins ? (
+                <p className="text-xs text-muted-foreground text-center py-3">Cargando solicitudes...</p>
+              ) : pendingAdmins.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-3">
+                  No hay solicitudes de aprobación de administrador pendientes en este momento.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {pendingAdmins.map((admin) => (
+                    <Card key={admin.id} className="p-3 shadow-sm rounded-lg">
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre asignado'}</p>
+                          <p className="text-xs text-muted-foreground">{admin.email}</p>
+                          {admin.requestDate && (
+                            <p className="text-[10px] text-muted-foreground/80">Solicitado: {admin.requestDate}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
+                          <Button onClick={() => handleApproveAdmin(admin.id, admin.email)} size="sm" className="rounded-md text-xs py-1 h-auto">
+                            <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                            Aprobar
+                          </Button>
+                          <Button onClick={() => handleRejectAdmin(admin.id, admin.email)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto">
+                            <UserX className="mr-1.5 h-3.5 w-3.5" />
+                            Rechazar
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
-                        <Button onClick={() => handleApproveAdmin(admin.id, admin.email)} size="sm" className="rounded-md text-xs py-1 h-auto">
-                          <UserCheck className="mr-1.5 h-3.5 w-3.5" />
-                          Aprobar
-                        </Button>
-                        <Button onClick={() => handleRejectAdmin(admin.id, admin.email)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto">
-                          <UserX className="mr-1.5 h-3.5 w-3.5" />
-                          Rechazar
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </ProtectedRouteClient>
   );

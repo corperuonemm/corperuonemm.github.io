@@ -63,9 +63,9 @@ export default function UserProfileButton() {
 
   const getRoleDisplayName = (userRole: UserRoleType): string => {
     switch (userRole) {
-      case 'administrador': return 'Administrador';
       case 'gerente': return 'Gerente';
       case 'supervisor': return 'Supervisor';
+      case 'administrador': return 'Administrador';
       case 'agente_lecturas': return 'Agente de Lecturas';
       case 'propietario': return 'Propietario';
       case 'pending_approval': return 'Pendiente Aprobación';

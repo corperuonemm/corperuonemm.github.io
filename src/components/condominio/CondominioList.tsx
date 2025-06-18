@@ -14,6 +14,7 @@ interface CondominioListProps {
   handleOpenEditDialog: (condominio: CondominioDisplayData) => void;
   openDeleteDialog: (nombre: string) => void;
   handleSelectCondominio: (condominio: CondominioDisplayData) => void;
+  isSupervisor: boolean; // New prop
 }
 
 const CondominioList: React.FC<CondominioListProps> = ({
@@ -23,6 +24,7 @@ const CondominioList: React.FC<CondominioListProps> = ({
   handleOpenEditDialog,
   openDeleteDialog,
   handleSelectCondominio,
+  isSupervisor, // Destructure
 }) => {
   return (
     <Card className="shadow-lg max-w-3xl mx-auto w-full mt-6 rounded-2xl">
@@ -49,6 +51,7 @@ const CondominioList: React.FC<CondominioListProps> = ({
                 onEdit={handleOpenEditDialog}
                 onDelete={openDeleteDialog}
                 onSelect={handleSelectCondominio}
+                isSupervisor={isSupervisor} // Pass down
               />
             ))}
           </div>
@@ -59,4 +62,3 @@ const CondominioList: React.FC<CondominioListProps> = ({
 };
 
 export default CondominioList;
-

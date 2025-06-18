@@ -23,7 +23,7 @@ export default function EditCondominioPageRedirect() {
   }, [router]);
 
   return (
-    <ProtectedRouteClient expectedRole="manager">
+    <ProtectedRouteClient expectedRole="gerente"> {/* Updated from manager to gerente */}
       <div className="flex h-full flex-grow flex-col items-center justify-center bg-background p-6">
         <div className="text-center">
           <Building className="h-12 w-12 text-primary mx-auto mb-4" />

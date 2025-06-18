@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, addDoc, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -71,6 +72,8 @@ export default function GestionarEtapasPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { role } = useAuth(); // Get current user's role
+  const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
     const nombreParam = params?.nombre;
@@ -159,6 +162,10 @@ export default function GestionarEtapasPage() {
   }, [condominio, condominioNotFound, fetchEtapas]);
 
   async function onSubmitEtapa(data: CreateEtapaFormValues) {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden crear etapas.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre) return;
 
     const identificador = data.identificadorEtapa.trim();
@@ -190,12 +197,17 @@ export default function GestionarEtapasPage() {
   }
   
   const openDeleteDialog = (etapa: EtapaData) => {
+    if (isSupervisor) return;
     setEtapaToDelete(etapa);
     setDeleteConfirmInput("");
     setIsDeleteDialogOpen(true);
   };
 
   const confirmDeleteEtapa = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar etapas.", variant: "destructive"});
+      return;
+    }
     if (!condominioNombre || !etapaToDelete || deleteConfirmInput.toLowerCase() !== "eliminar") {
       toast({
         title: "Confirmación Incorrecta",
@@ -318,6 +330,10 @@ export default function GestionarEtapasPage() {
   };
 
   const handleProcessStructureUpload = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden cargar estructuras masivas.", variant: "destructive"});
+      return;
+    }
     if (!selectedStructureFile) {
       toast({ title: "Error", description: "No se ha seleccionado ningún archivo.", variant: "destructive" });
       return;
@@ -543,7 +559,7 @@ export default function GestionarEtapasPage() {
   }
 
   return (
-    <ProtectedRouteClient expectedRole="gerente"> {/* Updated role */}
+    <ProtectedRouteClient expectedRole={role === 'supervisor' ? "supervisor" : "gerente"}>
       <div className="flex flex-col gap-3 sm:gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
           <div className="bg-secondary p-1.5 sm:p-2 md:p-3 rounded-lg shadow-md flex-grow min-w-0 w-full">
@@ -563,42 +579,47 @@ export default function GestionarEtapasPage() {
             <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva etapa en {condominio.nombre}. El nombre final será "Etapa [identificador]".</CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmitEtapa)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
-                <FormField
-                  control={form.control}
-                  name="identificadorEtapa"
-                  render={({ field }) => (
-                    <FormItem className="flex-grow w-full">
-                      <FormLabel htmlFor="identificadorEtapa" className="sr-only">Identificador de la Etapa</FormLabel>
-                       <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-                        <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
-                          Etapa&nbsp;
-                        </span>
-                        <FormControl className="flex-grow">
-                          <Input
-                            id="identificadorEtapa"
-                            placeholder="Ej: 1, 2, 3, Alpha"
-                            {...field}
-                            className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
-                            autoComplete="off"
-                            disabled={isDeleting || isProcessingStructureUpload || isDownloadingStructure}
-                          />
-                        </FormControl>
-                        <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
-                          {previewEtapaText}
-                        </span>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" disabled={form.formState.isSubmitting || isProcessingStructureUpload || isDownloadingStructure || isDeleting} className="w-full sm:w-auto flex-shrink-0">
-                  {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                  Añadir Etapa
-                </Button>
-              </form>
-            </Form>
+            <fieldset disabled={isSupervisor}>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmitEtapa)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
+                  <FormField
+                    control={form.control}
+                    name="identificadorEtapa"
+                    render={({ field }) => (
+                      <FormItem className="flex-grow w-full">
+                        <FormLabel htmlFor="identificadorEtapa" className="sr-only">Identificador de la Etapa</FormLabel>
+                        <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                          <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
+                            Etapa&nbsp;
+                          </span>
+                          <FormControl className="flex-grow">
+                            <Input
+                              id="identificadorEtapa"
+                              placeholder="Ej: 1, 2, 3, Alpha"
+                              {...field}
+                              className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
+                              autoComplete="off"
+                              disabled={isSupervisor || isDeleting || isProcessingStructureUpload || isDownloadingStructure}
+                            />
+                          </FormControl>
+                          <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
+                            {previewEtapaText}
+                          </span>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isProcessingStructureUpload || isDownloadingStructure || isDeleting} className="w-full sm:w-auto flex-shrink-0">
+                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                    Añadir Etapa
+                  </Button>
+                </form>
+              </Form>
+            </fieldset>
+            {isSupervisor && (
+                <p className="text-xs text-destructive mt-2">Los supervisores no pueden añadir etapas.</p>
+            )}
           </CardContent>
         </Card>
         
@@ -611,26 +632,31 @@ export default function GestionarEtapasPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-4 items-center">
-                <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadStructureTemplate} disabled={isProcessingStructureUpload || isDownloadingStructure || isDeleting}>
-                    <FileDown className="mr-2 h-4 w-4" /> Descargar Plantilla Excel (Estructura Completa)
-                </Button>
-                <div className="w-full sm:flex-1">
-                    <Label htmlFor="excel-file-structure" className="sr-only">Seleccionar archivo Excel para Estructura</Label>
-                    <Input 
-                      id="excel-file-structure" 
-                      ref={structureFileInputRef}
-                      type="file" 
-                      accept=".xlsx, .xls" 
-                      onChange={handleStructureFileChange}
-                      disabled={isProcessingStructureUpload || isDownloadingStructure || isDeleting}
-                    />
-                </div>
-            </div>
-            <Button onClick={handleProcessStructureUpload} disabled={isProcessingStructureUpload || !selectedStructureFile || form.formState.isSubmitting || isDownloadingStructure || isDeleting} className="w-full">
-                {isProcessingStructureUpload ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
-                {isProcessingStructureUpload ? "Procesando Estructura..." : "Subir y Procesar Archivo de Estructura"}
-            </Button>
+            <fieldset disabled={isSupervisor}>
+              <div className="flex flex-col sm:flex-row gap-4 items-center">
+                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadStructureTemplate} disabled={isSupervisor || isProcessingStructureUpload || isDownloadingStructure || isDeleting}>
+                      <FileDown className="mr-2 h-4 w-4" /> Descargar Plantilla Excel (Estructura Completa)
+                  </Button>
+                  <div className="w-full sm:flex-1">
+                      <Label htmlFor="excel-file-structure" className="sr-only">Seleccionar archivo Excel para Estructura</Label>
+                      <Input 
+                        id="excel-file-structure" 
+                        ref={structureFileInputRef}
+                        type="file" 
+                        accept=".xlsx, .xls" 
+                        onChange={handleStructureFileChange}
+                        disabled={isSupervisor || isProcessingStructureUpload || isDownloadingStructure || isDeleting}
+                      />
+                  </div>
+              </div>
+              <Button onClick={handleProcessStructureUpload} disabled={isSupervisor || isProcessingStructureUpload || !selectedStructureFile || form.formState.isSubmitting || isDownloadingStructure || isDeleting} className="w-full mt-4">
+                  {isProcessingStructureUpload ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}
+                  {isProcessingStructureUpload ? "Procesando Estructura..." : "Subir y Procesar Archivo de Estructura"}
+              </Button>
+            </fieldset>
+            {isSupervisor && (
+                <p className="text-xs text-destructive mt-2 text-center">Los supervisores no pueden realizar cargas masivas.</p>
+            )}
           </CardContent>
         </Card>
 
@@ -677,7 +703,7 @@ export default function GestionarEtapasPage() {
                         size="sm"
                         onClick={() => openDeleteDialog(etapa)} 
                         className="w-full h-auto py-1.5 text-xs flex items-center justify-center whitespace-normal text-center leading-tight"
-                        disabled={isProcessingStructureUpload || form.formState.isSubmitting || isDownloadingStructure || isDeleting}
+                        disabled={isSupervisor || isProcessingStructureUpload || form.formState.isSubmitting || isDownloadingStructure || isDeleting}
                       >
                         <Trash2 className="mr-2 h-4 w-4" /> Eliminar Etapa
                       </Button>
