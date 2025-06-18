@@ -156,7 +156,7 @@ export default function FacturacionIndividualPage() {
       numeroSuministro: "",
       lecturaAnterior: 0,
       lecturaActual: 0,
-      montoTotalRecibo: undefined,
+      montoTotalRecibo: undefined, // Ensure this is 'number | undefined' as per schema for zod validation
       incluirEtapasEnDistribucion: false,
       lecturasEtapas: [],
       incluirAreasComunesEnDistribucion: false,
@@ -470,18 +470,18 @@ export default function FacturacionIndividualPage() {
                     </div>
                   ) : (
                     <div className="space-y-4">
-                      <FormField
-                        control={suministroAguaForm.control}
-                        name="numeroSuministro"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="flex items-center gap-1.5"><Hash className="h-4 w-4 text-primary"/>Número de Suministro Principal</FormLabel>
-                            <FormControl><Input placeholder="Ej: Suministro 7654321" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                        <FormField
+                          control={suministroAguaForm.control}
+                          name="numeroSuministro"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1.5"><Hash className="h-4 w-4 text-primary"/>Número de Suministro Principal</FormLabel>
+                              <FormControl><Input placeholder="Ej: Suministro 7654321" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                         <FormField
                           control={suministroAguaForm.control}
                           name="lecturaAnterior"
@@ -788,5 +788,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
