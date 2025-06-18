@@ -26,7 +26,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent as AlertDialogPrimContent, 
-  AlertDialogDescription as AlertDialogPrimDescription, 
+  AlertDialogDescription, 
   AlertDialogFooter as AlertDialogPrimFooter, 
   AlertDialogHeader as AlertDialogPrimHeader, 
   AlertDialogTitle as AlertDialogPrimTitle,   
@@ -190,22 +190,22 @@ export default function GestionarTorresPorEtapaPage() {
         return;
     }
 
-    let identificador = data.nombreTorre.trim().toUpperCase();
-    if (!identificador) {
-        formCreate.setError("nombreTorre", { type: "manual", message: "El identificador de la torre no puede estar vacío."});
-        return;
-    }
+    // data.nombreTorre is already uppercased by the input's onChange handler
+    let rawIdentifier = data.nombreTorre.trim(); 
 
-    // Normalizar el identificador: si empieza con "TORRE ", quitarlo para evitar "Torre TORRE X"
-    if (identificador.startsWith("TORRE ")) {
-      identificador = identificador.substring(6).trim();
+    // Repeatedly remove "TORRE " prefix (case-insensitive, handled by toUpperCase in input)
+    let cleanIdentifier = rawIdentifier;
+    while (cleanIdentifier.startsWith("TORRE ")) {
+      cleanIdentifier = cleanIdentifier.substring(6).trim();
     }
-    if (!identificador) { // Verificar de nuevo después de quitar "TORRE "
-        formCreate.setError("nombreTorre", { type: "manual", message: "El identificador de la torre es inválido después de 'Torre '."});
+    
+    if (!cleanIdentifier) {
+        formCreate.setError("nombreTorre", { type: "manual", message: "El identificador de la torre es inválido o resulta vacío después de procesar 'Torre'."});
         return;
     }
     
-    const fullTorreName = `Torre ${identificador}`;
+    const fullTorreName = `Torre ${cleanIdentifier}`;
+
 
     try {
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
@@ -495,7 +495,7 @@ export default function GestionarTorresPorEtapaPage() {
         </Card>
 
         <Card className="shadow-lg mt-6">
-          <CardHeader className="flex-grow"><CardTitle>Torres Existentes en Etapa: {etapa.nombre}</CardTitle><CardDescription>Condominio: {condominio.nombre}</CardDescription></CardHeader>
+           <CardHeader className="flex-grow"><CardTitle>Torres Existentes en Etapa: {etapa.nombre}</CardTitle><CardDescription>Condominio: {condominio.nombre}</CardDescription></CardHeader>
           <CardContent>
             {isLoadingTorres ? (<div className="flex justify-center items-center py-8"><Loader2 className="animate-spin h-8 w-8"/></div>)
             : torresList.length === 0 ? (<p className="text-center text-muted-foreground py-4">No hay torres creadas.</p>)
@@ -506,7 +506,7 @@ export default function GestionarTorresPorEtapaPage() {
                       <CardTitle className="flex items-center gap-2"><Building2 className="h-5 text-primary"/>{torre.nombre}</CardTitle>
                       {condominio.nivelCobroBancario === 'torre' && torre.ingresarDetallesBancariosTorre && (<CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1"><Landmark className="h-3"/>Detalles bancarios definidos</CardDescription>)}
                     </CardHeader>
-                    <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
+                    <CardFooter className="flex flex-col items-stretch gap-2 pt-4 mt-auto">
                       <Link href={`/condominio/${encodeURIComponent(condominioNombre)}/etapas/${encodeURIComponent(etapaNombre)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full">
                         <Button variant="outline" size="sm" className="w-full text-xs" disabled={isDeleting}>
                             Gestionar Departamentos
@@ -566,10 +566,10 @@ export default function GestionarTorresPorEtapaPage() {
         <AlertDialogPrimContent>
             <AlertDialogPrimHeader>
             <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>Confirmar Eliminación de Torre</AlertDialogPrimTitle>
-            <AlertDialogPrimDescription>
+            <AlertDialogDescription>
                 Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">NO eliminará automáticamente los departamentos</strong> asociados a ella.
                 Para confirmar, escribe <strong className="text-foreground">eliminar</strong> en el campo de abajo.
-            </AlertDialogPrimDescription>
+            </AlertDialogDescription>
             </AlertDialogPrimHeader>
             <div className="py-2">
             <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
@@ -597,3 +597,4 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
+
