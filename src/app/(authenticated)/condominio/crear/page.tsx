@@ -194,12 +194,8 @@ export default function CreateCondominioPage() {
       await setDoc(condominioDocRef, condominioDataToSave);
 
       toast({
-        title: "Condominio Creado en Firestore",
-        description: (
-          <pre className="mt-2 w-[340px] rounded-md bg-card p-4 border">
-            <code className="text-card-foreground">{JSON.stringify(condominioDataToSave, null, 2)}</code>
-          </pre>
-        ),
+        title: "Condominio Creado",
+        description: `El condominio "${condominioDataToSave.nombre}" ha sido creado exitosamente.`,
       });
       router.push('/condominio');
     } catch (error) {
