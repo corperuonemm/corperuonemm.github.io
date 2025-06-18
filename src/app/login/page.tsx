@@ -27,21 +27,23 @@ export default function LoginPage() {
     }
   }, [user, authLoading, role, router]);
 
-  // Constructing URL using the bucket name from the gs:// path
-  const backgroundImageUrl = 'https://firebasestorage.googleapis.com/v0/b/condocentral-rfek2-ct5ox.firebasestorage.app/o/buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg?alt=media';
+  // Constructing URL using the bucket name from the gs:// path and the provided token
+  const bucketName = "condocentral-rfek2-ct5ox.firebasestorage.app";
+  const imageName = "buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg";
+  const token = "64722134-70f4-4188-8e5a-b4d0db260d94";
+  const backgroundImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(imageName)}?alt=media&token=${token}`;
 
   if (authLoading || (!authLoading && user)) { 
     return (
       <div 
-        className="flex min-h-screen items-center justify-center" // Removed gradient and p-4 from class
+        className="flex min-h-screen items-center justify-center"
         style={{
-          // Using the new URL construction
           backgroundImage: `url('${backgroundImageUrl}')`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
-          backgroundColor: 'hsl(var(--secondary))', // Solid fallback color
-          padding: '1rem', // Re-added padding via style for consistency
+          backgroundColor: 'hsl(var(--secondary))', 
+          padding: '1rem', 
         }}
       >
         <div className="text-center p-4 bg-background/70 dark:bg-background/80 backdrop-blur-sm rounded-lg">
@@ -62,15 +64,14 @@ export default function LoginPage() {
   
   return (
     <div 
-      className="flex min-h-screen flex-col items-center justify-center" // Removed gradient and p-4 from class
+      className="flex min-h-screen flex-col items-center justify-center" 
       style={{
-        // Using the new URL construction
         backgroundImage: `url('${backgroundImageUrl}')`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
-        backgroundColor: 'hsl(var(--secondary))', // Solid fallback color
-        padding: '1rem', // Re-added padding via style for consistency
+        backgroundColor: 'hsl(var(--secondary))', 
+        padding: '1rem', 
       }}
     >
       <LoginForm />
