@@ -5,7 +5,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc } from 'firebase/firestore';
 
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -24,21 +24,21 @@ export interface CondominioDisplayData {
   id?: string;
   nombre: string;
   direccion: string;
-  cuentaRecaudacion?: string;
-  cci?: string;
-  nombreTitularCuenta?: string;
-  bancoRecaudacion?: string;
+  cuentaRecaudacion?: string | null; // Allow null
+  cci?: string | null; // Allow null
+  nombreTitularCuenta?: string | null; // Allow null
+  bancoRecaudacion?: string | null; // Allow null
   numeroEtapas?: number | null;
   numeroTorres?: number | null;
-  numeroUnidades?: number;
-  adminEmail?: string;
+  numeroUnidades?: number | null; // Allow null
+  adminEmail?: string | null; // Allow null
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
   porcentaje?: boolean;
   mancomunado?: boolean;
   metrajeCondominio?: number | null;
-  logoReciboUrl?: string; 
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Nuevo campo
+  logoReciboUrl?: string | null; 
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
 }
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_EDIT__";
@@ -217,9 +217,9 @@ export default function CondominioPage() {
         ? parseFloat(data.metrajeCondominio)
         : null;
 
-      const currentLogoUrl = condominioToEdit.logoReciboUrl;
+      const currentLogoUrl = condominioToEdit.logoReciboUrl || null; 
 
-      const updatePayload: Partial<CondominioDisplayData> = {
+      const fieldsToUpdate: Partial<CondominioDisplayData> = {
         nombre: data.nombre,
         direccion: data.direccion,
         nivelCobroBancario: data.nivelCobroBancario,
@@ -232,8 +232,18 @@ export default function CondominioPage() {
         mancomunado: data.mancomunado || false,
         metrajeCondominio: metrajeParaGuardar,
         updatedAt: Timestamp.fromDate(new Date()),
-        logoReciboUrl: currentLogoUrl, 
+        logoReciboUrl: currentLogoUrl,
       };
+      
+      // Sanitize fieldsToUpdate to ensure no undefined values are passed to Firestore
+      Object.keys(fieldsToUpdate).forEach(keyStr => {
+        const key = keyStr as keyof CondominioDisplayData;
+        // @ts-ignore
+        if (fieldsToUpdate[key] === undefined) {
+          // @ts-ignore
+          fieldsToUpdate[key] = null; 
+        }
+      });
 
 
       if (data.nombre !== originalCondominioId) {
@@ -249,12 +259,37 @@ export default function CondominioPage() {
         }
 
         const newDocumentData: CondominioDisplayData = {
-          ...condominioToEdit, 
-          ...updatePayload,   
-          id: data.nombre,    
+          id: data.nombre, // Nuevo ID
+          createdAt: condominioToEdit.createdAt || Timestamp.fromDate(new Date()),
+          numeroEtapas: condominioToEdit.numeroEtapas ?? null,
+          numeroTorres: condominioToEdit.numeroTorres ?? null,
+          numeroUnidades: condominioToEdit.numeroUnidades ?? 0,
+          
+          nombre: fieldsToUpdate.nombre!,
+          direccion: fieldsToUpdate.direccion!,
+          nivelCobroBancario: fieldsToUpdate.nivelCobroBancario!,
+          cuentaRecaudacion: fieldsToUpdate.cuentaRecaudacion,
+          cci: fieldsToUpdate.cci,
+          nombreTitularCuenta: fieldsToUpdate.nombreTitularCuenta,
+          bancoRecaudacion: fieldsToUpdate.bancoRecaudacion,
+          adminEmail: fieldsToUpdate.adminEmail,
+          porcentaje: fieldsToUpdate.porcentaje,
+          mancomunado: fieldsToUpdate.mancomunado,
+          metrajeCondominio: fieldsToUpdate.metrajeCondominio,
+          logoReciboUrl: fieldsToUpdate.logoReciboUrl,
+          updatedAt: fieldsToUpdate.updatedAt!,
         };
-
-
+        
+        // Final check for undefined in newDocumentData before setDoc
+        Object.keys(newDocumentData).forEach(keyStr => {
+            const key = keyStr as keyof CondominioDisplayData;
+            // @ts-ignore
+            if (newDocumentData[key] === undefined) {
+                 // @ts-ignore
+                newDocumentData[key] = null;
+            }
+        });
+        
         await setDoc(newNameDocRef, newDocumentData);
         await deleteDoc(doc(db, "condominios", originalCondominioId));
 
@@ -268,22 +303,26 @@ export default function CondominioPage() {
         );
         setCondominiosList(updatedList);
         if (selectedCondominio && selectedCondominio.id === originalCondominioId) {
-          setSelectedCondominio({ ...newDocumentData } as CondominioDisplayData);
+          setSelectedCondominio({ ...newDocumentData }); // Cast might be needed if types mismatch temporarily
         }
 
       } else { 
-        await setDoc(doc(db, "condominios", originalCondominioId), updatePayload, { merge: true });
+        const condominioDocRef = doc(db, "condominios", originalCondominioId);
+        // fieldsToUpdate is already sanitized
+        await updateDoc(condominioDocRef, fieldsToUpdate as Record<string, any>);
+
+
         toast({
           title: "Condominio Actualizado",
           description: `El condominio "${data.nombre}" ha sido actualizado exitosamente.`,
         });
 
          const updatedList = contextAllCondominios.map(c =>
-          c.id === originalCondominioId ? { ...condominioToEdit, ...updatePayload, logoReciboUrl: currentLogoUrl } : c
+          c.id === originalCondominioId ? { ...condominioToEdit, ...fieldsToUpdate, id: originalCondominioId } : c
         );
         setCondominiosList(updatedList);
         if (selectedCondominio && selectedCondominio.id === originalCondominioId) {
-           setSelectedCondominio({ ...condominioToEdit, ...updatePayload, logoReciboUrl: currentLogoUrl } as CondominioDisplayData);
+           setSelectedCondominio({ ...condominioToEdit, ...fieldsToUpdate, id: originalCondominioId } as CondominioDisplayData);
         }
       }
       setIsEditDialogOpen(false);
@@ -406,3 +445,4 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
