@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Loader2, Bank, Briefcase, Layers, Users as UsersIcon, Settings2 } from "lucide-react";
+import { Loader2, Landmark, Briefcase, Layers, Users as UsersIcon, Settings2, Building as BuildingIcon } from "lucide-react"; 
 import type { EditCondominioDialogFormValues, AvailableAdmin } from '@/app/(authenticated)/condominio/page';
 
 import EditCondominioDetailsFields from './editar/EditCondominioDetailsFields';
@@ -52,11 +52,6 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
   useEffect(() => {
     if (isOpen && watchedNivelCobro !== "condominio") {
       editForm.setValue("ingresarDetallesBancariosCondominio", false);
-      // Opcionalmente, limpiar los campos bancarios si el nivel cambia desde condominio
-      // editForm.setValue("cuentaRecaudacion", "");
-      // editForm.setValue("cci", "");
-      // editForm.setValue("nombreTitularCuenta", "");
-      // editForm.setValue("bancoRecaudacion", "");
     }
   }, [isOpen, watchedNivelCobro, editForm]);
 
@@ -76,7 +71,7 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
             
             <div className="space-y-4 border-t border-border pt-6 mt-6">
                 <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
-                    <Bank className="h-5 w-5 text-primary"/>
+                    <Landmark className="h-5 w-5 text-primary"/>
                     Configuración de Cobros y Detalles Bancarios
                 </h3>
                 <FormField
@@ -93,7 +88,7 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
                             >
                             <FormItem className="flex items-center space-x-3 space-y-0">
                                 <FormControl><RadioGroupItem value="condominio" /></FormControl>
-                                <FormLabel className="font-normal flex items-center gap-1"><Building className="h-4 w-4"/> A Nivel Condominio</FormLabel>
+                                <FormLabel className="font-normal flex items-center gap-1"><BuildingIcon className="h-4 w-4"/> A Nivel Condominio</FormLabel>
                             </FormItem>
                             <FormItem className="flex items-center space-x-3 space-y-0">
                                 <FormControl><RadioGroupItem value="etapa" /></FormControl>

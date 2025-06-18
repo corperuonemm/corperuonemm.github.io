@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormField, FormControl, FormLabel, FormItem, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building, Loader2, Bank, Briefcase, Layers, Users as UsersIcon, Settings2 } from "lucide-react";
+import { Building as BuildingIcon, Loader2, Landmark, Briefcase, Layers, Users as UsersIcon, Settings2 } from "lucide-react"; // Changed Bank to Landmark
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, FormProvider } from "react-hook-form"; 
@@ -219,7 +219,7 @@ export default function CreateCondominioPage() {
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-lg shadow-md">
           <div className="flex items-center gap-3">
-            <Building className="h-7 w-7 text-primary" />
+            <BuildingIcon className="h-7 w-7 text-primary" />
             <h1 className="text-2xl font-bold text-foreground">Crear Nuevo Condominio</h1>
           </div>
         </div>
@@ -239,7 +239,7 @@ export default function CreateCondominioPage() {
                   
                   <div className="space-y-4 border-t border-border pt-6 mt-6">
                     <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
-                        <Bank className="h-5 w-5 text-primary"/>
+                        <Landmark className="h-5 w-5 text-primary"/>
                         Configuración de Cobros y Detalles Bancarios
                     </h3>
                     <FormField
@@ -256,7 +256,7 @@ export default function CreateCondominioPage() {
                                 >
                                 <FormItem className="flex items-center space-x-3 space-y-0">
                                     <FormControl><RadioGroupItem value="condominio" /></FormControl>
-                                    <FormLabel className="font-normal flex items-center gap-1"><Building className="h-4 w-4"/> A Nivel Condominio</FormLabel>
+                                    <FormLabel className="font-normal flex items-center gap-1"><BuildingIcon className="h-4 w-4"/> A Nivel Condominio</FormLabel>
                                 </FormItem>
                                 <FormItem className="flex items-center space-x-3 space-y-0">
                                     <FormControl><RadioGroupItem value="etapa" /></FormControl>
