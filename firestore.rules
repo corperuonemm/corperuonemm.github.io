@@ -85,6 +85,18 @@ service cloud.firestore {
             // More granular field-level security can be added here if needed (e.g., using request.resource.data.diff())
           }
         }
+        
+        // Rules for 'garitas' subcollection within an etapa
+        match /garitas/{garitaId} {
+          allow read: if isActiveUser();
+          allow write: if isGerente(); // Gerentes can create, update, delete garitas
+        }
+
+        // Rules for 'areas_comunes' subcollection within an etapa
+        match /areas_comunes/{areaComunId} {
+          allow read: if isActiveUser();
+          allow write: if isGerente(); // Gerentes can create, update, delete areas comunes
+        }
       }
 
       // Rules for 'conceptos_gasto' subcollection (e.g., /conceptos_gasto/2024-07)
