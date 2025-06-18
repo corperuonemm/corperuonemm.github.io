@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon } from "lucide-react";
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -30,9 +30,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_TORRE__";
 
 const createTorreSchema = z.object({
   nombreTorre: z.string().min(1, { message: "El identificador de la torre es obligatorio." }).max(44, { message: "El identificador no puede exceder los 44 caracteres (total 50 con 'Torre ')." }),
+  ingresarDetallesBancariosTorre: z.boolean().default(false).optional(),
+  cuentaRecaudacionTorre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  cciTorre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  nombreTitularCuentaTorre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  bancoRecaudacionTorre: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
 });
 type CreateTorreFormValues = z.infer<typeof createTorreSchema>;
 
@@ -40,13 +49,19 @@ export interface TorreData {
   id: string; 
   nombre: string;
   createdAt?: Timestamp;
+  // Campos bancarios
+  ingresarDetallesBancariosTorre?: boolean;
+  cuentaRecaudacionTorre?: string;
+  cciTorre?: string;
+  nombreTitularCuentaTorre?: string;
+  bancoRecaudacionTorre?: string;
 }
 
 export default function GestionarTorresPorEtapaPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const { role } = useAuth(); // Get current user's role
+  const { role } = useAuth(); 
   const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
@@ -74,8 +89,17 @@ export default function GestionarTorresPorEtapaPage() {
 
   const form = useForm<CreateTorreFormValues>({
     resolver: zodResolver(createTorreSchema),
-    defaultValues: { nombreTorre: "" },
+    defaultValues: { 
+      nombreTorre: "",
+      ingresarDetallesBancariosTorre: false,
+      cuentaRecaudacionTorre: "",
+      cciTorre: "",
+      nombreTitularCuentaTorre: "",
+      bancoRecaudacionTorre: "",
+    },
   });
+
+  const watchedIngresarDetallesTorre = form.watch("ingresarDetallesBancariosTorre");
 
   const fetchData = React.useCallback(async () => {
     if (!condominioNombre || !etapaNombre) {
@@ -151,7 +175,7 @@ export default function GestionarTorresPorEtapaPage() {
       toast({ title: "Acción no permitida", description: "Los supervisores no pueden crear torres.", variant: "destructive"});
       return;
     }
-    if (!condominioNombre || !etapaNombre) return;
+    if (!condominioNombre || !etapaNombre || !condominio) return;
 
     const torreIdentifier = data.nombreTorre.trim().toUpperCase(); 
     if (!torreIdentifier) {
@@ -167,13 +191,36 @@ export default function GestionarTorresPorEtapaPage() {
         toast({ title: "Torre Duplicada", description: `La torre "${fullTorreNombre}" ya existe en esta etapa. Elige un identificador único.`, variant: "destructive" });
         return;
       }
-
-      await setDoc(torreDocRef, {
+      
+      const torreDataToSave: Omit<TorreData, 'id'> = {
         nombre: fullTorreNombre,
         createdAt: Timestamp.fromDate(new Date()),
-      });
+      };
+
+      if (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) {
+        torreDataToSave.ingresarDetallesBancariosTorre = true;
+        torreDataToSave.cuentaRecaudacionTorre = data.cuentaRecaudacionTorre || "";
+        torreDataToSave.cciTorre = data.cciTorre || "";
+        torreDataToSave.nombreTitularCuentaTorre = data.nombreTitularCuentaTorre || "";
+        torreDataToSave.bancoRecaudacionTorre = (data.bancoRecaudacionTorre && data.bancoRecaudacionTorre !== NONE_BANK_VALUE) ? data.bancoRecaudacionTorre : "";
+      } else {
+        torreDataToSave.ingresarDetallesBancariosTorre = false;
+        torreDataToSave.cuentaRecaudacionTorre = "";
+        torreDataToSave.cciTorre = "";
+        torreDataToSave.nombreTitularCuentaTorre = "";
+        torreDataToSave.bancoRecaudacionTorre = "";
+      }
+
+      await setDoc(torreDocRef, torreDataToSave);
       toast({ title: "Torre Creada", description: `La torre "${fullTorreNombre}" ha sido creada en la etapa ${etapaNombre}.` });
-      form.reset();
+      form.reset({
+        nombreTorre: "",
+        ingresarDetallesBancariosTorre: false,
+        cuentaRecaudacionTorre: "",
+        cciTorre: "",
+        nombreTitularCuentaTorre: "",
+        bancoRecaudacionTorre: "",
+      });
       fetchTorres(); 
     } catch (error) {
       console.error("Error creating torre:", error);
@@ -279,48 +326,102 @@ export default function GestionarTorresPorEtapaPage() {
         <Card className="shadow-lg w-full">
           <CardHeader>
             <CardTitle>Añadir Nueva Torre Manualmente a Etapa: {etapa.nombre}</CardTitle>
-            <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva torre en {condominio.nombre}, Etapa {etapa.nombre}. El nombre final será "Torre [identificador]".</CardDescription>
+            <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva torre en {condominio.nombre}, Etapa {etapa.nombre}. El nombre final será "Torre [identificador]".
+            {condominio.nivelCobroBancario === 'torre' && (
+                <span className="block mt-1 text-primary font-medium">Este condominio tiene los cobros configurados por torre. Puedes añadir detalles bancarios.</span>
+            )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <fieldset disabled={isSupervisor}>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmitTorre)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
-                  <FormField
-                    control={form.control}
-                    name="nombreTorre"
-                    render={({ field }) => (
-                      <FormItem className="flex-grow w-full">
-                        <FormLabel htmlFor="nombreTorreIdentifier" className="sr-only">Identificador de la Torre</FormLabel>
-                        <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-                          <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
-                            Torre&nbsp;
-                          </span>
-                          <FormControl className="flex-grow">
-                            <Input
-                              id="nombreTorreIdentifier"
-                              placeholder="Ej: A, B, C, D, E"
-                              {...field}
-                              value={field.value} 
-                              onChange={(e) => {
-                                field.onChange(e.target.value.toUpperCase()); 
-                              }}
-                              className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
-                              autoComplete="off"
-                              disabled={isSupervisor || isDeleting}
-                            />
-                          </FormControl>
-                          <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
-                            {previewTorreText}
-                          </span>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isDeleting} className="w-full sm:w-auto flex-shrink-0">
-                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                    Añadir Torre
-                  </Button>
+                <form onSubmit={form.handleSubmit(onSubmitTorre)} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
+                    <FormField
+                      control={form.control}
+                      name="nombreTorre"
+                      render={({ field }) => (
+                        <FormItem className="flex-grow w-full">
+                          <FormLabel htmlFor="nombreTorreIdentifier" className="sr-only">Identificador de la Torre</FormLabel>
+                          <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                            <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
+                              Torre&nbsp;
+                            </span>
+                            <FormControl className="flex-grow">
+                              <Input
+                                id="nombreTorreIdentifier"
+                                placeholder="Ej: A, B, C, D, E"
+                                {...field}
+                                value={field.value} 
+                                onChange={(e) => {
+                                  field.onChange(e.target.value.toUpperCase()); 
+                                }}
+                                className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
+                                autoComplete="off"
+                                disabled={isSupervisor || isDeleting}
+                              />
+                            </FormControl>
+                            <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
+                              {previewTorreText}
+                            </span>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isDeleting} className="w-full sm:w-auto flex-shrink-0 mt-4 sm:mt-0">
+                      {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                      Añadir Torre
+                    </Button>
+                  </div>
+
+                  {condominio.nivelCobroBancario === 'torre' && (
+                    <div className="space-y-4 pt-4 border-t mt-4">
+                        <FormField
+                        control={form.control}
+                        name="ingresarDetallesBancariosTorre"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
+                                <div className="space-y-0.5">
+                                    <FormLabel className="text-sm">Ingresar Detalles Bancarios para esta Torre</FormLabel>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        disabled={isSupervisor || isDeleting}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                        />
+                      {watchedIngresarDetallesTorre && (
+                        <>
+                          <FormField control={form.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="cciTorre" render={({ field }) => (<FormItem><FormLabel>CCI Torre</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: 002123TORRE..." {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="bancoRecaudacionTorre" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Banco Recaudación Torre</FormLabel>
+                                <div className="relative">
+                                <Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <FormControl>
+                                    <Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""} disabled={isSupervisor || isDeleting}>
+                                    <SelectTrigger className="pl-10"><SelectValue placeholder="Seleccionar banco" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem>
+                                        <SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem>
+                                        <SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </FormControl>
+                                </div><FormMessage />
+                            </FormItem>
+                          )} />
+                        </>
+                      )}
+                    </div>
+                  )}
                 </form>
               </Form>
             </fieldset>
@@ -372,6 +473,11 @@ export default function GestionarTorresPorEtapaPage() {
                         <Building2 className="h-5 w-5 text-primary flex-shrink-0" />
                         <span title={torre.nombre} className="whitespace-normal">{torre.nombre}</span>
                       </CardTitle>
+                      {condominio.nivelCobroBancario === 'torre' && torre.ingresarDetallesBancariosTorre && (
+                        <CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1">
+                            <Landmark className="h-3 w-3"/> Detalles bancarios definidos
+                        </CardDescription>
+                      )}
                     </CardHeader>
                     <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
                        <Link href={`/condominio/${encodeURIComponent(condominioNombre!)}/etapas/${encodeURIComponent(etapaNombre!)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full">
@@ -416,7 +522,7 @@ export default function GestionarTorresPorEtapaPage() {
                   <strong className="text-destructive">no se puede deshacer</strong> y eliminará permanentemente:
                 </div>
                 <ul className="list-disc list-inside my-2 text-sm text-muted-foreground bg-destructive/10 p-3 rounded-md">
-                  <li>La torre misma.</li>
+                  <li>La torre misma y sus datos bancarios (si los tiene).</li>
                   <li>Todos los departamentos y sus datos asociados dentro de esta torre.</li>
                 </ul>
                 <div>

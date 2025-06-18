@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Layers, PlusCircle, Building2, Loader2, AlertTriangle, Edit, Trash2, FileUp, FileDown, Download, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Layers, PlusCircle, Building2, Loader2, AlertTriangle, Edit, Trash2, FileUp, FileDown, Download, ShieldAlert, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, addDoc, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -32,10 +32,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_ETAPA__";
 
 const createEtapaSchema = z.object({
   identificadorEtapa: z.string().min(1, { message: "El identificador de la etapa es obligatorio." }).max(42, { message: "El identificador no puede exceder los 42 caracteres (total 50 con 'Etapa ')." }),
+  ingresarDetallesBancariosEtapa: z.boolean().default(false).optional(),
+  cuentaRecaudacionEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  cciEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  nombreTitularCuentaEtapa: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  bancoRecaudacionEtapa: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')).or(z.literal(NONE_BANK_VALUE)),
 });
 type CreateEtapaFormValues = z.infer<typeof createEtapaSchema>;
 
@@ -43,6 +51,12 @@ export interface EtapaData {
   id: string; 
   nombre: string;
   createdAt?: Timestamp;
+  // Campos bancarios
+  ingresarDetallesBancariosEtapa?: boolean;
+  cuentaRecaudacionEtapa?: string;
+  cciEtapa?: string;
+  nombreTitularCuentaEtapa?: string;
+  bancoRecaudacionEtapa?: string;
 }
 
 const excelCellStyle = {
@@ -72,7 +86,7 @@ export default function GestionarEtapasPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const { role } = useAuth(); // Get current user's role
+  const { role } = useAuth(); 
   const isSupervisor = role === 'supervisor';
 
   const condominioNombre = React.useMemo(() => {
@@ -100,8 +114,17 @@ export default function GestionarEtapasPage() {
 
   const form = useForm<CreateEtapaFormValues>({
     resolver: zodResolver(createEtapaSchema),
-    defaultValues: { identificadorEtapa: "" },
+    defaultValues: { 
+      identificadorEtapa: "",
+      ingresarDetallesBancariosEtapa: false,
+      cuentaRecaudacionEtapa: "",
+      cciEtapa: "",
+      nombreTitularCuentaEtapa: "",
+      bancoRecaudacionEtapa: "",
+    },
   });
+
+  const watchedIngresarDetallesEtapa = form.watch("ingresarDetallesBancariosEtapa");
 
   const fetchCondominioData = React.useCallback(async () => {
     if (!condominioNombre) {
@@ -166,7 +189,7 @@ export default function GestionarEtapasPage() {
       toast({ title: "Acción no permitida", description: "Los supervisores no pueden crear etapas.", variant: "destructive"});
       return;
     }
-    if (!condominioNombre) return;
+    if (!condominioNombre || !condominio) return;
 
     const identificador = data.identificadorEtapa.trim();
     if (!identificador) {
@@ -183,12 +206,35 @@ export default function GestionarEtapasPage() {
         return;
       }
 
-      await setDoc(etapaDocRef, {
+      const etapaDataToSave: Omit<EtapaData, 'id'> = {
         nombre: fullEtapaName,
         createdAt: Timestamp.fromDate(new Date()),
-      });
+      };
+
+      if (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) {
+        etapaDataToSave.ingresarDetallesBancariosEtapa = true;
+        etapaDataToSave.cuentaRecaudacionEtapa = data.cuentaRecaudacionEtapa || "";
+        etapaDataToSave.cciEtapa = data.cciEtapa || "";
+        etapaDataToSave.nombreTitularCuentaEtapa = data.nombreTitularCuentaEtapa || "";
+        etapaDataToSave.bancoRecaudacionEtapa = (data.bancoRecaudacionEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? data.bancoRecaudacionEtapa : "";
+      } else {
+        etapaDataToSave.ingresarDetallesBancariosEtapa = false;
+        etapaDataToSave.cuentaRecaudacionEtapa = "";
+        etapaDataToSave.cciEtapa = "";
+        etapaDataToSave.nombreTitularCuentaEtapa = "";
+        etapaDataToSave.bancoRecaudacionEtapa = "";
+      }
+
+      await setDoc(etapaDocRef, etapaDataToSave);
       toast({ title: "Etapa Creada", description: `La etapa "${fullEtapaName}" ha sido creada.` });
-      form.reset();
+      form.reset({
+        identificadorEtapa: "",
+        ingresarDetallesBancariosEtapa: false,
+        cuentaRecaudacionEtapa: "",
+        cciEtapa: "",
+        nombreTitularCuentaEtapa: "",
+        bancoRecaudacionEtapa: "",
+      });
       fetchEtapas(); 
     } catch (error) {
       console.error("Error creating etapa:", error);
@@ -576,44 +622,98 @@ export default function GestionarEtapasPage() {
         <Card className="shadow-lg w-full">
           <CardHeader>
             <CardTitle>Añadir Nueva Etapa Manualmente</CardTitle>
-            <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva etapa en {condominio.nombre}. El nombre final será "Etapa [identificador]".</CardDescription>
+            <CardDescription className="whitespace-normal">Ingresa el identificador para una nueva etapa en {condominio.nombre}. El nombre final será "Etapa [identificador]".
+              {condominio.nivelCobroBancario === 'etapa' && (
+                <span className="block mt-1 text-primary font-medium">Este condominio tiene los cobros configurados por etapa. Puedes añadir detalles bancarios.</span>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <fieldset disabled={isSupervisor}>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmitEtapa)} className="flex flex-col sm:flex-row gap-4 sm:items-end">
-                  <FormField
-                    control={form.control}
-                    name="identificadorEtapa"
-                    render={({ field }) => (
-                      <FormItem className="flex-grow w-full">
-                        <FormLabel htmlFor="identificadorEtapa" className="sr-only">Identificador de la Etapa</FormLabel>
-                        <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-                          <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
-                            Etapa&nbsp;
-                          </span>
-                          <FormControl className="flex-grow">
-                            <Input
-                              id="identificadorEtapa"
-                              placeholder="Ej: 1, 2, 3, Alpha"
-                              {...field}
-                              className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
-                              autoComplete="off"
-                              disabled={isSupervisor || isDeleting || isProcessingStructureUpload || isDownloadingStructure}
-                            />
-                          </FormControl>
-                          <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
-                            {previewEtapaText}
-                          </span>
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isProcessingStructureUpload || isDownloadingStructure || isDeleting} className="w-full sm:w-auto flex-shrink-0">
-                    {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-                    Añadir Etapa
-                  </Button>
+                <form onSubmit={form.handleSubmit(onSubmitEtapa)} className="space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
+                    <FormField
+                      control={form.control}
+                      name="identificadorEtapa"
+                      render={({ field }) => (
+                        <FormItem className="flex-grow w-full">
+                          <FormLabel htmlFor="identificadorEtapa" className="sr-only">Identificador de la Etapa</FormLabel>
+                          <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
+                            <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
+                              Etapa&nbsp;
+                            </span>
+                            <FormControl className="flex-grow">
+                              <Input
+                                id="identificadorEtapa"
+                                placeholder="Ej: 1, 2, 3, Alpha"
+                                {...field}
+                                className="border-0 shadow-none focus-visible:ring-0 rounded-none h-full py-2"
+                                autoComplete="off"
+                                disabled={isSupervisor || isDeleting || isProcessingStructureUpload || isDownloadingStructure}
+                              />
+                            </FormControl>
+                            <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[120px] justify-center">
+                              {previewEtapaText}
+                            </span>
+                          </div>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={isSupervisor || form.formState.isSubmitting || isProcessingStructureUpload || isDownloadingStructure || isDeleting} className="w-full sm:w-auto flex-shrink-0 mt-4 sm:mt-0">
+                      {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                      Añadir Etapa
+                    </Button>
+                  </div>
+
+                  {condominio.nivelCobroBancario === 'etapa' && (
+                    <div className="space-y-4 pt-4 border-t mt-4">
+                       <FormField
+                        control={form.control}
+                        name="ingresarDetallesBancariosEtapa"
+                        render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
+                                <div className="space-y-0.5">
+                                    <FormLabel className="text-sm">Ingresar Detalles Bancarios para esta Etapa</FormLabel>
+                                </div>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        disabled={isSupervisor || isDeleting}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                        )}
+                        />
+                      {watchedIngresarDetallesEtapa && (
+                        <>
+                          <FormField control={form.control} name="cuentaRecaudacionEtapa" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Etapa</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: 002-123-ETAPA" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="cciEtapa" render={({ field }) => (<FormItem><FormLabel>CCI Etapa</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: 002123ETAPA..." {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="nombreTitularCuentaEtapa" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Etapa</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Ej: Etapa Las Flores SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={form.control} name="bancoRecaudacionEtapa" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Banco Recaudación Etapa</FormLabel>
+                                <div className="relative">
+                                <Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <FormControl>
+                                    <Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""} disabled={isSupervisor || isDeleting}>
+                                    <SelectTrigger className="pl-10"><SelectValue placeholder="Seleccionar banco" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem>
+                                        <SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem>
+                                        <SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </FormControl>
+                                </div><FormMessage />
+                            </FormItem>
+                          )} />
+                        </>
+                      )}
+                    </div>
+                  )}
                 </form>
               </Form>
             </fieldset>
@@ -686,6 +786,11 @@ export default function GestionarEtapasPage() {
                         <Layers className="h-5 w-5 text-primary flex-shrink-0" />
                         <span title={etapa.nombre} className="whitespace-normal">{etapa.nombre}</span>
                       </CardTitle>
+                      {condominio.nivelCobroBancario === 'etapa' && etapa.ingresarDetallesBancariosEtapa && (
+                        <CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1">
+                            <Landmark className="h-3 w-3"/> Detalles bancarios definidos
+                        </CardDescription>
+                      )}
                     </CardHeader>
                     <CardFooter className="flex flex-col gap-2 pt-4 mt-auto">
                        <Link href={`/condominio/${encodeURIComponent(condominioNombre!)}/etapas/${encodeURIComponent(etapa.id)}/torres`} passHref className="w-full">
@@ -730,8 +835,8 @@ export default function GestionarEtapasPage() {
                   <strong className="text-destructive">no se puede deshacer</strong> y eliminará permanentemente:
                 </div>
                 <ul className="list-disc list-inside my-2 text-sm text-muted-foreground bg-destructive/10 p-3 rounded-md">
-                  <li>La etapa misma.</li>
-                  <li>Todas las torres dentro de esta etapa.</li>
+                  <li>La etapa misma y sus datos bancarios (si los tiene).</li>
+                  <li>Todas las torres dentro de esta etapa y sus datos bancarios (si los tienen).</li>
                   <li>Todos los departamentos y sus datos asociados dentro de esas torres.</li>
                 </ul>
                 <div>
