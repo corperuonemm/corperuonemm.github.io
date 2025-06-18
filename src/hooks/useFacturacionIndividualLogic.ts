@@ -121,6 +121,33 @@ export interface EtapaConDetallesInfo {
 export interface TorreInfo { id: string; nombre: string; }
 interface BillingDayConfig { diaEmision?: number; }
 
+// Types for SuministroAgua (if needed by the hook, otherwise they can stay in page.tsx)
+export interface LecturaDetalladaFirestore {
+  etapaId?: string | null;
+  etapaNombre?: string | null;
+  tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor';
+  nombreUnidad: string;
+  lecturaAnterior?: number | null;
+  lecturaActual?: number | null;
+  consumoCalculado?: number | null;
+}
+export interface DocumentoMesDatosReciboAgua {
+  numeroSuministroPrincipal?: string | null;
+  fechaReciboAgua?: any; 
+  lecturaMedidorGeneralAnterior?: number | null;
+  lecturaMedidorGeneralActual?: number | null;
+  consumoMedidorGeneral?: number | null;
+  montoTotalReciboAgua?: number | null;
+  precioAguaM3Calculado?: number | null;
+  datosReciboAguaUpdatedAt?: any; 
+  incluirEtapasEnDistribucion?: boolean;
+  lecturasEtapas?: LecturaDetalladaFirestore[];
+  incluirAreasComunesEnDistribucion?: boolean;
+  lecturasAreasComunes?: LecturaDetalladaFirestore[];
+  incluirGaritasEnDistribucion?: boolean;
+  lecturasGaritas?: LecturaDetalladaFirestore[];
+}
+
 
 export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.SetStateAction<number>>) {
   const { selectedCondominio } = useCondominio();
@@ -147,16 +174,16 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: "cuota",
+    tipoConcepto: "cuota", // Valid default
     numeroSuministro: "",
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: "division",
+    tipoCalculoMonto: "division", // Valid default
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: "condominio",
+    aplicableA: "condominio", // Valid default
     etapaSeleccionadaId: undefined,
     torreSeleccionadaId: undefined,
-    frecuencia: "eliminar_al_facturar",
+    frecuencia: "eliminar_al_facturar", // Valid default
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
