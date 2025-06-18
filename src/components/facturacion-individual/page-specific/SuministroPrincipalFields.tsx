@@ -1,12 +1,12 @@
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Hash, TrendingUp, AlertTriangle, Loader2, CalendarDays, Edit3, Coins } from "lucide-react"; // Added Coins
+import { Hash, TrendingUp, AlertTriangle, Loader2, CalendarDays, Edit3, Coins } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
@@ -22,6 +22,7 @@ interface SuministroPrincipalFieldsProps {
   suministroPrincipalExistsError: string | null;
   isLoadingSuministroCheck: boolean;
   isSuministroPrincipalCerrado: boolean;
+  isEditingExistingSuministro: boolean; // Added prop
 }
 
 const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
@@ -31,37 +32,23 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   suministroPrincipalExistsError,
   isLoadingSuministroCheck,
   isSuministroPrincipalCerrado,
+  isEditingExistingSuministro, // Destructure new prop
 }) => {
-  const { control, getValues, formState: { defaultValues } } = useFormContext<SuministroAguaFormValues>();
+  const { control, getValues, watch } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [isEditingAnteriorGeneral, setIsEditingAnteriorGeneral] = useState(() => {
-    // If form is reset with new defaults (e.g. loading existing supply data),
-    // and that data has an anterior reading, keep it locked initially.
-    // If it's a brand new form or a supply without anterior data, allow editing.
-    return !(defaultValues?.lecturaAnterior !== undefined && defaultValues.lecturaAnterior !== null);
-  });
+  const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!isEditingExistingSuministro);
 
-  React.useEffect(() => {
-    const currentNumero = getValues("numeroSuministro");
-    const hasLoadedExistingData = suministroPrincipalExistsError?.includes("Datos cargados");
-    const hasAnteriorDataInForm = getValues("lecturaAnterior") !== undefined && getValues("lecturaAnterior") !== null;
+  const watchedLecturaAnterior = watch("lecturaAnterior");
 
-    if (!currentNumero || !hasLoadedExistingData) {
-      // If no supply number or not loading existing data (i.e., it's a new entry attempt)
-      setIsEditingAnteriorGeneral(true);
-    } else if (hasLoadedExistingData && hasAnteriorDataInForm) {
-      // If existing data was loaded AND it included an anterior reading
-      setIsEditingAnteriorGeneral(false);
-    } else if (hasLoadedExistingData && !hasAnteriorDataInForm) {
-      // If existing data was loaded but it DID NOT include an anterior reading
-      setIsEditingAnteriorGeneral(true);
-    }
-  }, [getValues("numeroSuministro"), suministroPrincipalExistsError, defaultValues?.lecturaAnterior]);
+  useEffect(() => {
+    // If loading an existing supply, and it has an anterior reading, lock it initially.
+    // If it's a new supply, or an existing one without an anterior reading, keep it editable.
+    setIsEditingAnteriorLocal(!isEditingExistingSuministro || watchedLecturaAnterior === undefined || watchedLecturaAnterior === null);
+  }, [isEditingExistingSuministro, watchedLecturaAnterior]);
 
 
-  const hasInitialAnteriorGeneral = getValues("lecturaAnterior") !== undefined && getValues("lecturaAnterior") !== null;
-  const showEditAnteriorButton = hasInitialAnteriorGeneral && !isEditingAnteriorGeneral && !isSuministroPrincipalCerrado;
-  const isAnteriorGeneralDisabled = isSuministroPrincipalCerrado || (hasInitialAnteriorGeneral && !isEditingAnteriorGeneral);
+  const showEditAnteriorButton = isEditingExistingSuministro && !isEditingAnteriorLocal && !isSuministroPrincipalCerrado && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null);
+  const isAnteriorGeneralDisabled = isSuministroPrincipalCerrado || (isEditingExistingSuministro && !isEditingAnteriorLocal);
 
 
   return (
@@ -84,7 +71,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
             </FormControl>
             {isLoadingSuministroCheck && <p className="text-xs text-muted-foreground flex items-center mt-1"><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Verificando...</p>}
             {suministroPrincipalExistsError && !isLoadingSuministroCheck && (
-                <p className={cn("text-xs mt-1 flex items-center gap-1", isSuministroPrincipalCerrado ? "text-orange-600" : "text-destructive")}>
+                <p className={cn("text-xs mt-1 flex items-center gap-1", isSuministroPrincipalCerrado ? "text-orange-600" : "text-blue-600")}>
                     <AlertTriangle className="h-3 w-3" /> {suministroPrincipalExistsError}
                 </p>
             )}
@@ -93,7 +80,6 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
         )}
       />
       
-      {/* Fila para Lectura Anterior y su Fecha */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-end">
         <FormField
           control={control}
@@ -109,7 +95,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                   />
                 </FormControl>
                 {showEditAnteriorButton && (
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={() => setIsEditingAnteriorGeneral(true)} title="Editar Lectura Anterior">
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={() => setIsEditingAnteriorLocal(true)} title="Editar Lectura Anterior">
                         <Edit3 className="h-4 w-4"/>
                     </Button>
                 )}
@@ -153,7 +139,6 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
         />
       </div>
 
-      {/* Fila para Lectura Actual y Monto */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 items-start">
         <FormField
           control={control}
@@ -167,7 +152,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                   disabled={isSuministroPrincipalCerrado}
                 />
               </FormControl>
-              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada.</p>}
+              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada para este suministro. No se puede modificar aquí.</p>}
               <FormMessage />
             </FormItem>
           )}
@@ -188,14 +173,13 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                   />
                 </FormControl>
               </div>
-              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Monto ya registrado.</p>}
+              {isSuministroPrincipalCerrado && <p className="text-xs text-orange-600 mt-1">Monto ya registrado. No se puede modificar aquí.</p>}
               <FormMessage />
             </FormItem>
           )}
         />
       </div>
       
-      {/* Fila para Cálculos: Consumo y Precio m3 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 pt-2">
         <div>
           <Label className="text-sm flex items-center gap-1"><Hash className="h-4 w-4 text-muted-foreground" />Consumo Total (m³)</Label>

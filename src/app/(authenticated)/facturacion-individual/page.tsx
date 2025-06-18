@@ -90,15 +90,15 @@ export const lecturaEtapaEspecificaSchema = z.object({
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
   tieneLecturaPropia: z.literal(true).default(true),
   lecturaAnterior: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
-  lecturaActual: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
   fechaLecturaAnterior: z.date().optional().nullable(),
+  lecturaActual: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
 }).superRefine((data, ctx) => {
   if (data.tieneLecturaPropia) {
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual requerida y >= 0.", path: ["lecturaActual"] });
+        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual requerida y >= 0.", path: ["lecturaActual"] });
     }
     if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. anterior requerida y >= 0.", path: ["lecturaAnterior"] });
+        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. anterior requerida y >= 0.", path: ["lecturaAnterior"] });
     }
     if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior.", path: ["lecturaActual"] });
@@ -114,8 +114,8 @@ export const lecturaDetalladaSchema = z.object({
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
   tieneLecturaPropia: z.boolean().optional().default(false),
   lecturaAnterior: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
-  lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   fechaLecturaAnterior: z.date().optional().nullable(),
+  lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   distribucionCosto: z.enum(["numero_unidades", "porcentaje"], {
     errorMap: () => ({ message: "Selecciona un método de distribución." })
   }).optional().nullable(),
@@ -130,19 +130,19 @@ export const lecturaDetalladaSchema = z.object({
   if (seleccionPrincipalHecha) {
     if (data.tieneLecturaPropia) {
       if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior inválida.`, path: ["lecturaAnterior"] });
+        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior inválida.`, path: ["lecturaAnterior"] });
       }
       if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual inválida.`, path: ["lecturaActual"] });
+        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual inválida.`, path: ["lecturaActual"] });
       }
       if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior.`, path: ["lecturaActual"] });
+         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior.`, path: [`lecturaActual`] });
       }
     }
     if (data.distribucionCosto === "numero_unidades") {
-      if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades inválido.`, path: ["numeroUnidadesParaDistribucion"] });
-      }
+        if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades inválido.`, path: ["numeroUnidadesParaDistribucion"] });
+        }
     }
   }
 });
@@ -156,7 +156,7 @@ export const suministroAguaSchema = z.object({
   lecturasEtapas: z.array(lecturaEtapaEspecificaSchema).optional(),
   lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
   lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
-  isEditingExistingSuministro: z.boolean().optional(), // Added for internal logic
+  isEditingExistingSuministro: z.boolean().optional(),
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined && data.lecturaActual !== null && data.lecturaAnterior !== null) {
     if (data.lecturaActual < data.lecturaAnterior) return false;
@@ -187,10 +187,10 @@ export const suministroAguaSchema = z.object({
         if (seleccionPrincipalHecha) {
             if (item.tieneLecturaPropia) {
                 if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
-                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
+                    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
                 }
                 if (item.lecturaActual === undefined || item.lecturaActual === null || item.lecturaActual < 0) {
-                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
+                    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
                 }
                 if (typeof item.lecturaActual === 'number' && typeof item.lecturaAnterior === 'number' && item.lecturaActual < item.lecturaAnterior) {
                      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
@@ -207,13 +207,11 @@ export const suministroAguaSchema = z.object({
     validateSubList(data.lecturasAreasComunes, "lecturasAreasComunes", "Área Común");
     validateSubList(data.lecturasGaritas, "lecturasGaritas", "Garita");
 
-
-    // Validation: Suma de costos de sub-unidades con medidor vs Monto Total Recibo Principal
     const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
 
-    if (montoTotalReciboPrincipal > 0 && lectActPrincipal > lectAntPrincipal) {
+    if (montoTotalReciboPrincipal > 0 && lectActPrincipal >= lectAntPrincipal) {
         const consumoPrincipal = lectActPrincipal - lectAntPrincipal;
         if (consumoPrincipal > 0) {
             const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
@@ -222,7 +220,7 @@ export const suministroAguaSchema = z.object({
             (data.lecturasEtapas || []).forEach(etapa => {
                 const la = parseFloat(String(etapa.lecturaAnterior));
                 const lc = parseFloat(String(etapa.lecturaActual));
-                if (!isNaN(la) && !isNaN(lc) && lc > la) {
+                if (!isNaN(la) && !isNaN(lc) && lc >= la) {
                     sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal;
                 }
             });
@@ -231,7 +229,7 @@ export const suministroAguaSchema = z.object({
                 if (ac.tieneLecturaPropia) {
                     const la = parseFloat(String(ac.lecturaAnterior));
                     const lc = parseFloat(String(ac.lecturaActual));
-                    if (!isNaN(la) && !isNaN(lc) && lc > la) {
+                    if (!isNaN(la) && !isNaN(lc) && lc >= la) {
                         sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal;
                     }
                 }
@@ -241,16 +239,15 @@ export const suministroAguaSchema = z.object({
                 if (ga.tieneLecturaPropia) {
                     const la = parseFloat(String(ga.lecturaAnterior));
                     const lc = parseFloat(String(ga.lecturaActual));
-                    if (!isNaN(la) && !isNaN(lc) && lc > la) {
+                    if (!isNaN(la) && !isNaN(lc) && lc >= la) {
                         sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal;
                     }
                 }
             });
-            // Add a small tolerance (e.g., 0.01 S/.) for floating point arithmetic issues
-            if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) {
+            if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { // Allow for small floating point inaccuracies
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: `La suma de costos de unidades con medidor propio (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede el Monto Total del Recibo (S/. ${montoTotalReciboPrincipal.toFixed(2)}). Revisa las lecturas o el monto principal.`,
+                    message: `La suma de costos de unidades con medidor propio (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede el Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}). Revisa las lecturas o el monto principal.`,
                     path: ["montoTotalRecibo"], 
                 });
             }
@@ -365,7 +362,6 @@ export default function FacturacionIndividualPage() {
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
     const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
     const totalCostosMedidos = totalCostoEstimadoEtapasConLectura + totalCostoEstimadoAreasComunesConLectura + totalCostoEstimadoGaritasConLectura;
-    // No usar Math.max(0, ...) aquí para la validación, pero sí para el cálculo de costo por unidad
     const restante = montoTotalReciboNum - totalCostosMedidos;
     return restante;
   }, [watchedMontoTotalRecibo, totalCostoEstimadoEtapasConLectura, totalCostoEstimadoAreasComunesConLectura, totalCostoEstimadoGaritasConLectura]);
@@ -397,7 +393,7 @@ export default function FacturacionIndividualPage() {
     const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
     
     try {
-      const q = query(collection(db, suministrosPath), fsOrderBy("datosReciboAguaUpdatedAt", "desc"));
+      const q = firestoreQuery(collection(db, suministrosPath), fsOrderBy("datosReciboAguaUpdatedAt", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroAguaDataFirestore[] = querySnapshot.docs.map(docSnap => ({
         ...(docSnap.data() as SuministroAguaDataFirestore),
@@ -423,7 +419,7 @@ export default function FacturacionIndividualPage() {
       setSuministroPrincipalExistsError(null);
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
-      suministroAguaForm.reset({...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim()}); // Keep numeroSuministro
+      suministroAguaForm.reset({...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim()});
       return false;
     }
     setIsLoadingSuministroCheck(true);
@@ -461,16 +457,16 @@ export default function FacturacionIndividualPage() {
         suministroAguaForm.reset(formData);
         
         if (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) {
-            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} ya tiene lectura actual. Campos de lectura actual y monto bloqueados.`);
+            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} ya tiene lectura actual. Puede editar campos anteriores o detalles, pero no la lectura actual ni el monto principal.`);
             setIsSuministroPrincipalCerrado(true);
         } else {
-            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} ya existe. Datos cargados para edición.`);
+            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} ya existe. Datos cargados para edición. Proceda a ingresar la lectura actual y monto principal.`);
             setIsSuministroPrincipalCerrado(false);
         }
         setIsEditingExistingSuministro(true);
         return true;
       } else {
-         const currentNumero = suministroAguaForm.getValues("numeroSuministro"); // Ensure this isn't reset if user just tabbed out
+         const currentNumero = suministroAguaForm.getValues("numeroSuministro");
          suministroAguaForm.reset({ ...suministroAguaDefaultValues, numeroSuministro: currentNumero.trim() });
          setSuministroPrincipalExistsError(null);
          setIsEditingExistingSuministro(false);
@@ -646,10 +642,10 @@ export default function FacturacionIndividualPage() {
 
   useEffect(() => {
     const currentNumeroSuministro = suministroAguaForm.getValues("numeroSuministro");
-    const resetValues: SuministroAguaFormValues = { // Explicitly type
+    const resetValues: SuministroAguaFormValues = { 
         ...suministroAguaDefaultValues,
         numeroSuministro: modoFacturacion === 'agua' ? currentNumeroSuministro : "",
-        isEditingExistingSuministro: false, // Ensure this is part of default
+        isEditingExistingSuministro: false, 
     };
     suministroAguaForm.reset(resetValues);
     setSuministroPrincipalExistsError(null);
@@ -747,6 +743,7 @@ export default function FacturacionIndividualPage() {
             suministroPrincipalExistsError={suministroPrincipalExistsError}
             isLoadingSuministroCheck={isLoadingSuministroCheck}
             isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
+            isEditingExistingSuministro={isEditingExistingSuministro} // Pass down
           />
         )}
 
