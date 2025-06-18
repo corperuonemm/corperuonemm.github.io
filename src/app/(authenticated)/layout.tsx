@@ -24,14 +24,14 @@ import {
   Eye as SupervisorIcon, 
   User as AgentIcon, 
   Home,
-  TestTube,
+  // TestTube, // No longer needed as /prueba is removed
   Settings2,
 } from "lucide-react";
 import { cn } from '@/lib/utils';
 
 import DesktopSidebar from '@/components/layout/DesktopSidebar';
 import MobileSidebar from '@/components/layout/MobileSidebar';
-import SearchDialog from '@/components/search/SearchDialog'; // Nuevo import
+import SearchDialog from '@/components/search/SearchDialog'; 
 
 interface LayoutShellProps {
   children: React.ReactNode;
@@ -59,6 +59,15 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
   const [isSearchDialogOpen, setIsSearchDialogOpen] = React.useState(false);
 
   const menuConfig: MenuGroup[] = [
+    {
+      groupLabel: "Navegación Principal",
+      items: [
+        { 
+          href: "/manager-dashboard", icon: Briefcase, label: "Central Operaciones", tooltip: "Panel de Gerencia/Supervisión",
+          condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor'
+        },
+      ]
+    },
     {
       groupLabel: "Gestión",
       condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor',
@@ -122,24 +131,19 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservar Áreas Comunes (SUM)",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
-        { 
-          href: "/prueba", icon: TestTube, label: "Página Prueba", tooltip: "Página de Pruebas",
-          condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
-        },
+        // { // Página de prueba eliminada
+        //   href: "/prueba", icon: TestTube, label: "Página Prueba", tooltip: "Página de Pruebas",
+        //   condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        // },
       ]
     },
-    // Dashboards específicos como items para que la búsqueda los encuentre
     {
-        groupLabel: "Paneles",
-        condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string),
+        groupLabel: "Paneles de Control",
+        condition: (currentRole) => currentRole === 'administrador', // Show group only if admin
         items: [
             { 
-              href: "/manager-dashboard", icon: Briefcase, label: "Central Operaciones", tooltip: "Panel de Gerencia/Supervisión",
-              condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor'
-            },
-            { 
               href: "/admin-dashboard", icon: AdminIcon, label: "Panel Admin", tooltip: "Panel de Administración",
-              condition: (currentRole) => currentRole === 'administrador'
+              condition: (currentRole) => currentRole === 'administrador' // Item condition
             },
         ]
     }

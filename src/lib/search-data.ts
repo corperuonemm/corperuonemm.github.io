@@ -16,7 +16,7 @@ import {
   UserCog, // Administrador
   Eye, // Supervisor
   User as UserIcon, // Agente Lecturas / Propietario
-  TestTube,
+  // TestTube, // No longer needed as /prueba is removed
   Layers,
   Building2 as TowerIcon,
   PlusCircle,
@@ -59,10 +59,11 @@ export const searchablePages: SearchablePage[] = [
   { path: "/admin-dashboard", title: "Panel de Administración General", keywords: ["administrador", "dashboard", "sistema", "configuración global", "panel principal"], parentPath: "Admin", icon: UserCog },
   { path: "/manager-dashboard", title: "Central de Operaciones (Gerencia)", keywords: ["gerente", "supervisor", "dashboard", "gestión principal", "aprobaciones usuarios", "tutorial", "inicio"], parentPath: "Gerencia", icon: Briefcase },
 
-  { path: "/prueba", title: "Página de Prueba", keywords: ["test", "desarrollo", "experimental", "demo"], parentPath: "Otros", icon: TestTube },
+  // { path: "/prueba", title: "Página de Prueba", keywords: ["test", "desarrollo", "experimental", "demo"], parentPath: "Otros", icon: TestTube }, // Eliminado
   
   // Rutas de autenticación (generalmente no se buscan estando logueado, pero por completitud)
   { path: "/login", title: "Inicio de Sesión", keywords: ["login", "entrar", "acceder", "ingresar"], parentPath: "Autenticación", icon: UserIcon},
   { path: "/signup", title: "Crear Cuenta", keywords: ["signup", "registro", "nueva cuenta", "unirse"], parentPath: "Autenticación", icon: UserIcon},
   { path: "/forgot-password", title: "Restablecer Contraseña", keywords: ["olvidé contraseña", "recuperar acceso", "password reset"], parentPath: "Autenticación", icon: UserIcon},
 ];
+
