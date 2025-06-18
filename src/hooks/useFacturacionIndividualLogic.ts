@@ -126,12 +126,12 @@ export interface LecturaDetalladaFirestore {
   etapaNombre?: string | null;
   tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor';
   nombreUnidad: string;
+  tieneLecturaPropia?: boolean | null; // Nuevo campo
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
-  // Campos para distribución de costo de etapa
-  distribucionCostoEtapa?: 'numero_deptos' | 'porcentaje' | null;
-  numeroDeptosDistribucionEtapa?: number | null;
+  distribucionCosto?: 'numero_unidades' | 'porcentaje' | null; // Renombrado y para todos
+  numeroUnidadesParaDistribucion?: number | null; // Renombrado y para todos
 }
 export interface DocumentoMesDatosReciboAgua {
   numeroSuministroPrincipal?: string | null;
