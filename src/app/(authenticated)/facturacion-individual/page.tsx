@@ -1,14 +1,14 @@
 
 "use client";
-import React, { useState, useEffect, useMemo, useCallback } from 'react'; 
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Trash } from "lucide-react"; 
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Trash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider, useForm, useFieldArray } from "react-hook-form"; 
-import { zodResolver } from "@hookform/resolvers/zod"; 
-import * as z from "zod"; 
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"; 
+import { FormProvider, useForm, useFieldArray } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from '@/lib/utils';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; 
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import ConceptoNombreTipoFields from '@/components/facturacion-individual/ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
@@ -36,28 +36,28 @@ import HistorialConceptosTable from '@/components/facturacion-individual/Histori
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic';
-import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore'; 
-import { db } from '@/lib/firebase'; 
-import { useToast } from '@/hooks/use-toast'; 
+import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
 
 // Schema for individual garita/area comun/etapa readings
 const lecturaDetalladaSchema = z.object({
-  id: z.string().optional(), 
+  id: z.string().optional(),
   etapaId: z.string().optional().nullable(),
   nombreUnidad: z.string().min(1, "El nombre de la unidad es requerido.").max(50, "Máx 50 chars."),
   lecturaAnterior: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
   lecturaActual: z.coerce.number().min(0, "Lectura debe ser >= 0.").optional().nullable(),
 }).refine(data => {
-  if (data.lecturaActual !== undefined && data.lecturaActual !== null && 
+  if (data.lecturaActual !== undefined && data.lecturaActual !== null &&
       data.lecturaAnterior !== undefined && data.lecturaAnterior !== null) {
     return data.lecturaActual >= data.lecturaAnterior;
   }
   return true;
 }, {
   message: "Lectura actual no puede ser menor que la anterior.",
-  path: ["lecturaActual"], 
+  path: ["lecturaActual"],
 });
 
 
@@ -67,13 +67,13 @@ const suministroAguaSchema = z.object({
   lecturaAnterior: z.coerce.number().min(0, "La lectura anterior debe ser no negativa.").optional().default(0),
   lecturaActual: z.coerce.number().min(0, "La lectura actual debe ser no negativa.").optional().default(0),
   montoTotalRecibo: z.coerce.number().min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
-  
+
   incluirEtapasEnDistribucion: z.boolean().optional().default(false),
   lecturasEtapas: z.array(lecturaDetalladaSchema).optional(),
-  
+
   incluirAreasComunesEnDistribucion: z.boolean().optional().default(false),
   lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
-  
+
   incluirGaritasEnDistribucion: z.boolean().optional().default(false),
   lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
 }).refine(data => {
@@ -90,8 +90,8 @@ type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
 
 interface LecturaDetalladaFirestore {
   etapaId?: string | null;
-  etapaNombre?: string | null; 
-  nombreUnidad: string; 
+  etapaNombre?: string | null;
+  nombreUnidad: string;
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
   consumoCalculado?: number | null;
@@ -103,7 +103,7 @@ interface DocumentoMesDatosReciboAgua {
   lecturaMedidorGeneralActual?: number | null;
   consumoMedidorGeneral?: number | null;
   montoTotalReciboAgua?: number | null;
-  precioAguaM3Calculado?: number | null;
+  precioAguaM3Calculado?: number | null; // Changed from precioAguaM3
   datosReciboAguaUpdatedAt?: Timestamp;
   incluirEtapasEnDistribucion?: boolean;
   lecturasEtapas?: LecturaDetalladaFirestore[];
@@ -127,7 +127,7 @@ export default function FacturacionIndividualPage() {
     methodsEdit,
     historialConceptos,
     isLoadingConceptos,
-    etapasDisponibles, 
+    etapasDisponibles,
     torresDisponibles,
     isLoadingEtapas,
     isLoadingTorres,
@@ -148,7 +148,7 @@ export default function FacturacionIndividualPage() {
     handleEditConcepto,
     handleOpenDeleteDialog,
     confirmDeleteConcepto,
-    fetchEtapasParaDialog,
+    fetchEtapasForDialog,
     fetchTorresForDialog,
   } = useFacturacionIndividualLogic(setFormKey);
 
@@ -174,17 +174,18 @@ export default function FacturacionIndividualPage() {
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({
     control: suministroAguaForm.control, name: "lecturasEtapas"
   });
-  const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({
-    control: suministroAguaForm.control, name: "lecturasGaritas"
-  });
   const { fields: areasComunesFields, append: appendAreaComun, remove: removeAreaComun } = useFieldArray({
     control: suministroAguaForm.control, name: "lecturasAreasComunes"
   });
+  const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({
+    control: suministroAguaForm.control, name: "lecturasGaritas"
+  });
+
 
   const watchedLecturaAnterior = suministroAguaForm.watch("lecturaAnterior");
   const watchedLecturaActual = suministroAguaForm.watch("lecturaActual");
   const watchedMontoTotalRecibo = suministroAguaForm.watch("montoTotalRecibo");
-  
+
   const watchedIncluirEtapas = suministroAguaForm.watch("incluirEtapasEnDistribucion");
   const watchedIncluirAreasComunes = suministroAguaForm.watch("incluirAreasComunesEnDistribucion");
   const watchedIncluirGaritas = suministroAguaForm.watch("incluirGaritasEnDistribucion");
@@ -248,12 +249,12 @@ export default function FacturacionIndividualPage() {
     try {
       const dataToSave: DocumentoMesDatosReciboAgua = {
         numeroSuministroPrincipal: data.numeroSuministro,
-        fechaReciboAgua: Timestamp.fromDate(today), 
+        fechaReciboAgua: Timestamp.fromDate(today),
         lecturaMedidorGeneralAnterior: Number(data.lecturaAnterior) || 0,
         lecturaMedidorGeneralActual: Number(data.lecturaActual) || 0,
         consumoMedidorGeneral: consumoCalculado,
         montoTotalReciboAgua: data.montoTotalRecibo,
-        precioAguaM3Calculado: precioM3Calculado,
+        precioAguaM3Calculado: precioM3Calculado, // Guardar precio calculado
         datosReciboAguaUpdatedAt: Timestamp.now(),
         incluirEtapasEnDistribucion: data.incluirEtapasEnDistribucion || false,
         lecturasEtapas: data.incluirEtapasEnDistribucion ? mapLecturasToFirestore(data.lecturasEtapas, true) : [],
@@ -264,6 +265,7 @@ export default function FacturacionIndividualPage() {
       };
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
+      // Potentially reset suministroAguaForm or update its display state
     } catch (error: any) {
       console.error("Error guardando datos del recibo de agua:", error);
       toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
@@ -503,31 +505,33 @@ export default function FacturacionIndividualPage() {
                           )}
                         />
                       </div>
-                      <div>
-                        <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
-                        <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium"/>
-                      </div>
-                      <FormField
-                        control={suministroAguaForm.control}
-                        name="montoTotalRecibo"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="flex items-center gap-1.5"><Settings2 className="h-4 w-4 text-primary"/>Monto Total del Recibo de Agua (S/.)</FormLabel>
-                            <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <div>
-                        <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
-                        <Input type="text" value={`S/. ${precioM3Calculado} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
-                        {consumoCalculado <= 0 && (Number(watchedMontoTotalRecibo) || 0) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                        <div>
+                          <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
+                          <Input type="text" value={`${consumoCalculado} m³`} readOnly className="bg-muted font-medium"/>
+                        </div>
+                        <FormField
+                          control={suministroAguaForm.control}
+                          name="montoTotalRecibo"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1.5"><Settings2 className="h-4 w-4 text-primary"/>Monto Total del Recibo (S/.)</FormLabel>
+                              <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div>
+                          <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
+                          <Input type="text" value={`S/. ${precioM3Calculado} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
+                          {parseFloat(consumoCalculado) <= 0 && (Number(watchedMontoTotalRecibo) || 0) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
+                        </div>
                       </div>
                     </div>
                   )}
                 </CardContent>
               </Card>
-              
+
               {selectedCondominio && (
                 <Card className="shadow-lg rounded-2xl">
                   <CardHeader className="p-4">
@@ -593,7 +597,7 @@ export default function FacturacionIndividualPage() {
                         </CardContent>
                       </Card>
                     )}
-                  
+
                     {/* Switch para Áreas Comunes */}
                     <FormField
                       control={suministroAguaForm.control}
@@ -730,7 +734,7 @@ export default function FacturacionIndividualPage() {
               isLoadingEtapas={isLoadingEtapas}
               isLoadingTorres={isLoadingTorres}
               condominioNombre={selectedCondominio.nombre}
-              fetchEtapasParaDialog={fetchEtapasParaDialog}
+              fetchEtapasParaDialog={fetchEtapasForDialog}
               fetchTorresParaDialog={fetchTorresForDialog}
               proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
               isLoadingBillingDayConfig={isLoadingBillingDayConfig}
@@ -785,4 +789,4 @@ export default function FacturacionIndividualPage() {
   );
 }
 
-
+    
