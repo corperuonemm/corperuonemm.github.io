@@ -1,15 +1,17 @@
 
 "use client";
-import React, { useState } from 'react'; 
+import React, { useState, useEffect, useMemo } from 'react'; // Added useEffect, useMemo
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets } from "lucide-react"; // Added Droplets
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
-import { FormProvider } from "react-hook-form";
-import { Form } from "@/components/ui/form";
+import { FormProvider, useForm } from "react-hook-form"; // Added useForm
+import { zodResolver } from "@hookform/resolvers/zod"; // Added zodResolver
+import * as z from "zod"; // Added z
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form"; // Added Form components
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label"; // Keep Label
-import { Switch } from "@/components/ui/switch"; // Added Switch
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import {
@@ -33,16 +35,49 @@ import HistorialConceptosTable from '@/components/facturacion-individual/Histori
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues } from '@/hooks/useFacturacionIndividualLogic';
-
+import { Timestamp, doc, setDoc, getDoc } from 'firebase/firestore'; // Added Timestamp, doc, setDoc, getDoc
+import { db } from '@/lib/firebase'; // Added db
+import { useToast } from '@/hooks/use-toast'; // Added useToast
 
 export type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/hooks/useFacturacionIndividualLogic';
+
+// Schema for the new water supply form
+const suministroAguaSchema = z.object({
+  numeroSuministro: z.string().min(1, "El número de suministro es obligatorio.").max(50, "Máximo 50 caracteres."),
+  lecturaAnterior: z.coerce.number().min(0, "La lectura anterior debe ser no negativa.").optional().default(0),
+  lecturaActual: z.coerce.number().min(0, "La lectura actual debe ser no negativa.").optional().default(0),
+  montoTotalRecibo: z.coerce.number().min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo."),
+}).refine(data => {
+  if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined) {
+    return data.lecturaActual >= data.lecturaAnterior;
+  }
+  return true;
+}, {
+  message: "La lectura actual no puede ser menor que la anterior.",
+  path: ["lecturaActual"],
+});
+
+type SuministroAguaFormValues = z.infer<typeof suministroAguaSchema>;
+
+interface DocumentoMesDatosReciboAgua {
+  numeroSuministroPrincipal?: string | null;
+  fechaReciboAgua?: Timestamp | null;
+  lecturaMedidorGeneralAnterior?: number | null;
+  lecturaMedidorGeneralActual?: number | null;
+  consumoMedidorGeneral?: number | null;
+  montoTotalReciboAgua?: number | null;
+  precioAguaM3Calculado?: number | null;
+  datosReciboAguaUpdatedAt?: Timestamp;
+}
+
 
 export default function FacturacionIndividualPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
-  const [formKey, setFormKey] = useState(Date.now()); 
+  const { toast } = useToast();
+  const [formKey, setFormKey] = useState(Date.now());
   const [modoFacturacion, setModoFacturacion] = useState<'general' | 'agua'>('general');
-
+  const [isSubmittingSuministro, setIsSubmittingSuministro] = useState(false);
 
   const {
     methodsCreate,
@@ -72,7 +107,81 @@ export default function FacturacionIndividualPage() {
     confirmDeleteConcepto,
     fetchEtapasForDialog,
     fetchTorresForDialog,
-  } = useFacturacionIndividualLogic(setFormKey); 
+  } = useFacturacionIndividualLogic(setFormKey);
+
+  const suministroAguaForm = useForm<SuministroAguaFormValues>({
+    resolver: zodResolver(suministroAguaSchema),
+    defaultValues: {
+      numeroSuministro: "",
+      lecturaAnterior: 0,
+      lecturaActual: 0,
+      montoTotalRecibo: undefined,
+    },
+    mode: "onChange",
+  });
+
+  const watchedLecturaAnterior = suministroAguaForm.watch("lecturaAnterior");
+  const watchedLecturaActual = suministroAguaForm.watch("lecturaActual");
+  const watchedMontoTotalRecibo = suministroAguaForm.watch("montoTotalRecibo");
+
+  const consumoCalculado = useMemo(() => {
+    const la = Number(watchedLecturaAnterior);
+    const lc = Number(watchedLecturaActual);
+    if (!isNaN(la) && !isNaN(lc) && lc >= la) {
+      return parseFloat((lc - la).toFixed(3));
+    }
+    return 0;
+  }, [watchedLecturaAnterior, watchedLecturaActual]);
+
+  const precioM3Calculado = useMemo(() => {
+    const monto = Number(watchedMontoTotalRecibo);
+    if (!isNaN(monto) && monto > 0 && consumoCalculado > 0) {
+      return parseFloat((monto / consumoCalculado).toFixed(3));
+    }
+    return 0;
+  }, [watchedMontoTotalRecibo, consumoCalculado]);
+
+  const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
+    if (!selectedCondominio?.id) {
+      toast({ title: "Error", description: "Selecciona un condominio.", variant: "destructive" });
+      return;
+    }
+    if (consumoCalculado <= 0 && data.montoTotalRecibo > 0) {
+        suministroAguaForm.setError("lecturaActual", { type: "manual", message: "El consumo (Lect. Actual - Lect. Anterior) debe ser mayor a cero si hay un monto de recibo."})
+        toast({ title: "Error de Cálculo", description: "El consumo debe ser mayor a cero para calcular el precio.", variant: "destructive" });
+        return;
+    }
+    setIsSubmittingSuministro(true);
+
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const docPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+
+    try {
+      const dataToSave: DocumentoMesDatosReciboAgua = {
+        numeroSuministroPrincipal: data.numeroSuministro,
+        fechaReciboAgua: Timestamp.fromDate(today), // Usar fecha actual, o añadir campo de fecha si es necesario
+        lecturaMedidorGeneralAnterior: Number(data.lecturaAnterior) || 0,
+        lecturaMedidorGeneralActual: Number(data.lecturaActual) || 0,
+        consumoMedidorGeneral: consumoCalculado,
+        montoTotalReciboAgua: data.montoTotalRecibo,
+        precioAguaM3Calculado: precioM3Calculado,
+        datosReciboAguaUpdatedAt: Timestamp.now(),
+      };
+      await setDoc(doc(db, docPath), dataToSave, { merge: true });
+      toast({ title: "Datos del Recibo de Agua Guardados", description: `Precio calculado: S/. ${precioM3Calculado.toFixed(3)} por m³ para el mes actual.` });
+      // Opcional: resetear formulario o mostrar datos guardados.
+      // suministroAguaForm.reset(); 
+    } catch (error: any) {
+      console.error("Error guardando datos del recibo de agua:", error);
+      toast({ title: "Error al Guardar Datos", description: error.message, variant: "destructive" });
+    } finally {
+      setIsSubmittingSuministro(false);
+    }
+  };
+
 
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
@@ -130,12 +239,12 @@ export default function FacturacionIndividualPage() {
             <CardHeader className="p-4">
                 <CardTitle className="text-lg">Seleccionar Tipo de Registro</CardTitle>
                 <CardDescription className="text-sm">
-                Elige si deseas registrar un concepto de gasto general o un suministro de agua.
+                Elige si deseas registrar un concepto de gasto general o los datos del suministro de agua del condominio.
                 </CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div 
+                    <div
                         className={cn(
                             "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
                             modoFacturacion === 'general' ? "border-primary ring-2 ring-primary" : "border-border"
@@ -153,11 +262,11 @@ export default function FacturacionIndividualPage() {
                             aria-labelledby="label-modo-general"
                         />
                         <Label htmlFor="modo-general-switch" id="label-modo-general" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
-                            <FileText className="h-5 w-5 text-primary"/> Concepto General
+                            <FileText className="h-5 w-5 text-primary"/> Concepto General de Gasto
                         </Label>
                     </div>
 
-                    <div 
+                    <div
                         className={cn(
                             "flex items-center space-x-3 p-3 border rounded-2xl hover:bg-muted/30 cursor-pointer transition-all",
                             modoFacturacion === 'agua' ? "border-primary ring-2 ring-primary" : "border-border"
@@ -175,7 +284,7 @@ export default function FacturacionIndividualPage() {
                             aria-labelledby="label-modo-agua"
                         />
                         <Label htmlFor="modo-agua-switch" id="label-modo-agua" className="flex items-center gap-2 cursor-pointer text-sm font-medium flex-1">
-                            <Droplets className="h-5 w-5 text-blue-500"/> Suministro de Agua
+                            <Droplets className="h-5 w-5 text-blue-500"/> Datos Recibo de Agua (Condominio)
                         </Label>
                     </div>
                 </div>
@@ -211,8 +320,8 @@ export default function FacturacionIndividualPage() {
                 </div>
                 ) : (
                 <FormProvider {...methodsCreate}>
-                    <Form {...methodsCreate} key={formKey}> 
-                    <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4"> 
+                    <Form {...methodsCreate} key={formKey}>
+                    <form key="create-concepto-form" onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
 
                         <fieldset key="fieldset-nombre-tipo" className={cn("space-y-3 transition-opacity duration-300", { "opacity-100 pointer-events-auto": true, "opacity-50 pointer-events-none": false })}>
                         <ConceptoNombreTipoFields />
@@ -254,15 +363,91 @@ export default function FacturacionIndividualPage() {
         {modoFacturacion === 'agua' && (
             <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
                  <CardHeader className="p-4">
-                    <CardTitle className="text-lg">Registro de Suministro de Agua</CardTitle>
+                    <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
                     <CardDescription className="text-sm">
-                        Esta sección está en construcción. Próximamente podrás registrar y gestionar los suministros de agua aquí.
+                        Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³. Este precio se usará en los recibos individuales.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="p-4">
-                    <div className="flex flex-col items-center justify-center min-h-[200px] border-2 border-dashed border-muted-foreground/30 rounded-lg bg-muted/20">
-                        <Loader2 className="h-10 w-10 text-primary animate-spin mb-3" />
-                        <p className="text-muted-foreground">Funcionalidad en construcción...</p>
+                  {!selectedCondominio ? (
+                    <div className="flex flex-col items-center text-center gap-3 py-6">
+                        <AlertTriangle className="h-10 w-10 text-amber-500" />
+                        <p className="text-md font-semibold">No has seleccionado un condominio</p>
+                    </div>
+                  ) : (
+                    <Form {...suministroAguaForm}>
+                      <form onSubmit={suministroAguaForm.handleSubmit(onSubmitSuministroAgua)} className="space-y-4">
+                        <FormField
+                          control={suministroAguaForm.control}
+                          name="numeroSuministro"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1.5"><Hash className="h-4 w-4 text-primary"/>Número de Suministro Principal</FormLabel>
+                              <FormControl><Input placeholder="Ej: Suministro 7654321" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                           <FormField
+                              control={suministroAguaForm.control}
+                              name="lecturaAnterior"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Lectura Anterior (m³)</FormLabel>
+                                  <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={suministroAguaForm.control}
+                              name="lecturaActual"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Lectura Actual (m³)</FormLabel>
+                                  <FormControl><Input type="number" step="0.001" placeholder="0.000" {...field} /></FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                        </div>
+                         <div>
+                            <FormLabel className="flex items-center gap-1.5"><Calculator className="h-4 w-4 text-primary"/>Consumo del Mes (m³)</FormLabel>
+                            <Input type="text" value={`${consumoCalculado.toFixed(3)} m³`} readOnly className="bg-muted font-medium"/>
+                        </div>
+                        <FormField
+                          control={suministroAguaForm.control}
+                          name="montoTotalRecibo"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="flex items-center gap-1.5"><Settings2 className="h-4 w-4 text-primary"/>Monto Total del Recibo de Agua (S/.)</FormLabel>
+                              <FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} /></FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div>
+                            <FormLabel className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary"/>Precio Calculado por m³ (S/.)</FormLabel>
+                            <Input type="text" value={`S/. ${precioM3Calculado.toFixed(3)} / m³`} readOnly className="bg-muted font-bold text-lg text-primary"/>
+                            {consumoCalculado <= 0 && Number(watchedMontoTotalRecibo) > 0 && <p className="text-xs text-destructive mt-1">El consumo debe ser mayor a cero para calcular el precio.</p>}
+                        </div>
+
+                        <Button type="submit" className="w-full sm:w-auto" disabled={isSubmittingSuministro}>
+                          {isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                          Guardar Datos del Recibo
+                        </Button>
+                      </form>
+                    </Form>
+                  )}
+                </CardContent>
+                <CardHeader className="p-4 border-t mt-4">
+                    <CardTitle className="text-md">Más Opciones (Próximamente)</CardTitle>
+                </CardHeader>
+                 <CardContent className="p-4">
+                    <div className="flex flex-col items-center justify-center min-h-[100px] border-2 border-dashed border-muted-foreground/30 rounded-lg bg-muted/20">
+                        <Loader2 className="h-8 w-8 text-primary animate-spin mb-2" />
+                        <p className="text-sm text-muted-foreground">Detalles adicionales y opciones para suministros de agua en construcción...</p>
                     </div>
                 </CardContent>
             </Card>
