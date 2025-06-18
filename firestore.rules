@@ -101,12 +101,25 @@ service cloud.firestore {
 
       // Rules for 'conceptos_gasto' subcollection (e.g., /conceptos_gasto/2024-07)
       match /conceptos_gasto/{yearMonthDocId} {
-        // Month document itself (e.g., storing precioAguaM3)
+        // Month document itself (e.g., storing precioAguaM3 - though this is moving)
         allow read: if isGerente() || isSupervisor() || isAdministrador();
-        allow write: if isGerente() || isAdministrador(); // Create/update month-level settings like precioAguaM3
+        allow write: if isGerente() || isAdministrador(); // Create/update month-level settings
 
         // Rules for 'items' subcollection within a yearMonthDocId (individual expense concepts)
         match /items/{itemId} {
+          allow read: if isGerente() || isSupervisor() || isAdministrador();
+          allow create, update, delete: if isGerente() || isAdministrador();
+        }
+      }
+      
+      // Rules for 'Agua' subcollection (e.g., /Agua/2024-07)
+      match /Agua/{yearMonthDocId} {
+        allow read: if isGerente() || isSupervisor() || isAdministrador();
+        allow write: if isGerente() || isAdministrador(); // For potential monthly aggregates
+
+        // Rules for 'Suministros' subcollection within Agua/yearMonthDocId
+        // Each document here is a specific water supply bill record, identified by its supply number
+        match /Suministros/{suministroDocId} { // suministroDocId would be the "Número de Suministro Principal"
           allow read: if isGerente() || isSupervisor() || isAdministrador();
           allow create, update, delete: if isGerente() || isAdministrador();
         }
