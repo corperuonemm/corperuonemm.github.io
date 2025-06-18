@@ -24,7 +24,6 @@ import {
   Eye as SupervisorIcon, 
   User as AgentIcon, 
   Home,
-  // TestTube, // No longer needed as /prueba is removed
   Settings2,
 } from "lucide-react";
 import { cn } from '@/lib/utils';
@@ -131,19 +130,15 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservar Áreas Comunes (SUM)",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
         },
-        // { // Página de prueba eliminada
-        //   href: "/prueba", icon: TestTube, label: "Página Prueba", tooltip: "Página de Pruebas",
-        //   condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
-        // },
       ]
     },
     {
         groupLabel: "Paneles de Control",
-        condition: (currentRole) => currentRole === 'administrador', // Show group only if admin
+        condition: (currentRole) => currentRole === 'administrador', 
         items: [
             { 
               href: "/admin-dashboard", icon: AdminIcon, label: "Panel Admin", tooltip: "Panel de Administración",
-              condition: (currentRole) => currentRole === 'administrador' // Item condition
+              condition: (currentRole) => currentRole === 'administrador'
             },
         ]
     }
@@ -239,4 +234,3 @@ export default function AuthenticatedLayout({ children }: { children: React.Reac
     </ProtectedRouteClient>
   );
 }
-
