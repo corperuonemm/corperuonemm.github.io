@@ -27,7 +27,7 @@ export default function ContablePage() {
         <div className="flex items-center gap-3">
           <BookCopy className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">
-            Contable
+            Módulo Contable
           </h1>
         </div>
       </div>
@@ -53,9 +53,16 @@ export default function ContablePage() {
           ) : (
             <>
               <p className="text-muted-foreground text-justify">
-                Módulo contable para el condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.
+                El módulo contable para el condominio <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span> permitirá registrar y visualizar el estado económico.
               </p>
-              <p className="mt-4 text-justify">Aquí podrás gestionar los aspectos contables del condominio.</p>
+              <p className="mt-4 text-justify">
+                Aquí se consolidarán los ingresos y egresos, incluyendo:
+              </p>
+              <ul className="list-disc list-inside pl-4 mt-2 text-sm text-muted-foreground space-y-1">
+                <li>Los montos totales de los conceptos de gasto definidos en "Facturación Individual".</li>
+                <li>Ingresos generados por el "Alquiler de Locales Comerciales", si aplica.</li>
+                <li>Ingresos por "Reservas" de áreas comunes (SUM, parrillas, etc.).</li>
+              </ul>
               <p className="mt-4 text-sm text-center text-muted-foreground">Esta página está en construcción.</p>
             </>
           )}
@@ -64,3 +71,4 @@ export default function ContablePage() {
     </div>
   );
 }
+
