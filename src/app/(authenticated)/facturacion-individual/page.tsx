@@ -144,7 +144,7 @@ export const lecturaEtapaEspecificaSchema = z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lectura anterior de etapa requerida y debe ser >= 0.", path: ["lecturaAnterior"] });
   }
   if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior para etapa.", path: ["lecturaActual"] });
+     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior para etapa.", path: ["lecturaActual"] });
   }
 });
 
@@ -279,7 +279,7 @@ export default function FacturacionIndividualPage() {
     }, 0);
   }, [JSON.stringify(watchedLecturasEtapas?.map(e => ({ la: e.lecturaAnterior, lc: e.lecturaActual, id: e.etapaId })) || []), precioM3CalculadoSuministro]);
 
-  const tieneLecturaPropiaFlagsAC = useMemo(() => (watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia), [watchedLecturasAreasComunes]);
+  const tieneLecturaPropiaFlagsAC = useMemo(() => (watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia), [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ac.tieneLecturaPropia) || [])]);
   const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
     if (!watchedLecturasAreasComunes || watchedLecturasAreasComunes.length === 0) return 0;
     return watchedLecturasAreasComunes.reduce((sum, ac) => {
@@ -290,9 +290,9 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({ la: ac.lecturaAnterior, lc: ac.lecturaActual, key:ac.areaComunSelectionKey })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsAC]);
+  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({ la: ac.lecturaAnterior, lc: ac.lecturaActual, key:ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsAC]);
 
-  const tieneLecturaPropiaFlagsGA = useMemo(() => (watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia), [watchedLecturasGaritas]);
+  const tieneLecturaPropiaFlagsGA = useMemo(() => (watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia), [JSON.stringify(watchedLecturasGaritas?.map(ga => ga.tieneLecturaPropia) || [])]);
   const totalCostoEstimadoGaritasConLectura = useMemo(() => {
     if (!watchedLecturasGaritas || watchedLecturasGaritas.length === 0) return 0;
     return watchedLecturasGaritas.reduce((sum, ga) => {
@@ -303,7 +303,7 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasGaritas?.map(ga => ({ la: ga.lecturaAnterior, lc: ga.lecturaActual, key: ga.garitaSelectionKey })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsGA]);
+  }, [JSON.stringify(watchedLecturasGaritas?.map(ga => ({ la: ga.lecturaAnterior, lc: ga.lecturaActual, key: ga.garitaSelectionKey, tlp: ga.tieneLecturaPropia })) || []), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsGA]);
 
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
     const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
@@ -317,7 +317,7 @@ export default function FacturacionIndividualPage() {
     if (watchedLecturasAreasComunes) count += (watchedLecturasAreasComunes || []).filter(ac => ac.areaComunSelectionKey && !ac.tieneLecturaPropia).length;
     if (watchedLecturasGaritas) count += (watchedLecturasGaritas || []).filter(g => g.garitaSelectionKey && !g.tieneLecturaPropia).length;
     return count;
-  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({key: ac.areaComunSelectionKey})) || []), JSON.stringify(watchedLecturasGaritas?.map(ga => ({key:ga.garitaSelectionKey})) || []), tieneLecturaPropiaFlagsAC, tieneLecturaPropiaFlagsGA]);
+  }, [JSON.stringify(watchedLecturasAreasComunes?.map(ac => ({key: ac.areaComunSelectionKey, tlp: ac.tieneLecturaPropia})) || []), JSON.stringify(watchedLecturasGaritas?.map(ga => ({key:ga.garitaSelectionKey, tlp: ga.tieneLecturaPropia})) || [])]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     const costo = (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0)
@@ -422,7 +422,8 @@ export default function FacturacionIndividualPage() {
 
   useEffect(() => {
     suministroAguaForm.reset(suministroAguaDefaultValues);
-  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]);
+    // No es necesario forzar re-render con setFormKeySuministro aquí si las dependencias del form son correctas
+  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues]); // suministroAguaDefaultValues is memoized
 
 
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
@@ -432,6 +433,7 @@ export default function FacturacionIndividualPage() {
       <div className="flex flex-col gap-5 items-center">
         <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl"><div className="flex items-center gap-2"><FileText className="h-6 w-6 text-primary" /><h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1></div></div>
         <ModoFacturacionSelector modoFacturacion={modoFacturacion} setModoFacturacion={setModoFacturacion} />
+        
         {modoFacturacion === 'general' && (
           <FormularioConceptoGeneral
             selectedCondominio={selectedCondominio} role={role} formKey={formKeyConceptoGeneral} methodsCreate={methodsCreate}
@@ -445,6 +447,7 @@ export default function FacturacionIndividualPage() {
             enableFrecuenciaSection={enableFrecuenciaSection} isSubmitEnabled={isSubmitEnabled}
           />
         )}
+        
         {modoFacturacion === 'agua' && (
           <FormularioSuministroAgua
             key={formKeySuministro}
@@ -460,12 +463,93 @@ export default function FacturacionIndividualPage() {
             handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
           />
         )}
-        {selectedCondominio && (<HistorialConceptosTable conceptos={historialConceptos} condominioNombre={selectedCondominio?.nombre} isLoadingConceptos={isLoadingConceptos} onEdit={handleEditConcepto} onDelete={handleOpenDeleteDialog} />)}
-        {conceptoToEdit && selectedCondominio && (<EditConceptoDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} editForm={methodsEdit} onSubmitEdit={onSubmitEditConcepto} conceptoToEdit={conceptoToEdit} etapasDisponibles={etapasDisponibles} torresDisponibles={torresDisponibles} isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres} condominioNombre={selectedCondominio.nombre} fetchEtapasParaDialog={fetchEtapasForDialog} fetchTorresParaDialog={fetchTorresForDialog} proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig} />)}
-        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-          <AlertDialogContent><AlertDialogHeader><AlertDialogTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogTitle><AlertDialogPrimDescription asChild><div className="text-justify space-y-2"><div>Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong>.</div><div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div></div></AlertDialogPrimDescription></AlertDialogHeader><div className="py-2"><Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label><Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" /></div><AlertDialogFooter><AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDeleteConcepto} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}Eliminar Concepto</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
-        </AlertDialog>
-        {suministroDataForDialog && (<SuministroAguaConfirmDialog isOpen={isSuministroConfirmOpen} onOpenChange={setIsSuministroConfirmOpen} selectedCondominioNombre={selectedCondominio?.nombre} suministroDataForDialog={suministroDataForDialog} consumoCalculadoSuministro={consumoCalculadoSuministro} precioM3CalculadoSuministro={precioM3CalculadoSuministro} etapasDisponibles={logic.etapasDisponibles} onSubmitSuministroAgua={onSubmitSuministroAgua} isSubmittingSuministro={isSubmittingSuministro}/>)}
+
+        {/* Historial y Diálogos Condicionales */}
+        {modoFacturacion === 'general' && selectedCondominio && (
+          <>
+            <HistorialConceptosTable
+              conceptos={historialConceptos}
+              condominioNombre={selectedCondominio?.nombre}
+              isLoadingConceptos={isLoadingConceptos}
+              onEdit={handleEditConcepto}
+              onDelete={handleOpenDeleteDialog}
+            />
+            {conceptoToEdit && (
+              <EditConceptoDialog
+                isOpen={isEditDialogOpen}
+                onOpenChange={setIsEditDialogOpen}
+                editForm={methodsEdit}
+                onSubmitEdit={onSubmitEditConcepto}
+                conceptoToEdit={conceptoToEdit}
+                etapasDisponibles={etapasDisponibles}
+                torresDisponibles={torresDisponibles}
+                isLoadingEtapas={isLoadingEtapas}
+                isLoadingTorres={isLoadingTorres}
+                condominioNombre={selectedCondominio.nombre}
+                fetchEtapasParaDialog={fetchEtapasForDialog}
+                fetchTorresParaDialog={fetchTorresForDialog}
+                proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+              />
+            )}
+            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogTitle>
+                  <AlertDialogPrimDescription asChild>
+                    <div className="text-justify space-y-2">
+                      <div>Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong>.</div>
+                      <div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div>
+                    </div>
+                  </AlertDialogPrimDescription>
+                </AlertDialogHeader>
+                <div className="py-2">
+                  <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label>
+                  <Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" />
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={confirmDeleteConcepto} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>
+                    {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}Eliminar Concepto
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </>
+        )}
+
+        {modoFacturacion === 'agua' && selectedCondominio && (
+          <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
+            <CardHeader className="p-4">
+              <div className="flex items-center gap-2">
+                <Droplets className="h-6 w-6 text-primary" /> {/* Example icon */}
+                <CardTitle className="text-lg">Historial de Suministros de Agua Registrados (Mes Actual)</CardTitle>
+              </div>
+              <CardDescription className="text-sm">
+                Listado de los registros de suministro de agua para el condominio: {selectedCondominio?.nombre || "N/A"} del mes en curso.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4">
+              <p className="text-muted-foreground text-center py-4">
+                Funcionalidad para mostrar historial de suministros de agua en desarrollo.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {suministroDataForDialog && (
+          <SuministroAguaConfirmDialog
+            isOpen={isSuministroConfirmOpen}
+            onOpenChange={setIsSuministroConfirmOpen}
+            selectedCondominioNombre={selectedCondominio?.nombre}
+            suministroDataForDialog={suministroDataForDialog}
+            consumoCalculadoSuministro={consumoCalculadoSuministro}
+            precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+            etapasDisponibles={logic.etapasDisponibles}
+            onSubmitSuministroAgua={onSubmitSuministroAgua}
+            isSubmittingSuministro={isSubmittingSuministro}
+          />
+        )}
       </div>
     </ProtectedRouteClient>
   );
