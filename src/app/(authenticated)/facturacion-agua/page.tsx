@@ -338,7 +338,7 @@ export default function RegistroContometroPage() {
             onInputPrecioM3Change={setInputPrecioM3}
             isGuardandoPrecioM3={isGuardandoPrecioM3}
             onGuardarPrecioM3={handleGuardarPrecioM3}
-            onEditPrecio={onEditPrecio}
+            onEditPrecio={handleEditPrecio}
             onCancelEditPrecio={handleCancelEditPrecio}
             onEliminarPrecioM3={handleEliminarPrecioM3}
           />
@@ -389,3 +389,5 @@ export default function RegistroContometroPage() {
     </div>
   );
 }
+
+    
