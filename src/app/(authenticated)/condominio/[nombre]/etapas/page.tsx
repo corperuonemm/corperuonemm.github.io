@@ -420,7 +420,7 @@ export default function GestionarEtapasPage() {
         // Check for all expected headers
         const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
         if (missingHeaders.length > 0) {
-           throw new Error(`Faltan encabezados o no coinciden (distingue mayúsculas/minúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla descargada.`);
+           throw new Error(`Faltan encabezados o no coinciden (ignora mayúsculas/minúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla descargada.`);
         }
 
         const rows = jsonData.slice(1).filter(row => (row as any[]).some(cell => cell !== null && cell !== undefined && cell !== ""));
@@ -607,14 +607,12 @@ export default function GestionarEtapasPage() {
                             <Building2 className="mr-2 h-4 w-4"/>Gestionar Torres
                         </Button>
                       </Link>
-                      <div className="flex gap-2 w-full">
-                        <Button variant="secondary" size="sm" className="flex-1 text-xs" onClick={() => handleOpenEditEtapaDialog(etapa)} disabled={isSupervisor || isDeleting}>
-                          <Edit className="mr-1.5 h-3.5 w-3.5"/>Editar
-                        </Button>
-                        <Button variant="destructive" size="sm" className="flex-1 text-xs" onClick={() => openDeleteDialog(etapa)} disabled={isSupervisor || isDeleting}>
-                          <Trash2 className="mr-1.5 h-3.5 w-3.5"/>Eliminar
-                        </Button>
-                      </div>
+                      <Button variant="secondary" size="sm" className="w-full text-xs" onClick={() => handleOpenEditEtapaDialog(etapa)} disabled={isSupervisor || isDeleting}>
+                        <Edit className="mr-1.5 h-3.5 w-3.5"/>Editar
+                      </Button>
+                      <Button variant="destructive" size="sm" className="w-full text-xs" onClick={() => openDeleteDialog(etapa)} disabled={isSupervisor || isDeleting}>
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5"/>Eliminar
+                      </Button>
                     </CardFooter>
                   </Card>
                 ))}
@@ -642,7 +640,7 @@ export default function GestionarEtapasPage() {
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                           <div className="space-y-0.5">
                             <FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel>
-                            <CardDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</CardDescription>
+                            <FormDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</FormDescription>
                           </div>
                           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl>
                         </FormItem>

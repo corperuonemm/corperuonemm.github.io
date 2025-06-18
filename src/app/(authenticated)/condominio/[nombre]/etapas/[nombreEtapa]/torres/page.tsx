@@ -467,7 +467,7 @@ export default function GestionarTorresPorEtapaPage() {
                   </div>
                   {condominio.nivelCobroBancario === 'torre' && (
                     <div className="space-y-4 pt-4 border-t mt-4">
-                      <FormField control={formCreate.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30"><div className="space-y-0.5"><FormLabel>Ingresar Detalles Bancarios Torre</FormLabel><CardDescription className="text-xs">Activa para añadir cuenta, CCI, etc., para esta torre.</CardDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl></FormItem>)} />
+                      <FormField control={formCreate.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30"><div className="space-y-0.5"><FormLabel>Ingresar Detalles Bancarios Torre</FormLabel><FormDescription className="text-xs">Activa para añadir cuenta, CCI, etc., para esta torre.</FormDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl></FormItem>)} />
                       {watchedIngresarDetallesTorreCreate && (
                         <>
                           <FormField control={formCreate.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
@@ -503,14 +503,12 @@ export default function GestionarTorresPorEtapaPage() {
                             Gestionar Departamentos
                         </Button>
                       </Link>
-                      <div className="flex gap-2 w-full">
-                        <Button variant="secondary" size="sm" className="flex-1 text-xs" onClick={() => handleOpenEditTorreDialog(torre)} disabled={isSupervisor || isDeleting}>
-                            <Edit className="mr-1.5 h-3.5"/>Editar
-                        </Button>
-                        <Button variant="destructive" size="sm" className="flex-1 text-xs" onClick={() => openDeleteDialog(torre)} disabled={isSupervisor || isDeleting}>
-                            <TrashIcon className="mr-1.5 h-3.5"/>Eliminar
-                        </Button>
-                      </div>
+                      <Button variant="secondary" size="sm" className="w-full text-xs" onClick={() => handleOpenEditTorreDialog(torre)} disabled={isSupervisor || isDeleting}>
+                          <Edit className="mr-1.5 h-3.5"/>Editar
+                      </Button>
+                      <Button variant="destructive" size="sm" className="w-full text-xs" onClick={() => openDeleteDialog(torre)} disabled={isSupervisor || isDeleting}>
+                          <TrashIcon className="mr-1.5 h-3.5"/>Eliminar
+                      </Button>
                     </CardFooter>
                   </Card>
                 ))}
@@ -530,7 +528,7 @@ export default function GestionarTorresPorEtapaPage() {
               <form onSubmit={formEdit.handleSubmit(onSubmitEditTorre)} className="space-y-4 py-4">
                 {condominio.nivelCobroBancario === 'torre' ? (
                   <>
-                    <FormField control={formEdit.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm"><div className="space-y-0.5"><FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel><CardDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</CardDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>)} />
+                    <FormField control={formEdit.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm"><div className="space-y-0.5"><FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel><FormDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</FormDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>)} />
                     {watchedIngresarDetallesTorreEdit && (
                       <div className="space-y-3 pl-2 border-l-2 ml-1">
                         <FormField control={formEdit.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
