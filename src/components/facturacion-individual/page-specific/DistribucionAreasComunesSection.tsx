@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2 } from "lucide-react";
+import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; // Added PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -201,7 +201,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <FormLabel className="text-[11px]">Lect. Anterior Área (m³)</FormLabel>
+                          <FormLabel className="text-[11px] flex items-center gap-1">
+                            <PencilIcon className="h-3 w-3 text-muted-foreground" /> Lect. Anterior Área (m³)
+                          </FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 
                                   value={laField.value === undefined || laField.value === null ? "" : laField.value}
