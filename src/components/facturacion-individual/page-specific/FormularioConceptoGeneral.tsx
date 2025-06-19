@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -12,8 +11,8 @@ import ConceptoNombreTipoFields from '@/components/facturacion-individual/Concep
 import ConceptoAlcanceFields from '@/components/facturacion-individual/ConceptoAlcanceFields';
 import ConceptoMontoFields from '@/components/facturacion-individual/ConceptoMontoFields';
 import ConceptoFrecuenciaFields from '@/components/facturacion-individual/ConceptoFrecuenciaFields';
-import type { ConceptoGastoFormValues, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo & EtapaConDetallesInfo
-import type { CondominioDisplayData } from '@/contexts/CondominioContext'; // For selectedCondominio prop
+import type { ConceptoGastoFormValues, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { CondominioDisplayData } from '@/contexts/CondominioContext';
 import type { UserRoleType } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +21,7 @@ interface FormularioConceptoGeneralProps {
   role: UserRoleType;
   formKey: number;
   methodsCreate: UseFormReturn<ConceptoGastoFormValues>;
-  etapasDisponibles: EtapaConDetallesInfo[]; // Updated to EtapaConDetallesInfo
+  etapasDisponibles: EtapaConDetallesInfo[];
   torresDisponibles: TorreInfo[];
   isLoadingEtapas: boolean;
   isLoadingTorres: boolean;
@@ -37,9 +36,8 @@ interface FormularioConceptoGeneralProps {
   isNumeroDeptosValid: boolean;
   enableFrecuenciaSection: boolean;
   isSubmitEnabled: boolean;
-  suministrosAguaDisponibles: SuministroActivo[]; 
-  isLoadingSuministrosAgua: boolean; 
-  // logic: any; // Prop para pasar el hook completo, puede ser más específico si se prefiere -> Removido
+  suministrosAguaDisponibles: SuministroActivo[];
+  isLoadingSuministrosAgua: boolean;
 }
 
 const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
@@ -62,9 +60,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   isNumeroDeptosValid,
   enableFrecuenciaSection,
   isSubmitEnabled,
-  suministrosAguaDisponibles, 
-  isLoadingSuministrosAgua, 
-  // logic, // Removido
+  suministrosAguaDisponibles,
+  isLoadingSuministrosAgua,
 }) => {
   return (
     <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
@@ -101,7 +98,7 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
                     etapasDisponibles={etapasDisponibles} 
-                    isLoadingEtapas={isLoadingEtapas}   
+                    isLoadingEtapas={isLoadingEtapas}
                   />
                 </div>
 
@@ -144,4 +141,3 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
 };
 
 export default FormularioConceptoGeneral;
-    

@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect } from 'react';
@@ -15,7 +14,7 @@ import {
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import type { ConceptoGastoFormValues, ConceptoHistorialItem, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo & EtapaConDetallesInfo
+import type { ConceptoGastoFormValues, ConceptoHistorialItem, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 // Import modular form field components
 import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
@@ -29,18 +28,17 @@ interface EditConceptoDialogProps {
   editForm: UseFormReturn<ConceptoGastoFormValues>;
   onSubmitEdit: (data: ConceptoGastoFormValues) => Promise<void>;
   conceptoToEdit: ConceptoHistorialItem | null;
-  etapasDisponibles: EtapaConDetallesInfo[]; // Updated to EtapaConDetallesInfo
+  etapasDisponibles: EtapaConDetallesInfo[];
   torresDisponibles: TorreInfo[];
   isLoadingEtapas: boolean;
   isLoadingTorres: boolean;
   condominioNombre: string;
   fetchEtapasParaDialog: () => Promise<void>;
   fetchTorresParaDialog: (etapaId: string) => Promise<void>;
-  proximaFechaEmisionEstimada: string | null; 
-  isLoadingBillingDayConfig: boolean; 
-  suministrosAguaDisponibles: SuministroActivo[]; 
-  isLoadingSuministrosAgua: boolean; 
-  // logic: any; // Prop para pasar el hook completo, puede ser más específico si se prefiere -> Removido
+  proximaFechaEmisionEstimada: string | null;
+  isLoadingBillingDayConfig: boolean;
+  suministrosAguaDisponibles: SuministroActivo[];
+  isLoadingSuministrosAgua: boolean;
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -56,14 +54,13 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   condominioNombre,
   fetchEtapasParaDialog,
   fetchTorresParaDialog,
-  proximaFechaEmisionEstimada, 
-  isLoadingBillingDayConfig, 
-  suministrosAguaDisponibles, 
-  isLoadingSuministrosAgua, 
-  // logic, // Removido
+  proximaFechaEmisionEstimada,
+  isLoadingBillingDayConfig,
+  suministrosAguaDisponibles,
+  isLoadingSuministrosAgua,
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
-  const watchedEtapaIdEdit = editForm.watch("etapaSeleccionadaId");
+  const watchedEtapaUnicaFiltroTorresIdEdit = editForm.watch("etapaUnicaFiltroTorresId"); // Updated for new logic
 
   useEffect(() => {
     if (!isOpen || !conceptoToEdit) return;
@@ -76,10 +73,10 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   useEffect(() => {
     if (!isOpen || !conceptoToEdit) return;
 
-    if (watchedAplicableAEdit === 'torre' && watchedEtapaIdEdit) {
-      fetchTorresParaDialog(watchedEtapaIdEdit);
+    if (watchedAplicableAEdit === 'torre' && watchedEtapaUnicaFiltroTorresIdEdit) { // Updated for new logic
+      fetchTorresParaDialog(watchedEtapaUnicaFiltroTorresIdEdit);
     }
-  }, [isOpen, conceptoToEdit, watchedAplicableAEdit, watchedEtapaIdEdit, fetchTorresParaDialog]);
+  }, [isOpen, conceptoToEdit, watchedAplicableAEdit, watchedEtapaUnicaFiltroTorresIdEdit, fetchTorresParaDialog]);
 
 
   if (!conceptoToEdit) return null;
@@ -100,8 +97,8 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                 <ConceptoNombreTipoFields
                   suministrosAguaDisponibles={suministrosAguaDisponibles}
                   isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                  etapasDisponibles={etapasDisponibles} 
-                  isLoadingEtapas={isLoadingEtapas}   
+                  etapasDisponibles={etapasDisponibles}
+                  isLoadingEtapas={isLoadingEtapas}
                 />
                 <ConceptoAlcanceFields
                   etapasDisponibles={etapasDisponibles}
@@ -111,9 +108,9 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                   condominioNombre={condominioNombre}
                 />
                 <ConceptoMontoFields />
-                <ConceptoFrecuenciaFields 
-                  proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
-                  isLoadingBillingDayConfig={isLoadingBillingDayConfig} 
+                <ConceptoFrecuenciaFields
+                  proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                  isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                 />
               </div>
 
@@ -147,4 +144,3 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
 };
 
 export default EditConceptoDialog;
-    

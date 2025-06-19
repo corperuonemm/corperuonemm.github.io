@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -36,9 +35,12 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
       case 'condominio':
         return <span className="flex items-center gap-1"><Building className="h-4 w-4 text-muted-foreground"/> {concepto.nombreCondominioAplicable}</span>;
       case 'etapa':
-        return <span className="flex items-center gap-1"><Layers3 className="h-4 w-4 text-muted-foreground"/> Etapa: {concepto.nombreEtapaAplicable || 'N/A'}</span>;
+        const etapasNombres = concepto.nombresEtapasAplicables?.join(', ') || 'N/A';
+        return <span className="flex items-center gap-1"><Layers3 className="h-4 w-4 text-muted-foreground"/> Etapa(s): {etapasNombres}</span>;
       case 'torre':
-        return <span className="flex items-center gap-1"><Users className="h-4 w-4 text-muted-foreground"/> Torre: {concepto.nombreTorreAplicable || 'N/A'} (Etapa: {concepto.nombreEtapaAplicable || 'N/A'})</span>;
+        const torresNombres = concepto.nombresTorresAplicables?.join(', ') || 'N/A';
+        const etapaPadreNombre = concepto.nombreEtapaUnicaFiltroTorres || 'N/A';
+        return <span className="flex items-center gap-1"><Users className="h-4 w-4 text-muted-foreground"/> Torre(s): {torresNombres} (Etapa: {etapaPadreNombre})</span>;
       default:
         return 'N/A';
     }
@@ -120,7 +122,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
                     <TableCell>{getAplicableADisplay(concepto)}</TableCell>
                     <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
-                    <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision || '-'}</TableCell>
+                    <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision ?? '-'}</TableCell>
                     <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
                     <TableCell className="capitalize">{concepto.estado}</TableCell>
