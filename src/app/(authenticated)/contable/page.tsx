@@ -18,7 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, Timestamp, orderBy, doc, getDoc } from 'firebase/firestore';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic';
@@ -86,7 +86,7 @@ export default function ContablePage() {
       // Fetch Conceptos de Gasto
       const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
       const conceptosCollectionRef = collection(db, conceptosPath);
-      const qConceptos = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+      const qConceptos = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
       const conceptosSnapshot = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoHistorialItem[] = conceptosSnapshot.docs.map(docSnap => ({
         id: docSnap.id,
@@ -105,7 +105,7 @@ export default function ContablePage() {
 
       // Fetch Etapas (names only, no debt calculation)
       const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-      const etapasSnapshot = await getDocs(firestoreQuery(etapasRef, orderBy("nombre", "asc")));
+      const etapasSnapshot = await getDocs(query(etapasRef, orderBy("nombre", "asc")));
       const fetchedEtapasInfo: Pick<DeudaEtapa, 'id' | 'nombre'>[] = [];
       etapasSnapshot.forEach(docSnap => {
         const etapaData = docSnap.data() as FirestoreEtapaData;
@@ -402,3 +402,4 @@ export default function ContablePage() {
     </ProtectedRouteClient>
   );
 }
+

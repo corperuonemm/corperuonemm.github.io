@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -7,7 +8,7 @@ import * as z from "zod";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
 import { format, addMonths, isPast, getDate as dfnsGetDate, endOfMonth, setDate as fnsSetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -71,9 +72,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
     aplicableA: "condominio",
-    etapasMultiplesIds: [], // Changed
-    etapaUnicaFiltroTorresId: undefined, // Added
-    torresMultiplesIds: [], // Changed
+    etapasMultiplesIds: [], 
+    etapaUnicaFiltroTorresId: undefined, 
+    torresMultiplesIds: [], 
     frecuencia: "eliminar_al_facturar",
     lecturasDetalladasSuministro: [],
   };
@@ -91,7 +92,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   });
 
   const watchedAplicableACreate = methodsCreate.watch("aplicableA");
-  const watchedEtapaUnicaFiltroTorresIdCreate = methodsCreate.watch("etapaUnicaFiltroTorresId"); // For new logic
+  const watchedEtapaUnicaFiltroTorresIdCreate = methodsCreate.watch("etapaUnicaFiltroTorresId"); 
 
   const fetchBillingDayConfig = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -152,10 +153,10 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setIsLoadingEtapas(true);
     try {
       const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-      const q = firestoreQuery(etapasRef, orderBy("nombre", "asc"));
+      const q = query(etapasRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
       const fetchedEtapas: EtapaConDetallesInfo[] = snapshot.docs.map(docSnap => {
-        const data = docSnap.data() as EtapaData; // Using EtapaData from condominio/etapas page
+        const data = docSnap.data() as FirestoreEtapaData; // Using EtapaData from condominio/etapas page
         return {
           id: docSnap.id,
           nombre: data.nombre,
@@ -177,9 +178,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setIsLoadingTorres(true);
     try {
       const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
-      const q = firestoreQuery(torresRef, orderBy("nombre", "asc"));
+      const q = query(torresRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
-      const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as TorreData).nombre }));
+      const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as FirestoreTorreData).nombre }));
       setTorresDisponibles(fetchedTorres);
     } catch (error) {
       toast({ title: "Error al cargar torres", variant: "destructive" });
@@ -202,7 +203,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
 
     try {
-      const q = firestoreQuery(collection(db, suministrosPath));
+      const q = query(collection(db, suministrosPath));
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroActivo[] = querySnapshot.docs
         .map(docSnap => {
@@ -211,8 +212,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
             return {
               numeroSuministro: docSnap.id,
               precioAguaM3Calculado: data.precioAguaM3Calculado,
-              lecturasAreasComunes: data.lecturasAreasComunes || [], // Include these
-              lecturasGaritas: data.lecturasGaritas || [],       // Include these
+              lecturasAreasComunes: data.lecturasAreasComunes || [], 
+              lecturasGaritas: data.lecturasGaritas || [],       
             };
           }
           return null;
@@ -241,7 +242,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
   }, [selectedCondominio?.id, fetchEtapas, fetchSuministrosAguaActivos]);
 
-  useEffect(() => { // Adjusted to use etapaUnicaFiltroTorresIdCreate
+  useEffect(() => { 
     if (watchedAplicableACreate === 'torre' && watchedEtapaUnicaFiltroTorresIdCreate) {
       fetchTorres(watchedEtapaUnicaFiltroTorresIdCreate);
     } else {
@@ -263,7 +264,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
     const conceptosCollectionRef = collection(db, conceptosPath);
-    const q = firestoreQuery(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+    const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
     try {
       const querySnapshot = await getDocs(q);
@@ -279,12 +280,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
           numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
           montoPorDepartamentoCalculado: (typeof data.montoPorDepartamentoCalculado === 'number' && !isNaN(data.montoPorDepartamentoCalculado)) ? data.montoPorDepartamentoCalculado : null,
-          // New fields
-          etapasSeleccionadasIds: data.etapasSeleccionadasIds || null, // For 'etapa' scope
+          etapasSeleccionadasIds: data.etapasSeleccionadasIds || null, 
           nombresEtapasAplicables: data.nombresEtapasAplicables || null,
-          etapaUnicaFiltroTorresId: data.etapaUnicaFiltroTorresId || null, // For 'torre' scope (parent etapa)
+          etapaUnicaFiltroTorresId: data.etapaUnicaFiltroTorresId || null, 
           nombreEtapaUnicaFiltroTorres: data.nombreEtapaUnicaFiltroTorres || null,
-          torresSeleccionadasIds: data.torresSeleccionadasIds || null, // For 'torre' scope (selected towers)
+          torresSeleccionadasIds: data.torresSeleccionadasIds || null, 
           nombresTorresAplicables: data.nombresTorresAplicables || null,
           lecturasDetalladasSuministro: data.lecturasDetalladasSuministro || [],
         } as ConceptoHistorialItem);
@@ -353,7 +353,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       estado: 'pendiente',
       lecturasDetalladasSuministro: (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') ? (data.lecturasDetalladasSuministro || []) : [],
       
-      // Nuevos campos para múltiples etapas/torres
       etapasSeleccionadasIds: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds || []) : null,
       nombresEtapasAplicables: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds?.map(id => etapasDisponibles.find(e => e.id === id)?.nombre || id) || []) : null,
       
@@ -400,7 +399,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-      await fetchEtapas(); // Fetch all for the dropdowns
+      await fetchEtapas(); 
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId) {
       await fetchTorres(concepto.etapaUnicaFiltroTorresId);
@@ -408,8 +407,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setIsEditDialogOpen(true);
   };
 
-  const fetchEtapasForDialog = fetchEtapas; // Re-export for dialog
-  const fetchTorresForDialog = fetchTorres; // Re-export for dialog
+  const fetchEtapasForDialog = fetchEtapas; 
+  const fetchTorresForDialog = fetchTorres; 
 
   const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id || !conceptoToEdit?.id) {

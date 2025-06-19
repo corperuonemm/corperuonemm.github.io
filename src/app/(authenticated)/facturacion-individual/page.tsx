@@ -85,7 +85,7 @@ export interface SuministroAguaDataFirestore {
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
   estadoSuministro?: 'Pendiente' | 'Activo' | 'Emitido';
-  saldoAFavor?: number | null; // Added saldoAFavor
+  saldoAFavor?: number | null; 
 }
 
 export const lecturaDetalladaSuministroItemSchema = z.object({
@@ -155,13 +155,11 @@ export const conceptoGastoSchema = z.object({
 }, { message: "Debes seleccionar al menos una torre si aplicas a 'Torre(s) Específica(s)'.", path: ["torresMultiplesIds"] })
 .superRefine((data, ctx) => {
   if ((data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') && Array.isArray(data.lecturasDetalladasSuministro) && data.lecturasDetalladasSuministro.length > 0) {
-    // montoGasto se calcula, no necesita validación aquí si el monto de las lecturas es > 0
     const sumaLecturas = data.lecturasDetalladasSuministro.reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
     if (sumaLecturas < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
     }
   } else {
-    // Solo validar montoGasto si NO es un suministro con lecturas detalladas o si las lecturas están vacías
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto debe ser cero o un número positivo.", path: ["montoGasto"] });
     }
@@ -202,17 +200,17 @@ export const suministroAguaSchema = z.object({
   lecturasEtapas: z.array(z.object({
     id: z.string().optional(),
     etapaId: z.string().optional().nullable(),
-    nombreUnidad: z.string().optional().nullable(), // No es necesario en form, se toma de etapasDisponibles
-    tieneLecturaPropia: z.boolean().default(true).optional(), // Para etapas, siempre es true
+    nombreUnidad: z.string().optional().nullable(), 
+    tieneLecturaPropia: z.boolean().default(true).optional(), 
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
     lecturaActual: z.coerce.number().min(0).optional().nullable(),
   })).optional(),
   lecturasAreasComunes: z.array(z.object({
     id: z.string().optional(),
-    areaComunSelectionKey: z.string().optional().nullable(), // Formato: "area_comun:etapaId:nombreAreaComun"
-    etapaId: z.string().optional().nullable(), // Derivado de areaComunSelectionKey
-    nombreUnidad: z.string().optional().nullable(), // Derivado de areaComunSelectionKey
+    areaComunSelectionKey: z.string().optional().nullable(), 
+    etapaId: z.string().optional().nullable(), 
+    nombreUnidad: z.string().optional().nullable(), 
     tieneLecturaPropia: z.boolean().default(false).optional(),
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
@@ -222,9 +220,9 @@ export const suministroAguaSchema = z.object({
   })).optional(),
   lecturasGaritas: z.array(z.object({
     id: z.string().optional(),
-    garitaSelectionKey: z.string().optional().nullable(), // Formato: "garita:etapaId:nombreGarita"
-    etapaId: z.string().optional().nullable(), // Derivado
-    nombreUnidad: z.string().optional().nullable(), // Derivado
+    garitaSelectionKey: z.string().optional().nullable(), 
+    etapaId: z.string().optional().nullable(), 
+    nombreUnidad: z.string().optional().nullable(), 
     tieneLecturaPropia: z.boolean().default(false).optional(),
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
@@ -408,7 +406,7 @@ export default function FacturacionIndividualPage() {
     const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
 
     try {
-      const q = firestoreQuery(collection(db, suministrosPath), fsOrderBy("datosReciboAguaUpdatedAt", "desc"));
+      const q = query(collection(db, suministrosPath), fsOrderBy("datosReciboAguaUpdatedAt", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroAguaDataFirestore[] = querySnapshot.docs.map(docSnap => {
         const data = docSnap.data() as SuministroAguaDataFirestore;
@@ -550,7 +548,7 @@ export default function FacturacionIndividualPage() {
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
         if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now();
       } else if (!tieneLecturaPropiaFinal) {
-         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; // Puede ser negativo si hay saldo a favor
+         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; 
          consumoUnidad = 0;
       }
 
@@ -614,7 +612,7 @@ export default function FacturacionIndividualPage() {
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal,
-        saldoAFavor: saldoAFavorNumerico, // Guardar saldo a favor
+        saldoAFavor: saldoAFavorNumerico, 
       };
 
       if (isSuministroPrincipalCerrado && isEditingMode) {
@@ -664,8 +662,26 @@ export default function FacturacionIndividualPage() {
   const { methodsCreate, methodsEdit, historialConceptos, isLoadingConceptos, etapasDisponibles, torresDisponibles, isLoadingEtapas, isLoadingTorres, isDeleteDialogOpen, setIsDeleteDialogOpen, conceptoAEliminar, deleteConfirmInput, setDeleteConfirmInput, isDeleting, isEditDialogOpen, setIsEditDialogOpen, conceptoToEdit, billingDayConfig, isLoadingBillingDayConfig, proximaFechaEmisionEstimada, onSubmitConcepto, onSubmitEditConcepto, handleEditConcepto, handleOpenDeleteDialog, confirmDeleteConcepto, fetchEtapasForDialog, fetchTorresForDialog, suministrosAguaDisponibles, isLoadingSuministrosAgua } = logic;
 
   const memoizedDropdownOptionsEtapasLogic = useMemo(() => logic.etapasDisponibles.map(e => ({ value: e.id, label: e.nombre })), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsAreasComunesLogic = useMemo(() => logic.etapasDisponibles.flatMap(etapa => etapa.nombreAreaComun ? [{ value: `area_comun:${etapa.id}:${etapa.nombreAreaComun}`, label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})` }] : []), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsGaritasLogic = useMemo(() => logic.etapasDisponibles.flatMap(etapa => etapa.nombreGarita ? [{ value: `garita:${etapa.id}:${etapa.nombreGarita}`, label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})` }] : []), [logic.etapasDisponibles]);
+  
+  const memoizedDropdownOptionsAreasComunesLogic = useMemo(() => {
+    if (isLoadingEtapas || !etapasDisponibles) return [];
+    return etapasDisponibles.flatMap(etapa =>
+        etapa.nombreAreaComun ? [{
+            value: `area_comun:${etapa.id}:${etapa.nombreAreaComun}`,
+            label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
+        }] : []
+    );
+  }, [isLoadingEtapas, etapasDisponibles]);
+
+  const memoizedDropdownOptionsGaritasLogic = useMemo(() => {
+    if (isLoadingEtapas || !etapasDisponibles) return [];
+    return etapasDisponibles.flatMap(etapa =>
+        etapa.nombreGarita ? [{
+            value: `garita:${etapa.id}:${etapa.nombreGarita}`,
+            label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
+        }] : []
+    );
+  }, [isLoadingEtapas, etapasDisponibles]);
 
 
   useEffect(() => {
@@ -763,7 +779,7 @@ export default function FacturacionIndividualPage() {
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
-      <div className="flex flex-col gap-5 max-w-3xl mx-auto"> {/* Applied max-w-3xl here */}
+      <div className="flex flex-col gap-5 max-w-3xl mx-auto"> 
         <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
             <div className="flex items-center gap-2">
                 <FileText className="h-6 w-6 text-primary" />
