@@ -6,7 +6,7 @@ import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button"; // Removed buttonVariants as it's not used
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -23,11 +23,11 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent as AlertDialogPrimContent, // Renamed to avoid conflict
-  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
-  AlertDialogFooter as AlertDialogPrimFooter, // Renamed to avoid conflict
-  AlertDialogHeader as AlertDialogPrimHeader, // Renamed to avoid conflict
-  AlertDialogTitle as AlertDialogPrimTitle, // Renamed to avoid conflict
+  AlertDialogContent as AlertDialogPrimContent,
+  AlertDialogDescription as AlertDialogPrimDescription,
+  AlertDialogFooter as AlertDialogPrimFooter,
+  AlertDialogHeader as AlertDialogPrimHeader,
+  AlertDialogTitle as AlertDialogPrimTitle,
 } from "@/components/ui/alert-dialog";
 
 interface DistribucionGaritasSectionProps {
@@ -35,7 +35,7 @@ interface DistribucionGaritasSectionProps {
   appendGarita: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasGaritas", "id">['append'];
   removeGarita: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasGaritas", "id">['remove'];
   memoizedDropdownOptionsGaritas: { value: string; label: string; }[];
-  isLoadingEtapas: boolean; // For dropdown disabled state
+  isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
@@ -112,7 +112,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
           let consumoGA_Num = 0;
           let costoEstimadoGA_Num = 0;
 
-          if (isGaritaSelected && currentLecturaGA) { // Added null check for currentLecturaGA
+          if (isGaritaSelected && currentLecturaGA) {
             if (tieneLecturaPropiaGA) {
               const lectAntGA = Number(currentLecturaGA.lecturaAnterior);
               const lectActGA = Number(currentLecturaGA.lecturaActual);
@@ -148,8 +148,15 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
           );
 
           const hasActualReadingInFormForItemGA = currentLecturaGA?.lecturaActual !== undefined && currentLecturaGA?.lecturaActual !== null;
-          const disableAnteriorFieldsGA = !tieneLecturaPropiaGA || hasActualReadingInFormForItemGA || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null));
-          const disableActualFieldsGA = !tieneLecturaPropiaGA || (isEditingExistingSuministro && hasActualReadingInFormForItemGA);
+          
+          const disableAnteriorFieldsGA = 
+            !tieneLecturaPropiaGA || 
+            hasActualReadingInFormForItemGA || 
+            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null));
+            
+          const disableActualFieldsGA = 
+            !tieneLecturaPropiaGA || 
+            (isEditingExistingSuministro && hasActualReadingInFormForItemGA); 
 
           const showEditButtonForAnteriorGA =
             isEditingExistingSuministro &&

@@ -6,7 +6,7 @@ import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button"; // Removed buttonVariants as it's not used
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -23,11 +23,11 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent as AlertDialogPrimContent, // Renamed to avoid conflict
-  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
-  AlertDialogFooter as AlertDialogPrimFooter, // Renamed to avoid conflict
-  AlertDialogHeader as AlertDialogPrimHeader, // Renamed to avoid conflict
-  AlertDialogTitle as AlertDialogPrimTitle, // Renamed to avoid conflict
+  AlertDialogContent as AlertDialogPrimContent,
+  AlertDialogDescription as AlertDialogPrimDescription,
+  AlertDialogFooter as AlertDialogPrimFooter,
+  AlertDialogHeader as AlertDialogPrimHeader,
+  AlertDialogTitle as AlertDialogPrimTitle,
 } from "@/components/ui/alert-dialog";
 
 interface DistribucionAreasComunesSectionProps {
@@ -35,7 +35,7 @@ interface DistribucionAreasComunesSectionProps {
   appendAreaComun: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasAreasComunes", "id">['append'];
   removeAreaComun: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasAreasComunes", "id">['remove'];
   memoizedDropdownOptionsAreasComunes: { value: string; label: string; }[];
-  isLoadingEtapas: boolean; // For dropdown disabled state
+  isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
@@ -114,7 +114,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           let consumoAC_Num = 0;
           let costoEstimadoAC_Num = 0;
 
-          if (isAreaComunSelected && currentLecturaAC) { // Added null check for currentLecturaAC
+          if (isAreaComunSelected && currentLecturaAC) {
             if (tieneLecturaPropiaAC) {
               const lectAntAC = Number(currentLecturaAC.lecturaAnterior);
               const lectActAC = Number(currentLecturaAC.lecturaActual);
@@ -150,8 +150,15 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           );
 
           const hasActualReadingInFormForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
-          const disableAnteriorFieldsAC = !tieneLecturaPropiaAC || hasActualReadingInFormForItemAC || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
-          const disableActualFieldsAC = !tieneLecturaPropiaAC || (isEditingExistingSuministro && hasActualReadingInFormForItemAC);
+          
+          const disableAnteriorFieldsAC = 
+            !tieneLecturaPropiaAC || 
+            hasActualReadingInFormForItemAC || 
+            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
+            
+          const disableActualFieldsAC = 
+            !tieneLecturaPropiaAC || 
+            (isEditingExistingSuministro && hasActualReadingInFormForItemAC); 
 
           const showEditButtonForAnteriorAC =
             isEditingExistingSuministro &&

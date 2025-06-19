@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button"; // Removed buttonVariants as it's not used
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2 } from "lucide-react"; 
@@ -20,11 +20,11 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent as AlertDialogPrimContent, // Renamed to avoid conflict
-  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
-  AlertDialogFooter as AlertDialogPrimFooter, // Renamed to avoid conflict
-  AlertDialogHeader as AlertDialogPrimHeader, // Renamed to avoid conflict
-  AlertDialogTitle as AlertDialogPrimTitle, // Renamed to avoid conflict
+  AlertDialogContent as AlertDialogPrimContent,
+  AlertDialogDescription as AlertDialogPrimDescription,
+  AlertDialogFooter as AlertDialogPrimFooter,
+  AlertDialogHeader as AlertDialogPrimHeader,
+  AlertDialogTitle as AlertDialogPrimTitle,
 } from "@/components/ui/alert-dialog";
 
 interface DistribucionEtapasSectionProps {
@@ -58,13 +58,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
     if (isEditingExistingSuministro) {
       const loadedEtapas = getValues("lecturasEtapas");
       loadedEtapas?.forEach((etapa, index) => {
-        // Editable if no anterior reading was loaded
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
       });
     } else {
-      // For new Suministro, all anterior fields are initially editable
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -73,14 +71,12 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
-    // Only open dialog if an anterior reading *exists* and is currently *locked*
     if (currentLecturaEtapa && 
         (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) && 
         !editableAnteriorIndices.has(index)) {
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
-        // If no anterior reading exists yet, or if it's a new form section, just enable editing.
         setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
@@ -108,7 +104,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           let consumoEtapa_Num = 0;
           let costoEstimadoEtapa_Num = 0;
 
-          if (isEtapaSelected && currentLecturaEtapa) { // Added null check for currentLecturaEtapa
+          if (isEtapaSelected && currentLecturaEtapa) {
               const lectAntEtapa = Number(currentLecturaEtapa.lecturaAnterior);
               const lectActEtapa = Number(currentLecturaEtapa.lecturaActual);
               if (!isNaN(lectActEtapa) && !isNaN(lectAntEtapa) && lectActEtapa >= lectAntEtapa) {
@@ -132,15 +128,19 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           );
           
           const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
-          const disableAnteriorFields = hasActualReadingInFormForItem || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
-          const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; // If editing and actual is already set from DB (future: for closed period)
+          
+          const disableAnteriorFields = 
+            hasActualReadingInFormForItem || 
+            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
+          
+          const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; 
 
           const showEditButtonForAnterior = 
             isEditingExistingSuministro &&
-            !disableActualFields && // Ensure actual is not already set (from DB, for future)
-            !editableAnteriorIndices.has(index) && // Local UI state: anterior fields are locked
-            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) && // An anterior value exists from DB
-            !hasActualReadingInFormForItem; // No "actual" reading has been entered in the current form session yet
+            !disableActualFields && 
+            !editableAnteriorIndices.has(index) && 
+            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) &&
+            !hasActualReadingInFormForItem; 
 
           return (
             <Card key={item.id} className="p-3 bg-muted/30">
