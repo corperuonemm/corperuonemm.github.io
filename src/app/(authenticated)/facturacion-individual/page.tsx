@@ -95,13 +95,14 @@ export const lecturaEtapaEspecificaSchema = z.object({
   fechaLecturaAnterior: z.date().optional().nullable(),
   lecturaActual: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
 }).superRefine((data, ctx) => {
-  if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
-      // ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual requerida y >= 0.", path: ["lecturaActual"] });
+  if (data.etapaId && (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0)) {
+      ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Lect. actual requerida y >= 0 para la etapa seleccionada.",
+          path: ["lecturaActual"]
+      });
   }
-  if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
-      // ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. anterior requerida y >= 0.", path: ["lecturaAnterior"] });
-  }
-  if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
+  if (data.etapaId && data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaActual !== undefined && data.lecturaActual !== null && data.lecturaActual < data.lecturaAnterior) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual < Lect. anterior.", path: ["lecturaActual"] });
   }
 });
@@ -126,24 +127,23 @@ export const lecturaDetalladaSchema = z.object({
   const esAreaComun = !!data.areaComunSelectionKey;
   const esGarita = !!data.garitaSelectionKey;
   const seleccionPrincipalHecha = esAreaComun || esGarita;
+  const itemType = esAreaComun ? 'Área Común' : (esGarita ? 'Garita' : 'Unidad');
 
-  if (seleccionPrincipalHecha) { 
-    if (data.tieneLecturaPropia) {
-      if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
-        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: ["lecturaAnterior"] });
-      }
-      if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
-        // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: ["lecturaActual"] });
-      }
-      if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior.`, path: [`lecturaActual`] });
-      }
+  if (seleccionPrincipalHecha && data.tieneLecturaPropia) { 
+    if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`lecturaActual`] });
     }
-    if (data.distribucionCosto === "numero_unidades") {
-        if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades inválido.`, path: ["numeroUnidadesParaDistribucion"] });
-        }
+    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: ["lecturaAnterior"] });
     }
+    if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
+       ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
+    }
+  }
+  if (seleccionPrincipalHecha && data.distribucionCosto === "numero_unidades") {
+      if (data.numeroUnidadesParaDistribucion === undefined || data.numeroUnidadesParaDistribucion === null || data.numeroUnidadesParaDistribucion < 0 || !Number.isInteger(data.numeroUnidadesParaDistribucion)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: `N° de unidades para ${itemType} inválido.`, path: ["numeroUnidadesParaDistribucion"] });
+      }
   }
 });
 
@@ -186,11 +186,11 @@ export const suministroAguaSchema = z.object({
 
         if (seleccionPrincipalHecha) { 
             if (item.tieneLecturaPropia) {
-                if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
-                    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
-                }
                 if (item.lecturaActual === undefined || item.lecturaActual === null || item.lecturaActual < 0) {
-                    // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
+                }
+                if (item.lecturaAnterior !== undefined && item.lecturaAnterior !== null && item.lecturaAnterior < 0) {
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
                 }
                 if (typeof item.lecturaActual === 'number' && typeof item.lecturaAnterior === 'number' && item.lecturaActual < item.lecturaAnterior) {
                      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
@@ -289,11 +289,14 @@ export default function FacturacionIndividualPage() {
   const [modoFacturacion, setModoFacturacion] = useState<'general' | 'agua'>('general');
   const [isSubmittingSuministro, setIsSubmittingSuministro] = useState(false);
   const [isSuministroConfirmOpen, setIsSuministroConfirmOpen] = useState(false);
+  
   const [suministroDataForDialog, setSuministroDataForDialog] = useState<SuministroAguaFormValues | null>(null);
+
 
   const [suministroPrincipalExistsError, setSuministroPrincipalExistsError] = useState<string | null>(null);
   const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
   const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false);
+  
   const [initialAnteriorShouldBeLocked, setInitialAnteriorShouldBeLocked] = useState(false); 
   const [forceUnlockAllSubUnitAnteriores, setForceUnlockAllSubUnitAnteriores] = useState(false);
 
@@ -321,7 +324,8 @@ export default function FacturacionIndividualPage() {
 
   const suministroAguaForm = useForm<SuministroAguaFormValues>({
     resolver: zodResolver(suministroAguaSchema),
-    defaultValues: suministroAguaDefaultValues, mode: "onBlur",
+    defaultValues: suministroAguaDefaultValues, 
+    mode: "onChange",
   });
 
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasEtapas" });
@@ -693,13 +697,11 @@ export default function FacturacionIndividualPage() {
   }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
 
   const handleEditSuministroAgua = async (suministro: SuministroAguaDataFirestore) => {
-    const loadedData = await checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal || ""); // No es necesario cargar en el form principal
-    if (loadedData) { // Usar el suministro del historial que ya tiene todos los datos
-        setSuministroToEditInDialog(suministro); // Pasar el objeto completo del historial
-        setIsEditSuministroDialogOpen(true);
-    } else {
-        toast({ title: "Error", description: "No se pudo cargar el suministro para editar.", variant: "destructive" });
-    }
+    if (!selectedCondominio?.id) return;
+    setSuministroToEditInDialog(suministro);
+    setForceUnlockAllSubUnitAnteriores(true); // Force unlock for edit dialog
+    setInitialAnteriorShouldBeLocked(false);   // Force unlock for main supply anterior in dialog
+    setIsEditSuministroDialogOpen(true);
   };
 
   const handleDeleteSuministroAguaRequest = (suministro: SuministroAguaDataFirestore) => {
@@ -945,5 +947,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
-
