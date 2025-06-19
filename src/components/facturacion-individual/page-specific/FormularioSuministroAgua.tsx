@@ -65,6 +65,33 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
   initialAnteriorShouldBeLocked, 
   forceUnlockAllSubUnitAnteriores,
 }) => {
+
+  const {
+    numeroSuministro,
+    lecturaAnterior,
+    lecturaActual,
+    montoTotalRecibo,
+    isEditingExistingSuministro: formIsEditingFlag, 
+  } = suministroAguaForm.getValues();
+
+  const arePrincipalFieldsPopulated =
+    Boolean(numeroSuministro && numeroSuministro.trim()) &&
+    (typeof lecturaAnterior === 'number' && !isNaN(lecturaAnterior)) &&
+    (typeof lecturaActual === 'number' && !isNaN(lecturaActual)) &&
+    (typeof montoTotalRecibo === 'number' && !isNaN(montoTotalRecibo));
+
+  const isPrincipalSectionActiveForSave =
+    !isLoadingSuministroCheck &&
+    !isSuministroPrincipalCerrado;
+
+  const isButtonDisabled =
+    isSubmittingSuministro ||
+    !selectedCondominio ||
+    !suministroAguaForm.formState.isValid ||
+    (isPrincipalSectionActiveForSave && !arePrincipalFieldsPopulated) ||
+    (!!suministroPrincipalExistsError && !formIsEditingFlag) ||
+    isLoadingSuministroCheck;
+
   return (
     <FormProvider {...suministroAguaForm}>
       <form onSubmit={(e) => e.preventDefault()} className="w-full max-w-5xl space-y-4">
@@ -151,7 +178,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
               type="button"
               onClick={handleTriggerSuministroSave}
               className="w-full sm:w-auto rounded-xl"
-              disabled={isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || (!!suministroPrincipalExistsError && !suministroAguaForm.getValues("isEditingExistingSuministro")) || isLoadingSuministroCheck}
+              disabled={isButtonDisabled}
             >
               {isLoadingSuministroCheck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               {isLoadingSuministroCheck ? "Verificando..." : isSubmittingSuministro ? "Guardando..." : "Guardar Datos del Recibo de Agua"}
