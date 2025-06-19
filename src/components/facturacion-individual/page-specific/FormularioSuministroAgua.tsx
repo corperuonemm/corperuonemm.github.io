@@ -123,7 +123,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
           </CardContent>
         </Card>
 
-        {selectedCondominio && (
+        {selectedCondominio && !isSuministroPrincipalCerrado && (
           <Card className="shadow-lg rounded-2xl">
             <CardHeader className="p-4">
               <CardTitle className="text-base">Distribución de Agua (Opcional)</CardTitle>
@@ -192,3 +192,4 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
 
 export default FormularioSuministroAgua;
     
+
