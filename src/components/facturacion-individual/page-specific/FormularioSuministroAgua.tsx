@@ -11,12 +11,13 @@ import SuministroPrincipalFields from './SuministroPrincipalFields';
 import DistribucionEtapasSection from './DistribucionEtapasSection';
 import DistribucionAreasComunesSection from './DistribucionAreasComunesSection';
 import DistribucionGaritasSection from './DistribucionGaritasSection';
-import type { SuministroAguaFormValues, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaFormValues, EtapaConDetallesInfo, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { CondominioDisplayData } from '@/contexts/CondominioContext';
 
 interface FormularioSuministroAguaProps {
   selectedCondominio: CondominioDisplayData | null;
   suministroAguaForm: UseFormReturn<SuministroAguaFormValues>;
+  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
   
   etapasLecturasFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['fields'];
   appendEtapaLectura: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['append'];
@@ -52,6 +53,7 @@ interface FormularioSuministroAguaProps {
 const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
   selectedCondominio,
   suministroAguaForm,
+  historialSuministrosAgua, // Recibir historial
   etapasLecturasFields, appendEtapaLectura, removeEtapaLectura, memoizedDropdownOptionsEtapas, isLoadingEtapas,
   areasComunesFields, appendAreaComun, removeAreaComun, memoizedDropdownOptionsAreasComunes,
   garitasFields, appendGarita, removeGarita, memoizedDropdownOptionsGaritas,
@@ -78,7 +80,8 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
     Boolean(numeroSuministro && numeroSuministro.trim()) &&
     (typeof lecturaAnterior === 'number' && !isNaN(lecturaAnterior)) &&
     (typeof lecturaActual === 'number' && !isNaN(lecturaActual)) &&
-    (typeof montoTotalRecibo === 'number' && !isNaN(montoTotalRecibo));
+    (typeof montoTotalRecibo === 'number' && !isNaN(montoTotalRecibo) && montoTotalRecibo > 0);
+
 
   const isPrincipalSectionActiveForSave =
     !isLoadingSuministroCheck &&
@@ -141,6 +144,9 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 isEditingExistingSuministro={isEditingExistingSuministro}
                 forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} 
+                isLocked={isSuministroPrincipalCerrado}
+                historialSuministrosAgua={historialSuministrosAgua} // Pasar historial
+                currentSuministroNumero={suministroAguaForm.watch("numeroSuministro")} // Pasar número de suministro actual
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
@@ -152,6 +158,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={isEditingExistingSuministro}
                 forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
+                isLocked={isSuministroPrincipalCerrado}
               />
               <DistribucionGaritasSection
                 garitasFields={garitasFields}
@@ -163,6 +170,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={isEditingExistingSuministro}
                 forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
+                isLocked={isSuministroPrincipalCerrado}
               />
               <p className="text-xs text-muted-foreground mt-4 text-center">
                 El costo de áreas/garitas sin medidor propio se distribuirá entre las unidades finales según la configuración de "Distribuir Costo por".
@@ -192,4 +200,5 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
 
 export default FormularioSuministroAgua;
     
+
 

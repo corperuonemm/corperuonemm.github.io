@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -33,6 +34,7 @@ interface EditSuministroAguaDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   suministroToEdit: SuministroAguaDataFirestore;
+  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
   selectedCondominioId: string;
   selectedCondominioNombre: string;
   etapasDisponibles: EtapaConDetallesInfo[];
@@ -46,6 +48,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   isOpen,
   onOpenChange,
   suministroToEdit,
+  historialSuministrosAgua, // Recibir historial
   selectedCondominioId,
   selectedCondominioNombre,
   etapasDisponibles,
@@ -62,7 +65,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const editSuministroForm = useForm<SuministroAguaFormValues>({
     resolver: zodResolver(suministroAguaSchema),
     defaultValues: {},
-    mode: "onChange", // Changed to onChange for more responsive validation
+    mode: "onChange", 
   });
 
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: editSuministroForm.control, name: "lecturasEtapas" });
@@ -117,7 +120,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => (watchedLecturasAreasComunes?.filter(ac => !ac.tieneLecturaPropia).length || 0) + (watchedLecturasGaritas?.filter(ga => !ga.tieneLecturaPropia).length || 0), [watchedLecturasAreasComunes, watchedLecturasGaritas]);
   const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >=0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
-  const isEffectivelyLocked = suministroToEdit.estadoSuministro === 'Emitido';
+  const isEffectivelyLockedForEditing = suministroToEdit.estadoSuministro === 'Emitido';
+
 
   const handleActualSubmit = async (data: SuministroAguaFormValues) => {
     setIsSubmitting(true);
@@ -193,9 +197,10 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
-    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] =
-      (data.lecturaActual !== undefined && data.lecturaActual !== null)
-      ? 'Activo' : 'Pendiente';
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
+        suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : // Si ya estaba emitido, no cambia.
+        (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
+
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
@@ -207,7 +212,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         estadoSuministro: estadoSuministroFinal,
       };
 
-      dataToSave.fechaReciboAgua = Timestamp.now(); 
+      dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now(); 
       dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
       dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
       dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
@@ -263,52 +268,58 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 onNumeroSuministroBlur={() => {}}
                 suministroPrincipalExistsError={null}
                 isLoadingSuministroCheck={false}
-                isSuministroPrincipalCerrado={isEffectivelyLocked} // Usar estado Emitido
+                isSuministroPrincipalCerrado={isEffectivelyLockedForEditing} 
                 isEditingExistingSuministro={true}
-                initialAnteriorShouldBeLocked={false} // Permitir edición de anterior en el diálogo
+                initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing} 
               />
-              <DistribucionEtapasSection
-                etapasLecturasFields={etapasLecturasFields}
-                appendEtapaLectura={appendEtapaLectura}
-                removeEtapaLectura={removeEtapaLectura}
-                memoizedDropdownOptionsEtapas={etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))}
-                isLoadingEtapas={isLoadingEtapas}
-                precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                isEditingExistingSuministro={true}
-                forceUnlockAllSubUnitAnteriores={true} 
-                isLocked={isEffectivelyLocked} // Nueva prop
-              />
-              <DistribucionAreasComunesSection
-                areasComunesFields={areasComunesFields}
-                appendAreaComun={appendAreaComun}
-                removeAreaComun={removeAreaComun}
-                memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
-                isLoadingEtapas={isLoadingEtapas}
-                precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
-                isEditingExistingSuministro={true}
-                forceUnlockAllSubUnitAnteriores={true}
-                isLocked={isEffectivelyLocked} // Nueva prop
-              />
-              <DistribucionGaritasSection
-                garitasFields={garitasFields}
-                appendGarita={appendGarita}
-                removeGarita={removeGarita}
-                memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritas}
-                isLoadingEtapas={isLoadingEtapas}
-                precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
-                isEditingExistingSuministro={true}
-                forceUnlockAllSubUnitAnteriores={true}
-                isLocked={isEffectivelyLocked} // Nueva prop
-              />
+              {!isEffectivelyLockedForEditing && (
+                <>
+                  <DistribucionEtapasSection
+                    etapasLecturasFields={etapasLecturasFields}
+                    appendEtapaLectura={appendEtapaLectura}
+                    removeEtapaLectura={removeEtapaLectura}
+                    memoizedDropdownOptionsEtapas={etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))}
+                    isLoadingEtapas={isLoadingEtapas}
+                    precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+                    isEditingExistingSuministro={true}
+                    forceUnlockAllSubUnitAnteriores={true} 
+                    isLocked={isEffectivelyLockedForEditing}
+                    historialSuministrosAgua={historialSuministrosAgua} 
+                    currentSuministroNumero={suministroToEdit.numeroSuministroPrincipal}
+                  />
+                  <DistribucionAreasComunesSection
+                    areasComunesFields={areasComunesFields}
+                    appendAreaComun={appendAreaComun}
+                    removeAreaComun={removeAreaComun}
+                    memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
+                    isLoadingEtapas={isLoadingEtapas}
+                    precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+                    costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
+                    isEditingExistingSuministro={true}
+                    forceUnlockAllSubUnitAnteriores={true}
+                    isLocked={isEffectivelyLockedForEditing}
+                  />
+                  <DistribucionGaritasSection
+                    garitasFields={garitasFields}
+                    appendGarita={appendGarita}
+                    removeGarita={removeGarita}
+                    memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritas}
+                    isLoadingEtapas={isLoadingEtapas}
+                    precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+                    costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
+                    isEditingExistingSuministro={true}
+                    forceUnlockAllSubUnitAnteriores={true}
+                    isLocked={isEffectivelyLockedForEditing}
+                  />
+                </>
+              )}
             </form>
           </FormProvider>
           <DialogFooter className="pt-4 border-t">
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isSubmitting}>Cancelar</Button>
             </DialogClose>
-            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyLocked}>
+            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyLockedForEditing}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar Cambios
             </Button>
@@ -334,3 +345,4 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 };
 
 export default EditSuministroAguaDialog;
+

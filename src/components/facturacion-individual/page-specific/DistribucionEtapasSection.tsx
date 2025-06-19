@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
-import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaFormValues, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page'; // Import SuministroAguaDataFirestore
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label"; 
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -35,7 +36,9 @@ interface DistribucionEtapasSectionProps {
   precioM3CalculadoSuministro: number;
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
-  isLocked: boolean; // Nueva prop
+  isLocked: boolean;
+  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
+  currentSuministroNumero: string | undefined; // Nueva prop
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -47,7 +50,9 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   precioM3CalculadoSuministro,
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
-  isLocked, // Destructurar nueva prop
+  isLocked,
+  historialSuministrosAgua, // Recibir historial
+  currentSuministroNumero, // Recibir número de suministro actual
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
@@ -55,6 +60,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
   const [isConfirmEditAnteriorOpen, setIsConfirmEditAnteriorOpen] = useState(false);
   const [etapaIndexToConfirmEdit, setEtapaIndexToConfirmEdit] = useState<number | null>(null);
+  const [advertenciasEtapa, setAdvertenciasEtapa] = useState<Record<number, string | null>>({}); // Estado para advertencias
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
@@ -62,21 +68,51 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
-        if (isLocked) { // Si el suministro general está bloqueado (Emitido), no permitir edición.
+        if (isLocked) { 
             // No añadir al set, por lo tanto, el campo será deshabilitado.
         } else if (forceUnlockAllSubUnitAnteriores || etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
       });
-    } else { // Si es un nuevo suministro, todos son editables por defecto.
+    } else { 
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
   }, [isEditingExistingSuministro, etapasLecturasFields, getValues, forceUnlockAllSubUnitAnteriores, isLocked]);
 
+  useEffect(() => {
+    const nuevasAdvertencias = { ...advertenciasEtapa };
+    let advertenciaCambio = false;
+  
+    watchedAllLecturasEtapas?.forEach((lectura, index) => {
+      const currentEtapaIdForRow = lectura.etapaId;
+      let advertenciaActualParaFila: string | null = null;
+  
+      if (currentEtapaIdForRow && historialSuministrosAgua && currentSuministroNumero !== undefined) {
+        const suministroConflictivo = historialSuministrosAgua.find(suministro => {
+          if (suministro.numeroSuministroPrincipal === currentSuministroNumero) return false;
+          return suministro.lecturasEtapas?.some(et => et.etapaId === currentEtapaIdForRow);
+        });
+  
+        if (suministroConflictivo) {
+          advertenciaActualParaFila = `Advertencia: Etapa ya registrada en Suministro N° ${suministroConflictivo.numeroSuministroPrincipal}.`;
+        }
+      }
+  
+      if (nuevasAdvertencias[index] !== advertenciaActualParaFila) {
+        nuevasAdvertencias[index] = advertenciaActualParaFila;
+        advertenciaCambio = true;
+      }
+    });
+  
+    if (advertenciaCambio) {
+      setAdvertenciasEtapa(nuevasAdvertencias);
+    }
+  }, [watchedAllLecturasEtapas, historialSuministrosAgua, currentSuministroNumero, advertenciasEtapa]);
+
 
   const handleEditAnteriorClick = (index: number) => {
-    if (isLocked) return; // No permitir si está bloqueado por estado "Emitido"
+    if (isLocked) return;
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
     if (currentLecturaEtapa &&
         (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) &&
@@ -155,7 +191,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                               <div className="p-2 text-xs text-muted-foreground text-center">No hay más etapas disponibles.</div>
                           )}
                         </SelectContent>
-                      </Select><FormMessage />
+                      </Select>
+                      <FormMessage />
+                      {advertenciasEtapa[index] && (
+                        <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">{advertenciasEtapa[index]}</p>
+                      )}
                     </FormItem>
                   )}
                 />
