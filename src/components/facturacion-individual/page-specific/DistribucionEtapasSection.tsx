@@ -1,17 +1,17 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react'; // Added useCallback
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
-import type { SuministroAguaFormValues, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page'; // Import SuministroAguaDataFirestore
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react";
+import type { SuministroAguaFormValues, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
-import { Label } from "@/components/ui/label"; 
+import { Label } from "@/components/ui/label";
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -35,10 +35,10 @@ interface DistribucionEtapasSectionProps {
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   isEditingExistingSuministro: boolean;
-  forceUnlockAllSubUnitAnteriores: boolean; 
+  forceUnlockAllSubUnitAnteriores: boolean;
   isLocked: boolean;
-  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
-  currentSuministroNumero: string | undefined; // Nueva prop
+  historialSuministrosAgua: SuministroAguaDataFirestore[];
+  currentSuministroNumero: string | undefined;
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -49,10 +49,10 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   isLoadingEtapas,
   precioM3CalculadoSuministro,
   isEditingExistingSuministro,
-  forceUnlockAllSubUnitAnteriores, 
+  forceUnlockAllSubUnitAnteriores,
   isLocked,
-  historialSuministrosAgua, // Recibir historial
-  currentSuministroNumero, // Recibir número de suministro actual
+  historialSuministrosAgua,
+  currentSuministroNumero,
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
@@ -60,7 +60,55 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
   const [isConfirmEditAnteriorOpen, setIsConfirmEditAnteriorOpen] = useState(false);
   const [etapaIndexToConfirmEdit, setEtapaIndexToConfirmEdit] = useState<number | null>(null);
-  const [advertenciasEtapa, setAdvertenciasEtapa] = useState<Record<number, string | null>>({}); // Estado para advertencias
+  const [advertenciasEtapa, setAdvertenciasEtapa] = useState<Record<number, string | null>>({});
+
+  const checkEtapaWarning = useCallback((selectedEtapaId: string | null | undefined, rowIndex: number) => {
+    let newWarning: string | null = null;
+    if (selectedEtapaId && historialSuministrosAgua && currentSuministroNumero !== undefined) {
+        const suministroConflictivo = historialSuministrosAgua.find(suministro => {
+            if (suministro.numeroSuministroPrincipal === currentSuministroNumero && isEditingExistingSuministro) return false;
+            if (suministro.numeroSuministroPrincipal === currentSuministroNumero && !isEditingExistingSuministro) return false; // Ensure if we are creating new, we don't conflict with itself if number matches
+            return suministro.lecturasEtapas?.some(et => et.etapaId === selectedEtapaId);
+        });
+
+        if (suministroConflictivo) {
+            newWarning = `Advertencia: Etapa ya registrada en Suministro N° ${suministroConflictivo.numeroSuministroPrincipal}.`;
+        }
+    }
+
+    setAdvertenciasEtapa(prev => {
+        if (prev[rowIndex] !== newWarning) {
+            const newAdvertenciasState = { ...prev };
+            newAdvertenciasState[rowIndex] = newWarning;
+            return newAdvertenciasState;
+        }
+        return prev;
+    });
+  }, [historialSuministrosAgua, currentSuministroNumero, isEditingExistingSuministro, setAdvertenciasEtapa]);
+
+
+  const watchedEtapaIdsString = JSON.stringify(watchedAllLecturasEtapas?.map(l => l.etapaId) || []);
+
+  useEffect(() => {
+    watchedAllLecturasEtapas?.forEach((lectura, index) => {
+        checkEtapaWarning(lectura.etapaId, index);
+    });
+
+    setAdvertenciasEtapa(prev => {
+        const newAdvertencias = { ...prev };
+        let changed = false;
+        Object.keys(newAdvertencias).forEach(keyStr => {
+            const keyIndex = parseInt(keyStr, 10);
+            if (keyIndex >= (watchedAllLecturasEtapas?.length || 0)) {
+                delete newAdvertencias[keyIndex];
+                changed = true;
+            }
+        });
+        return changed ? newAdvertencias : prev;
+    });
+
+  }, [watchedEtapaIdsString, historialSuministrosAgua, currentSuministroNumero, checkEtapaWarning, watchedAllLecturasEtapas?.length]);
+
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
@@ -68,47 +116,17 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
-        if (isLocked) { 
-            // No añadir al set, por lo tanto, el campo será deshabilitado.
+        if (isLocked) {
+          // No añadir al set, por lo tanto, el campo será deshabilitado.
         } else if (forceUnlockAllSubUnitAnteriores || etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
       });
-    } else { 
+    } else {
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
   }, [isEditingExistingSuministro, etapasLecturasFields, getValues, forceUnlockAllSubUnitAnteriores, isLocked]);
-
-  useEffect(() => {
-    const nuevasAdvertencias = { ...advertenciasEtapa };
-    let advertenciaCambio = false;
-  
-    watchedAllLecturasEtapas?.forEach((lectura, index) => {
-      const currentEtapaIdForRow = lectura.etapaId;
-      let advertenciaActualParaFila: string | null = null;
-  
-      if (currentEtapaIdForRow && historialSuministrosAgua && currentSuministroNumero !== undefined) {
-        const suministroConflictivo = historialSuministrosAgua.find(suministro => {
-          if (suministro.numeroSuministroPrincipal === currentSuministroNumero) return false;
-          return suministro.lecturasEtapas?.some(et => et.etapaId === currentEtapaIdForRow);
-        });
-  
-        if (suministroConflictivo) {
-          advertenciaActualParaFila = `Advertencia: Etapa ya registrada en Suministro N° ${suministroConflictivo.numeroSuministroPrincipal}.`;
-        }
-      }
-  
-      if (nuevasAdvertencias[index] !== advertenciaActualParaFila) {
-        nuevasAdvertencias[index] = advertenciaActualParaFila;
-        advertenciaCambio = true;
-      }
-    });
-  
-    if (advertenciaCambio) {
-      setAdvertenciasEtapa(nuevasAdvertencias);
-    }
-  }, [watchedAllLecturasEtapas, historialSuministrosAgua, currentSuministroNumero, advertenciasEtapa]);
 
 
   const handleEditAnteriorClick = (index: number) => {
@@ -169,7 +187,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
               );
             }
           );
-          
+
           const disableAnteriorFieldsCurrent = isLocked || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
           const disableActualFieldsCurrent = isLocked;
           const showPencilIcon = isEditingExistingSuministro && !isLocked && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null);
@@ -183,7 +201,14 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                   name={`lecturasEtapas.${index}.etapaId`}
                   render={({ field: etapaField }) => (
                     <FormItem className="flex-1 mr-2">
-                      <Select onValueChange={etapaField.onChange} value={etapaField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0 || isLocked}>
+                      <Select
+                        onValueChange={(value) => {
+                          etapaField.onChange(value);
+                          checkEtapaWarning(value, index);
+                        }}
+                        value={etapaField.value || ""}
+                        disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0 || isLocked}
+                      >
                         <FormControl><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar Etapa" /></SelectTrigger></FormControl>
                         <SelectContent>
                           {availableEtapaOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
@@ -192,10 +217,12 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                           )}
                         </SelectContent>
                       </Select>
-                      <FormMessage />
                       {advertenciasEtapa[index] && (
-                        <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">{advertenciasEtapa[index]}</p>
+                        <p className="text-xs text-amber-600 dark:text-amber-500 mt-1 flex items-center gap-1">
+                          <AlertTriangle size={12} /> {advertenciasEtapa[index]}
+                        </p>
                       )}
+                      <FormMessage />
                     </FormItem>
                   )}
                 />
@@ -218,7 +245,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                               <PencilIcon className="h-3.5 w-3.5 text-green-500" />
                             </Button>
                           ) : (
-                            <PencilIcon className="h-3.5 w-3.5 text-transparent flex-shrink-0" /> 
+                            <PencilIcon className="h-3.5 w-3.5 text-transparent flex-shrink-0" />
                           )}
                           Lect. Anterior Etapa (m³)
                         </div>
@@ -310,4 +337,3 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
-    
