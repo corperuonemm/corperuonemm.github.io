@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -48,31 +49,25 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   const { control, getValues, watch } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isConfirmEditAnteriorOpen, setIsConfirmEditAnteriorOpen] = useState(false);
-
-  // Local state to control editability of anterior fields, independent of form submission state.
-  // It's initialized based on whether we are editing an existing record and if that record had anterior data.
   const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!initialAnteriorShouldBeLocked);
 
   const watchedLecturaAnterior = watch("lecturaAnterior");
   const watchedLecturaActual = watch("lecturaActual");
+  const watchedFechaLecturaAnterior = watch("fechaLecturaMedidorGeneralAnterior");
 
   useEffect(() => {
-    // When switching between new and existing suministros, or when initial lock status changes.
     if (isEditingExistingSuministro) {
       setIsEditingAnteriorLocal(!initialAnteriorShouldBeLocked);
     } else {
-      setIsEditingAnteriorLocal(true); // Always editable for new suministros
+      setIsEditingAnteriorLocal(true); 
     }
   }, [isEditingExistingSuministro, initialAnteriorShouldBeLocked]);
 
 
   const handleEditAnteriorClick = () => {
-    // If an anterior reading already exists (meaning we are likely editing a saved value)
-    // and the fields are currently locked by the UI, then prompt for confirmation.
     if (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null && !isEditingAnteriorLocal) {
       setIsConfirmEditAnteriorOpen(true);
     } else {
-      // If no anterior reading exists yet, or if it's a new form, just enable editing.
       setIsEditingAnteriorLocal(true);
     }
   };
@@ -82,12 +77,6 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
     setIsConfirmEditAnteriorOpen(false);
   };
 
-  // Button to enable editing of anterior fields should only show if:
-  // 1. We are editing an existing Suministro.
-  // 2. The anterior fields are currently NOT locally editable (UI lock).
-  // 3. The Suministro is NOT "cerrado" (no actual reading in DB).
-  // 4. An anterior value actually exists from the DB.
-  // 5. No "actual" reading has been entered in the current form session.
   const showEditAnteriorButton =
     isEditingExistingSuministro &&
     !isEditingAnteriorLocal &&
@@ -95,16 +84,16 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
     (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) &&
     (watchedLecturaActual === null || watchedLecturaActual === undefined);
 
-  // Anterior fields are disabled if:
-  // 1. The Suministro is "cerrado" in the DB.
-  // 2. OR, if we are editing an existing record AND the local UI state says anterior fields are locked.
-  // 3. OR, if an "actual" reading has been entered in the current form session.
   const disableAnteriorFields =
     isSuministroPrincipalCerrado ||
     (isEditingExistingSuministro && !isEditingAnteriorLocal) ||
     (watchedLecturaActual !== null && watchedLecturaActual !== undefined);
 
   const disableActualAndMontoFields = isSuministroPrincipalCerrado;
+
+  const lockedAnteriorFieldStyle = "bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700/30";
+  const lockedActualMontoFieldStyle = "bg-orange-50 dark:bg-orange-900/30 border-orange-300 dark:border-orange-700/30";
+
 
   return (
     <>
@@ -149,6 +138,9 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                       value={field.value === undefined || field.value === null ? "" : field.value}
                       onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                       disabled={disableAnteriorFields}
+                      className={cn(
+                        (isEditingExistingSuministro && disableAnteriorFields && (field.value !== undefined && field.value !== null)) && lockedAnteriorFieldStyle
+                      )}
                     />
                   </FormControl>
                   {showEditAnteriorButton && (
@@ -172,7 +164,11 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                     <FormControl>
                       <Button
                         variant={"outline"}
-                        className={cn("w-full justify-start text-left font-normal h-9", !field.value && "text-muted-foreground")}
+                        className={cn(
+                          "w-full justify-start text-left font-normal h-9", 
+                          !field.value && "text-muted-foreground",
+                          (isEditingExistingSuministro && disableAnteriorFields && field.value) && `${lockedAnteriorFieldStyle} hover:bg-blue-100 dark:hover:bg-blue-900/40`
+                        )}
                         disabled={disableAnteriorFields}
                       >
                         <CalendarDays className="mr-2 h-4 w-4" />
@@ -208,6 +204,9 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                     value={field.value === undefined || field.value === null ? "" : field.value}
                     onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                     disabled={disableActualAndMontoFields}
+                    className={cn(
+                      (isEditingExistingSuministro && disableActualAndMontoFields && (field.value !== undefined && field.value !== null)) && lockedActualMontoFieldStyle
+                    )}
                   />
                 </FormControl>
                 {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada y cerrada para este mes.</p>}
@@ -228,7 +227,10 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                       value={field.value === undefined || field.value === null ? "" : field.value}
                       onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                       disabled={disableActualAndMontoFields}
-                      className="pl-10"
+                      className={cn(
+                        "pl-10",
+                        (isEditingExistingSuministro && disableActualAndMontoFields && (field.value !== undefined && field.value !== null)) && lockedActualMontoFieldStyle
+                      )}
                     />
                   </FormControl>
                 </div>
@@ -280,3 +282,4 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 };
 
 export default SuministroPrincipalFields;
+
