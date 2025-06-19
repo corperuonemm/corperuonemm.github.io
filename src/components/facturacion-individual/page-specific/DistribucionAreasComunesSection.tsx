@@ -6,7 +6,7 @@ import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button"; // Removed buttonVariants as it's not used
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -23,11 +23,11 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent as AlertDialogPrimContent,
-  AlertDialogDescription as AlertDialogPrimDescription,
-  AlertDialogFooter as AlertDialogPrimFooter,
-  AlertDialogHeader as AlertDialogPrimHeader,
-  AlertDialogTitle as AlertDialogPrimTitle,
+  AlertDialogContent as AlertDialogPrimContent, // Renamed to avoid conflict
+  AlertDialogDescription as AlertDialogPrimDescription, // Renamed to avoid conflict
+  AlertDialogFooter as AlertDialogPrimFooter, // Renamed to avoid conflict
+  AlertDialogHeader as AlertDialogPrimHeader, // Renamed to avoid conflict
+  AlertDialogTitle as AlertDialogPrimTitle, // Renamed to avoid conflict
 } from "@/components/ui/alert-dialog";
 
 interface DistribucionAreasComunesSectionProps {
@@ -79,7 +79,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
-    if (currentLecturaAC?.tieneLecturaPropia && (currentLecturaAC.lecturaAnterior !== undefined && currentLecturaAC.lecturaAnterior !== null) && !editableAnteriorIndices.has(index)) {
+    if (currentLecturaAC?.tieneLecturaPropia && 
+        (currentLecturaAC.lecturaAnterior !== undefined && currentLecturaAC.lecturaAnterior !== null) && 
+        !editableAnteriorIndices.has(index)) {
         setAreaComunIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
@@ -112,10 +114,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           let consumoAC_Num = 0;
           let costoEstimadoAC_Num = 0;
 
-          if (isAreaComunSelected) {
+          if (isAreaComunSelected && currentLecturaAC) { // Added null check for currentLecturaAC
             if (tieneLecturaPropiaAC) {
-              const lectAntAC = Number(currentLecturaAC?.lecturaAnterior);
-              const lectActAC = Number(currentLecturaAC?.lecturaActual);
+              const lectAntAC = Number(currentLecturaAC.lecturaAnterior);
+              const lectActAC = Number(currentLecturaAC.lecturaActual);
               if (!isNaN(lectAntAC) && !isNaN(lectActAC) && lectActAC >= lectAntAC) {
                 consumoAC_Num = lectActAC - lectAntAC;
                 if (precioM3CalculadoSuministro > 0) {
@@ -147,9 +149,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
             }
           );
 
-          const hasActualReadingForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
-          const disableAnteriorFieldsAC = !tieneLecturaPropiaAC || hasActualReadingForItemAC || (isEditingExistingSuministro && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) && !editableAnteriorIndices.has(index));
-          const disableActualFieldsAC = !tieneLecturaPropiaAC || (hasActualReadingForItemAC && isEditingExistingSuministro);
+          const hasActualReadingInFormForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
+          const disableAnteriorFieldsAC = !tieneLecturaPropiaAC || hasActualReadingInFormForItemAC || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
+          const disableActualFieldsAC = !tieneLecturaPropiaAC || (isEditingExistingSuministro && hasActualReadingInFormForItemAC);
 
           const showEditButtonForAnteriorAC =
             isEditingExistingSuministro &&
@@ -157,7 +159,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
             !disableActualFieldsAC && 
             !editableAnteriorIndices.has(index) &&
             (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) &&
-            !hasActualReadingForItemAC;
+            !hasActualReadingInFormForItemAC;
 
 
           return (
@@ -288,4 +290,4 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 };
 
 export default DistribucionAreasComunesSection;
-
+    
