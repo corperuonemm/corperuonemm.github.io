@@ -133,11 +133,8 @@ export const lecturaDetalladaSchema = z.object({
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`lecturaActual`] });
     }
-    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${"lecturasAreasComunes"}.${0}.lecturaAnterior`] }); // Example path, adjust as needed
-    }
-    if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
+    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaActual !== undefined && data.lecturaActual !== null && data.lecturaActual < data.lecturaAnterior) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
     }
   }
   if (seleccionPrincipalHecha && data.distribucionCosto === "numero_unidades") {
@@ -199,7 +196,7 @@ export const suministroAguaSchema = z.object({
                     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaActual`] });
                 }
                 if (item.lecturaAnterior !== undefined && item.lecturaAnterior !== null && item.lecturaAnterior < 0) {
-                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
+                    ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] }); 
                 }
                 if (typeof item.lecturaActual === 'number' && typeof item.lecturaAnterior === 'number' && item.lecturaActual < item.lecturaAnterior) {
                      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
@@ -220,7 +217,7 @@ export const suministroAguaSchema = z.object({
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
 
-    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; // -1 to indicate invalid principal consumption
+    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; 
 
     let sumaConsumosDetalladosM3 = 0;
     (data.lecturasEtapas || []).forEach(etapa => {
@@ -243,14 +240,14 @@ export const suministroAguaSchema = z.object({
         }
     });
 
-    if (consumoPrincipal >= 0) { // Only validate if principal consumption is valid
-        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { // Added tolerance
+    if (consumoPrincipal >= 0) { 
+        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
-                path: ["lecturaActual"], // Could also be a general form error
+                path: ["lecturaActual"], 
             });
-        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0.001) { // Added tolerance
+        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0.001) { 
              ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: `Consumo principal es 0 m³, pero unidades detalladas suman ${sumaConsumosDetalladosM3.toFixed(3)} m³. Inconsistente.`,
@@ -284,7 +281,7 @@ export const suministroAguaSchema = z.object({
             }
         });
 
-        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { // Added tolerance
+        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
@@ -719,6 +716,16 @@ export default function FacturacionIndividualPage() {
     }
   }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
 
+  const handleEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
+    if (suministro.estadoSuministro === 'Emitido') {
+      toast({ title: "Acción no permitida", description: "No se puede editar un suministro que ya ha sido emitido.", variant: "destructive" });
+      return;
+    }
+    setSuministroToEditInDialog(suministro);
+    setIsEditSuministroDialogOpen(true);
+    setForceUnlockAllSubUnitAnteriores(true); 
+  };
+
   const handleRequestEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
     if (suministro.estadoSuministro === 'Emitido') {
       toast({ title: "Acción no permitida", description: "No se puede editar un suministro que ya ha sido emitido.", variant: "destructive" });
@@ -730,8 +737,7 @@ export default function FacturacionIndividualPage() {
 
   const handleConfirmAndProceedWithEdit = () => {
     if (suministroForPreEditConfirm) {
-      setSuministroToEditInDialog(suministroForPreEditConfirm);
-      setIsEditSuministroDialogOpen(true);
+       handleEditSuministroAgua(suministroForPreEditConfirm); 
     }
     setIsPreEditConfirmOpen(false);
     setSuministroForPreEditConfirm(null);
@@ -785,8 +791,13 @@ export default function FacturacionIndividualPage() {
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
-      <div className="flex flex-col gap-5 items-center">
-        <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl"><div className="flex items-center gap-2"><FileText className="h-6 w-6 text-primary" /><h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1></div></div>
+      <div className="flex flex-col gap-5 items-center max-w-4xl mx-auto">
+        <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
+            <div className="flex items-center gap-2">
+                <FileText className="h-6 w-6 text-primary" />
+                <h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1>
+            </div>
+        </div>
         <ModoFacturacionSelector modoFacturacion={modoFacturacion} setModoFacturacion={setModoFacturacion} />
 
         {modoFacturacion === 'general' && (
@@ -806,7 +817,7 @@ export default function FacturacionIndividualPage() {
           <FormularioSuministroAgua
             key={formKeySuministro}
             selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
-            historialSuministrosAgua={historialSuministrosAgua} // Pasar historial
+            historialSuministrosAgua={historialSuministrosAgua} 
             etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
             memoizedDropdownOptionsEtapas={memoizedDropdownOptionsEtapas} isLoadingEtapas={isLoadingEtapas}
             areasComunesFields={areasComunesFields} appendAreaComun={appendAreaComun} removeAreaComun={removeAreaComun}
@@ -849,8 +860,8 @@ export default function FacturacionIndividualPage() {
                 condominioNombre={selectedCondominio.nombre}
                 fetchEtapasParaDialog={fetchEtapasForDialog}
                 fetchTorresParaDialog={fetchTorresForDialog}
-                proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-                isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} 
+                isLoadingBillingDayConfig={isLoadingBillingDayConfig} 
               />
             )}
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -880,7 +891,7 @@ export default function FacturacionIndividualPage() {
         )}
 
         {modoFacturacion === 'agua' && selectedCondominio && (
-          <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
+          <Card className="shadow-lg w-full mt-8 rounded-2xl">
             <CardHeader className="p-4">
               <div className="flex items-center gap-2">
                 <History className="h-6 w-6 text-primary" />
@@ -1009,7 +1020,7 @@ export default function FacturacionIndividualPage() {
             isOpen={isEditSuministroDialogOpen}
             onOpenChange={setIsEditSuministroDialogOpen}
             suministroToEdit={suministroToEditInDialog}
-            historialSuministrosAgua={historialSuministrosAgua} // Pasar historial
+            historialSuministrosAgua={historialSuministrosAgua} 
             selectedCondominioId={selectedCondominio.id}
             selectedCondominioNombre={selectedCondominio.nombre}
             etapasDisponibles={logic.etapasDisponibles}
@@ -1029,5 +1040,6 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
 
 
