@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react";
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon, AlertTriangle } from "lucide-react"; // Added AlertTriangle
 import type { SuministroAguaFormValues, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -66,8 +66,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
     let newWarning: string | null = null;
     if (selectedEtapaId && historialSuministrosAgua && currentSuministroNumero !== undefined) {
         const suministroConflictivo = historialSuministrosAgua.find(suministro => {
-            if (suministro.numeroSuministroPrincipal === currentSuministroNumero && isEditingExistingSuministro) return false;
-            if (suministro.numeroSuministroPrincipal === currentSuministroNumero && !isEditingExistingSuministro) return false; // Ensure if we are creating new, we don't conflict with itself if number matches
+            // No advertir si estamos editando el mismo suministro y la etapa ya estaba en él
+            if (isEditingExistingSuministro && suministro.numeroSuministroPrincipal === currentSuministroNumero) return false;
+            // No advertir si estamos creando un nuevo suministro y el número coincide con uno existente (lo que sería un error de lógica de creación, pero evitamos el falso positivo aquí)
+            if (!isEditingExistingSuministro && suministro.numeroSuministroPrincipal === currentSuministroNumero) return false;
+
             return suministro.lecturasEtapas?.some(et => et.etapaId === selectedEtapaId);
         });
 
@@ -337,3 +340,4 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
+
