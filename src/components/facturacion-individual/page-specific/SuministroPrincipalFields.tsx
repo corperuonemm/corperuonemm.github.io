@@ -34,26 +34,30 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   isSuministroPrincipalCerrado,
   isEditingExistingSuministro,
 }) => {
-  const { control, getValues, watch } = useFormContext<SuministroAguaFormValues>();
+  const { control, getValues, watch, formState: { touchedFields } } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   
   const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!isEditingExistingSuministro);
 
   const watchedLecturaAnterior = watch("lecturaAnterior");
   const watchedLecturaActual = watch("lecturaActual");
+  const watchedFechaLecturaAnterior = watch("fechaLecturaMedidorGeneralAnterior");
 
   useEffect(() => {
     if (isEditingExistingSuministro) {
-      const hasExistingAnterior = watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null;
-      setIsEditingAnteriorLocal(!hasExistingAnterior);
+      const hasExistingAnteriorValue = watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null;
+      // Only lock if there's an existing value AND it hasn't been touched in this session.
+      // Or if it's not being actively edited locally.
+      setIsEditingAnteriorLocal(!hasExistingAnteriorValue);
     } else {
-      setIsEditingAnteriorLocal(true);
+      setIsEditingAnteriorLocal(true); // For new entries, always start as editable
     }
   }, [isEditingExistingSuministro, watchedLecturaAnterior]);
 
+
   const disableAnteriorFields =
-    isSuministroPrincipalCerrado || 
-    (isEditingExistingSuministro && !isEditingAnteriorLocal && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null)) || 
+    isSuministroPrincipalCerrado ||
+    (isEditingExistingSuministro && !isEditingAnteriorLocal && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null)) ||
     (watchedLecturaActual !== null && watchedLecturaActual !== undefined);
 
   const disableActualAndMontoFields = isSuministroPrincipalCerrado;
@@ -64,7 +68,6 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
     !isSuministroPrincipalCerrado &&
     (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) && 
     (watchedLecturaActual === null || watchedLecturaActual === undefined);
-
 
   return (
     <div className="space-y-4">
@@ -105,6 +108,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
               <div className="flex items-center gap-2">
                 <FormControl>
                   <Input type="number" step="0.001" placeholder="Ej: 15000.000" {...field}
+                    value={field.value === undefined || field.value === null ? "" : field.value}
                     onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                     disabled={disableAnteriorFields}
                   />
@@ -163,11 +167,12 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
               <FormLabel>Lect. Actual Medidor General (m³)</FormLabel>
               <FormControl>
                 <Input type="number" step="0.001" placeholder="Ej: 15120.500" {...field}
+                  value={field.value === undefined || field.value === null ? "" : field.value}
                   onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                   disabled={disableActualAndMontoFields}
                 />
               </FormControl>
-              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada y cerrada.</p>}
+              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Lectura actual ya registrada y cerrada para este mes.</p>}
               <FormMessage />
             </FormItem>
           )}
@@ -182,13 +187,14 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                 <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <FormControl>
                   <Input type="number" step="0.01" placeholder="Ej: 850.75" {...field}
+                    value={field.value === undefined || field.value === null ? "" : field.value}
                     onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                     disabled={disableActualAndMontoFields}
                     className="pl-10"
                   />
                 </FormControl>
               </div>
-              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Monto ya registrado y cerrado.</p>}
+              {disableActualAndMontoFields && <p className="text-xs text-orange-600 mt-1">Monto ya registrado y cerrado para este mes.</p>}
               <FormMessage />
             </FormItem>
           )}
@@ -204,7 +210,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
           <Label className="text-sm flex items-center gap-1"><TrendingUp className="h-4 w-4 text-muted-foreground" />Precio Calculado por m³ (S/.)</Label>
           <Input type="text" value={`S/. ${precioM3CalculadoSuministro.toFixed(3)} / m³`} readOnly className="bg-muted font-bold text-primary" />
           {consumoCalculadoSuministro <= 0 && (Number(getValues("montoTotalRecibo")) || 0) > 0 && (
-            <p className="text-xs text-destructive mt-1">El consumo debe ser > 0 para calcular precio.</p>
+            <p className="text-xs text-destructive mt-1">El consumo debe ser &gt; 0 para calcular precio.</p>
           )}
         </div>
       </div>
@@ -214,3 +220,4 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 
 export default SuministroPrincipalFields;
     
+
