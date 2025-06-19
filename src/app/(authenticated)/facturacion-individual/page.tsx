@@ -98,7 +98,7 @@ export const lecturaEtapaEspecificaSchema = z.object({
   if (data.etapaId && (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0)) {
       ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Lect. actual requerida y >= 0 para la etapa seleccionada.",
+          message: "Lectura actual es requerida y debe ser >= 0 para la etapa seleccionada.",
           path: ["lecturaActual"]
       });
   }
@@ -133,7 +133,7 @@ export const lecturaDetalladaSchema = z.object({
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`lecturaActual`] });
     }
-    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) {
+    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) { // Check only if provided
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: ["lecturaAnterior"] });
     }
     if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
@@ -210,69 +210,78 @@ export const suministroAguaSchema = z.object({
     const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
+    
+    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; // -1 if invalid main reading
+
     let sumaConsumosDetalladosM3 = 0;
-    let sumaCostosDetalladosConMedidor = 0;
+    (data.lecturasEtapas || []).forEach(etapa => {
+        const la = parseFloat(String(etapa.lecturaAnterior)) || 0;
+        const lc = parseFloat(String(etapa.lecturaActual)) || 0;
+        if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+    });
+    (data.lecturasAreasComunes || []).forEach(ac => {
+        if (ac.tieneLecturaPropia) {
+            const la = parseFloat(String(ac.lecturaAnterior)) || 0;
+            const lc = parseFloat(String(ac.lecturaActual)) || 0;
+            if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+        }
+    });
+    (data.lecturasGaritas || []).forEach(ga => {
+        if (ga.tieneLecturaPropia) {
+            const la = parseFloat(String(ga.lecturaAnterior)) || 0;
+            const lc = parseFloat(String(ga.lecturaActual)) || 0;
+            if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+        }
+    });
 
-    if (montoTotalReciboPrincipal > 0 && lectActPrincipal >= lectAntPrincipal) {
-        const consumoPrincipal = lectActPrincipal - lectAntPrincipal;
-
-        if (consumoPrincipal > 0) { 
-            const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
-
-            (data.lecturasEtapas || []).forEach(etapa => {
-                const la = parseFloat(String(etapa.lecturaAnterior));
-                const lc = parseFloat(String(etapa.lecturaActual));
-                if (!isNaN(la) && !isNaN(lc) && lc >= la) {
-                    const consumoEtapa = lc - la;
-                    sumaConsumosDetalladosM3 += consumoEtapa;
-                    sumaCostosDetalladosConMedidor += consumoEtapa * precioM3Principal;
-                }
+    // New Consumption Validation
+    if (consumoPrincipal >= 0) { // Only validate if main consumption is valid
+        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { // Epsilon for float comparison
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
+                path: ["lecturaActual"], 
             });
-
-            (data.lecturasAreasComunes || []).forEach(ac => {
-                if (ac.tieneLecturaPropia) {
-                    const la = parseFloat(String(ac.lecturaAnterior));
-                    const lc = parseFloat(String(ac.lecturaActual));
-                    if (!isNaN(la) && !isNaN(lc) && lc >= la) {
-                        const consumoAC = lc - la;
-                        sumaConsumosDetalladosM3 += consumoAC;
-                        sumaCostosDetalladosConMedidor += consumoAC * precioM3Principal;
-                    }
-                }
+        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0.001) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `Consumo principal es 0 m³, pero unidades detalladas suman ${sumaConsumosDetalladosM3.toFixed(3)} m³. Inconsistente.`,
+                path: ["lecturaActual"],
             });
+        }
+    }
 
-            (data.lecturasGaritas || []).forEach(ga => {
-                if (ga.tieneLecturaPropia) {
-                    const la = parseFloat(String(ga.lecturaAnterior));
-                    const lc = parseFloat(String(ga.lecturaActual));
-                    if (!isNaN(la) && !isNaN(lc) && lc >= la) {
-                        const consumoGA = lc - la;
-                        sumaConsumosDetalladosM3 += consumoGA;
-                        sumaCostosDetalladosConMedidor += consumoGA * precioM3Principal;
-                    }
-                }
-            });
-            
-            if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
-                ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede el Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
-                    path: ["montoTotalRecibo"], 
-                });
+    // Existing Cost Validation (only if principal consumption > 0 to calculate price)
+    if (consumoPrincipal > 0 && montoTotalReciboPrincipal > 0) {
+        const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
+        let sumaCostosDetalladosConMedidor = 0;
+
+        (data.lecturasEtapas || []).forEach(etapa => {
+            const la = parseFloat(String(etapa.lecturaAnterior)) || 0;
+            const lc = parseFloat(String(etapa.lecturaActual)) || 0;
+            if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
+        });
+        (data.lecturasAreasComunes || []).forEach(ac => {
+            if (ac.tieneLecturaPropia) {
+                const la = parseFloat(String(ac.lecturaAnterior)) || 0;
+                const lc = parseFloat(String(ac.lecturaActual)) || 0;
+                if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
             }
-             if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
-                 ctx.addIssue({
-                    code: z.ZodIssueCode.custom,
-                    message: `Suma de consumos de unidades con medidor (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede el Consumo del Suministro Principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
-                    path: ["lecturaActual"],
-                });
+        });
+        (data.lecturasGaritas || []).forEach(ga => {
+            if (ga.tieneLecturaPropia) {
+                const la = parseFloat(String(ga.lecturaAnterior)) || 0;
+                const lc = parseFloat(String(ga.lecturaActual)) || 0;
+                if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
             }
-        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0) { 
-           ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: `El consumo del suministro principal es 0 m³, pero hay consumos registrados en unidades detalladas (${sumaConsumosDetalladosM3.toFixed(3)} m³). Esto es inconsistente.`,
-              path: ["lecturaActual"],
-          });
+        });
+
+        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { // Epsilon for cost
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
+                path: ["montoTotalRecibo"],
+            });
         }
     }
 });
@@ -699,8 +708,8 @@ export default function FacturacionIndividualPage() {
   const handleEditSuministroAgua = async (suministro: SuministroAguaDataFirestore) => {
     if (!selectedCondominio?.id) return;
     setSuministroToEditInDialog(suministro);
-    setForceUnlockAllSubUnitAnteriores(true); // Force unlock for edit dialog
-    setInitialAnteriorShouldBeLocked(false);   // Force unlock for main supply anterior in dialog
+    setForceUnlockAllSubUnitAnteriores(true); 
+    setInitialAnteriorShouldBeLocked(false);   
     setIsEditSuministroDialogOpen(true);
   };
 
@@ -947,3 +956,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
