@@ -20,8 +20,9 @@ import { db } from '@/lib/firebase';
 import { doc, setDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { isValid } from 'date-fns';
 
+// Import SuministroAguaFormValues from its definition in page.tsx, but also suministroAguaSchema
 import type { SuministroAguaDataFirestore, SuministroAguaFormValues, EtapaConDetallesInfo, LecturaDetalladaFirestore } from '@/app/(authenticated)/facturacion-individual/page';
-import { suministroAguaSchema } from '@/app/(authenticated)/facturacion-individual/page';
+import { suministroAguaSchema } from '@/app/(authenticated)/facturacion-individual/page'; // Correctly importing the schema
 
 import SuministroPrincipalFields from './SuministroPrincipalFields';
 import DistribucionEtapasSection from './DistribucionEtapasSection';
@@ -63,7 +64,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const [dataForConfirmation, setDataForConfirmation] = useState<SuministroAguaFormValues | null>(null);
 
   const editSuministroForm = useForm<SuministroAguaFormValues>({
-    resolver: zodResolver(suministroAguaSchema),
+    resolver: zodResolver(suministroAguaSchema), // Using the imported schema
     defaultValues: {},
     mode: "onChange", 
   });
@@ -267,10 +268,10 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={() => {}}
+                onNumeroSuministroBlur={() => {}} // No blur action needed here as NumeroSuministro is read-only in edit.
                 suministroPrincipalExistsError={null}
                 isLoadingSuministroCheck={false}
-                isSuministroPrincipalCerrado={isEffectivelyLockedForEditing} 
+                isSuministroPrincipalCerrado={isEffectivelyLockedForEditing} // Use the effective lock status
                 isEditingExistingSuministro={true}
                 initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing || (suministroToEdit.lecturaMedidorGeneralAnterior !== null && suministroToEdit.lecturaMedidorGeneralAnterior !== undefined)}
               />
@@ -349,3 +350,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 export default EditSuministroAguaDialog;
 
 
+
+
+    
