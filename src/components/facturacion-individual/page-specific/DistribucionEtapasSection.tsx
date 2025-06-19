@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react";
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -130,7 +130,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
           const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
 
-          const canEditAnterior =
+          const canClickToEditAnterior =
             isEditingExistingSuministro &&
             !editableAnteriorIndices.has(index) &&
             (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) &&
@@ -169,15 +169,15 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
                           <div
-                            role={canEditAnterior ? "button" : undefined}
-                            tabIndex={canEditAnterior ? 0 : -1}
+                            role={canClickToEditAnterior ? "button" : undefined}
+                            tabIndex={canClickToEditAnterior ? 0 : -1}
                             className={cn(
-                              "text-[11px] flex items-center gap-1 py-1", // Added py-1 for click area
-                              canEditAnterior && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1" // Hover styles and negative margin for alignment
+                              "text-[11px] flex items-center gap-1 py-1",
+                              canClickToEditAnterior && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
                             )}
-                            onClick={canEditAnterior ? () => handleEditAnteriorClick(index) : undefined}
-                            onKeyDown={canEditAnterior ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
-                            aria-label={canEditAnterior ? "Editar lectura anterior de etapa" : "Lectura anterior de etapa"}
+                            onClick={canClickToEditAnterior ? () => handleEditAnteriorClick(index) : undefined}
+                            onKeyDown={canClickToEditAnterior ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
+                            aria-label={canClickToEditAnterior ? "Editar lectura anterior de etapa" : "Lectura anterior de etapa"}
                           >
                             <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Etapa (m³)
                           </div>
@@ -198,7 +198,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     name={`lecturasEtapas.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label> {/* Adjusted margin */}
+                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -267,6 +267,4 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
-
-
     

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react";
+import { Dumbbell, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -157,7 +157,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
           const hasActualReadingInFormForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
 
-          const canEditAnteriorAC =
+          const canClickToEditAnteriorAC =
             currentLecturaAC?.tieneLecturaPropia &&
             isEditingExistingSuministro &&
             !editableAnteriorIndices.has(index) &&
@@ -202,15 +202,15 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
                           <div
-                            role={canEditAnteriorAC ? "button" : undefined}
-                            tabIndex={canEditAnteriorAC ? 0 : -1}
+                            role={canClickToEditAnteriorAC ? "button" : undefined}
+                            tabIndex={canClickToEditAnteriorAC ? 0 : -1}
                             className={cn(
                               "text-[11px] flex items-center gap-1 py-1",
-                              canEditAnteriorAC && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
+                              canClickToEditAnteriorAC && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
                             )}
-                            onClick={canEditAnteriorAC ? () => handleEditAnteriorClick(index) : undefined}
-                            onKeyDown={canEditAnteriorAC ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
-                            aria-label={canEditAnteriorAC ? "Editar lectura anterior de área común" : "Lectura anterior de área común"}
+                            onClick={canClickToEditAnteriorAC ? () => handleEditAnteriorClick(index) : undefined}
+                            onKeyDown={canClickToEditAnteriorAC ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
+                            aria-label={canClickToEditAnteriorAC ? "Editar lectura anterior de área común" : "Lectura anterior de área común"}
                           >
                             <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Área (m³)
                           </div>
@@ -228,7 +228,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     name={`lecturasAreasComunes.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label> {/* Adjusted margin */}
+                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>

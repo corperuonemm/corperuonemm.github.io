@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Aperture, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react";
+import { Aperture, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -155,7 +155,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
           const hasActualReadingInFormForItemGA = currentLecturaGA?.lecturaActual !== undefined && currentLecturaGA?.lecturaActual !== null;
 
-          const canEditAnteriorGA =
+          const canClickToEditAnteriorGA =
             currentLecturaGA?.tieneLecturaPropia &&
             isEditingExistingSuministro &&
             !editableAnteriorIndices.has(index) &&
@@ -200,15 +200,15 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                   <FormField control={control} name={`lecturasGaritas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
                           <div
-                            role={canEditAnteriorGA ? "button" : undefined}
-                            tabIndex={canEditAnteriorGA ? 0 : -1}
+                            role={canClickToEditAnteriorGA ? "button" : undefined}
+                            tabIndex={canClickToEditAnteriorGA ? 0 : -1}
                             className={cn(
                               "text-[11px] flex items-center gap-1 py-1",
-                              canEditAnteriorGA && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
+                              canClickToEditAnteriorGA && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
                             )}
-                            onClick={canEditAnteriorGA ? () => handleEditAnteriorClick(index) : undefined}
-                            onKeyDown={canEditAnteriorGA ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
-                            aria-label={canEditAnteriorGA ? "Editar lectura anterior de garita" : "Lectura anterior de garita"}
+                            onClick={canClickToEditAnteriorGA ? () => handleEditAnteriorClick(index) : undefined}
+                            onKeyDown={canClickToEditAnteriorGA ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
+                            aria-label={canClickToEditAnteriorGA ? "Editar lectura anterior de garita" : "Lectura anterior de garita"}
                           >
                             <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Garita (m³)
                           </div>
@@ -226,7 +226,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                     name={`lecturasGaritas.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label> {/* Adjusted margin */}
+                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
