@@ -76,7 +76,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         ...lectura,
         fechaLecturaAnterior: lectura.fechaLecturaAnterior?.toDate() || undefined,
       });
-      
+
       editSuministroForm.reset({
         numeroSuministro: suministroToEdit.numeroSuministroPrincipal || "",
         lecturaAnterior: suministroToEdit.lecturaMedidorGeneralAnterior,
@@ -86,7 +86,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasEtapas: (suministroToEdit.lecturasEtapas || []).map(mapLecturaToForm),
         lecturasAreasComunes: (suministroToEdit.lecturasAreasComunes || []).map(mapLecturaToForm),
         lecturasGaritas: (suministroToEdit.lecturasGaritas || []).map(mapLecturaToForm),
-        isEditingExistingSuministro: true, 
+        isEditingExistingSuministro: true,
       });
     }
   }, [isOpen, suministroToEdit, editSuministroForm]);
@@ -113,7 +113,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const totalCostoEstimadoEtapasConLectura = useMemo(() => (watchedLecturasEtapas || []).reduce((sum, et) => sum + (((Number(et.lecturaActual) || 0) - (Number(et.lecturaAnterior) || 0)) * precioM3CalculadoSuministro), 0), [watchedLecturasEtapas, precioM3CalculadoSuministro]);
   const totalCostoEstimadoAreasComunesConLectura = useMemo(() => (watchedLecturasAreasComunes || []).reduce((sum, ac) => ac.tieneLecturaPropia ? sum + (((Number(ac.lecturaActual) || 0) - (Number(ac.lecturaAnterior) || 0)) * precioM3CalculadoSuministro) : sum, 0), [watchedLecturasAreasComunes, precioM3CalculadoSuministro]);
   const totalCostoEstimadoGaritasConLectura = useMemo(() => (watchedLecturasGaritas || []).reduce((sum, ga) => ga.tieneLecturaPropia ? sum + (((Number(ga.lecturaActual) || 0) - (Number(ga.lecturaAnterior) || 0)) * precioM3CalculadoSuministro) : sum, 0), [watchedLecturasGaritas, precioM3CalculadoSuministro]);
-  
+
   const montoRestanteParaDistribucionEquitativa = useMemo(() => (parseFloat(String(watchedMontoTotalRecibo)) || 0) - (totalCostoEstimadoEtapasConLectura + totalCostoEstimadoAreasComunesConLectura + totalCostoEstimadoGaritasConLectura), [watchedMontoTotalRecibo, totalCostoEstimadoEtapasConLectura, totalCostoEstimadoAreasComunesConLectura, totalCostoEstimadoGaritasConLectura]);
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => (watchedLecturasAreasComunes?.filter(ac => !ac.tieneLecturaPropia).length || 0) + (watchedLecturasGaritas?.filter(ga => !ga.tieneLecturaPropia).length || 0), [watchedLecturasAreasComunes, watchedLecturasGaritas]);
   const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >=0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
@@ -142,10 +142,10 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       if (tieneLecturaPropiaFinal && lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null && !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
-        if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now(); 
+        if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now();
       } else if (!tieneLecturaPropiaFinal) {
          costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
-         consumoUnidad = 0; 
+         consumoUnidad = 0;
       }
 
       if (lectura.fechaLecturaAnterior && isValid(lectura.fechaLecturaAnterior)) {
@@ -171,13 +171,13 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         const parts = finalGaritaSelectionKey.split(':');
         if (parts.length === 3) { finalEtapaId = parts[1]; finalNombreUnidad = parts[2]; const etapaOriginal = etapasDisponibles.find(e => e.id === finalEtapaId); finalEtapaNombre = etapaOriginal?.nombre || null; }
         else { finalNombreUnidad = lectura.nombreUnidad || null; }
-      } else { 
+      } else {
         finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null;
       }
 
       return {
-        id: lectura.id, 
-        etapaId: finalEtapaId, etapaNombre: finalEtapaNombre, 
+        id: lectura.id,
+        etapaId: finalEtapaId, etapaNombre: finalEtapaNombre,
         areaComunSelectionKey: finalAreaComunSelectionKey,
         garitaSelectionKey: finalGaritaSelectionKey,
         tipoUnidad: defaultTipoUnidad, nombreUnidad: finalNombreUnidad,
@@ -193,9 +193,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
-    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
-      (data.lecturaActual !== undefined && data.lecturaActual !== null) || 
-      (suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null) 
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] =
+      (data.lecturaActual !== undefined && data.lecturaActual !== null)
       ? 'Activo' : 'Pendiente';
 
     try {
@@ -205,27 +204,15 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
-        estadoSuministro: estadoSuministroFinal, 
+        estadoSuministro: estadoSuministroFinal,
       };
 
-      const isPrincipalCerradoOriginal = suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null;
-      
-      // Si el principal estaba cerrado, mantenemos sus datos originales de cierre,
-      // a menos que la intención sea reabrirlo (no implementado aquí, se asume edición de sub-unidades)
-      if (isPrincipalCerradoOriginal) {
-        dataToSave.lecturaMedidorGeneralActual = suministroToEdit.lecturaMedidorGeneralActual;
-        dataToSave.montoTotalReciboAgua = suministroToEdit.montoTotalReciboAgua;
-        dataToSave.precioAguaM3Calculado = suministroToEdit.precioAguaM3Calculado;
-        dataToSave.consumoMedidorGeneral = suministroToEdit.consumoMedidorGeneral;
-        dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua;
-      } else { // Si el principal NO estaba cerrado, guardamos los nuevos valores
-        dataToSave.fechaReciboAgua = Timestamp.now(); // O la fecha que el usuario ponga en el formulario
-        dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
-        dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
-        dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
-        dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
-      }
-      
+      dataToSave.fechaReciboAgua = Timestamp.now(); 
+      dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
+      dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
+      dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
+      dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
+
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
       dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
 
@@ -254,13 +241,15 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     });
   };
 
+  const isEffectivelyClosedForEditing = suministroToEdit.estadoSuministro === 'Emitido';
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className={cn(
-          "sm:max-w-2xl", 
-          "rounded-2xl",  
-          "max-h-[90vh] flex flex-col" 
+          "sm:max-w-2xl",
+          "rounded-2xl",
+          "max-h-[90vh] flex flex-col"
         )}>
           <DialogHeader>
             <DialogTitle>Editar Suministro de Agua: {suministroToEdit.numeroSuministroPrincipal}</DialogTitle>
@@ -273,12 +262,12 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={() => {}} // No necesitamos blur check aquí, el número no cambia
-                suministroPrincipalExistsError={null} 
-                isLoadingSuministroCheck={false} 
-                isSuministroPrincipalCerrado={suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null}
-                isEditingExistingSuministro={true} 
-                initialAnteriorShouldBeLocked={false} // Force unlock anterior in edit dialog
+                onNumeroSuministroBlur={() => {}}
+                suministroPrincipalExistsError={null}
+                isLoadingSuministroCheck={false}
+                isSuministroPrincipalCerrado={isEffectivelyClosedForEditing}
+                isEditingExistingSuministro={true}
+                initialAnteriorShouldBeLocked={false} 
               />
               <DistribucionEtapasSection
                 etapasLecturasFields={etapasLecturasFields}
@@ -287,8 +276,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 memoizedDropdownOptionsEtapas={etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))}
                 isLoadingEtapas={isLoadingEtapas}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                isEditingExistingSuministro={true} 
-                forceUnlockAllSubUnitAnteriores={true} 
+                isEditingExistingSuministro={true}
+                forceUnlockAllSubUnitAnteriores={true}
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
@@ -318,7 +307,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isSubmitting}>Cancelar</Button>
             </DialogClose>
-            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting}>
+            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyClosedForEditing}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar Cambios
             </Button>
@@ -335,7 +324,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
           consumoCalculadoSuministro={consumoCalculadoSuministro}
           precioM3CalculadoSuministro={precioM3CalculadoSuministro}
           etapasDisponibles={etapasDisponibles}
-          onSubmitSuministroAgua={handleActualSubmit} 
+          onSubmitSuministroAgua={handleActualSubmit}
           isSubmittingSuministro={isSubmitting}
         />
       )}
@@ -344,4 +333,3 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 };
 
 export default EditSuministroAguaDialog;
-
