@@ -193,6 +193,10 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
+    const estadoSuministroFinal: 'Pendiente' | 'Activo' = 
+      (data.lecturaActual !== undefined && data.lecturaActual !== null) || 
+      (suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null) 
+      ? 'Activo' : 'Pendiente';
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
@@ -201,6 +205,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
+        estadoSuministro: estadoSuministroFinal, // Set estado
       };
 
       const isPrincipalCerrado = suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null;
@@ -249,9 +254,9 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
         <DialogContent className={cn(
-          "sm:max-w-2xl", // Compact width
-          "rounded-2xl",  // Pronounced rounded corners
-          "max-h-[90vh] flex flex-col" // Max height and flex behavior
+          "sm:max-w-2xl", 
+          "rounded-2xl",  
+          "max-h-[90vh] flex flex-col" 
         )}>
           <DialogHeader>
             <DialogTitle>Editar Suministro de Agua: {suministroToEdit.numeroSuministroPrincipal}</DialogTitle>
@@ -269,7 +274,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 isLoadingSuministroCheck={false} 
                 isSuministroPrincipalCerrado={suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null}
                 isEditingExistingSuministro={true} 
-                initialAnteriorShouldBeLocked={false} 
+                initialAnteriorShouldBeLocked={suministroToEdit.lecturaMedidorGeneralAnterior !== undefined && suministroToEdit.lecturaMedidorGeneralAnterior !== null && !(suministroToEdit.lecturaMedidorGeneralActual === undefined || suministroToEdit.lecturaMedidorGeneralActual === null)} 
               />
               <DistribucionEtapasSection
                 etapasLecturasFields={etapasLecturasFields}
