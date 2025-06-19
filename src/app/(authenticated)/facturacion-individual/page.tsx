@@ -216,7 +216,6 @@ export const suministroAguaSchema = z.object({
     validateSubList(data.lecturasAreasComunes, "lecturasAreasComunes", "Área Común");
     validateSubList(data.lecturasGaritas, "lecturasGaritas", "Garita");
 
-    // Validaciones de consistencia de consumo y costo (se mantienen y refinan)
     const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
@@ -242,20 +241,7 @@ export const suministroAguaSchema = z.object({
             if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaConsumosDetalladosM3 += (lc - la); }
         }
     });
-
-    if (consumoPrincipal >= 0) { 
-        // Esta validación es la que se ajusta: si las etapas consumen más que el principal, es un "saldo a favor", no un error.
-        // Se podría advertir, pero no fallar la validación Zod.
-        // if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
-        //     ctx.addIssue({
-        //         code: z.ZodIssueCode.custom,
-        //         message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
-        //         path: ["lecturaActual"], 
-        //     });
-        // }
-    }
-
-    // Validación de costos (se mantiene y refina)
+    
     if (consumoPrincipal > 0 && montoTotalReciboPrincipal > 0) {
         const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
         let sumaCostosDetalladosConMedidor = 0;
@@ -279,15 +265,6 @@ export const suministroAguaSchema = z.object({
                 if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
             }
         });
-
-        // Esta validación también se ajusta: si los costos detallados superan el principal, se podría advertir, no fallar Zod.
-        // if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
-        //     ctx.addIssue({
-        //         code: z.ZodIssueCode.custom,
-        //         message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
-        //         path: ["montoTotalRecibo"],
-        //     });
-        // }
     }
 });
 
@@ -367,6 +344,9 @@ export default function FacturacionIndividualPage() {
     return (!isNaN(monto) && monto > 0 && consumoPrincipalSuministro_Num > 0) ? parseFloat((monto / consumoPrincipalSuministro_Num).toFixed(3)) : 0;
   }, [watchedMontoTotalRecibo, consumoPrincipalSuministro_Num]);
 
+  const tieneLecturaPropiaFlagsAC = useMemo(() => JSON.stringify(watchedLecturasAreasComunes?.map(ac => ac.tieneLecturaPropia)), [JSON.stringify(watchedLecturasAreasComunes)]);
+  const tieneLecturaPropiaFlagsGA = useMemo(() => JSON.stringify(watchedLecturasGaritas?.map(ga => ga.tieneLecturaPropia)), [JSON.stringify(watchedLecturasGaritas)]);
+
   const totalConsumoEtapasConMedidor_Num = useMemo(() => {
     return (JSON.parse(JSON.stringify(watchedLecturasEtapas)) || []).reduce((sum: number, et: any) => {
         const la = parseFloat(String(et.lecturaAnterior));
@@ -391,7 +371,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasAreasComunes)]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), tieneLecturaPropiaFlagsAC]);
 
   const totalConsumoGAConMedidor_Num = useMemo(() => {
     return (JSON.parse(JSON.stringify(watchedLecturasGaritas)) || []).reduce((sum: number, ga: any) => {
@@ -403,7 +383,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasGaritas)]);
+  }, [JSON.stringify(watchedLecturasGaritas), tieneLecturaPropiaFlagsGA]);
   
   const costoTotalACGAConMedidor_Num = useMemo(() => {
     return (totalConsumoACConMedidor_Num + totalConsumoGAConMedidor_Num) * precioM3CalculadoSuministro;
@@ -423,13 +403,13 @@ export default function FacturacionIndividualPage() {
     (JSON.parse(JSON.stringify(watchedLecturasAreasComunes)) || []).forEach((ac: any) => { if (ac.areaComunSelectionKey && !ac.tieneLecturaPropia) count++; });
     (JSON.parse(JSON.stringify(watchedLecturasGaritas)) || []).forEach((ga: any) => { if (ga.garitaSelectionKey && !ga.tieneLecturaPropia) count++; });
     return count;
-  }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas)]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas), tieneLecturaPropiaFlagsAC, tieneLecturaPropiaFlagsGA]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     if (totalUnidadesSinLecturaParaDistribuirResto > 0) {
       return montoRestanteDelReciboPrincipal_Num / totalUnidadesSinLecturaParaDistribuirResto;
     }
-    return 0; // Si no hay unidades sin lectura, o si el monto restante es 0 o negativo y no hay unidades para aplicar crédito.
+    return 0;
   }, [montoRestanteDelReciboPrincipal_Num, totalUnidadesSinLecturaParaDistribuirResto]);
 
 
@@ -792,6 +772,26 @@ export default function FacturacionIndividualPage() {
     }
   };
 
+  const memoizedDropdownOptionsAreasComunes = useMemo(() => {
+    if (isLoadingEtapas || !logic.etapasDisponibles) return [];
+    return logic.etapasDisponibles.flatMap(etapa => 
+        etapa.nombreAreaComun ? [{
+            value: `area_comun:${etapa.id}:${etapa.nombreAreaComun}`,
+            label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
+        }] : []
+    );
+  }, [isLoadingEtapas, logic.etapasDisponibles]);
+
+  const memoizedDropdownOptionsGaritas = useMemo(() => {
+    if (isLoadingEtapas || !logic.etapasDisponibles) return [];
+    return logic.etapasDisponibles.flatMap(etapa => 
+        etapa.nombreGarita ? [{
+            value: `garita:${etapa.id}:${etapa.nombreGarita}`,
+            label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
+        }] : []
+    );
+  }, [isLoadingEtapas, logic.etapasDisponibles]);
+
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
 
   return (
@@ -824,7 +824,7 @@ export default function FacturacionIndividualPage() {
             selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
             historialSuministrosAgua={historialSuministrosAgua} 
             etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
-            memoizedDropdownOptionsEtapas={logic.etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))} // Corrected usage
+            memoizedDropdownOptionsEtapas={logic.etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))}
             isLoadingEtapas={isLoadingEtapas}
             areasComunesFields={areasComunesFields} appendAreaComun={appendAreaComun} removeAreaComun={removeAreaComun}
             memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
@@ -949,7 +949,7 @@ export default function FacturacionIndividualPage() {
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7"
-                                onClick={() => handleRequestEditSuministroAgua(suministro)} // Changed from handleEditSuministroAgua
+                                onClick={() => handleRequestEditSuministroAgua(suministro)} 
                                 disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
                               ><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
@@ -965,7 +965,6 @@ export default function FacturacionIndividualPage() {
           </Card>
         )}
 
-        {/* AlertDialog para confirmar eliminación de suministro */}
         <AlertDialog open={isDeleteSuministroAguaDialogOpen} onOpenChange={setIsDeleteSuministroAguaDialogOpen}>
             <AlertDialogPrimContent>
                 <AlertDialogPrimHeader>
@@ -987,7 +986,6 @@ export default function FacturacionIndividualPage() {
             </AlertDialogPrimContent>
         </AlertDialog>
 
-        {/* AlertDialog para confirmar pre-edición de suministro */}
         <AlertDialog open={isPreEditConfirmOpen} onOpenChange={setIsPreEditConfirmOpen}>
             <AlertDialogPrimContent>
                 <AlertDialogPrimHeader>
@@ -1047,8 +1045,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
-
-
-
-
