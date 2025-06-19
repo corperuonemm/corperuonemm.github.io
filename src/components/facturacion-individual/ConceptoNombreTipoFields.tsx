@@ -6,21 +6,38 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Import Select
-import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2 } from 'lucide-react'; // Added Droplets, Zap, Loader2
-import type { ConceptoGastoFormValues, SuministroActivo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; 
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks } from 'lucide-react'; 
+import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
+  // Nuevas props que se necesitarán si implementamos LecturasDetalladasSuministroSection aquí
+  // etapasDisponibles: EtapaConDetallesInfo[];
+  // isLoadingEtapas: boolean;
 }
 
 const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
+  // etapasDisponibles, // Descomentar si se usa
+  // isLoadingEtapas,   // Descomentar si se usa
 }) => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
+  const watchedNumeroSuministro = watch("numeroSuministro");
+
+  const selectedSuministroData = React.useMemo(() => {
+    if (!watchedNumeroSuministro) return null;
+    return suministrosAguaDisponibles.find(s => s.numeroSuministro === watchedNumeroSuministro) || null;
+  }, [watchedNumeroSuministro, suministrosAguaDisponibles]);
+
+  // Placeholder para la futura sección de lecturas detalladas
+  const showLecturasDetalladasSection = 
+    (watchedTipoConcepto === 'suministro_agua' || watchedTipoConcepto === 'suministro_energia') &&
+    watchedNumeroSuministro && 
+    selectedSuministroData; // Solo mostrar si se ha seleccionado un suministro
 
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
@@ -56,7 +73,8 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
                   if (value !== 'suministro_energia' && value !== 'suministro_agua') {
-                    setValue('numeroSuministro', '', { shouldValidate: true }); // Reset if not a suministro type
+                    setValue('numeroSuministro', '', { shouldValidate: true }); 
+                    setValue('lecturasDetalladasSuministro', [], { shouldValidate: true }); // Limpiar lecturas detalladas
                   }
                 }}
                 value={field.value}
@@ -93,13 +111,16 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
             <FormItem>
               <FormLabel className="flex items-center gap-2 text-sm font-semibold"><Hash className="h-4 w-4 text-primary" />Número de Suministro</FormLabel>
               <Select
-                onValueChange={field.onChange}
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  setValue('lecturasDetalladasSuministro', [], { shouldValidate: true }); // Limpiar al cambiar suministro
+                }}
                 value={field.value || ""}
                 disabled={isLoadingSuministrosAgua}
               >
                 <FormControl>
                   <SelectTrigger className="text-sm p-2 h-auto">
-                    <SelectValue placeholder={isLoadingSuministrosAgua ? "Cargando suministros..." : "Seleccionar o ingresar suministro"} />
+                    <SelectValue placeholder={isLoadingSuministrosAgua ? "Cargando suministros..." : "Seleccionar suministro"} />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
@@ -111,6 +132,9 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                     suministrosAguaDisponibles.map(s => (
                       <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
                         {s.numeroSuministro}
+                        {s.precioAguaM3Calculado !== undefined && s.precioAguaM3Calculado !== null && (
+                          <span className="text-xs text-muted-foreground ml-2">(S/. {s.precioAguaM3Calculado.toFixed(3)}/m³)</span>
+                        )}
                       </SelectItem>
                     ))
                   ) : (
@@ -123,6 +147,29 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
           )}
         />
       )}
+
+      {showLecturasDetalladasSection && (
+        <div className="mt-3 pt-3 border-t border-border">
+          <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
+            <ListChecks className="h-4 w-4 text-primary"/>
+            Lecturas Detalladas de Unidades para Suministro: {watchedNumeroSuministro}
+          </h4>
+          {selectedSuministroData?.precioAguaM3Calculado !== undefined && selectedSuministroData?.precioAguaM3Calculado !== null ? (
+             <p className="text-xs text-muted-foreground mb-2">
+               Precio por m³ de este suministro: <strong className="text-foreground">S/. {selectedSuministroData.precioAguaM3Calculado.toFixed(3)}</strong>.
+               Este precio se usará para calcular el monto de las lecturas detalladas si ingresas el consumo en m³.
+             </p>
+          ) : (
+            <p className="text-xs text-amber-700 dark:text-amber-500 mb-2">
+              Advertencia: El suministro seleccionado no tiene un precio por m³ calculado o disponible. Deberás ingresar el monto manualmente para cada lectura detallada.
+            </p>
+          )}
+           <div className="p-3 bg-muted/30 rounded-md text-sm text-muted-foreground text-center">
+             (Aquí se mostrará la tabla para agregar lecturas de Áreas Comunes y Garitas - Implementación Futura)
+           </div>
+        </div>
+      )}
+
 
       {watchedTipoConcepto === 'otros' && (
         <FormField
@@ -144,5 +191,6 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 };
 
 export default ConceptoNombreTipoFields;
+    
 
     
