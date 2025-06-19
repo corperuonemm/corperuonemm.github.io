@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -40,6 +39,7 @@ interface DistribucionAreasComunesSectionProps {
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
+  isLocked: boolean; // Nueva prop
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -52,6 +52,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
+  isLocked, // Destructurar nueva prop
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
@@ -67,12 +68,13 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
     if (isEditingExistingSuministro) {
       currentACValues?.forEach((ac, index) => {
-        if (ac.tieneLecturaPropia) {
+        if (isLocked) { /* No añadir al set, campo deshabilitado */ }
+        else if (ac.tieneLecturaPropia) {
             if (forceUnlockAllSubUnitAnteriores || ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
                 initialEditableSet.add(index);
             }
-        } else {
-            initialEditableSet.add(index);
+        } else { // Si no tiene lectura propia, los campos de lectura están deshabilitados, pero el item es editable conceptualmente.
+            initialEditableSet.add(index); // Permite editar tipo de distribución, etc.
         }
       });
     } else {
@@ -83,9 +85,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, areasComunesFields, getValues, forceUnlockAllSubUnitAnteriores]);
+  }, [isEditingExistingSuministro, areasComunesFields, getValues, forceUnlockAllSubUnitAnteriores, isLocked]);
 
   const handleEditAnteriorClick = (index: number) => {
+    if (isLocked) return;
     const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
     if (currentLecturaAC?.tieneLecturaPropia &&
         (currentLecturaAC.lecturaAnterior !== undefined && currentLecturaAC.lecturaAnterior !== null) &&
@@ -156,24 +159,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
               );
             }
           );
-
-          const hasActualReadingInFormForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
-
-          const canClickToEditAnteriorAC =
-            currentLecturaAC?.tieneLecturaPropia &&
-            isEditingExistingSuministro &&
-            !editableAnteriorIndices.has(index) &&
-            (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) &&
-            !hasActualReadingInFormForItemAC;
-
-          const disableAnteriorFieldsAC =
-            !tieneLecturaPropiaAC ||
-            hasActualReadingInFormForItemAC ||
-            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
-
-          const disableActualFieldsAC =
-            !tieneLecturaPropiaAC ||
-            (isEditingExistingSuministro && hasActualReadingInFormForItemAC);
+          
+          const disableAnteriorFieldsCurrent = isLocked || !tieneLecturaPropiaAC || (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
+          const disableActualFieldsCurrent = isLocked || !tieneLecturaPropiaAC;
+          const showPencilIcon = isEditingExistingSuministro && !isLocked && tieneLecturaPropiaAC && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null);
 
 
           return (
@@ -184,7 +173,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                   name={`lecturasAreasComunes.${index}.areaComunSelectionKey`}
                   render={({ field: areaSelectField }) => (
                     <FormItem className="flex-1 mr-2">
-                      <Select onValueChange={areaSelectField.onChange} value={areaSelectField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0}>
+                      <Select onValueChange={areaSelectField.onChange} value={areaSelectField.value || ""} disabled={isLoadingEtapas || memoizedDropdownOptionsAreasComunes.length === 0 || isLocked}>
                         <FormControl><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Seleccionar Área Común" /></SelectTrigger></FormControl>
                         <SelectContent>
                           {availableACOptions.map(opt => <SelectItem key={opt.value} value={opt.value} className="text-xs">{opt.label}</SelectItem>)}
@@ -196,31 +185,24 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     </FormItem>
                   )}
                 />
-                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeAreaComun(index)}><Trash className="h-4 w-4 text-destructive" /></Button>
+                <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeAreaComun(index)} disabled={isLocked}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
-              <fieldset disabled={!isAreaComunSelected} className={cn(!isAreaComunSelected && "opacity-50 pointer-events-none")}>
-                <FormField control={control} name={`lecturasAreasComunes.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-xl border p-2 mb-2 bg-background/50"><Label htmlFor={`ac-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ac-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
-                <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
+              <fieldset disabled={!isAreaComunSelected || isLocked} className={cn((!isAreaComunSelected || isLocked) && "opacity-50 pointer-events-none")}>
+                <FormField control={control} name={`lecturasAreasComunes.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-xl border p-2 mb-2 bg-background/50"><Label htmlFor={`ac-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ac-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} disabled={isLocked} /></FormControl></FormItem>)} />
+                <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs", !tieneLecturaPropiaAC && "opacity-60 pointer-events-none")}>
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <div
-                            role={canClickToEditAnteriorAC ? "button" : undefined}
-                            tabIndex={canClickToEditAnteriorAC ? 0 : -1}
-                            className={cn(
-                              "text-[11px] flex items-center gap-1 py-1",
-                              canClickToEditAnteriorAC && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
-                            )}
-                            onClick={canClickToEditAnteriorAC ? () => handleEditAnteriorClick(index) : undefined}
-                            onKeyDown={canClickToEditAnteriorAC ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
-                            aria-label={canClickToEditAnteriorAC ? "Editar lectura anterior de área común" : "Lectura anterior de área común"}
-                          >
-                            <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Área (m³)
+                          <div className="text-[11px] flex items-center gap-1 py-1">
+                            {showPencilIcon ? (
+                              <Button type="button" variant="ghost" size="icon" className="h-5 w-5 p-0 -ml-1" onClick={() => handleEditAnteriorClick(index)} title="Editar lectura anterior de área común"><PencilIcon className="h-3.5 w-3.5 text-green-500" /></Button>
+                            ) : ( <PencilIcon className="h-3.5 w-3.5 text-transparent flex-shrink-0" /> )}
+                            Lect. Anterior Área (m³)
                           </div>
                           <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField}
                               value={laField.value === undefined || laField.value === null ? "" : laField.value}
                               onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                               className="h-7 flex-grow"
-                              disabled={disableAnteriorFieldsAC}
+                              disabled={disableAnteriorFieldsCurrent}
                           /></FormControl>
                           <FormMessage />
                       </FormItem>
@@ -236,8 +218,8 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                             <FormControl>
                               <Button
                                 variant={"outline"}
-                                className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground", !tieneLecturaPropiaAC && "opacity-60 pointer-events-none")}
-                                disabled={disableAnteriorFieldsAC}
+                                className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground")}
+                                disabled={disableAnteriorFieldsCurrent}
                               >
                                 <CalendarDays className="mr-1 h-3 w-3" />
                                 {dateField.value ? format(dateField.value, "PPP", {locale: es}) : <span>Seleccionar</span>}
@@ -245,14 +227,14 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-auto p-0">
-                            <Calendar mode="single" selected={dateField.value} onSelect={dateField.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01") || disableAnteriorFieldsAC} initialFocus />
+                            <Calendar mode="single" selected={dateField.value} onSelect={dateField.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01") || disableAnteriorFieldsCurrent} initialFocus />
                           </PopoverContent>
                         </Popover>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><Label className="text-[11px]">Lect. Actual Área (m³)</Label><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsAC}
+                  <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><Label className="text-[11px]">Lect. Actual Área (m³)</Label><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsCurrent}
                     value={lcField.value === undefined || lcField.value === null ? "" : lcField.value}
                     onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                     className="h-7"
@@ -280,7 +262,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
         <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2 rounded-xl" onClick={() => {
             appendAreaComun({ id: `ac-${Date.now()}`, areaComunSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined });
             setEditableAnteriorIndices(prev => new Set(prev).add(areasComunesFields.length));
-        }}>Añadir Lectura de Área Común</Button>
+        }}
+        disabled={isLocked}
+        >Añadir Lectura de Área Común</Button>
       </div>
 
       <AlertDialog open={isConfirmEditAnteriorOpen} onOpenChange={setIsConfirmEditAnteriorOpen}>

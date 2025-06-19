@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -63,7 +62,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const editSuministroForm = useForm<SuministroAguaFormValues>({
     resolver: zodResolver(suministroAguaSchema),
     defaultValues: {},
-    mode: "onBlur",
+    mode: "onChange", // Changed to onChange for more responsive validation
   });
 
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: editSuministroForm.control, name: "lecturasEtapas" });
@@ -118,6 +117,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => (watchedLecturasAreasComunes?.filter(ac => !ac.tieneLecturaPropia).length || 0) + (watchedLecturasGaritas?.filter(ga => !ga.tieneLecturaPropia).length || 0), [watchedLecturasAreasComunes, watchedLecturasGaritas]);
   const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >=0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
+  const isEffectivelyLocked = suministroToEdit.estadoSuministro === 'Emitido';
 
   const handleActualSubmit = async (data: SuministroAguaFormValues) => {
     setIsSubmitting(true);
@@ -241,8 +241,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     });
   };
 
-  const isEffectivelyClosedForEditing = suministroToEdit.estadoSuministro === 'Emitido';
-
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -265,9 +263,9 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 onNumeroSuministroBlur={() => {}}
                 suministroPrincipalExistsError={null}
                 isLoadingSuministroCheck={false}
-                isSuministroPrincipalCerrado={isEffectivelyClosedForEditing}
+                isSuministroPrincipalCerrado={isEffectivelyLocked} // Usar estado Emitido
                 isEditingExistingSuministro={true}
-                initialAnteriorShouldBeLocked={false} 
+                initialAnteriorShouldBeLocked={false} // Permitir edición de anterior en el diálogo
               />
               <DistribucionEtapasSection
                 etapasLecturasFields={etapasLecturasFields}
@@ -277,7 +275,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 isLoadingEtapas={isLoadingEtapas}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 isEditingExistingSuministro={true}
-                forceUnlockAllSubUnitAnteriores={true}
+                forceUnlockAllSubUnitAnteriores={true} 
+                isLocked={isEffectivelyLocked} // Nueva prop
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
@@ -289,6 +288,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={true}
                 forceUnlockAllSubUnitAnteriores={true}
+                isLocked={isEffectivelyLocked} // Nueva prop
               />
               <DistribucionGaritasSection
                 garitasFields={garitasFields}
@@ -300,6 +300,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={true}
                 forceUnlockAllSubUnitAnteriores={true}
+                isLocked={isEffectivelyLocked} // Nueva prop
               />
             </form>
           </FormProvider>
@@ -307,7 +308,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
             <DialogClose asChild>
               <Button type="button" variant="outline" disabled={isSubmitting}>Cancelar</Button>
             </DialogClose>
-            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyClosedForEditing}>
+            <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyLocked}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar Cambios
             </Button>
