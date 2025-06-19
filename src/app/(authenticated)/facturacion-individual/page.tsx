@@ -1,8 +1,7 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormProvider, useForm, useFieldArray } from "react-hook-form";
@@ -88,12 +87,11 @@ export const lecturaEtapaEspecificaSchema = z.object({
   id: z.string().optional(),
   etapaId: z.string({ required_error: "Debes seleccionar una Etapa." }).min(1,"Debes seleccionar una Etapa."),
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
-  tieneLecturaPropia: z.literal(true).default(true), // Siempre true para etapas con medidor general
+  tieneLecturaPropia: z.literal(true).default(true), 
   lecturaAnterior: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura anterior de etapa debe ser >= 0.").optional().nullable(),
   fechaLecturaAnterior: z.date().optional().nullable(),
   lecturaActual: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "Lectura actual de etapa debe ser >= 0.").optional().nullable(),
 }).superRefine((data, ctx) => {
-  // Para Etapas, tieneLecturaPropia es implícitamente true y no un campo del form para el usuario
   if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
       // ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Lect. actual requerida y >= 0.", path: ["lecturaActual"] });
   }
@@ -107,7 +105,7 @@ export const lecturaEtapaEspecificaSchema = z.object({
 
 export const lecturaDetalladaSchema = z.object({
   id: z.string().optional(),
-  etapaId: z.string().optional().nullable(), // Usado internamente para asociar a qué etapa pertenece (si aplica)
+  etapaId: z.string().optional().nullable(), 
   areaComunSelectionKey: z.string().optional().nullable(),
   garitaSelectionKey: z.string().optional().nullable(),
   nombreUnidad: z.string().max(100, "Máx 100 chars.").optional().nullable(),
@@ -126,7 +124,7 @@ export const lecturaDetalladaSchema = z.object({
   const esGarita = !!data.garitaSelectionKey;
   const seleccionPrincipalHecha = esAreaComun || esGarita;
 
-  if (seleccionPrincipalHecha) { // Solo validar si se seleccionó un área o garita
+  if (seleccionPrincipalHecha) { 
     if (data.tieneLecturaPropia) {
       if (data.lecturaAnterior === undefined || data.lecturaAnterior === null || data.lecturaAnterior < 0) {
         // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: ["lecturaAnterior"] });
@@ -183,7 +181,7 @@ export const suministroAguaSchema = z.object({
         const pathPrefix = `${listName}.${index}`;
         const seleccionPrincipalHecha = itemType === 'Área Común' ? !!item.areaComunSelectionKey : !!item.garitaSelectionKey;
 
-        if (seleccionPrincipalHecha) { // Validate only if an area/garita is actually selected for this item
+        if (seleccionPrincipalHecha) { 
             if (item.tieneLecturaPropia) {
                 if (item.lecturaAnterior === undefined || item.lecturaAnterior === null || item.lecturaAnterior < 0) {
                     // ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`${pathPrefix}.lecturaAnterior`] });
@@ -209,11 +207,11 @@ export const suministroAguaSchema = z.object({
     const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
+    let sumaConsumosDetalladosM3 = 0;
+    let sumaCostosDetalladosConMedidor = 0;
 
     if (montoTotalReciboPrincipal > 0 && lectActPrincipal >= lectAntPrincipal) {
         const consumoPrincipal = lectActPrincipal - lectAntPrincipal;
-        let sumaCostosDetalladosConMedidor = 0;
-        let sumaConsumosDetalladosM3 = 0;
 
         if (consumoPrincipal > 0) { 
             const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
@@ -262,11 +260,11 @@ export const suministroAguaSchema = z.object({
              if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
                  ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: `Suma de consumos de unidades con medidor (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede el Consumo del Suministro Principal (${consumoPrincipal.toFixed(3)} m³).`,
+                    message: `Suma de consumos de unidades con medidor (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede el Consumo del Suministro Principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
                     path: ["lecturaActual"],
                 });
             }
-        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0) { // Consumo principal es cero, pero hay consumos detallados
+        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0) { 
            ctx.addIssue({
               code: z.ZodIssueCode.custom,
               message: `El consumo del suministro principal es 0 m³, pero hay consumos registrados en unidades detalladas (${sumaConsumosDetalladosM3.toFixed(3)} m³). Esto es inconsistente.`,
@@ -294,6 +292,8 @@ export default function FacturacionIndividualPage() {
   const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
   const [isEditingExistingSuministro, setIsEditingExistingSuministro] = useState(false);
   const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false);
+  const [initialAnteriorShouldBeLocked, setInitialAnteriorShouldBeLocked] = useState(false);
+
 
   const [historialSuministrosAgua, setHistorialSuministrosAgua] = useState<SuministroAguaDataFirestore[]>([]);
   const [isLoadingHistorialSuministros, setIsLoadingHistorialSuministros] = useState(false);
@@ -440,6 +440,7 @@ export default function FacturacionIndividualPage() {
       setSuministroPrincipalExistsError(null);
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
+      setInitialAnteriorShouldBeLocked(false);
       suministroAguaForm.reset({...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim()});
       return false;
     }
@@ -447,6 +448,7 @@ export default function FacturacionIndividualPage() {
     setSuministroPrincipalExistsError(null);
     setIsEditingExistingSuministro(false);
     setIsSuministroPrincipalCerrado(false);
+    setInitialAnteriorShouldBeLocked(false);
 
     const today = new Date();
     const year = today.getFullYear();
@@ -477,6 +479,7 @@ export default function FacturacionIndividualPage() {
         };
         suministroAguaForm.reset(formData);
         setIsEditingExistingSuministro(true);
+        setInitialAnteriorShouldBeLocked(formData.lecturaAnterior !== undefined && formData.lecturaAnterior !== null);
         
         if (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) {
             setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} YA TIENE LECTURA ACTUAL. Solo se pueden editar lecturas/fechas anteriores o detalles de sub-unidades si aplica.`);
@@ -492,6 +495,7 @@ export default function FacturacionIndividualPage() {
          setSuministroPrincipalExistsError(null);
          setIsEditingExistingSuministro(false);
          setIsSuministroPrincipalCerrado(false);
+         setInitialAnteriorShouldBeLocked(false);
         return false;
       }
     } catch (error) {
@@ -499,6 +503,7 @@ export default function FacturacionIndividualPage() {
       toast({ title: "Error", description: "No se pudo verificar/cargar el número de suministro.", variant: "destructive" });
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
+      setInitialAnteriorShouldBeLocked(false);
       return false; 
     } finally {
       setIsLoadingSuministroCheck(false);
@@ -512,6 +517,7 @@ export default function FacturacionIndividualPage() {
       setSuministroPrincipalExistsError(null);
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
+      setInitialAnteriorShouldBeLocked(false);
       suministroAguaForm.reset(suministroAguaDefaultValues);
     }
   };
@@ -559,7 +565,7 @@ export default function FacturacionIndividualPage() {
       if (tieneLecturaPropiaFinal && lectura.lecturaActual !== undefined && lectura.lecturaActual !== null && lectura.lecturaAnterior !== undefined && lectura.lecturaAnterior !== null && !isNaN(Number(lectura.lecturaActual)) && !isNaN(Number(lectura.lecturaAnterior))) {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
-        fechaLecturaActualFinal = Timestamp.now(); 
+        if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now(); 
       } else if (!tieneLecturaPropiaFinal) {
          costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
          consumoUnidad = 0; 
@@ -653,6 +659,7 @@ export default function FacturacionIndividualPage() {
       setSuministroPrincipalExistsError(null); 
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
+      setInitialAnteriorShouldBeLocked(false);
       fetchHistorialSuministrosAgua();
 
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
@@ -663,7 +670,7 @@ export default function FacturacionIndividualPage() {
     suministroAguaForm.trigger().then(isValid => {
       if (isValid && !isLoadingSuministroCheck && (!suministroPrincipalExistsError || suministroAguaForm.getValues("isEditingExistingSuministro"))) {
         if (isSuministroPrincipalCerrado && !suministroAguaForm.getValues("isEditingExistingSuministro")) {
-          toast({ title: "Suministro con Lectura Actual", description: suministroPrincipalExistsError || "Este suministro ya tiene una lectura actual registrada. No se pueden agregar nuevas lecturas actuales." , variant: "destructive", duration: 7000 });
+          toast({ title: "Suministro con Lectura Actual", description: suministroPrincipalExistsError || "Este suministro ya tiene una lectura actual registrada. No se pueden guardar nuevas lecturas actuales." , variant: "destructive", duration: 7000 });
           return;
         }
         setSuministroDataForDialog(suministroAguaForm.getValues());
@@ -693,6 +700,7 @@ export default function FacturacionIndividualPage() {
     setSuministroPrincipalExistsError(null);
     setIsEditingExistingSuministro(false);
     setIsSuministroPrincipalCerrado(false);
+    setInitialAnteriorShouldBeLocked(false);
     
     if (modoFacturacion === 'agua') {
       fetchHistorialSuministrosAgua();
@@ -735,6 +743,7 @@ export default function FacturacionIndividualPage() {
         setIsEditingExistingSuministro(false);
         setSuministroPrincipalExistsError(null);
         setIsSuministroPrincipalCerrado(false);
+        setInitialAnteriorShouldBeLocked(false);
       }
     } catch (error: any) {
       console.error("Error deleting suministro de agua:", error);
@@ -785,7 +794,8 @@ export default function FacturacionIndividualPage() {
             suministroPrincipalExistsError={suministroPrincipalExistsError}
             isLoadingSuministroCheck={isLoadingSuministroCheck}
             isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
-            isEditingExistingSuministro={isEditingExistingSuministro} 
+            isEditingExistingSuministro={isEditingExistingSuministro}
+            initialAnteriorShouldBeLocked={initialAnteriorShouldBeLocked}
           />
         )}
 
@@ -913,7 +923,7 @@ export default function FacturacionIndividualPage() {
             suministroDataForDialog={suministroDataForDialog}
             consumoCalculadoSuministro={consumoCalculadoSuministro}
             precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-            etapasDisponibles={logic.etapasDisponibles}
+            etapasDisponibles={logic.etapasDisponibles} 
             onSubmitSuministroAgua={onSubmitSuministroAgua}
             isSubmittingSuministro={isSubmittingSuministro}
           />

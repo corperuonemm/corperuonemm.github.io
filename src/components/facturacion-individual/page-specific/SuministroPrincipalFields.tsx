@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -23,6 +22,7 @@ interface SuministroPrincipalFieldsProps {
   isLoadingSuministroCheck: boolean;
   isSuministroPrincipalCerrado: boolean;
   isEditingExistingSuministro: boolean; 
+  initialAnteriorShouldBeLocked: boolean; // New prop
 }
 
 const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
@@ -33,11 +33,12 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   isLoadingSuministroCheck,
   isSuministroPrincipalCerrado,
   isEditingExistingSuministro,
+  initialAnteriorShouldBeLocked, // Destructure new prop
 }) => {
   const { control, getValues, watch, formState: { touchedFields } } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   
-  const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!isEditingExistingSuministro);
+  const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(true); // Default to true
 
   const watchedLecturaAnterior = watch("lecturaAnterior");
   const watchedLecturaActual = watch("lecturaActual");
@@ -45,29 +46,32 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 
   useEffect(() => {
     if (isEditingExistingSuministro) {
-      const hasExistingAnteriorValue = watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null;
-      // Only lock if there's an existing value AND it hasn't been touched in this session.
-      // Or if it's not being actively edited locally.
-      setIsEditingAnteriorLocal(!hasExistingAnteriorValue);
+      // When editing an existing record, set the local edit state based on the parent's signal
+      setIsEditingAnteriorLocal(!initialAnteriorShouldBeLocked);
     } else {
-      setIsEditingAnteriorLocal(true); // For new entries, always start as editable
+      // For new records, always allow editing anterior fields
+      setIsEditingAnteriorLocal(true);
     }
-  }, [isEditingExistingSuministro, watchedLecturaAnterior]);
+  }, [isEditingExistingSuministro, initialAnteriorShouldBeLocked]);
 
 
-  const disableAnteriorFields =
-    isSuministroPrincipalCerrado ||
-    (isEditingExistingSuministro && !isEditingAnteriorLocal && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null)) ||
-    (watchedLecturaActual !== null && watchedLecturaActual !== undefined);
-
-  const disableActualAndMontoFields = isSuministroPrincipalCerrado;
+  const handleEnableAnteriorEdit = () => {
+    setIsEditingAnteriorLocal(true);
+  };
 
   const showEditAnteriorButton =
     isEditingExistingSuministro &&
-    !isEditingAnteriorLocal && 
-    !isSuministroPrincipalCerrado &&
-    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) && 
-    (watchedLecturaActual === null || watchedLecturaActual === undefined);
+    !isEditingAnteriorLocal && // Anterior fields are currently locked by UI
+    !isSuministroPrincipalCerrado && // Overall record is not closed in DB
+    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) && // There is an actual anterior value loaded
+    (watchedLecturaActual === null || watchedLecturaActual === undefined); // No current-session actual reading
+
+  const disableAnteriorFields =
+    isSuministroPrincipalCerrado || // If closed in DB, anterior fields are always disabled
+    (isEditingExistingSuministro && !isEditingAnteriorLocal) || // If editing existing, and UI state says it's locked
+    (watchedLecturaActual !== null && watchedLecturaActual !== undefined); // Or if an actual reading has been entered in this session
+
+  const disableActualAndMontoFields = isSuministroPrincipalCerrado;
 
   return (
     <div className="space-y-4">
@@ -114,7 +118,7 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
                   />
                 </FormControl>
                 {showEditAnteriorButton && (
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={() => setIsEditingAnteriorLocal(true)} title="Editar Lectura Anterior y Fecha">
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 flex-shrink-0" onClick={handleEnableAnteriorEdit} title="Editar Lectura Anterior y Fecha">
                         <Edit3 className="h-4 w-4"/>
                     </Button>
                 )}
@@ -220,4 +224,3 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 
 export default SuministroPrincipalFields;
     
-
