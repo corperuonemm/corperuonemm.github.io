@@ -80,7 +80,7 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
             </p>
             {role === 'gerente' && (
               <Link href="/condominio" passHref>
-                <Button variant="outline" className="rounded-md text-sm px-3 py-1.5 h-auto">
+                <Button variant="outline" className="rounded-xl text-sm px-3 py-1.5 h-auto">
                   <Building className="mr-1.5 h-3.5 w-3.5" /> Ir a Gestión de Condominios
                 </Button>
               </Link>

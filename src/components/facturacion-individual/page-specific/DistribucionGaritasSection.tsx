@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Aperture, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
+import { Aperture, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -39,7 +39,7 @@ interface DistribucionGaritasSectionProps {
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
-  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
+  forceUnlockAllSubUnitAnteriores: boolean; 
 }
 
 const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
@@ -51,7 +51,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
-  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
+  forceUnlockAllSubUnitAnteriores, 
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasGaritas = watch("lecturasGaritas");
@@ -175,7 +175,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
 
           return (
-            <Card key={item.id} className="p-3 bg-muted/30">
+            <Card key={item.id} className="p-3 bg-muted/30 rounded-2xl">
               <div className="flex justify-between items-center mb-2">
                 <FormField
                   control={control}
@@ -197,7 +197,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGarita(index)}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
               <fieldset disabled={!isGaritaSelected} className={cn(!isGaritaSelected && "opacity-50 pointer-events-none")}>
-                <FormField control={control} name={`lecturasGaritas.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50"><Label htmlFor={`ga-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ga-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
+                <FormField control={control} name={`lecturasGaritas.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-xl border p-2 mb-2 bg-background/50"><Label htmlFor={`ga-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ga-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasGaritas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
@@ -275,7 +275,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
             </Card>
           );
         })}
-        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
+        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2 rounded-xl" onClick={() => {
             appendGarita({ id: `ga-${Date.now()}`, garitaSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined });
             setEditableAnteriorIndices(prev => new Set(prev).add(garitasFields.length));
         }}>Añadir Lectura de Garita</Button>
@@ -308,4 +308,3 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
 export default DistribucionGaritasSection;
     
-

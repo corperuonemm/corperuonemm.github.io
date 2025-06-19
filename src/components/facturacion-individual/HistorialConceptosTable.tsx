@@ -73,17 +73,17 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 
   return (
     <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
-      <CardHeader>
+      <CardHeader className="p-4">
         <div className="flex items-center gap-2">
           <History className="h-6 w-6 text-primary" />
-          <CardTitle>Conceptos de Gasto Guardados (Mes Actual)</CardTitle>
+          <CardTitle className="text-lg">Conceptos de Gasto Guardados (Mes Actual)</CardTitle>
         </div>
-        <CardDescription>
+        <CardDescription className="text-sm">
           Listado de los conceptos de gasto guardados en Firestore para el condominio: {condominioNombre || "N/A"} del mes en curso.
           Estos conceptos están en estado '{conceptos[0]?.estado || "pendiente"}' hasta ser activados para la facturación.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4">
         {isLoadingConceptos ? (
           <div className="flex justify-center items-center py-8">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -124,11 +124,11 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
                     <TableCell className="text-center">
                       <div className="flex items-center justify-center gap-2">
-                        <Button variant="outline" size="icon" className="h-8 w-8 rounded-md" onClick={() => onEdit(concepto)}>
+                        <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
                           <EditIcon className="h-4 w-4" />
                           <span className="sr-only">Editar</span>
                         </Button>
-                        <Button variant="destructive" size="icon" className="h-8 w-8 rounded-md" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
+                        <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
                           <TrashIcon className="h-4 w-4" />
                           <span className="sr-only">Eliminar</span>
                         </Button>
@@ -146,4 +146,3 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 };
 
 export default HistorialConceptosTable;
-

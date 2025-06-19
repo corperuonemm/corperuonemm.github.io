@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
+import { Dumbbell, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -39,7 +39,7 @@ interface DistribucionAreasComunesSectionProps {
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
-  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
+  forceUnlockAllSubUnitAnteriores: boolean; 
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -51,7 +51,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
-  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
+  forceUnlockAllSubUnitAnteriores, 
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
@@ -177,7 +177,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
 
           return (
-            <Card key={item.id} className="p-3 bg-muted/30">
+            <Card key={item.id} className="p-3 bg-muted/30 rounded-2xl">
               <div className="flex justify-between items-center mb-2">
                 <FormField
                   control={control}
@@ -199,7 +199,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeAreaComun(index)}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
               <fieldset disabled={!isAreaComunSelected} className={cn(!isAreaComunSelected && "opacity-50 pointer-events-none")}>
-                <FormField control={control} name={`lecturasAreasComunes.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-2 mb-2 bg-background/50"><Label htmlFor={`ac-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ac-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
+                <FormField control={control} name={`lecturasAreasComunes.${index}.tieneLecturaPropia`} render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-xl border p-2 mb-2 bg-background/50"><Label htmlFor={`ac-lectura-${index}`} className="text-xs">Tiene Lectura Propia?</Label><FormControl><Switch id={`ac-lectura-${index}`} checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>)} />
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
@@ -277,7 +277,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
             </Card>
           );
         })}
-        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
+        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2 rounded-xl" onClick={() => {
             appendAreaComun({ id: `ac-${Date.now()}`, areaComunSelectionKey: null, etapaId: '', nombreUnidad: '', tieneLecturaPropia: false, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined, distribucionCosto: 'porcentaje', numeroUnidadesParaDistribucion: undefined });
             setEditableAnteriorIndices(prev => new Set(prev).add(areasComunesFields.length));
         }}>Añadir Lectura de Área Común</Button>
@@ -310,4 +310,3 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
 export default DistribucionAreasComunesSection;
     
-

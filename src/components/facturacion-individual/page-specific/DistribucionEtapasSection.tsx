@@ -8,10 +8,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
-import { Label } from "@/components/ui/label"; // ShadCN Label
+import { Label } from "@/components/ui/label"; 
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -35,7 +35,7 @@ interface DistribucionEtapasSectionProps {
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   isEditingExistingSuministro: boolean;
-  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
+  forceUnlockAllSubUnitAnteriores: boolean; 
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -46,7 +46,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   isLoadingEtapas,
   precioM3CalculadoSuministro,
   isEditingExistingSuministro,
-  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
+  forceUnlockAllSubUnitAnteriores, 
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
@@ -145,7 +145,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem;
 
           return (
-            <Card key={item.id} className="p-3 bg-muted/30">
+            <Card key={item.id} className="p-3 bg-muted/30 rounded-2xl">
               <div className="flex justify-between items-center mb-2">
                 <FormField
                   control={control}
@@ -200,11 +200,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     name={`lecturasEtapas.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        {/* The Label component from ShadCN is designed for form inputs, not generic text.
-                            Using a simple div or span for the text label, styled appropriately.
-                            The interactive div above now serves as the main "label" for the anterior reading group.
-                        */}
-                        <div className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</div> {/* Adjusted: Was Label comp */}
+                        <div className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</div>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -241,7 +237,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
             </Card>
           );
         })}
-        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
+        <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2 rounded-xl" onClick={() => {
             appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
             setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length));
         }}>Añadir Lectura de Etapa</Button>
