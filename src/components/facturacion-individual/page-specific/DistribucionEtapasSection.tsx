@@ -8,10 +8,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react";
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
-import { Label } from "@/components/ui/label";
+import { Label } from "@/components/ui/label"; // ShadCN Label
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -198,7 +198,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     name={`lecturasEtapas.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label>
+                        {/* The Label component from ShadCN is designed for form inputs, not generic text.
+                            Using a simple div or span for the text label, styled appropriately.
+                            The interactive div above now serves as the main "label" for the anterior reading group.
+                        */}
+                        <div className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</div> {/* Adjusted: Was Label comp */}
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
