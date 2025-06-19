@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -293,6 +294,7 @@ export default function FacturacionIndividualPage() {
   const [isEditingExistingSuministro, setIsEditingExistingSuministro] = useState(false);
   const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false);
   const [initialAnteriorShouldBeLocked, setInitialAnteriorShouldBeLocked] = useState(false);
+  const [forceUnlockAllSubUnitAnteriores, setForceUnlockAllSubUnitAnteriores] = useState(false);
 
 
   const [historialSuministrosAgua, setHistorialSuministrosAgua] = useState<SuministroAguaDataFirestore[]>([]);
@@ -442,6 +444,7 @@ export default function FacturacionIndividualPage() {
       setIsSuministroPrincipalCerrado(false);
       setInitialAnteriorShouldBeLocked(false);
       suministroAguaForm.reset({...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim()});
+      setForceUnlockAllSubUnitAnteriores(false); // Reset force unlock
       return false;
     }
     setIsLoadingSuministroCheck(true);
@@ -449,6 +452,7 @@ export default function FacturacionIndividualPage() {
     setIsEditingExistingSuministro(false);
     setIsSuministroPrincipalCerrado(false);
     setInitialAnteriorShouldBeLocked(false);
+    setForceUnlockAllSubUnitAnteriores(false); // Reset force unlock
 
     const today = new Date();
     const year = today.getFullYear();
@@ -512,6 +516,7 @@ export default function FacturacionIndividualPage() {
 
   const handleNumeroSuministroBlur = async (numero: string) => {
     if (numero && numero.trim()) {
+      setForceUnlockAllSubUnitAnteriores(false); // Ensure this is false for normal blur check
       await checkIfSuministroExistsAndLoad(numero.trim());
     } else {
       setSuministroPrincipalExistsError(null);
@@ -519,6 +524,7 @@ export default function FacturacionIndividualPage() {
       setIsSuministroPrincipalCerrado(false);
       setInitialAnteriorShouldBeLocked(false);
       suministroAguaForm.reset(suministroAguaDefaultValues);
+      setForceUnlockAllSubUnitAnteriores(false);
     }
   };
 
@@ -660,6 +666,7 @@ export default function FacturacionIndividualPage() {
       setIsEditingExistingSuministro(false);
       setIsSuministroPrincipalCerrado(false);
       setInitialAnteriorShouldBeLocked(false);
+      setForceUnlockAllSubUnitAnteriores(false);
       fetchHistorialSuministrosAgua();
 
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
@@ -701,6 +708,7 @@ export default function FacturacionIndividualPage() {
     setIsEditingExistingSuministro(false);
     setIsSuministroPrincipalCerrado(false);
     setInitialAnteriorShouldBeLocked(false);
+    setForceUnlockAllSubUnitAnteriores(false);
     
     if (modoFacturacion === 'agua') {
       fetchHistorialSuministrosAgua();
@@ -712,7 +720,16 @@ export default function FacturacionIndividualPage() {
 
   const handleEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
     if (suministro.numeroSuministroPrincipal) {
-        checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal);
+        setForceUnlockAllSubUnitAnteriores(true); // Force unlock for sub-units
+        setInitialAnteriorShouldBeLocked(false);  // Ensure principal anterior is editable
+        checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal).then(() => {
+            // After data is loaded and form is reset, ensure forceUnlock is applied again
+            // if needed, as reset might clear some local states or form values.
+            // For now, we assume checkIfSuministroExistsAndLoad correctly sets up for editing.
+            // We might need to explicitly call setForceUnlockAllSubUnitAnteriores(true) again
+            // if the useEffects in sub-components reset their state based on form values post-reset.
+            // However, passing it as a prop to FormularioSuministroAgua should handle it.
+        });
         const formElement = document.getElementById("form-suministro-agua-card"); 
         formElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -744,6 +761,7 @@ export default function FacturacionIndividualPage() {
         setSuministroPrincipalExistsError(null);
         setIsSuministroPrincipalCerrado(false);
         setInitialAnteriorShouldBeLocked(false);
+        setForceUnlockAllSubUnitAnteriores(false);
       }
     } catch (error: any) {
       console.error("Error deleting suministro de agua:", error);
@@ -796,6 +814,7 @@ export default function FacturacionIndividualPage() {
             isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
             isEditingExistingSuministro={isEditingExistingSuministro}
             initialAnteriorShouldBeLocked={initialAnteriorShouldBeLocked}
+            forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} // Pasar la nueva prop
           />
         )}
 

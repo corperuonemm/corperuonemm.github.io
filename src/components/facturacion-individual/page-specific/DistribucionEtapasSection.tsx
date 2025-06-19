@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react";
+import { Layers, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; // Changed Edit3 to PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label"; // ShadCN Label
@@ -35,6 +35,7 @@ interface DistribucionEtapasSectionProps {
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
   isEditingExistingSuministro: boolean;
+  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -45,6 +46,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   isLoadingEtapas,
   precioM3CalculadoSuministro,
   isEditingExistingSuministro,
+  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
@@ -59,7 +61,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
-        if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
+        if (forceUnlockAllSubUnitAnteriores || etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
       });
@@ -67,7 +69,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, etapasLecturasFields, getValues]);
+  }, [isEditingExistingSuministro, etapasLecturasFields, getValues, forceUnlockAllSubUnitAnteriores]);
 
 
   const handleEditAnteriorClick = (index: number) => {

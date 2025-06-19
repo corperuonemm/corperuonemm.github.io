@@ -39,6 +39,7 @@ interface DistribucionAreasComunesSectionProps {
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
+  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -50,6 +51,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
+  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
@@ -66,7 +68,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
     if (isEditingExistingSuministro) {
       currentACValues?.forEach((ac, index) => {
         if (ac.tieneLecturaPropia) {
-            if (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
+            if (forceUnlockAllSubUnitAnteriores || ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
                 initialEditableSet.add(index);
             }
         } else {
@@ -81,7 +83,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, areasComunesFields, getValues]);
+  }, [isEditingExistingSuministro, areasComunesFields, getValues, forceUnlockAllSubUnitAnteriores]);
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
@@ -307,6 +309,5 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 };
 
 export default DistribucionAreasComunesSection;
-
-
     
+

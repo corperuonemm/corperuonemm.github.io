@@ -39,6 +39,7 @@ interface DistribucionGaritasSectionProps {
   precioM3CalculadoSuministro: number;
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
+  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
 }
 
 const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
@@ -50,6 +51,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   precioM3CalculadoSuministro,
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
+  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasGaritas = watch("lecturasGaritas");
@@ -65,7 +67,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
     if (isEditingExistingSuministro) {
       currentGaritaValues?.forEach((ga, index) => {
         if (ga.tieneLecturaPropia) {
-            if (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null) {
+            if (forceUnlockAllSubUnitAnteriores || ga.lecturaAnterior === undefined || ga.lecturaAnterior === null) {
                 initialEditableSet.add(index);
             }
         } else {
@@ -80,7 +82,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, garitasFields, getValues]);
+  }, [isEditingExistingSuministro, garitasFields, getValues, forceUnlockAllSubUnitAnteriores]);
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaGA = watchedAllLecturasGaritas?.[index];
@@ -305,6 +307,5 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 };
 
 export default DistribucionGaritasSection;
-
-
     
+

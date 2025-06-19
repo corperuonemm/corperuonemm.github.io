@@ -1,3 +1,4 @@
+
 "use client";
 
 import type React from 'react';
@@ -43,8 +44,9 @@ interface FormularioSuministroAguaProps {
   suministroPrincipalExistsError: string | null; 
   isLoadingSuministroCheck: boolean; 
   isSuministroPrincipalCerrado: boolean;
-  isEditingExistingSuministro: boolean; // Added this prop
-  initialAnteriorShouldBeLocked: boolean; // Added this prop
+  isEditingExistingSuministro: boolean; 
+  initialAnteriorShouldBeLocked: boolean; 
+  forceUnlockAllSubUnitAnteriores: boolean; // Nueva prop
 }
 
 const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
@@ -59,8 +61,9 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
   suministroPrincipalExistsError, 
   isLoadingSuministroCheck,
   isSuministroPrincipalCerrado,
-  isEditingExistingSuministro, // Destructure
-  initialAnteriorShouldBeLocked, // Destructure
+  isEditingExistingSuministro, 
+  initialAnteriorShouldBeLocked, 
+  forceUnlockAllSubUnitAnteriores, // Destructurar nueva prop
 }) => {
   return (
     <FormProvider {...suministroAguaForm}>
@@ -110,6 +113,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 isLoadingEtapas={isLoadingEtapas}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 isEditingExistingSuministro={isEditingExistingSuministro}
+                forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} // Pasar prop
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
@@ -120,6 +124,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={isEditingExistingSuministro}
+                forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} // Pasar prop
               />
               <DistribucionGaritasSection
                 garitasFields={garitasFields}
@@ -130,6 +135,7 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
                 isEditingExistingSuministro={isEditingExistingSuministro}
+                forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} // Pasar prop
               />
               <p className="text-xs text-muted-foreground mt-4 text-center">
                 El costo de áreas/garitas sin medidor propio se distribuirá entre las unidades finales según la configuración de "Distribuir Costo por".
