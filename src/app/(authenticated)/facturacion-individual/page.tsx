@@ -17,11 +17,11 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
+  AlertDialogContent as AlertDialogPrimContent, // Using alias for primary AlertDialog
   AlertDialogDescription as AlertDialogPrimDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialogFooter as AlertDialogPrimFooter,
+  AlertDialogHeader as AlertDialogPrimHeader,
+  AlertDialogTitle as AlertDialogPrimTitle,
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -34,8 +34,6 @@ import FormularioConceptoGeneral from '@/components/facturacion-individual/page-
 import FormularioSuministroAgua from '@/components/facturacion-individual/page-specific/FormularioSuministroAgua';
 import SuministroAguaConfirmDialog from '@/components/facturacion-individual/page-specific/SuministroAguaConfirmDialog';
 import EditSuministroAguaDialog from '@/components/facturacion-individual/page-specific/EditSuministroAguaDialog';
-import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
-import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues, conceptoGastoSchema } from '@/hooks/useFacturacionIndividualLogic';
 import { Timestamp, doc, setDoc, getDoc, collection, query, deleteDoc, getDocs, orderBy as fsOrderBy } from 'firebase/firestore';
@@ -328,6 +326,8 @@ export default function FacturacionIndividualPage() {
   const [isEditSuministroDialogOpen, setIsEditSuministroDialogOpen] = useState(false);
   const [suministroToEditInDialog, setSuministroToEditInDialog] = useState<SuministroAguaDataFirestore | null>(null);
 
+  const [isPreEditConfirmOpen, setIsPreEditConfirmOpen] = useState(false);
+  const [suministroForPreEditConfirm, setSuministroForPreEditConfirm] = useState<SuministroAguaDataFirestore | null>(null);
 
   const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
@@ -446,9 +446,9 @@ export default function FacturacionIndividualPage() {
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroAguaDataFirestore[] = querySnapshot.docs.map(docSnap => {
         const data = docSnap.data() as SuministroAguaDataFirestore;
-        const estadoSuministro: 'Pendiente' | 'Activo' | 'Emitido' = 
-          data.estadoSuministro ? data.estadoSuministro : // Use existing status if available
-          (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente'; // Fallback for older records
+        const estadoSuministro: SuministroAguaDataFirestore['estadoSuministro'] = 
+          data.estadoSuministro ? data.estadoSuministro : 
+          (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente';
 
         return {
           ...data,
@@ -636,7 +636,10 @@ export default function FacturacionIndividualPage() {
       };
     });
 
-    const estadoSuministroFinal: 'Pendiente' | 'Activo' = (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
+      (data.lecturaActual !== undefined && data.lecturaActual !== null) 
+      ? 'Activo' 
+      : 'Pendiente';
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
@@ -714,11 +717,33 @@ export default function FacturacionIndividualPage() {
     }
   }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
 
+  const handleRequestEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
+    if (suministro.estadoSuministro === 'Emitido') {
+      toast({ title: "Acción no permitida", description: "No se puede editar un suministro que ya ha sido emitido.", variant: "destructive" });
+      return;
+    }
+    setSuministroForPreEditConfirm(suministro);
+    setIsPreEditConfirmOpen(true);
+  };
+
+  const handleConfirmAndProceedWithEdit = () => {
+    if (suministroForPreEditConfirm) {
+      setSuministroToEditInDialog(suministroForPreEditConfirm);
+      setIsEditSuministroDialogOpen(true);
+    }
+    setIsPreEditConfirmOpen(false);
+    setSuministroForPreEditConfirm(null);
+  };
+
+  const handleCancelPreEditConfirmation = () => {
+    setIsPreEditConfirmOpen(false);
+    setSuministroForPreEditConfirm(null);
+  };
+
   const handleEditSuministroAgua = async (suministro: SuministroAguaDataFirestore) => {
+    // This function is now primarily for setting state for the dialog
     if (!selectedCondominio?.id) return;
     setSuministroToEditInDialog(suministro);
-    setForceUnlockAllSubUnitAnteriores(true); 
-    setInitialAnteriorShouldBeLocked(false);   
     setIsEditSuministroDialogOpen(true);
   };
 
@@ -832,27 +857,27 @@ export default function FacturacionIndividualPage() {
               />
             )}
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogTitle>
+              <AlertDialogPrimContent>
+                <AlertDialogPrimHeader>
+                  <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogPrimTitle>
                   <AlertDialogPrimDescription asChild>
                     <div className="text-justify space-y-2">
                       <div>Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong>.</div>
                       <div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div>
                     </div>
                   </AlertDialogPrimDescription>
-                </AlertDialogHeader>
+                </AlertDialogPrimHeader>
                 <div className="py-2">
                   <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label>
                   <Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" />
                 </div>
-                <AlertDialogFooter>
+                <AlertDialogPrimFooter>
                   <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
                   <AlertDialogAction onClick={confirmDeleteConcepto} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>
                     {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}Eliminar Concepto
                   </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
+                </AlertDialogPrimFooter>
+              </AlertDialogPrimContent>
             </AlertDialog>
           </>
         )}
@@ -909,7 +934,7 @@ export default function FacturacionIndividualPage() {
                                 variant="outline" 
                                 size="icon" 
                                 className="h-7 w-7" 
-                                onClick={() => handleEditSuministroAgua(suministro)} 
+                                onClick={() => handleRequestEditSuministroAgua(suministro)} 
                                 disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
                               >
                                 <Edit className="h-3.5 w-3.5" />
@@ -927,26 +952,49 @@ export default function FacturacionIndividualPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* AlertDialog para confirmar eliminación de suministro */}
         <AlertDialog open={isDeleteSuministroAguaDialogOpen} onOpenChange={setIsDeleteSuministroAguaDialogOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogTitle>
+            <AlertDialogPrimContent>
+                <AlertDialogPrimHeader>
+                    <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogPrimTitle>
                     <AlertDialogPrimDescription>
                         Estás a punto de eliminar el registro del suministro N° <strong className="text-foreground">{suministroAguaAEliminar?.numeroSuministroPrincipal}</strong>. Esta acción no se puede deshacer. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
                     </AlertDialogPrimDescription>
-                </AlertDialogHeader>
+                </AlertDialogPrimHeader>
                 <div className="py-2">
                     <Label htmlFor="delete-suministro-confirm-input" className="sr-only">Confirmar</Label>
                     <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
                 </div>
-                <AlertDialogFooter>
+                <AlertDialogPrimFooter>
                     <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
                     <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
                         {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
                     </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
+                </AlertDialogPrimFooter>
+            </AlertDialogPrimContent>
         </AlertDialog>
+
+        {/* AlertDialog para confirmar pre-edición de suministro */}
+        <AlertDialog open={isPreEditConfirmOpen} onOpenChange={setIsPreEditConfirmOpen}>
+            <AlertDialogPrimContent>
+                <AlertDialogPrimHeader>
+                    <AlertDialogPrimTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500"/>¿Confirmar Edición?</AlertDialogPrimTitle>
+                    <AlertDialogPrimDescription>
+                        Vas a editar el suministro N° <strong className="text-foreground">{suministroForPreEditConfirm?.numeroSuministroPrincipal}</strong>.
+                        Cualquier cambio podría afectar cálculos o reportes previos basados en los datos actuales.
+                        ¿Estás seguro de que deseas continuar?
+                    </AlertDialogPrimDescription>
+                </AlertDialogPrimHeader>
+                <AlertDialogPrimFooter>
+                    <AlertDialogCancel onClick={handleCancelPreEditConfirmation}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmAndProceedWithEdit}>
+                        Continuar Editando
+                    </AlertDialogAction>
+                </AlertDialogPrimFooter>
+            </AlertDialogPrimContent>
+        </AlertDialog>
+
 
         {suministroDataForDialog && (
           <SuministroAguaConfirmDialog
@@ -986,3 +1034,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
