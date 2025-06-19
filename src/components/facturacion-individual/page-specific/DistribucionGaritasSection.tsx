@@ -60,9 +60,10 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
+    const currentGaritaValues = getValues("lecturasGaritas");
+
     if (isEditingExistingSuministro) {
-      const loadedGaritas = getValues("lecturasGaritas");
-      loadedGaritas?.forEach((ga, index) => {
+      currentGaritaValues?.forEach((ga, index) => {
         if (ga.tieneLecturaPropia && (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null)) {
           initialEditableSet.add(index);
         }
@@ -161,7 +162,6 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
           const showEditButtonForAnteriorGA =
             isEditingExistingSuministro &&
             tieneLecturaPropiaGA &&
-            !disableActualFieldsGA &&
             !editableAnteriorIndices.has(index) &&
             (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItemGA;

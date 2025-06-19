@@ -55,9 +55,10 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
+    const currentEtapaValues = getValues("lecturasEtapas"); 
+
     if (isEditingExistingSuministro) {
-      const loadedEtapas = getValues("lecturasEtapas");
-      loadedEtapas?.forEach((etapa, index) => {
+      currentEtapaValues?.forEach((etapa, index) => {
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index);
         }
@@ -77,6 +78,8 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
+        // This case should ideally not be hit if the button is only shown when locked,
+        // but as a fallback, enable editing.
         setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
@@ -130,17 +133,18 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
           
           const disableAnteriorFields = 
-            hasActualReadingInFormForItem || 
+            hasActualReadingInFormForItem || // If an actual reading is entered for this etapa in the form, lock anterior.
             (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
+            // OR, if editing an existing Suministro, AND this etapa had an anterior reading, AND it's not currently set to be editable locally.
           
           const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; 
 
           const showEditButtonForAnterior = 
-            isEditingExistingSuministro &&
-            !disableActualFields && 
-            !editableAnteriorIndices.has(index) && 
-            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) &&
-            !hasActualReadingInFormForItem; 
+            isEditingExistingSuministro && // Only show if editing the Suministro itself
+            !editableAnteriorIndices.has(index) && // Only show if currently locked
+            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) && // Only if there's a loaded anterior value
+            !hasActualReadingInFormForItem; // And no actual reading has been entered in the form for this etapa yet
+
 
           return (
             <Card key={item.id} className="p-3 bg-muted/30">

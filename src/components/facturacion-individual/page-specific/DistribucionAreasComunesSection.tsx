@@ -61,9 +61,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
+    const currentACValues = getValues("lecturasAreasComunes");
+
     if (isEditingExistingSuministro) {
-      const loadedAC = getValues("lecturasAreasComunes");
-      loadedAC?.forEach((ac, index) => {
+      currentACValues?.forEach((ac, index) => {
         if (ac.tieneLecturaPropia && (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null)) {
           initialEditableSet.add(index);
         }
@@ -163,7 +164,6 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           const showEditButtonForAnteriorAC =
             isEditingExistingSuministro &&
             tieneLecturaPropiaAC && 
-            !disableActualFieldsAC && 
             !editableAnteriorIndices.has(index) &&
             (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItemAC;
