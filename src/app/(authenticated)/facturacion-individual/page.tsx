@@ -25,7 +25,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import { Badge } from "@/components/ui/badge"; // Added Badge for estado
+import { Badge } from "@/components/ui/badge"; 
+import { cn } from '@/lib/utils';
 
 // Component imports
 import ModoFacturacionSelector from '@/components/facturacion-individual/page-specific/ModoFacturacionSelector';
@@ -83,7 +84,7 @@ export interface SuministroAguaDataFirestore {
   lecturasEtapas?: LecturaDetalladaFirestore[];
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
-  estadoSuministro?: 'Pendiente' | 'Activo'; 
+  estadoSuministro?: 'Pendiente' | 'Activo' | 'Emitido'; 
 }
 
 export const lecturaEtapaEspecificaSchema = z.object({
@@ -445,9 +446,10 @@ export default function FacturacionIndividualPage() {
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroAguaDataFirestore[] = querySnapshot.docs.map(docSnap => {
         const data = docSnap.data() as SuministroAguaDataFirestore;
-        const estadoSuministro: 'Pendiente' | 'Activo' = (data.estadoSuministro) 
-          ? data.estadoSuministro 
-          : (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente';
+        const estadoSuministro: 'Pendiente' | 'Activo' | 'Emitido' = 
+          data.estadoSuministro ? data.estadoSuministro : // Use existing status if available
+          (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente'; // Fallback for older records
+
         return {
           ...data,
           numeroSuministroPrincipal: docSnap.id, 
@@ -880,8 +882,20 @@ export default function FacturacionIndividualPage() {
                         <TableRow key={suministro.numeroSuministroPrincipal}>
                           <TableCell className="font-medium">{suministro.numeroSuministroPrincipal}</TableCell>
                           <TableCell>
-                            <Badge variant={suministro.estadoSuministro === 'Activo' ? 'default' : 'secondary'} 
-                                   className={suministro.estadoSuministro === 'Activo' ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-white'}>
+                            <Badge 
+                              variant={
+                                suministro.estadoSuministro === 'Activo' ? 'default' :
+                                suministro.estadoSuministro === 'Emitido' ? 'outline' :
+                                'secondary'
+                              }
+                              className={cn(
+                                "text-white", 
+                                suministro.estadoSuministro === 'Activo' && 'bg-green-600 hover:bg-green-700',
+                                suministro.estadoSuministro === 'Pendiente' && 'bg-amber-500 hover:bg-amber-600',
+                                suministro.estadoSuministro === 'Emitido' && 'bg-slate-500 hover:bg-slate-600 text-slate-100 border-slate-600',
+                                !suministro.estadoSuministro && 'bg-amber-500 hover:bg-amber-600'
+                              )}
+                            >
                                 <Activity className="mr-1 h-3.5 w-3.5" />
                                 {suministro.estadoSuministro || 'Pendiente'}
                             </Badge>
@@ -891,7 +905,16 @@ export default function FacturacionIndividualPage() {
                           <TableCell className="text-right">{suministro.precioAguaM3Calculado?.toFixed(3) ?? 'N/A'}</TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center gap-2">
-                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleEditSuministroAgua(suministro)} disabled={isDeletingSuministroAgua}><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
+                              <Button 
+                                variant="outline" 
+                                size="icon" 
+                                className="h-7 w-7" 
+                                onClick={() => handleEditSuministroAgua(suministro)} 
+                                disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                                <span className="sr-only">Editar</span>
+                              </Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
                             </div>
                           </TableCell>
