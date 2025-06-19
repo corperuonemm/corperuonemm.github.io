@@ -27,7 +27,8 @@ import SuministroPrincipalFields from './SuministroPrincipalFields';
 import DistribucionEtapasSection from './DistribucionEtapasSection';
 import DistribucionAreasComunesSection from './DistribucionAreasComunesSection';
 import DistribucionGaritasSection from './DistribucionGaritasSection';
-import SuministroAguaConfirmDialog from './SuministroAguaConfirmDialog'; // Reutilizar el diálogo de confirmación
+import SuministroAguaConfirmDialog from './SuministroAguaConfirmDialog';
+import { cn } from '@/lib/utils';
 
 interface EditSuministroAguaDialogProps {
   isOpen: boolean;
@@ -74,7 +75,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       const mapLecturaToForm = (lectura: LecturaDetalladaFirestore) => ({
         ...lectura,
         fechaLecturaAnterior: lectura.fechaLecturaAnterior?.toDate() || undefined,
-        // No mapear fechaLecturaActual ya que se genera al guardar
       });
       
       editSuministroForm.reset({
@@ -86,7 +86,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasEtapas: (suministroToEdit.lecturasEtapas || []).map(mapLecturaToForm),
         lecturasAreasComunes: (suministroToEdit.lecturasAreasComunes || []).map(mapLecturaToForm),
         lecturasGaritas: (suministroToEdit.lecturasGaritas || []).map(mapLecturaToForm),
-        isEditingExistingSuministro: true, // Indicar que es modo edición
+        isEditingExistingSuministro: true, 
       });
     }
   }, [isOpen, suministroToEdit, editSuministroForm]);
@@ -203,7 +203,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
       };
 
-      // Preserve existing values if fields are disabled (e.g., principal cerrado)
       const isPrincipalCerrado = suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null;
       if (isPrincipalCerrado) {
         dataToSave.lecturaMedidorGeneralActual = suministroToEdit.lecturaMedidorGeneralActual;
@@ -218,7 +217,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
         dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
       }
-      // Siempre actualizar lectura anterior y su fecha si se proveyeron
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
       dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
 
@@ -250,7 +248,11 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-3xl md:max-w-4xl lg:max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col">
+        <DialogContent className={cn(
+          "sm:max-w-2xl", // Compact width
+          "rounded-2xl",  // Pronounced rounded corners
+          "max-h-[90vh] flex flex-col" // Max height and flex behavior
+        )}>
           <DialogHeader>
             <DialogTitle>Editar Suministro de Agua: {suministroToEdit.numeroSuministroPrincipal}</DialogTitle>
             <DialogDescription>
@@ -262,12 +264,12 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={() => {}} // No hacer nada en blur dentro del diálogo
-                suministroPrincipalExistsError={null} // No aplicable para edición
-                isLoadingSuministroCheck={false} // No aplicable para edición
+                onNumeroSuministroBlur={() => {}} 
+                suministroPrincipalExistsError={null} 
+                isLoadingSuministroCheck={false} 
                 isSuministroPrincipalCerrado={suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null}
-                isEditingExistingSuministro={true} // Siempre true en este diálogo
-                initialAnteriorShouldBeLocked={false} // Siempre permitir edicion de anterior en este dialog
+                isEditingExistingSuministro={true} 
+                initialAnteriorShouldBeLocked={false} 
               />
               <DistribucionEtapasSection
                 etapasLecturasFields={etapasLecturasFields}
@@ -276,8 +278,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 memoizedDropdownOptionsEtapas={etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))}
                 isLoadingEtapas={isLoadingEtapas}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                isEditingExistingSuministro={true} // Siempre true
-                forceUnlockAllSubUnitAnteriores={true} // Siempre true para el diálogo de edición
+                isEditingExistingSuministro={true} 
+                forceUnlockAllSubUnitAnteriores={true} 
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
