@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect } from 'react';
@@ -14,7 +15,7 @@ import {
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo, SuministroActivo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo
 
 // Import modular form field components
 import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
@@ -35,8 +36,10 @@ interface EditConceptoDialogProps {
   condominioNombre: string;
   fetchEtapasParaDialog: () => Promise<void>;
   fetchTorresParaDialog: (etapaId: string) => Promise<void>;
-  proximaFechaEmisionEstimada: string | null; // Added prop
-  isLoadingBillingDayConfig: boolean; // Added prop
+  proximaFechaEmisionEstimada: string | null; 
+  isLoadingBillingDayConfig: boolean; 
+  suministrosAguaDisponibles: SuministroActivo[]; // Nueva prop
+  isLoadingSuministrosAgua: boolean; // Nueva prop
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -52,8 +55,10 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   condominioNombre,
   fetchEtapasParaDialog,
   fetchTorresParaDialog,
-  proximaFechaEmisionEstimada, // Destructure new prop
-  isLoadingBillingDayConfig, // Destructure new prop
+  proximaFechaEmisionEstimada, 
+  isLoadingBillingDayConfig, 
+  suministrosAguaDisponibles, // Recibir nueva prop
+  isLoadingSuministrosAgua, // Recibir nueva prop
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
   const watchedEtapaIdEdit = editForm.watch("etapaSeleccionadaId");
@@ -90,7 +95,10 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
               <div className="space-y-6">
-                <ConceptoNombreTipoFields />
+                <ConceptoNombreTipoFields
+                  suministrosAguaDisponibles={suministrosAguaDisponibles}
+                  isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                />
                 <ConceptoAlcanceFields
                   etapasDisponibles={etapasDisponibles}
                   torresDisponibles={torresDisponibles}
@@ -113,7 +121,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                 </p>
                 <ul className="list-disc list-inside text-xs text-muted-foreground pl-4 mt-1">
                     {conceptoToEdit.tipoConcepto === 'otros' && <li>N°, Departamento, Monto</li>}
-                    {conceptoToEdit.tipoConcepto === 'suministro' && <li>N°, Suministro, Monto, Departamento</li>}
+                    {(conceptoToEdit.tipoConcepto === 'suministro_energia' || conceptoToEdit.tipoConcepto === 'suministro_agua') && <li>N°, Suministro, Monto, Departamento</li>}
                     {conceptoToEdit.tipoConcepto === 'cuota' && <li>N°, Departamento, Monto</li>}
                 </ul>
               </div>
@@ -135,3 +143,5 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
 };
 
 export default EditConceptoDialog;
+
+    

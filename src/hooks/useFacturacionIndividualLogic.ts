@@ -61,7 +61,7 @@ export const conceptoGastoSchema = z.object({
     }
     return true;
 }, {
-    message: "Si seleccionas un tipo de 'Suministro', debes ingresar el número de suministro.",
+    message: "Si seleccionas un tipo de 'Suministro', debes ingresar o seleccionar el número de suministro.",
     path: ["numeroSuministro"],
 })
 .superRefine((data, ctx) => {
@@ -150,6 +150,11 @@ export interface DocumentoMesDatosReciboAgua {
   lecturasGaritas?: LecturaDetalladaFirestore[];
 }
 
+// Nueva interfaz para Suministro Activo (solo el número)
+export interface SuministroActivo {
+  numeroSuministro: string;
+}
+
 
 export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.SetStateAction<number>>) {
   const { selectedCondominio } = useCondominio();
@@ -173,6 +178,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const [billingDayConfig, setBillingDayConfig] = useState<BillingDayConfig | null>(null);
   const [isLoadingBillingDayConfig, setIsLoadingBillingDayConfig] = useState(false);
+
+  // Estados para los suministros disponibles
+  const [suministrosAguaDisponibles, setSuministrosAguaDisponibles] = useState<SuministroActivo[]>([]);
+  const [isLoadingSuministrosAgua, setIsLoadingSuministrosAgua] = useState(false);
+
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
@@ -302,13 +312,45 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
   }, [selectedCondominio?.id, toast]);
 
+  const fetchSuministrosAguaActivos = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+      setSuministrosAguaDisponibles([]);
+      return;
+    }
+    setIsLoadingSuministrosAgua(true);
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
+
+    try {
+      const q = firestoreQuery(collection(db, suministrosPath)); // Podrías filtrar por estado 'Activo' si existiera ese campo
+      const querySnapshot = await getDocs(q);
+      const fetchedSuministros: SuministroActivo[] = querySnapshot.docs
+        .map(docSnap => ({
+          numeroSuministro: docSnap.id,
+        }))
+        .sort((a,b) => a.numeroSuministro.localeCompare(b.numeroSuministro)); 
+      setSuministrosAguaDisponibles(fetchedSuministros);
+    } catch (error) {
+      console.error("Error fetching suministros de agua:", error);
+      toast({ title: "Error", description: "No se pudo cargar los suministros de agua activos.", variant: "destructive" });
+      setSuministrosAguaDisponibles([]);
+    } finally {
+      setIsLoadingSuministrosAgua(false);
+    }
+  }, [selectedCondominio?.id, toast]);
+
   useEffect(() => {
     if (selectedCondominio?.id) { 
       fetchEtapas();
+      fetchSuministrosAguaActivos(); // Cargar suministros
     } else {
       setEtapasDisponibles([]);
+      setSuministrosAguaDisponibles([]); // Limpiar suministros si no hay condominio
     }
-  }, [selectedCondominio?.id, fetchEtapas]);
+  }, [selectedCondominio?.id, fetchEtapas, fetchSuministrosAguaActivos]);
   
   useEffect(() => {
     if (watchedAplicableACreate === 'torre' && watchedEtapaIdCreate) {
@@ -618,5 +660,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     confirmDeleteConcepto,
     fetchEtapasForDialog,
     fetchTorresForDialog,
+    suministrosAguaDisponibles, // Exportar nuevo estado
+    isLoadingSuministrosAgua, // Exportar nuevo estado de carga
   };
 }
+
+    

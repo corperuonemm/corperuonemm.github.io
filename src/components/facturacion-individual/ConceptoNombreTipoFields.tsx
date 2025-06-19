@@ -6,10 +6,19 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { TextIcon, Package, Edit2, Hash } from 'lucide-react';
-import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; // Import Select
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2 } from 'lucide-react'; // Added Droplets, Zap, Loader2
+import type { ConceptoGastoFormValues, SuministroActivo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo
 
-const ConceptoNombreTipoFields: React.FC = () => {
+interface ConceptoNombreTipoFieldsProps {
+  suministrosAguaDisponibles: SuministroActivo[];
+  isLoadingSuministrosAgua: boolean;
+}
+
+const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
+  suministrosAguaDisponibles,
+  isLoadingSuministrosAgua,
+}) => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
 
@@ -47,7 +56,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
                   if (value !== 'suministro_energia' && value !== 'suministro_agua') {
-                    setValue('numeroSuministro', '', { shouldValidate: false });
+                    setValue('numeroSuministro', '', { shouldValidate: true }); // Reset if not a suministro type
                   }
                 }}
                 value={field.value}
@@ -55,11 +64,11 @@ const ConceptoNombreTipoFields: React.FC = () => {
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="suministro_energia" id="tipo-suministro-energia" /></FormControl>
-                  <FormLabel htmlFor="tipo-suministro-energia" className="font-normal text-sm">Suministro Energía</FormLabel>
+                  <FormLabel htmlFor="tipo-suministro-energia" className="font-normal text-sm flex items-center gap-1"><Zap className="h-4 w-4 text-yellow-500" />Suministro Energía</FormLabel>
                 </FormItem>
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="suministro_agua" id="tipo-suministro-agua" /></FormControl>
-                  <FormLabel htmlFor="tipo-suministro-agua" className="font-normal text-sm">Suministro Agua</FormLabel>
+                  <FormLabel htmlFor="tipo-suministro-agua" className="font-normal text-sm flex items-center gap-1"><Droplets className="h-4 w-4 text-blue-500" />Suministro Agua</FormLabel>
                 </FormItem>
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="cuota" id="tipo-cuota" /></FormControl>
@@ -83,9 +92,32 @@ const ConceptoNombreTipoFields: React.FC = () => {
           render={({ field }) => (
             <FormItem>
               <FormLabel className="flex items-center gap-2 text-sm font-semibold"><Hash className="h-4 w-4 text-primary" />Número de Suministro</FormLabel>
-              <FormControl>
-                <Input placeholder="Ej: 1234567" {...field} className="text-sm p-2 h-auto"/>
-              </FormControl>
+              <Select
+                onValueChange={field.onChange}
+                value={field.value || ""}
+                disabled={isLoadingSuministrosAgua}
+              >
+                <FormControl>
+                  <SelectTrigger className="text-sm p-2 h-auto">
+                    <SelectValue placeholder={isLoadingSuministrosAgua ? "Cargando suministros..." : "Seleccionar o ingresar suministro"} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {isLoadingSuministrosAgua ? (
+                    <div className="flex items-center justify-center p-2">
+                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : suministrosAguaDisponibles.length > 0 ? (
+                    suministrosAguaDisponibles.map(s => (
+                      <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
+                        {s.numeroSuministro}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="p-2 text-xs text-muted-foreground text-center">No hay suministros registrados para este mes.</div>
+                  )}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}
@@ -112,3 +144,5 @@ const ConceptoNombreTipoFields: React.FC = () => {
 };
 
 export default ConceptoNombreTipoFields;
+
+    
