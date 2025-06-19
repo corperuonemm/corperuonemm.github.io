@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2 } from "lucide-react"; 
+import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; // Added PencilIcon
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -133,26 +133,14 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
             }
           );
           
-          // True si hay una lectura actual ingresada EN EL FORMULARIO para ESTA ETAPA
           const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
           
-          // Deshabilitar campos de lectura anterior si:
-          // 1. Hay una lectura actual ingresada en el formulario para esta etapa (porque ya se pasó esa etapa de ingreso).
-          // 2. O, si se está editando un suministro existente Y este índice no está en `editableAnteriorIndices` (es decir, está bloqueado por defecto porque tenía un valor)
-          //    Y además, existe una lectura anterior (para evitar bloquear si no había nada que bloquear).
           const disableAnteriorFields = 
             hasActualReadingInFormForItem || 
             (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
                       
-          // Deshabilitar campos de lectura actual si:
-          // Se está editando un suministro existente Y ya hay una lectura actual para este item en el formulario (lo que implica que se cargó desde DB).
           const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; 
 
-          // Mostrar botón de edición para lectura anterior si:
-          // 1. Se está editando un suministro existente.
-          // 2. Los campos de lectura anterior para este índice están actualmente bloqueados.
-          // 3. Existe una lectura anterior cargada para este índice.
-          // 4. No se ha ingresado una lectura actual en el formulario para este índice.
           const showEditButtonForAnterior = 
             isEditingExistingSuministro &&
             !editableAnteriorIndices.has(index) && 
@@ -185,14 +173,16 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <FormLabel className="text-[11px]">Lect. Anterior Etapa (m³)</FormLabel>
-                          {/* Contenedor Flex para Input y Botón */}
+                          <FormLabel className="text-[11px] flex items-center gap-1"> {/* Flex container for label and icon */}
+                            <PencilIcon className="h-3 w-3 text-muted-foreground" /> {/* Decorative Pencil Icon */}
+                            Lect. Anterior Etapa (m³)
+                          </FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl>
                                 <Input type="number" step="0.001" placeholder="0.000" {...laField} 
                                   value={laField.value === undefined || laField.value === null ? "" : laField.value}
                                   onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                                  className="h-7 flex-grow" // flex-grow para que el input tome el espacio disponible
+                                  className="h-7 flex-grow" 
                                   disabled={disableAnteriorFields}
                                 />
                               </FormControl>
@@ -249,7 +239,6 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         })}
         <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
             appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
-            // Al añadir una nueva, su lectura anterior es editable por defecto
             setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); 
         }}>Añadir Lectura de Etapa</Button>
       </div>
