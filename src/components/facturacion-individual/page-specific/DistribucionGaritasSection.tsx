@@ -67,11 +67,13 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
         if (ga.tieneLecturaPropia && (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null)) {
           initialEditableSet.add(index);
         }
+        // If tieneLecturaPropia is false, or it has an anterior reading, it's locked by default.
       });
     } else {
+       // For new suministros, or when adding new items.
       garitasFields.forEach((item, index) => {
-        const ga = getValues(`lecturasGaritas.${index}`);
-        if (ga?.tieneLecturaPropia) initialEditableSet.add(index);
+          const ga = getValues(`lecturasGaritas.${index}`);
+          if (ga?.tieneLecturaPropia) initialEditableSet.add(index); // Only editable if it has its own meter
       });
     }
     setEditableAnteriorIndices(initialEditableSet);

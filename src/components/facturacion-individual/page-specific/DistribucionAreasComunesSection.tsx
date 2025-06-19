@@ -68,11 +68,13 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
         if (ac.tieneLecturaPropia && (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null)) {
           initialEditableSet.add(index);
         }
+        // If tieneLecturaPropia is false, or it has an anterior reading, it's locked by default.
       });
     } else {
+      // For new suministros, or when adding new items.
       areasComunesFields.forEach((item, index) => {
           const ac = getValues(`lecturasAreasComunes.${index}`);
-          if (ac?.tieneLecturaPropia) initialEditableSet.add(index);
+          if (ac?.tieneLecturaPropia) initialEditableSet.add(index); // Only editable if it has its own meter
       });
     }
     setEditableAnteriorIndices(initialEditableSet);

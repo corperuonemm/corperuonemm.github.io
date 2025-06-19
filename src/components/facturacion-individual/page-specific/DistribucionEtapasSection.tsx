@@ -60,10 +60,12 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
-          initialEditableSet.add(index);
+          initialEditableSet.add(index); // Editable if no anterior value loaded
         }
+        // If etapa.lecturaAnterior HAS a value, it's NOT added, so it remains locked
       });
     } else {
+      // For new suministros, all appended etages should have their anterior fields editable.
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -74,12 +76,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
     if (currentLecturaEtapa && 
         (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) && 
-        !editableAnteriorIndices.has(index)) {
+        !editableAnteriorIndices.has(index)) { // Check if already unlocked
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
-        // This case should ideally not be hit if the button is only shown when locked,
-        // but as a fallback, enable editing.
+        // This path might be hit if trying to edit when already editable, or if no anterior value (should be rare with button logic)
         setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
@@ -133,18 +134,16 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
           const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
           
           const disableAnteriorFields = 
-            hasActualReadingInFormForItem || // If an actual reading is entered for this etapa in the form, lock anterior.
+            hasActualReadingInFormForItem || 
             (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
-            // OR, if editing an existing Suministro, AND this etapa had an anterior reading, AND it's not currently set to be editable locally.
-          
+                      
           const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; 
 
           const showEditButtonForAnterior = 
-            isEditingExistingSuministro && // Only show if editing the Suministro itself
-            !editableAnteriorIndices.has(index) && // Only show if currently locked
-            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) && // Only if there's a loaded anterior value
-            !hasActualReadingInFormForItem; // And no actual reading has been entered in the form for this etapa yet
-
+            isEditingExistingSuministro &&
+            !editableAnteriorIndices.has(index) && 
+            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) && 
+            !hasActualReadingInFormForItem;
 
           return (
             <Card key={item.id} className="p-3 bg-muted/30">
@@ -233,6 +232,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         })}
         <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
             appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
+            // For new items, anterior fields are always editable by default
             setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); 
         }}>Añadir Lectura de Etapa</Button>
       </div>
