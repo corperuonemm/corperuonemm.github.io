@@ -150,7 +150,7 @@ export const lecturaDetalladaSchema = z.object({
 export const suministroAguaSchema = z.object({
   numeroSuministro: z.string().min(1, "El número de suministro es obligatorio.").max(50, "Máximo 50 caracteres."),
   lecturaAnterior: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "La lectura anterior debe ser no negativa.").optional().nullable(),
-  fechaLecturaMedidorGeneralAnterior: z.date().optional().nullable(),
+  fechaLecturaMedidorGeneralAnterior: z.date({invalid_type_error: "Fecha de lectura anterior general es inválida."}).optional().nullable(),
   lecturaActual: z.coerce.number({invalid_type_error: "Debe ser un número."}).min(0, "La lectura actual debe ser no negativa.").optional().nullable(),
   montoTotalRecibo: z.coerce.number({required_error: "Monto total del recibo es requerido.", invalid_type_error: "Debe ser un número."}).min(0.01, "El monto debe ser mayor a cero.").positive("El monto debe ser positivo.").optional().nullable(),
   lecturasEtapas: z.array(lecturaEtapaEspecificaSchema).optional(),
@@ -173,7 +173,7 @@ export const suministroAguaSchema = z.object({
   message: "El monto total del recibo es obligatorio y debe ser mayor a cero.",
   path: ["montoTotalRecibo"],
 })
-.refine(data => { // New refine for fechaLecturaMedidorGeneralAnterior
+.refine(data => { 
   if ((data.lecturaAnterior !== undefined && data.lecturaAnterior !== null) && !data.fechaLecturaMedidorGeneralAnterior) {
     return false; 
   }
@@ -220,7 +220,7 @@ export const suministroAguaSchema = z.object({
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
     
-    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; // -1 if invalid main reading
+    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; 
 
     let sumaConsumosDetalladosM3 = 0;
     (data.lecturasEtapas || []).forEach(etapa => {
@@ -243,9 +243,8 @@ export const suministroAguaSchema = z.object({
         }
     });
 
-    // Consumption Validation
-    if (consumoPrincipal >= 0) { // Only validate if main consumption is valid
-        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { // Epsilon for float comparison
+    if (consumoPrincipal >= 0) { 
+        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
@@ -260,7 +259,6 @@ export const suministroAguaSchema = z.object({
         }
     }
 
-    // Cost Validation (only if principal consumption > 0 to calculate price)
     if (consumoPrincipal > 0 && montoTotalReciboPrincipal > 0) {
         const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
         let sumaCostosDetalladosConMedidor = 0;
@@ -285,7 +283,7 @@ export const suministroAguaSchema = z.object({
             }
         });
 
-        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { // Epsilon for cost
+        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
@@ -893,7 +891,7 @@ export default function FacturacionIndividualPage() {
                           <TableCell className="text-right">{suministro.precioAguaM3Calculado?.toFixed(3) ?? 'N/A'}</TableCell>
                           <TableCell className="text-center">
                             <div className="flex items-center justify-center gap-2">
-                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleEditSuministroAgua(suministro)} disabled={isDeletingSuministroAgua}><EditIcon className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
+                              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleEditSuministroAgua(suministro)} disabled={isDeletingSuministroAgua}><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
                             </div>
                           </TableCell>
@@ -965,5 +963,3 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
-
