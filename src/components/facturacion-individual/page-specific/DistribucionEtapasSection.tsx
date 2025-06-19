@@ -60,27 +60,24 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
-          initialEditableSet.add(index); // Editable if no anterior value loaded
+          initialEditableSet.add(index); 
         }
-        // If etapa.lecturaAnterior HAS a value, it's NOT added, so it remains locked
       });
     } else {
-      // For new suministros, all appended etages should have their anterior fields editable.
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, etapasLecturasFields.length, getValues]);
+  }, [isEditingExistingSuministro, etapasLecturasFields, getValues]);
 
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
     if (currentLecturaEtapa && 
         (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) && 
-        !editableAnteriorIndices.has(index)) { // Check if already unlocked
+        !editableAnteriorIndices.has(index)) { 
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
-        // This path might be hit if trying to edit when already editable, or if no anterior value (should be rare with button logic)
         setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
@@ -232,7 +229,6 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         })}
         <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
             appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
-            // For new items, anterior fields are always editable by default
             setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); 
         }}>Añadir Lectura de Etapa</Button>
       </div>

@@ -64,20 +64,21 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
     if (isEditingExistingSuministro) {
       currentGaritaValues?.forEach((ga, index) => {
-        if (ga.tieneLecturaPropia && (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null)) {
-          initialEditableSet.add(index);
+        if (ga.tieneLecturaPropia) { // Only consider items with their own meter
+            if (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null) {
+                initialEditableSet.add(index); // Editable if no anterior value loaded
+            }
+             // Else (it HAS an anterior value), it remains locked
         }
-        // If tieneLecturaPropia is false, or it has an anterior reading, it's locked by default.
       });
     } else {
-       // For new suministros, or when adding new items.
       garitasFields.forEach((item, index) => {
           const ga = getValues(`lecturasGaritas.${index}`);
-          if (ga?.tieneLecturaPropia) initialEditableSet.add(index); // Only editable if it has its own meter
+          if (ga?.tieneLecturaPropia) initialEditableSet.add(index); 
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, garitasFields.length, getValues]);
+  }, [isEditingExistingSuministro, garitasFields, getValues]);
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaGA = watchedAllLecturasGaritas?.[index];
@@ -163,7 +164,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 
           const showEditButtonForAnteriorGA =
             isEditingExistingSuministro &&
-            tieneLecturaPropiaGA &&
+            !!tieneLecturaPropiaGA &&
             !editableAnteriorIndices.has(index) &&
             (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItemGA;

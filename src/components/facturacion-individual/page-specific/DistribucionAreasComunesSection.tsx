@@ -65,20 +65,21 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
     if (isEditingExistingSuministro) {
       currentACValues?.forEach((ac, index) => {
-        if (ac.tieneLecturaPropia && (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null)) {
-          initialEditableSet.add(index);
+        if (ac.tieneLecturaPropia) { // Only consider items with their own meter
+            if (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
+                initialEditableSet.add(index); // Editable if no anterior value loaded
+            }
+            // Else (it HAS an anterior value), it remains locked
         }
-        // If tieneLecturaPropia is false, or it has an anterior reading, it's locked by default.
       });
     } else {
-      // For new suministros, or when adding new items.
       areasComunesFields.forEach((item, index) => {
           const ac = getValues(`lecturasAreasComunes.${index}`);
-          if (ac?.tieneLecturaPropia) initialEditableSet.add(index); // Only editable if it has its own meter
+          if (ac?.tieneLecturaPropia) initialEditableSet.add(index); 
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, areasComunesFields.length, getValues]);
+  }, [isEditingExistingSuministro, areasComunesFields, getValues]);
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
@@ -165,7 +166,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
           const showEditButtonForAnteriorAC =
             isEditingExistingSuministro &&
-            tieneLecturaPropiaAC && 
+            !!tieneLecturaPropiaAC && 
             !editableAnteriorIndices.has(index) &&
             (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItemAC;
