@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -60,27 +61,20 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   useEffect(() => {
     const initialEditableSet = new Set<number>();
     if (isEditingExistingSuministro) {
-      watchedAllLecturasGaritas?.forEach((ga, index) => {
+      const loadedGaritas = getValues("lecturasGaritas");
+      loadedGaritas?.forEach((ga, index) => {
         if (ga.tieneLecturaPropia && (ga.lecturaAnterior === undefined || ga.lecturaAnterior === null)) {
           initialEditableSet.add(index);
         }
       });
     } else {
-      watchedAllLecturasGaritas?.forEach((ga, index) => {
-        if (ga.tieneLecturaPropia) initialEditableSet.add(index);
+      garitasFields.forEach((item, index) => {
+        const ga = getValues(`lecturasGaritas.${index}`);
+        if (ga?.tieneLecturaPropia) initialEditableSet.add(index);
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
-  }, [isEditingExistingSuministro, garitasFields.length, watchedAllLecturasGaritas]);
-
-  const toggleAnteriorEditable = (index: number) => {
-    setEditableAnteriorIndices(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(index)) newSet.delete(index);
-      else newSet.add(index);
-      return newSet;
-    });
-  };
+  }, [isEditingExistingSuministro, garitasFields.length, getValues]);
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaGA = watchedAllLecturasGaritas?.[index];
@@ -88,13 +82,13 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
         setGaritaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
-        toggleAnteriorEditable(index);
+        setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
 
   const confirmAndEnableAnteriorEdit = () => {
     if (garitaIndexToConfirmEdit !== null) {
-      toggleAnteriorEditable(garitaIndexToConfirmEdit);
+      setEditableAnteriorIndices(prev => new Set(prev).add(garitaIndexToConfirmEdit));
     }
     setIsConfirmEditAnteriorOpen(false);
     setGaritaIndexToConfirmEdit(null);
@@ -151,16 +145,15 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
             }
           );
 
-          const isAnteriorCurrentlyEditableGA = editableAnteriorIndices.has(index);
           const hasActualReadingForItemGA = currentLecturaGA?.lecturaActual !== undefined && currentLecturaGA?.lecturaActual !== null;
-          const disableAnteriorFieldsGA = !tieneLecturaPropiaGA || hasActualReadingForItemGA || (!isAnteriorCurrentlyEditableGA && (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null));
+          const disableAnteriorFieldsGA = !tieneLecturaPropiaGA || hasActualReadingForItemGA || (isEditingExistingSuministro && (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null) && !editableAnteriorIndices.has(index));
           const disableActualFieldsGA = !tieneLecturaPropiaGA || (hasActualReadingForItemGA && isEditingExistingSuministro);
 
           const showEditButtonForAnteriorGA =
             isEditingExistingSuministro &&
             tieneLecturaPropiaGA &&
             !disableActualFieldsGA &&
-            !isAnteriorCurrentlyEditableGA &&
+            !editableAnteriorIndices.has(index) &&
             (currentLecturaGA?.lecturaAnterior !== undefined && currentLecturaGA?.lecturaAnterior !== null) &&
             !hasActualReadingForItemGA;
 
@@ -194,6 +187,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                           <FormLabel className="text-[11px]">Lect. Anterior Garita (m³)</FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 
+                                  value={laField.value === undefined || laField.value === null ? "" : laField.value}
                                   onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
                                   className="h-7" 
                                   disabled={disableAnteriorFieldsGA}
@@ -234,7 +228,11 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                       </FormItem>
                     )}
                   />
-                  <FormField control={control} name={`lecturasGaritas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Garita (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsGA} onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} className="h-7" /></FormControl><FormMessage /></FormItem>)} />
+                  <FormField control={control} name={`lecturasGaritas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Garita (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsGA} 
+                    value={lcField.value === undefined || lcField.value === null ? "" : lcField.value}
+                    onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
+                    className="h-7" 
+                  /></FormControl><FormMessage /></FormItem>)} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                   <div><Label className="text-[11px]">Consumo Garita (m³)</Label><Input type="text" value={displayConsumoGA} readOnly className={cn("h-7 bg-background/50 font-medium", !tieneLecturaPropiaGA && isGaritaSelected && "opacity-60", !isGaritaSelected && "opacity-50")} /></div>
@@ -243,7 +241,11 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                 {!tieneLecturaPropiaGA && isGaritaSelected && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                 <Separator className="my-2" />
                 <FormField control={control} name={`lecturasGaritas.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value || 'porcentaje'} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)} />
-                {getValues(`lecturasGaritas.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasGaritas.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} className="h-7 text-xs" /></FormControl><FormMessage className="text-[10px]" /></FormItem>)} /><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadGA.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold" /></div></>)}
+                {getValues(`lecturasGaritas.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasGaritas.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} 
+                    value={numUnidadesField.value === undefined || numUnidadesField.value === null ? "" : numUnidadesField.value}
+                    onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} 
+                    className="h-7 text-xs" 
+                /></FormControl><FormMessage className="text-[10px]" /></FormItem>)} /><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadGA.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold" /></div></>)}
                 <p className="text-[10px] text-muted-foreground mt-1">
                   Define cómo se distribuirá el costo de esta garita (medido o asignado) a los departamentos.
                 </p>
@@ -283,3 +285,4 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
 };
 
 export default DistribucionGaritasSection;
+
