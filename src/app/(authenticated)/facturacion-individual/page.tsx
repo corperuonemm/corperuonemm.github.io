@@ -83,7 +83,7 @@ export interface SuministroAguaDataFirestore {
   lecturasEtapas?: LecturaDetalladaFirestore[];
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
-  estadoSuministro?: 'Pendiente' | 'Activo'; // New field
+  estadoSuministro?: 'Pendiente' | 'Activo'; 
 }
 
 export const lecturaEtapaEspecificaSchema = z.object({
@@ -425,7 +425,9 @@ export default function FacturacionIndividualPage() {
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroAguaDataFirestore[] = querySnapshot.docs.map(docSnap => {
         const data = docSnap.data() as SuministroAguaDataFirestore;
-        const estadoSuministro: 'Pendiente' | 'Activo' = (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente';
+        const estadoSuministro: 'Pendiente' | 'Activo' = (data.estadoSuministro) 
+          ? data.estadoSuministro 
+          : (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) ? 'Activo' : 'Pendiente';
         return {
           ...data,
           numeroSuministroPrincipal: docSnap.id, 
@@ -468,12 +470,8 @@ export default function FacturacionIndividualPage() {
         const data = docSnap.data() as SuministroAguaDataFirestore;
         const isCerrado = data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null;
         setIsSuministroPrincipalCerrado(isCerrado);
-        setInitialAnteriorShouldBeLocked(data.lecturaMedidorGeneralAnterior !== undefined && data.lecturaMedidorGeneralAnterior !== null);
-        setSuministroPrincipalExistsError(
-          isCerrado 
-            ? `Suministro N° ${numeroSuministro.trim()} YA TIENE LECTURA ACTUAL.`
-            : `Suministro N° ${numeroSuministro.trim()} ya existe sin lectura actual. Datos cargados.`
-        );
+        setInitialAnteriorShouldBeLocked(data.lecturaMedidorGeneralAnterior !== undefined && data.lecturaMedidorGeneralAnterior !== null && !isCerrado);
+        
         suministroAguaForm.setValue("isEditingExistingSuministro", true); 
         suministroAguaForm.reset({ 
             numeroSuministro: data.numeroSuministroPrincipal || numeroSuministro.trim(),
@@ -486,6 +484,12 @@ export default function FacturacionIndividualPage() {
             lecturasGaritas: (data.lecturasGaritas || []).map(ga => ({...ga, fechaLecturaAnterior: ga.fechaLecturaAnterior?.toDate() || undefined})),
             isEditingExistingSuministro: true,
         });
+        
+        setSuministroPrincipalExistsError(
+          isCerrado 
+            ? `Suministro N° ${numeroSuministro.trim()} YA TIENE LECTURA ACTUAL Y MONTO.`
+            : `Suministro N° ${numeroSuministro.trim()} ya existe con lectura anterior. Datos cargados.`
+        );
         return data;
       } else {
         suministroAguaForm.setValue("isEditingExistingSuministro", false);
@@ -619,7 +623,7 @@ export default function FacturacionIndividualPage() {
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
-        estadoSuministro: estadoSuministroFinal, // Set estado
+        estadoSuministro: estadoSuministroFinal, 
       };
 
       if (isSuministroPrincipalCerrado && isEditingMode) {
@@ -627,7 +631,7 @@ export default function FacturacionIndividualPage() {
           dataToSave.montoTotalReciboAgua = suministroAguaForm.getValues("montoTotalRecibo");
           dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro; 
           dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro; 
-          dataToSave.fechaReciboAgua = suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") ? Timestamp.fromDate(suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") as Date) : Timestamp.now(); // Ajustar si es necesario
+          dataToSave.fechaReciboAgua = suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") ? Timestamp.fromDate(suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") as Date) : Timestamp.now(); 
       } else {
         dataToSave.fechaReciboAgua = Timestamp.now(); 
         dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
@@ -657,7 +661,7 @@ export default function FacturacionIndividualPage() {
   const handleTriggerSuministroSave = () => {
     suministroAguaForm.trigger().then(isValid => {
       if (isValid) {
-        setDataForConfirmation(suministroAguaForm.getValues());
+        setSuministroDataForDialog(suministroAguaForm.getValues());
         setIsSuministroConfirmOpen(true);
       } else {
         toast({ title: "Formulario Inválido", description: "Por favor, revisa los campos marcados con errores." , variant: "destructive", duration: 7000 });
@@ -689,11 +693,9 @@ export default function FacturacionIndividualPage() {
   }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
 
   const handleEditSuministroAgua = async (suministro: SuministroAguaDataFirestore) => {
-    const loadedData = await checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal || "");
-    if (loadedData) {
-        setSuministroToEditInDialog(loadedData);
-        setForceUnlockAllSubUnitAnteriores(true);
-        setInitialAnteriorShouldBeLocked(false); // Asegurar que el anterior del principal sea editable en el diálogo
+    const loadedData = await checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal || ""); // No es necesario cargar en el form principal
+    if (loadedData) { // Usar el suministro del historial que ya tiene todos los datos
+        setSuministroToEditInDialog(suministro); // Pasar el objeto completo del historial
         setIsEditSuministroDialogOpen(true);
     } else {
         toast({ title: "Error", description: "No se pudo cargar el suministro para editar.", variant: "destructive" });
@@ -905,12 +907,12 @@ export default function FacturacionIndividualPage() {
             </AlertDialogContent>
         </AlertDialog>
 
-        {dataForConfirmation && (
+        {suministroDataForDialog && (
           <SuministroAguaConfirmDialog
             isOpen={isSuministroConfirmOpen}
             onOpenChange={setIsSuministroConfirmOpen}
             selectedCondominioNombre={selectedCondominio?.nombre}
-            suministroDataForDialog={dataForConfirmation}
+            suministroDataForDialog={suministroDataForDialog}
             consumoCalculadoSuministro={consumoCalculadoSuministro}
             precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             etapasDisponibles={logic.etapasDisponibles} 
@@ -943,4 +945,5 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
 
