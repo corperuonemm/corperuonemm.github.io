@@ -65,17 +65,19 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
     if (isEditingExistingSuministro) {
       currentACValues?.forEach((ac, index) => {
-        if (ac.tieneLecturaPropia) { // Only consider items with their own meter
+        if (ac.tieneLecturaPropia) { 
             if (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
-                initialEditableSet.add(index); // Editable if no anterior value loaded
+                initialEditableSet.add(index); 
             }
-            // Else (it HAS an anterior value), it remains locked
+        } else {
+            initialEditableSet.add(index); // Always editable if no meter
         }
       });
     } else {
       areasComunesFields.forEach((item, index) => {
           const ac = getValues(`lecturasAreasComunes.${index}`);
           if (ac?.tieneLecturaPropia) initialEditableSet.add(index); 
+          else initialEditableSet.add(index); // Editable if no meter by default for new
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -204,7 +206,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                               <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 
                                   value={laField.value === undefined || laField.value === null ? "" : laField.value}
                                   onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                                  className="h-7" 
+                                  className="h-7 flex-grow" 
                                   disabled={disableAnteriorFieldsAC}
                               /></FormControl>
                               {showEditButtonForAnteriorAC && (
@@ -301,3 +303,4 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
 export default DistribucionAreasComunesSection;
     
+
