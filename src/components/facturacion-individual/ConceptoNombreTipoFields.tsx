@@ -1,13 +1,13 @@
 
 "use client";
 
-import React from 'react'; 
-import { useFormContext, useFieldArray } from 'react-hook-form'; // Added useFieldArray
+import React, { useEffect, useMemo } from 'react';
+import { useFormContext, useFieldArray } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"; 
-import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info } from 'lucide-react'; // Added ListChecks, PlusCircle, Trash2, Info
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info } from 'lucide-react';
 import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem } from '@/app/(authenticated)/facturacion-individual/page';
 import {
   Accordion,
@@ -16,7 +16,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card'; // Added Card, CardContent, CardFooter
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -24,20 +24,20 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"; // Added Table components
+} from "@/components/ui/table";
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
-  etapasDisponibles: EtapaConDetallesInfo[]; 
-  isLoadingEtapas: boolean;   
+  etapasDisponibles: EtapaConDetallesInfo[];
+  isLoadingEtapas: boolean;
 }
 
 const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
-  etapasDisponibles, 
-  isLoadingEtapas, 
+  etapasDisponibles,
+  isLoadingEtapas,
 }) => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
@@ -53,14 +53,46 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
     return suministrosAguaDisponibles.find(s => s.numeroSuministro === watchedNumeroSuministro) || null;
   }, [watchedNumeroSuministro, suministrosAguaDisponibles]);
 
-  const showLecturasDetalladasSection = 
+  useEffect(() => {
+    // Pre-cargar lecturas detalladas cuando cambia el suministro seleccionado
+    setValue('lecturasDetalladasSuministro', []); // Limpiar lecturas anteriores
+    if (selectedSuministroData) {
+      const nuevasLecturas: LecturaDetalladaSuministroItem[] = [];
+      (selectedSuministroData.lecturasAreasComunes || []).forEach(ac => {
+        nuevasLecturas.push({
+          id: `ac-${ac.etapaId}-${ac.nombreUnidad}-${Date.now()}`, // Crear un ID único para el form
+          tipoUnidad: 'area_comun',
+          unidadId: `area_comun:${ac.etapaId}:${ac.nombreUnidad}`,
+          nombreUnidadDisplay: `${ac.nombreUnidad} (Etapa: ${ac.etapaNombre || ac.etapaId})`,
+          consumoM3: ac.consumoCalculado ?? undefined,
+          monto: ac.costoDirectoCalculado ?? undefined,
+        });
+      });
+      (selectedSuministroData.lecturasGaritas || []).forEach(ga => {
+        nuevasLecturas.push({
+          id: `ga-${ga.etapaId}-${ga.nombreUnidad}-${Date.now()}`,
+          tipoUnidad: 'garita',
+          unidadId: `garita:${ga.etapaId}:${ga.nombreUnidad}`,
+          nombreUnidadDisplay: `${ga.nombreUnidad} (Etapa: ${ga.etapaNombre || ga.etapaId})`,
+          consumoM3: ga.consumoCalculado ?? undefined,
+          monto: ga.costoDirectoCalculado ?? undefined,
+        });
+      });
+      if (nuevasLecturas.length > 0) {
+        setValue('lecturasDetalladasSuministro', nuevasLecturas);
+      }
+    }
+  }, [selectedSuministroData, setValue]);
+
+
+  const showLecturasDetalladasSection =
     (watchedTipoConcepto === 'suministro_agua' || watchedTipoConcepto === 'suministro_energia') &&
-    watchedNumeroSuministro && 
+    watchedNumeroSuministro &&
     selectedSuministroData;
 
   const memoizedDropdownOptionsAreasComunes = React.useMemo(() => {
     if (isLoadingEtapas || !etapasDisponibles) return [];
-    return etapasDisponibles.flatMap(etapa => 
+    return etapasDisponibles.flatMap(etapa =>
         etapa.nombreAreaComun ? [{
             value: `area_comun:${etapa.id}:${etapa.nombreAreaComun}`,
             label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
@@ -70,7 +102,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 
   const memoizedDropdownOptionsGaritas = React.useMemo(() => {
     if (isLoadingEtapas || !etapasDisponibles) return [];
-    return etapasDisponibles.flatMap(etapa => 
+    return etapasDisponibles.flatMap(etapa =>
         etapa.nombreGarita ? [{
             value: `garita:${etapa.id}:${etapa.nombreGarita}`,
             label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
@@ -128,8 +160,8 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
                   if (value !== 'suministro_energia' && value !== 'suministro_agua') {
-                    setValue('numeroSuministro', '', { shouldValidate: true }); 
-                    setValue('lecturasDetalladasSuministro', [], { shouldValidate: true }); 
+                    setValue('numeroSuministro', '', { shouldValidate: true });
+                    setValue('lecturasDetalladasSuministro', [], { shouldValidate: true });
                   }
                 }}
                 value={field.value}
@@ -168,7 +200,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
               <Select
                 onValueChange={(value) => {
                   field.onChange(value);
-                  setValue('lecturasDetalladasSuministro', [], { shouldValidate: true }); 
+                  // No limpiar lecturas aquí, se hace en el useEffect de selectedSuministroData
                 }}
                 value={field.value || ""}
                 disabled={isLoadingSuministrosAgua}
@@ -283,6 +315,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                                   name={`lecturasDetalladasSuministro.${index}.consumoM3`}
                                   render={({ field: consumoField }) => (
                                     <Input type="number" step="0.001" placeholder="0.000" {...consumoField}
+                                      value={consumoField.value ?? ""}
                                       onChange={e => { consumoField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value)); handleMontoDetalladoChange(index); }}
                                       className="h-7 text-xs text-right" />
                                   )}
@@ -294,6 +327,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                                   name={`lecturasDetalladasSuministro.${index}.monto`}
                                   render={({ field: montoField }) => (
                                     <Input type="number" step="0.01" placeholder="0.00" {...montoField}
+                                      value={montoField.value ?? ""}
                                       onChange={e => montoField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                                       className="h-7 text-xs text-right" />
                                   )}
