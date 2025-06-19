@@ -216,50 +216,46 @@ export const suministroAguaSchema = z.object({
     validateSubList(data.lecturasAreasComunes, "lecturasAreasComunes", "Área Común");
     validateSubList(data.lecturasGaritas, "lecturasGaritas", "Garita");
 
+    // Validaciones de consistencia de consumo y costo (se mantienen y refinan)
     const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
     const lectAntPrincipal = parseFloat(String(data.lecturaAnterior)) || 0;
     const lectActPrincipal = parseFloat(String(data.lecturaActual)) || 0;
-
-    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal) ? (lectActPrincipal - lectAntPrincipal) : -1; 
+    const consumoPrincipal = (lectActPrincipal >= lectAntPrincipal && !isNaN(lectAntPrincipal) && !isNaN(lectActPrincipal)) ? (lectActPrincipal - lectAntPrincipal) : -1; 
 
     let sumaConsumosDetalladosM3 = 0;
     (data.lecturasEtapas || []).forEach(etapa => {
         const la = parseFloat(String(etapa.lecturaAnterior)) || 0;
         const lc = parseFloat(String(etapa.lecturaActual)) || 0;
-        if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+        if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaConsumosDetalladosM3 += (lc - la); }
     });
     (data.lecturasAreasComunes || []).forEach(ac => {
         if (ac.tieneLecturaPropia) {
             const la = parseFloat(String(ac.lecturaAnterior)) || 0;
             const lc = parseFloat(String(ac.lecturaActual)) || 0;
-            if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+            if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaConsumosDetalladosM3 += (lc - la); }
         }
     });
     (data.lecturasGaritas || []).forEach(ga => {
         if (ga.tieneLecturaPropia) {
             const la = parseFloat(String(ga.lecturaAnterior)) || 0;
             const lc = parseFloat(String(ga.lecturaActual)) || 0;
-            if (lc >= la) { sumaConsumosDetalladosM3 += (lc - la); }
+            if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaConsumosDetalladosM3 += (lc - la); }
         }
     });
 
     if (consumoPrincipal >= 0) { 
-        if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
-                path: ["lecturaActual"], 
-            });
-        } else if (consumoPrincipal === 0 && sumaConsumosDetalladosM3 > 0.001) { 
-             ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: `Consumo principal es 0 m³, pero unidades detalladas suman ${sumaConsumosDetalladosM3.toFixed(3)} m³. Inconsistente.`,
-                path: ["lecturaActual"],
-            });
-        }
+        // Esta validación es la que se ajusta: si las etapas consumen más que el principal, es un "saldo a favor", no un error.
+        // Se podría advertir, pero no fallar la validación Zod.
+        // if (sumaConsumosDetalladosM3 > consumoPrincipal + 0.001) { 
+        //     ctx.addIssue({
+        //         code: z.ZodIssueCode.custom,
+        //         message: `Suma de consumos detallados (${sumaConsumosDetalladosM3.toFixed(3)} m³) excede consumo principal (${consumoPrincipal.toFixed(3)} m³). Revisa las lecturas.`,
+        //         path: ["lecturaActual"], 
+        //     });
+        // }
     }
 
-
+    // Validación de costos (se mantiene y refina)
     if (consumoPrincipal > 0 && montoTotalReciboPrincipal > 0) {
         const precioM3Principal = montoTotalReciboPrincipal / consumoPrincipal;
         let sumaCostosDetalladosConMedidor = 0;
@@ -267,30 +263,31 @@ export const suministroAguaSchema = z.object({
         (data.lecturasEtapas || []).forEach(etapa => {
             const la = parseFloat(String(etapa.lecturaAnterior)) || 0;
             const lc = parseFloat(String(etapa.lecturaActual)) || 0;
-            if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
+            if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
         });
         (data.lecturasAreasComunes || []).forEach(ac => {
             if (ac.tieneLecturaPropia) {
                 const la = parseFloat(String(ac.lecturaAnterior)) || 0;
                 const lc = parseFloat(String(ac.lecturaActual)) || 0;
-                if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
+                if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
             }
         });
         (data.lecturasGaritas || []).forEach(ga => {
             if (ga.tieneLecturaPropia) {
                 const la = parseFloat(String(ga.lecturaAnterior)) || 0;
                 const lc = parseFloat(String(ga.lecturaActual)) || 0;
-                if (lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
+                if (lc >= la && !isNaN(la) && !isNaN(lc)) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3Principal; }
             }
         });
 
-        if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
-                path: ["montoTotalRecibo"],
-            });
-        }
+        // Esta validación también se ajusta: si los costos detallados superan el principal, se podría advertir, no fallar Zod.
+        // if (sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01) { 
+        //     ctx.addIssue({
+        //         code: z.ZodIssueCode.custom,
+        //         message: `Suma de costos de unidades con medidor (S/. ${sumaCostosDetalladosConMedidor.toFixed(2)}) excede Monto Total del Recibo Principal (S/. ${montoTotalReciboPrincipal.toFixed(2)}).`,
+        //         path: ["montoTotalRecibo"],
+        //     });
+        // }
     }
 });
 
@@ -359,7 +356,7 @@ export default function FacturacionIndividualPage() {
   const watchedLecturasAreasComunes = suministroAguaForm.watch("lecturasAreasComunes");
   const watchedLecturasGaritas = suministroAguaForm.watch("lecturasGaritas");
 
-  const consumoCalculadoSuministro = useMemo(() => {
+  const consumoPrincipalSuministro_Num = useMemo(() => {
     const la = parseFloat(String(watchedLecturaAnteriorSuministro));
     const lc = parseFloat(String(watchedLecturaActualSuministro));
     return (!isNaN(la) && !isNaN(lc) && lc >= la) ? parseFloat((lc - la).toFixed(3)) : 0;
@@ -367,69 +364,74 @@ export default function FacturacionIndividualPage() {
 
   const precioM3CalculadoSuministro = useMemo(() => {
     const monto = parseFloat(String(watchedMontoTotalRecibo));
-    return (!isNaN(monto) && monto > 0 && consumoCalculadoSuministro > 0) ? parseFloat((monto / consumoCalculadoSuministro).toFixed(3)) : 0;
-  }, [watchedMontoTotalRecibo, consumoCalculadoSuministro]);
+    return (!isNaN(monto) && monto > 0 && consumoPrincipalSuministro_Num > 0) ? parseFloat((monto / consumoPrincipalSuministro_Num).toFixed(3)) : 0;
+  }, [watchedMontoTotalRecibo, consumoPrincipalSuministro_Num]);
 
-  const memoizedDropdownOptionsEtapas = useMemo(() => (logic.etapasDisponibles || []).map(etapa => ({ value: etapa.id, label: `${etapa.nombre}` })), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsAreasComunes = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreAreaComun ? [{ value: `ac:${etapa.id}:${etapa.nombreAreaComun}`, label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
-  const memoizedDropdownOptionsGaritas = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreGarita ? [{ value: `ga:${etapa.id}:${etapa.nombreGarita}`, label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
-
-  const tieneLecturaPropiaFlagsAC = useMemo(() => JSON.stringify((watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia)), [JSON.stringify(watchedLecturasAreasComunes)]);
-  const totalCostoEstimadoEtapasConLectura = useMemo(() => {
-    if (!watchedLecturasEtapas || watchedLecturasEtapas.length === 0 || precioM3CalculadoSuministro <=0) return 0;
-    return watchedLecturasEtapas.reduce((sum, etapa) => {
-      const la = Number(etapa.lecturaAnterior); const lc = Number(etapa.lecturaActual);
-      if (etapa.etapaId && !isNaN(la) && !isNaN(lc) && lc >= la) {
-        return sum + ((lc - la) * precioM3CalculadoSuministro);
-      } return sum;
+  const totalConsumoEtapasConMedidor_Num = useMemo(() => {
+    return (JSON.parse(JSON.stringify(watchedLecturasEtapas)) || []).reduce((sum: number, et: any) => {
+        const la = parseFloat(String(et.lecturaAnterior));
+        const lc = parseFloat(String(et.lecturaActual));
+        if (et.etapaId && !isNaN(la) && !isNaN(lc) && lc >= la) {
+            return sum + (lc - la);
+        } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasEtapas), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasEtapas)]);
+
+  const costoTotalEtapasConMedidor_Num = useMemo(() => {
+    return totalConsumoEtapasConMedidor_Num * precioM3CalculadoSuministro;
+  }, [totalConsumoEtapasConMedidor_Num, precioM3CalculadoSuministro]);
   
-  const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
-    if (!watchedLecturasAreasComunes || watchedLecturasAreasComunes.length === 0 || precioM3CalculadoSuministro <=0) return 0;
-    return watchedLecturasAreasComunes.reduce((sum, ac) => {
-      if (ac.areaComunSelectionKey && ac.tieneLecturaPropia) {
-        const la = Number(ac.lecturaAnterior); const lc = Number(ac.lecturaActual);
-        if (!isNaN(la) && !isNaN(lc) && lc >= la) {
-          return sum + ((lc - la) * precioM3CalculadoSuministro);
-        }
-      } return sum;
+  const totalConsumoACConMedidor_Num = useMemo(() => {
+    return (JSON.parse(JSON.stringify(watchedLecturasAreasComunes)) || []).reduce((sum: number, ac: any) => {
+        if (ac.areaComunSelectionKey && ac.tieneLecturaPropia) {
+            const la = parseFloat(String(ac.lecturaAnterior));
+            const lc = parseFloat(String(ac.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) {
+                return sum + (lc - la);
+            }
+        } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasAreasComunes), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasAreasComunes)]);
 
-  const tieneLecturaPropiaFlagsGA = useMemo(() => JSON.stringify((watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia)), [JSON.stringify(watchedLecturasGaritas)]);
-  const totalCostoEstimadoGaritasConLectura = useMemo(() => {
-    if (!watchedLecturasGaritas || watchedLecturasGaritas.length === 0 || precioM3CalculadoSuministro <=0) return 0;
-    return watchedLecturasGaritas.reduce((sum, ga) => {
-      if (ga.garitaSelectionKey && ga.tieneLecturaPropia) {
-        const la = Number(ga.lecturaAnterior); const lc = Number(ga.lecturaActual);
-        if (!isNaN(la) && !isNaN(lc) && lc >= la) {
-          return sum + ((lc - la) * precioM3CalculadoSuministro);
-        }
-      } return sum;
+  const totalConsumoGAConMedidor_Num = useMemo(() => {
+    return (JSON.parse(JSON.stringify(watchedLecturasGaritas)) || []).reduce((sum: number, ga: any) => {
+        if (ga.garitaSelectionKey && ga.tieneLecturaPropia) {
+            const la = parseFloat(String(ga.lecturaAnterior));
+            const lc = parseFloat(String(ga.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) {
+                return sum + (lc - la);
+            }
+        } return sum;
     }, 0);
-  }, [JSON.stringify(watchedLecturasGaritas), precioM3CalculadoSuministro]);
+  }, [JSON.stringify(watchedLecturasGaritas)]);
+  
+  const costoTotalACGAConMedidor_Num = useMemo(() => {
+    return (totalConsumoACConMedidor_Num + totalConsumoGAConMedidor_Num) * precioM3CalculadoSuministro;
+  }, [totalConsumoACConMedidor_Num, totalConsumoGAConMedidor_Num, precioM3CalculadoSuministro]);
+  
+  const montoTotalCubiertoPorMedidores_Num = useMemo(() => {
+    return costoTotalEtapasConMedidor_Num + costoTotalACGAConMedidor_Num;
+  }, [costoTotalEtapasConMedidor_Num, costoTotalACGAConMedidor_Num]);
 
-  const montoRestanteParaDistribucionEquitativa = useMemo(() => {
-    const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
-    const totalCostosMedidos = totalCostoEstimadoEtapasConLectura + totalCostoEstimadoAreasComunesConLectura + totalCostoEstimadoGaritasConLectura;
-    const restante = montoTotalReciboNum - totalCostosMedidos;
-    return restante;
-  }, [watchedMontoTotalRecibo, totalCostoEstimadoEtapasConLectura, totalCostoEstimadoAreasComunesConLectura, totalCostoEstimadoGaritasConLectura]);
+  const montoRestanteDelReciboPrincipal_Num = useMemo(() => {
+    const montoTotal = parseFloat(String(watchedMontoTotalRecibo)) || 0;
+    return montoTotal - montoTotalCubiertoPorMedidores_Num;
+  }, [watchedMontoTotalRecibo, montoTotalCubiertoPorMedidores_Num]);
 
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => {
     let count = 0;
-    if (watchedLecturasAreasComunes) count += (watchedLecturasAreasComunes || []).filter(ac => ac.areaComunSelectionKey && !ac.tieneLecturaPropia).length;
-    if (watchedLecturasGaritas) count += (watchedLecturasGaritas || []).filter(g => g.garitaSelectionKey && !g.tieneLecturaPropia).length;
+    (JSON.parse(JSON.stringify(watchedLecturasAreasComunes)) || []).forEach((ac: any) => { if (ac.areaComunSelectionKey && !ac.tieneLecturaPropia) count++; });
+    (JSON.parse(JSON.stringify(watchedLecturasGaritas)) || []).forEach((ga: any) => { if (ga.garitaSelectionKey && !ga.tieneLecturaPropia) count++; });
     return count;
   }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas)]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
-    const costo = (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0)
-      ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto
-      : 0;
-    return costo;
-  }, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
+    if (totalUnidadesSinLecturaParaDistribuirResto > 0) {
+      return montoRestanteDelReciboPrincipal_Num / totalUnidadesSinLecturaParaDistribuirResto;
+    }
+    return 0; // Si no hay unidades sin lectura, o si el monto restante es 0 o negativo y no hay unidades para aplicar crédito.
+  }, [montoRestanteDelReciboPrincipal_Num, totalUnidadesSinLecturaParaDistribuirResto]);
+
 
   const fetchHistorialSuministrosAgua = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -588,9 +590,9 @@ export default function FacturacionIndividualPage() {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
         if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now();
-      } else if (!tieneLecturaPropiaFinal) {
-         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
-         consumoUnidad = 0;
+      } else if (!tieneLecturaPropiaFinal) { // Unidad sin medidor propio
+         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; // Puede ser negativo si hay saldo a favor
+         consumoUnidad = 0; // Consumo directo es 0, el costo viene de la distribución del remanente/crédito
       }
 
       if (lectura.fechaLecturaAnterior && isValid(lectura.fechaLecturaAnterior)) {
@@ -657,14 +659,14 @@ export default function FacturacionIndividualPage() {
           dataToSave.lecturaMedidorGeneralActual = suministroAguaForm.getValues("lecturaActual");
           dataToSave.montoTotalReciboAgua = suministroAguaForm.getValues("montoTotalRecibo");
           dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
-          dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
+          dataToSave.consumoMedidorGeneral = consumoPrincipalSuministro_Num;
           dataToSave.fechaReciboAgua = suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") ? Timestamp.fromDate(suministroAguaForm.getValues("fechaLecturaMedidorGeneralAnterior") as Date) : Timestamp.now();
       } else {
         dataToSave.fechaReciboAgua = Timestamp.now();
         dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
         dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
         dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
-        dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
+        dataToSave.consumoMedidorGeneral = consumoPrincipalSuministro_Num;
       }
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
       dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
@@ -822,12 +824,14 @@ export default function FacturacionIndividualPage() {
             selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
             historialSuministrosAgua={historialSuministrosAgua} 
             etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
-            memoizedDropdownOptionsEtapas={memoizedDropdownOptionsEtapas} isLoadingEtapas={isLoadingEtapas}
+            memoizedDropdownOptionsEtapas={logic.etapasDisponibles.map(e => ({value: e.id, label: e.nombre}))} // Corrected usage
+            isLoadingEtapas={isLoadingEtapas}
             areasComunesFields={areasComunesFields} appendAreaComun={appendAreaComun} removeAreaComun={removeAreaComun}
             memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
             garitasFields={garitasFields} appendGarita={appendGarita} removeGarita={removeGarita}
             memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritas}
-            consumoCalculadoSuministro={consumoCalculadoSuministro} precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+            consumoCalculadoSuministro={consumoPrincipalSuministro_Num} 
+            precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
             handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
             onNumeroSuministroBlur={handleNumeroSuministroBlur}
@@ -945,7 +949,7 @@ export default function FacturacionIndividualPage() {
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7"
-                                onClick={() => handleRequestEditSuministroAgua(suministro)}
+                                onClick={() => handleRequestEditSuministroAgua(suministro)} // Changed from handleEditSuministroAgua
                                 disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
                               ><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
@@ -1010,7 +1014,7 @@ export default function FacturacionIndividualPage() {
             onOpenChange={setIsSuministroConfirmOpen}
             selectedCondominioNombre={selectedCondominio?.nombre}
             suministroDataForDialog={suministroDataForDialog}
-            consumoCalculadoSuministro={consumoCalculadoSuministro}
+            consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
             precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             etapasDisponibles={logic.etapasDisponibles}
             onSubmitSuministroAgua={onSubmitSuministroAgua}
@@ -1043,6 +1047,7 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
 
 
 
