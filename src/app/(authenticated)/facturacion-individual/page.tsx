@@ -31,6 +31,7 @@ import ModoFacturacionSelector from '@/components/facturacion-individual/page-sp
 import FormularioConceptoGeneral from '@/components/facturacion-individual/page-specific/FormularioConceptoGeneral';
 import FormularioSuministroAgua from '@/components/facturacion-individual/page-specific/FormularioSuministroAgua';
 import SuministroAguaConfirmDialog from '@/components/facturacion-individual/page-specific/SuministroAguaConfirmDialog';
+import EditSuministroAguaDialog from '@/components/facturacion-individual/page-specific/EditSuministroAguaDialog'; // Nuevo
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
 import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
@@ -70,15 +71,14 @@ export interface LecturaDetalladaFirestore {
 }
 export interface SuministroAguaDataFirestore {
   numeroSuministroPrincipal?: string | null;
-  fechaReciboAgua?: Timestamp | null;
+  fechaReciboAgua?: Timestamp | null; // Cambiado de any
   lecturaMedidorGeneralAnterior?: number | null;
   fechaLecturaMedidorGeneralAnterior?: Timestamp | null;
   lecturaMedidorGeneralActual?: number | null;
-  // fechaLecturaMedidorGeneralActual se infiere de datosReciboAguaUpdatedAt
   consumoMedidorGeneral?: number | null;
   montoTotalReciboAgua?: number | null;
   precioAguaM3Calculado?: number | null;
-  datosReciboAguaUpdatedAt?: Timestamp | null;
+  datosReciboAguaUpdatedAt?: Timestamp | null; // Cambiado de any
   lecturasEtapas?: LecturaDetalladaFirestore[];
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
@@ -154,7 +154,7 @@ export const suministroAguaSchema = z.object({
   lecturasEtapas: z.array(lecturaEtapaEspecificaSchema).optional(),
   lecturasAreasComunes: z.array(lecturaDetalladaSchema).optional(),
   lecturasGaritas: z.array(lecturaDetalladaSchema).optional(),
-  isEditingExistingSuministro: z.boolean().optional(),
+  isEditingExistingSuministro: z.boolean().optional(), // Aún útil para el modo del formulario (nuevo vs edit en dialog)
 }).refine(data => {
   if (data.lecturaActual !== undefined && data.lecturaAnterior !== undefined && data.lecturaActual !== null && data.lecturaAnterior !== null) {
     if (data.lecturaActual < data.lecturaAnterior) return false;
@@ -291,10 +291,10 @@ export default function FacturacionIndividualPage() {
 
   const [suministroPrincipalExistsError, setSuministroPrincipalExistsError] = useState<string | null>(null);
   const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
-  const [isEditingExistingSuministro, setIsEditingExistingSuministro] = useState(false);
-  const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false);
-  const [initialAnteriorShouldBeLocked, setInitialAnteriorShouldBeLocked] = useState(false);
-  const [forceUnlockAllSubUnitAnteriores, setForceUnlockAllSubUnitAnteriores] = useState(false);
+  // const [isEditingExistingSuministro, setIsEditingExistingSuministro] = useState(false); // Manejado por diálogo
+  // const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false); // Manejado por diálogo
+  // const [initialAnteriorShouldBeLocked, setInitialAnteriorShouldBeLocked] = useState(false); // Manejado por diálogo
+  // const [forceUnlockAllSubUnitAnteriores, setForceUnlockAllSubUnitAnteriores] = useState(false); // Manejado por diálogo
 
 
   const [historialSuministrosAgua, setHistorialSuministrosAgua] = useState<SuministroAguaDataFirestore[]>([]);
@@ -303,6 +303,10 @@ export default function FacturacionIndividualPage() {
   const [isDeleteSuministroAguaDialogOpen, setIsDeleteSuministroAguaDialogOpen] = useState(false);
   const [deleteSuministroAguaConfirmInput, setDeleteSuministroAguaConfirmInput] = useState("");
   const [isDeletingSuministroAgua, setIsDeletingSuministroAgua] = useState(false);
+
+  // Estado para el diálogo de edición de suministro
+  const [isEditSuministroDialogOpen, setIsEditSuministroDialogOpen] = useState(false);
+  const [suministroToEditInDialog, setSuministroToEditInDialog] = useState<SuministroAguaDataFirestore | null>(null);
 
   const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
@@ -437,22 +441,14 @@ export default function FacturacionIndividualPage() {
     }
   }, [modoFacturacion, fetchHistorialSuministrosAgua, selectedCondominio?.id]);
 
-  const checkIfSuministroExistsAndLoad = useCallback(async (numeroSuministro: string): Promise<boolean> => {
+  const checkIfSuministroExists = useCallback(async (numeroSuministro: string): Promise<SuministroAguaDataFirestore | null> => {
     if (!selectedCondominio?.id || !numeroSuministro.trim()) {
       setSuministroPrincipalExistsError(null);
-      setIsEditingExistingSuministro(false);
-      setIsSuministroPrincipalCerrado(false);
-      setInitialAnteriorShouldBeLocked(false);
-      suministroAguaForm.reset({...suministroAguaDefaultValues, numeroSuministro: numeroSuministro.trim()});
-      setForceUnlockAllSubUnitAnteriores(false); // Reset force unlock
-      return false;
+      suministroAguaForm.setValue("isEditingExistingSuministro", false);
+      return null;
     }
     setIsLoadingSuministroCheck(true);
     setSuministroPrincipalExistsError(null);
-    setIsEditingExistingSuministro(false);
-    setIsSuministroPrincipalCerrado(false);
-    setInitialAnteriorShouldBeLocked(false);
-    setForceUnlockAllSubUnitAnteriores(false); // Reset force unlock
 
     const today = new Date();
     const year = today.getFullYear();
@@ -464,69 +460,42 @@ export default function FacturacionIndividualPage() {
       const docSnap = await getDoc(doc(db, docPath));
       if (docSnap.exists()) {
         const data = docSnap.data() as SuministroAguaDataFirestore;
-        
-        const mapLecturaToForm = (lectura: LecturaDetalladaFirestore) => ({
-          ...lectura,
-          fechaLecturaAnterior: lectura.fechaLecturaAnterior?.toDate() || undefined,
-        });
-        
-        const formData: SuministroAguaFormValues = {
-          numeroSuministro: data.numeroSuministroPrincipal || numeroSuministro.trim(),
-          lecturaAnterior: data.lecturaMedidorGeneralAnterior,
-          fechaLecturaMedidorGeneralAnterior: data.fechaLecturaMedidorGeneralAnterior?.toDate() || undefined,
-          lecturaActual: data.lecturaMedidorGeneralActual,
-          montoTotalRecibo: data.montoTotalReciboAgua,
-          lecturasEtapas: (data.lecturasEtapas || []).map(mapLecturaToForm),
-          lecturasAreasComunes: (data.lecturasAreasComunes || []).map(mapLecturaToForm),
-          lecturasGaritas: (data.lecturasGaritas || []).map(mapLecturaToForm),
-          isEditingExistingSuministro: true,
-        };
-        suministroAguaForm.reset(formData);
-        setIsEditingExistingSuministro(true);
-        setInitialAnteriorShouldBeLocked(formData.lecturaAnterior !== undefined && formData.lecturaAnterior !== null);
-        
-        if (data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null) {
-            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} YA TIENE LECTURA ACTUAL. Solo se pueden editar lecturas/fechas anteriores o detalles de sub-unidades si aplica.`);
-            setIsSuministroPrincipalCerrado(true);
-        } else {
-            setSuministroPrincipalExistsError(`Suministro N° ${numeroSuministro.trim()} ya existe sin lectura actual. Datos cargados. Completa la Lectura Actual y Monto.`);
-            setIsSuministroPrincipalCerrado(false);
-        }
-        return true;
+        const isCerrado = data.lecturaMedidorGeneralActual !== undefined && data.lecturaMedidorGeneralActual !== null;
+        setSuministroPrincipalExistsError(
+          isCerrado 
+            ? `Suministro N° ${numeroSuministro.trim()} YA TIENE LECTURA ACTUAL. Solo se pueden editar lecturas/fechas anteriores o detalles de sub-unidades si aplica.`
+            : `Suministro N° ${numeroSuministro.trim()} ya existe sin lectura actual. Datos cargados. Completa la Lectura Actual y Monto.`
+        );
+        // Esto es para el formulario principal, para el diálogo no se setea isEditingExistingSuministro aquí
+        // suministroAguaForm.setValue("isEditingExistingSuministro", true); 
+        return data; // Devolver datos para el diálogo
       } else {
-         const currentNumero = suministroAguaForm.getValues("numeroSuministro");
-         suministroAguaForm.reset({ ...suministroAguaDefaultValues, numeroSuministro: currentNumero.trim() });
-         setSuministroPrincipalExistsError(null);
-         setIsEditingExistingSuministro(false);
-         setIsSuministroPrincipalCerrado(false);
-         setInitialAnteriorShouldBeLocked(false);
-        return false;
+        suministroAguaForm.setValue("isEditingExistingSuministro", false);
+        setSuministroPrincipalExistsError(null);
+        return null;
       }
     } catch (error) {
-      console.error("Error checking/loading suministro existence:", error);
-      toast({ title: "Error", description: "No se pudo verificar/cargar el número de suministro.", variant: "destructive" });
-      setIsEditingExistingSuministro(false);
-      setIsSuministroPrincipalCerrado(false);
-      setInitialAnteriorShouldBeLocked(false);
-      return false; 
+      console.error("Error checking suministro existence:", error);
+      toast({ title: "Error", description: "No se pudo verificar el número de suministro.", variant: "destructive" });
+      suministroAguaForm.setValue("isEditingExistingSuministro", false);
+      return null;
     } finally {
       setIsLoadingSuministroCheck(false);
     }
-  }, [selectedCondominio?.id, toast, suministroAguaForm, suministroAguaDefaultValues]);
+  }, [selectedCondominio?.id, toast, suministroAguaForm]);
+
 
   const handleNumeroSuministroBlur = async (numero: string) => {
     if (numero && numero.trim()) {
-      setForceUnlockAllSubUnitAnteriores(false); // Ensure this is false for normal blur check
-      await checkIfSuministroExistsAndLoad(numero.trim());
+      // Solo verifica si el suministro existe para la creación, no carga datos en el form principal.
+      await checkIfSuministroExists(numero.trim());
     } else {
       setSuministroPrincipalExistsError(null);
-      setIsEditingExistingSuministro(false);
-      setIsSuministroPrincipalCerrado(false);
-      setInitialAnteriorShouldBeLocked(false);
+      suministroAguaForm.setValue("isEditingExistingSuministro", false);
       suministroAguaForm.reset(suministroAguaDefaultValues);
-      setForceUnlockAllSubUnitAnteriores(false);
     }
   };
+
 
   const onSubmitSuministroAgua = async (data: SuministroAguaFormValues) => {
     if (!selectedCondominio?.id) { toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive" }); return; }
@@ -535,11 +504,8 @@ export default function FacturacionIndividualPage() {
         return;
     }
     
-    if (isSuministroPrincipalCerrado && !data.isEditingExistingSuministro) {
-        toast({ title: "Error", description: `El suministro N° ${data.numeroSuministro.trim()} ya tiene una lectura actual registrada este mes. No se pueden guardar nuevas lecturas actuales. Edita desde el historial.`, variant: "destructive", duration: 7000 });
-        setIsSubmittingSuministro(false);
-        return;
-    }
+    // Para el formulario de creación, no debería estar en modo edición.
+    const isEditingMode = !!data.isEditingExistingSuministro; // Esta lógica será para el DIALOGO
 
     setIsSubmittingSuministro(true);
 
@@ -547,7 +513,7 @@ export default function FacturacionIndividualPage() {
     const currentYearMonth = `${year}-${month}`;
     const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro.trim()}`;
 
-    if (!data.isEditingExistingSuministro) { 
+    if (!isEditingMode) { // Solo verifica si existe al crear
         const docSnap = await getDoc(doc(db, docPath));
         if (docSnap.exists()) {
             toast({ title: "Error: Suministro ya existe", description: `El Suministro N° ${data.numeroSuministro.trim()} ya fue registrado este mes. Edítalo desde el historial.`, variant: "destructive", duration: 7000 });
@@ -629,44 +595,22 @@ export default function FacturacionIndividualPage() {
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
+        fechaReciboAgua: Timestamp.now(), // Asignar una fecha de recibo al crear/guardar
+        lecturaMedidorGeneralAnterior: data.lecturaAnterior,
+        fechaLecturaMedidorGeneralAnterior: data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null,
+        lecturaMedidorGeneralActual: data.lecturaActual,
+        consumoMedidorGeneral: consumoCalculadoSuministro,
+        montoTotalReciboAgua: data.montoTotalRecibo,
+        precioAguaM3Calculado: precioM3CalculadoSuministro,
       };
 
-      if (!isSuministroPrincipalCerrado || !data.isEditingExistingSuministro) {
-          dataToSave.fechaReciboAgua = Timestamp.now(); 
-          dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
-          dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
-          dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
-          dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
-          dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
-          dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
-      } else if (isSuministroPrincipalCerrado && data.isEditingExistingSuministro) {
-          if (data.lecturaAnterior !== undefined) dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
-          if (data.fechaLecturaMedidorGeneralAnterior !== undefined) {
-              dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
-          }
-          const existingData = await getDoc(doc(db, docPath));
-          if (existingData.exists()) {
-            const currentDbData = existingData.data() as SuministroAguaDataFirestore;
-            dataToSave.lecturaMedidorGeneralActual = currentDbData.lecturaMedidorGeneralActual;
-            dataToSave.montoTotalReciboAgua = currentDbData.montoTotalReciboAgua;
-            dataToSave.precioAguaM3Calculado = currentDbData.precioAguaM3Calculado;
-            dataToSave.consumoMedidorGeneral = currentDbData.consumoMedidorGeneral;
-            dataToSave.fechaReciboAgua = currentDbData.fechaReciboAgua; 
-          }
-      }
-
-
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
-      toast({ title: data.isEditingExistingSuministro ? "Datos del Recibo de Agua Actualizados" : "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro.trim()}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
+      toast({ title: "Datos del Recibo de Agua Guardados", description: `Para suministro N° ${data.numeroSuministro.trim()}. Precio: S/. ${precioM3CalculadoSuministro.toFixed(3)}/m³.` });
       
       suministroAguaForm.reset(suministroAguaDefaultValues);
       setFormKeySuministro(Date.now());
       setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);
       setSuministroPrincipalExistsError(null); 
-      setIsEditingExistingSuministro(false);
-      setIsSuministroPrincipalCerrado(false);
-      setInitialAnteriorShouldBeLocked(false);
-      setForceUnlockAllSubUnitAnteriores(false);
       fetchHistorialSuministrosAgua();
 
     } catch (error: any) { console.error("Error guardando datos del recibo de agua:", error); toast({ title: "Error al Guardar", description: error.message || "No se pudo guardar la información del recibo de agua.", variant: "destructive" });
@@ -675,19 +619,12 @@ export default function FacturacionIndividualPage() {
 
   const handleTriggerSuministroSave = () => {
     suministroAguaForm.trigger().then(isValid => {
-      if (isValid && !isLoadingSuministroCheck && (!suministroPrincipalExistsError || suministroAguaForm.getValues("isEditingExistingSuministro"))) {
-        if (isSuministroPrincipalCerrado && !suministroAguaForm.getValues("isEditingExistingSuministro")) {
-          toast({ title: "Suministro con Lectura Actual", description: suministroPrincipalExistsError || "Este suministro ya tiene una lectura actual registrada. No se pueden guardar nuevas lecturas actuales." , variant: "destructive", duration: 7000 });
-          return;
-        }
+      if (isValid && !isLoadingSuministroCheck && !suministroPrincipalExistsError) {
         setSuministroDataForDialog(suministroAguaForm.getValues());
         setIsSuministroConfirmOpen(true);
-      } else if (suministroPrincipalExistsError && !suministroAguaForm.getValues("isEditingExistingSuministro") && !isSuministroPrincipalCerrado) {
+      } else if (suministroPrincipalExistsError) {
         toast({ title: "Suministro ya Existe", description: suministroPrincipalExistsError , variant: "destructive", duration: 7000 });
-      } else if (isSuministroPrincipalCerrado && !suministroAguaForm.getValues("isEditingExistingSuministro")) {
-         toast({ title: "Suministro con Lectura Actual", description: suministroPrincipalExistsError || "Este suministro ya tiene una lectura actual registrada." , variant: "destructive", duration: 7000 });
-      }
-      else {
+      } else {
         toast({ title: "Formulario Inválido", description: "Por favor, revisa los campos marcados con errores." , variant: "destructive", duration: 7000 });
         suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })();
       }
@@ -701,38 +638,21 @@ export default function FacturacionIndividualPage() {
     const resetValues: SuministroAguaFormValues = { 
         ...suministroAguaDefaultValues,
         numeroSuministro: modoFacturacion === 'agua' ? currentNumeroSuministro : "",
-        isEditingExistingSuministro: false, 
     };
     suministroAguaForm.reset(resetValues);
     setSuministroPrincipalExistsError(null);
-    setIsEditingExistingSuministro(false);
-    setIsSuministroPrincipalCerrado(false);
-    setInitialAnteriorShouldBeLocked(false);
-    setForceUnlockAllSubUnitAnteriores(false);
     
     if (modoFacturacion === 'agua') {
       fetchHistorialSuministrosAgua();
       if (currentNumeroSuministro && currentNumeroSuministro.trim()) {
-          checkIfSuministroExistsAndLoad(currentNumeroSuministro.trim());
+          checkIfSuministroExists(currentNumeroSuministro.trim());
       }
     }
-  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
+  }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExists, fetchHistorialSuministrosAgua]);
 
   const handleEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
-    if (suministro.numeroSuministroPrincipal) {
-        setForceUnlockAllSubUnitAnteriores(true); // Force unlock for sub-units
-        setInitialAnteriorShouldBeLocked(false);  // Ensure principal anterior is editable
-        checkIfSuministroExistsAndLoad(suministro.numeroSuministroPrincipal).then(() => {
-            // After data is loaded and form is reset, ensure forceUnlock is applied again
-            // if needed, as reset might clear some local states or form values.
-            // For now, we assume checkIfSuministroExistsAndLoad correctly sets up for editing.
-            // We might need to explicitly call setForceUnlockAllSubUnitAnteriores(true) again
-            // if the useEffects in sub-components reset their state based on form values post-reset.
-            // However, passing it as a prop to FormularioSuministroAgua should handle it.
-        });
-        const formElement = document.getElementById("form-suministro-agua-card"); 
-        formElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    setSuministroToEditInDialog(suministro);
+    setIsEditSuministroDialogOpen(true);
   };
 
   const handleDeleteSuministroAguaRequest = (suministro: SuministroAguaDataFirestore) => {
@@ -757,11 +677,7 @@ export default function FacturacionIndividualPage() {
       fetchHistorialSuministrosAgua(); 
       if (suministroAguaForm.getValues("numeroSuministro") === suministroAguaAEliminar.numeroSuministroPrincipal) {
         suministroAguaForm.reset(suministroAguaDefaultValues);
-        setIsEditingExistingSuministro(false);
         setSuministroPrincipalExistsError(null);
-        setIsSuministroPrincipalCerrado(false);
-        setInitialAnteriorShouldBeLocked(false);
-        setForceUnlockAllSubUnitAnteriores(false);
       }
     } catch (error: any) {
       console.error("Error deleting suministro de agua:", error);
@@ -811,10 +727,10 @@ export default function FacturacionIndividualPage() {
             onNumeroSuministroBlur={handleNumeroSuministroBlur}
             suministroPrincipalExistsError={suministroPrincipalExistsError}
             isLoadingSuministroCheck={isLoadingSuministroCheck}
-            isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
-            isEditingExistingSuministro={isEditingExistingSuministro}
-            initialAnteriorShouldBeLocked={initialAnteriorShouldBeLocked}
-            forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} // Pasar la nueva prop
+            isSuministroPrincipalCerrado={false} // Se gestionará en diálogo
+            isEditingExistingSuministro={false} // Formulario principal es para crear
+            initialAnteriorShouldBeLocked={false} // Formulario principal es para crear
+            forceUnlockAllSubUnitAnteriores={false} 
           />
         )}
 
@@ -943,11 +859,32 @@ export default function FacturacionIndividualPage() {
             consumoCalculadoSuministro={consumoCalculadoSuministro}
             precioM3CalculadoSuministro={precioM3CalculadoSuministro}
             etapasDisponibles={logic.etapasDisponibles} 
-            onSubmitSuministroAgua={onSubmitSuministroAgua}
+            onSubmitSuministroAgua={onSubmitSuministroAgua} // Para crear nuevos desde el form principal
             isSubmittingSuministro={isSubmittingSuministro}
           />
         )}
+
+        {isEditSuministroDialogOpen && suministroToEditInDialog && selectedCondominio && (
+          <EditSuministroAguaDialog
+            isOpen={isEditSuministroDialogOpen}
+            onOpenChange={setIsEditSuministroDialogOpen}
+            suministroToEdit={suministroToEditInDialog}
+            selectedCondominioId={selectedCondominio.id}
+            selectedCondominioNombre={selectedCondominio.nombre}
+            etapasDisponibles={logic.etapasDisponibles}
+            memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
+            memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritas}
+            isLoadingEtapas={isLoadingEtapas}
+            onSuccessfulEdit={() => {
+              fetchHistorialSuministrosAgua(); // Refrescar la lista
+              setIsEditSuministroDialogOpen(false); // Cerrar diálogo
+              setSuministroToEditInDialog(null);
+            }}
+          />
+        )}
+
       </div>
     </ProtectedRouteClient>
   );
 }
+
