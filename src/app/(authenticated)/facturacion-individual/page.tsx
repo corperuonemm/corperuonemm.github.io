@@ -133,8 +133,11 @@ export const lecturaDetalladaSchema = z.object({
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`lecturaActual`] });
     }
-    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaActual !== undefined && data.lecturaActual !== null && data.lecturaActual < data.lecturaAnterior) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
+    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`lecturaAnterior`] }); 
+    }
+    if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
+         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
     }
   }
   if (seleccionPrincipalHecha && data.distribucionCosto === "numero_unidades") {
@@ -791,7 +794,7 @@ export default function FacturacionIndividualPage() {
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
-      <div className="flex flex-col gap-5 items-center max-w-4xl mx-auto">
+      <div className="flex flex-col gap-5 items-center max-w-3xl mx-auto">
         <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
             <div className="flex items-center gap-2">
                 <FileText className="h-6 w-6 text-primary" />
@@ -1040,6 +1043,7 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
 
 
 
