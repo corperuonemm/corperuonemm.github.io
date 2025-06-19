@@ -84,6 +84,7 @@ export interface SuministroAguaDataFirestore {
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
   estadoSuministro?: 'Pendiente' | 'Activo' | 'Emitido';
+  saldoAFavor?: number | null; // Nuevo campo
 }
 
 export const lecturaEtapaEspecificaSchema = z.object({
@@ -137,7 +138,7 @@ export const lecturaDetalladaSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: [`lecturaAnterior`] }); 
     }
     if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
+         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`${pathPrefix}.lecturaActual`] });
     }
   }
   if (seleccionPrincipalHecha && data.distribucionCosto === "numero_unidades") {
@@ -406,7 +407,7 @@ export default function FacturacionIndividualPage() {
   }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas), tieneLecturaPropiaFlagsAC, tieneLecturaPropiaFlagsGA]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
-    if (totalUnidadesSinLecturaParaDistribuirResto > 0) {
+    if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteDelReciboPrincipal_Num !== 0) { // Permitir distribuir saldos a favor
       return montoRestanteDelReciboPrincipal_Num / totalUnidadesSinLecturaParaDistribuirResto;
     }
     return 0;
@@ -570,9 +571,9 @@ export default function FacturacionIndividualPage() {
         const la = Number(lectura.lecturaAnterior); const lc = Number(lectura.lecturaActual);
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
         if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now();
-      } else if (!tieneLecturaPropiaFinal) { // Unidad sin medidor propio
-         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; // Puede ser negativo si hay saldo a favor
-         consumoUnidad = 0; // Consumo directo es 0, el costo viene de la distribución del remanente/crédito
+      } else if (!tieneLecturaPropiaFinal) { 
+         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; 
+         consumoUnidad = 0; 
       }
 
       if (lectura.fechaLecturaAnterior && isValid(lectura.fechaLecturaAnterior)) {
@@ -624,6 +625,33 @@ export default function FacturacionIndividualPage() {
       (data.lecturaActual !== undefined && data.lecturaActual !== null)
       ? 'Activo'
       : 'Pendiente';
+    
+    let montoReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
+    let costoDetalladoEtapas = 0;
+    (data.lecturasEtapas || []).forEach(etapa => {
+        const la = parseFloat(String(etapa.lecturaAnterior));
+        const lc = parseFloat(String(etapa.lecturaActual));
+        if (!isNaN(la) && !isNaN(lc) && lc >= la) { costoDetalladoEtapas += (lc - la) * precioM3CalculadoSuministro; }
+    });
+    let costoDetalladoACConMedidor = 0;
+    (data.lecturasAreasComunes || []).forEach(ac => {
+        if (ac.tieneLecturaPropia) {
+            const la = parseFloat(String(ac.lecturaAnterior));
+            const lc = parseFloat(String(ac.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) { costoDetalladoACConMedidor += (lc - la) * precioM3CalculadoSuministro; }
+        }
+    });
+    let costoDetalladoGAConMedidor = 0;
+    (data.lecturasGaritas || []).forEach(ga => {
+        if (ga.tieneLecturaPropia) {
+            const la = parseFloat(String(ga.lecturaAnterior));
+            const lc = parseFloat(String(ga.lecturaActual));
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) { costoDetalladoGAConMedidor += (lc - la) * precioM3CalculadoSuministro; }
+        }
+    });
+    const sumaCostosDetallados = costoDetalladoEtapas + costoDetalladoACConMedidor + costoDetalladoGAConMedidor;
+    const saldoAFavorCalculado = montoReciboPrincipal - sumaCostosDetallados;
+
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
@@ -633,6 +661,7 @@ export default function FacturacionIndividualPage() {
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal,
+        saldoAFavor: saldoAFavorCalculado < -0.001 ? parseFloat(saldoAFavorCalculado.toFixed(2)) : null, // Guardar si es negativo
       };
 
       if (isSuministroPrincipalCerrado && isEditingMode) {
@@ -772,25 +801,25 @@ export default function FacturacionIndividualPage() {
     }
   };
 
-  const memoizedDropdownOptionsAreasComunes = useMemo(() => {
-    if (isLoadingEtapas || !logic.etapasDisponibles) return [];
+  const memoizedDropdownOptionsAreasComunes = React.useMemo(() => {
+    if (logic.isLoadingEtapas || !logic.etapasDisponibles) return [];
     return logic.etapasDisponibles.flatMap(etapa => 
         etapa.nombreAreaComun ? [{
             value: `area_comun:${etapa.id}:${etapa.nombreAreaComun}`,
             label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
         }] : []
     );
-  }, [isLoadingEtapas, logic.etapasDisponibles]);
+  }, [logic.isLoadingEtapas, logic.etapasDisponibles]);
 
-  const memoizedDropdownOptionsGaritas = useMemo(() => {
-    if (isLoadingEtapas || !logic.etapasDisponibles) return [];
+  const memoizedDropdownOptionsGaritas = React.useMemo(() => {
+    if (logic.isLoadingEtapas || !logic.etapasDisponibles) return [];
     return logic.etapasDisponibles.flatMap(etapa => 
         etapa.nombreGarita ? [{
             value: `garita:${etapa.id}:${etapa.nombreGarita}`,
             label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '').trim()})`
         }] : []
     );
-  }, [isLoadingEtapas, logic.etapasDisponibles]);
+  }, [logic.isLoadingEtapas, logic.etapasDisponibles]);
 
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
 
@@ -1045,3 +1074,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+

@@ -48,12 +48,13 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
 
   const montoTotalReciboPrincipal = parseFloat(String(suministroDataForDialog.montoTotalRecibo)) || 0;
   let sumaCostosDetalladosConMedidor = 0;
+  let saldoAFavorCalculado = 0;
 
   if (precioM3CalculadoSuministro > 0) {
     (suministroDataForDialog.lecturasEtapas || []).forEach(etapa => {
         const la = parseFloat(String(etapa.lecturaAnterior));
         const lc = parseFloat(String(etapa.lecturaActual));
-        if (!isNaN(la) && !isNaN(lc) && lc > la) {
+        if (!isNaN(la) && !isNaN(lc) && lc >= la) { // Cambiado lc > la a lc >= la
             sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
         }
     });
@@ -61,7 +62,7 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
         if (ac.tieneLecturaPropia) {
             const la = parseFloat(String(ac.lecturaAnterior));
             const lc = parseFloat(String(ac.lecturaActual));
-            if (!isNaN(la) && !isNaN(lc) && lc > la) {
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) { // Cambiado lc > la a lc >= la
                 sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
             }
         }
@@ -70,13 +71,14 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
         if (ga.tieneLecturaPropia) {
             const la = parseFloat(String(ga.lecturaAnterior));
             const lc = parseFloat(String(ga.lecturaActual));
-            if (!isNaN(la) && !isNaN(lc) && lc > la) {
+            if (!isNaN(la) && !isNaN(lc) && lc >= la) { // Cambiado lc > la a lc >= la
                 sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro;
             }
         }
     });
   }
-  const costosDetalladosExcedenPrincipal = sumaCostosDetalladosConMedidor > montoTotalReciboPrincipal + 0.01;
+  saldoAFavorCalculado = montoTotalReciboPrincipal - sumaCostosDetalladosConMedidor;
+  const costosDetalladosExcedenPrincipal = saldoAFavorCalculado < -0.001; // True si hay saldo a favor significativo
 
 
   return (
@@ -94,8 +96,8 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
                 <div className="flex items-start gap-2">
                     <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                     <div>
-                        <p className="font-semibold">Advertencia de Inconsistencia</p>
-                        <p>La suma de los costos de las unidades con medidor propio (S/. {sumaCostosDetalladosConMedidor.toFixed(2)}) es mayor que el Monto Total del Recibo Principal (S/. {montoTotalReciboPrincipal.toFixed(2)}). Esto podría indicar un error en las lecturas o montos ingresados. Revisa los datos antes de continuar.</p>
+                        <p className="font-semibold">Advertencia de Inconsistencia (Saldo a Favor)</p>
+                        <p>La suma de los costos de las unidades con medidor propio (S/. {sumaCostosDetalladosConMedidor.toFixed(2)}) es mayor que el Monto Total del Recibo Principal (S/. {montoTotalReciboPrincipal.toFixed(2)}). Se generará un saldo a favor de <strong className="font-bold">S/. {Math.abs(saldoAFavorCalculado).toFixed(2)}</strong>, que se distribuirá a las unidades sin medidor propio.</p>
                     </div>
                 </div>
             </div>
@@ -183,4 +185,5 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
 };
 
 export default SuministroAguaConfirmDialog;
+
 

@@ -34,7 +34,7 @@ interface EditSuministroAguaDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   suministroToEdit: SuministroAguaDataFirestore;
-  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
+  historialSuministrosAgua: SuministroAguaDataFirestore[]; 
   selectedCondominioId: string;
   selectedCondominioNombre: string;
   etapasDisponibles: EtapaConDetallesInfo[];
@@ -48,7 +48,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   isOpen,
   onOpenChange,
   suministroToEdit,
-  historialSuministrosAgua, // Recibir historial
+  historialSuministrosAgua, 
   selectedCondominioId,
   selectedCondominioNombre,
   etapasDisponibles,
@@ -118,7 +118,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 
   const montoRestanteParaDistribucionEquitativa = useMemo(() => (parseFloat(String(watchedMontoTotalRecibo)) || 0) - (totalCostoEstimadoEtapasConLectura + totalCostoEstimadoAreasComunesConLectura + totalCostoEstimadoGaritasConLectura), [watchedMontoTotalRecibo, totalCostoEstimadoEtapasConLectura, totalCostoEstimadoAreasComunesConLectura, totalCostoEstimadoGaritasConLectura]);
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => (watchedLecturasAreasComunes?.filter(ac => !ac.tieneLecturaPropia).length || 0) + (watchedLecturasGaritas?.filter(ga => !ga.tieneLecturaPropia).length || 0), [watchedLecturasAreasComunes, watchedLecturasGaritas]);
-  const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >=0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
+  const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa !== 0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
 
   const isEffectivelyLockedForEditing = suministroToEdit.estadoSuministro === 'Emitido';
 
@@ -198,9 +198,10 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     });
 
     const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
-        suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : // Si ya estaba emitido, no cambia.
+        suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : 
         (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
-
+    
+    const saldoAFavorNumerico = montoRestanteParaDistribucionEquitativa < -0.001 ? parseFloat(montoRestanteParaDistribucionEquitativa.toFixed(2)) : null;
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
@@ -210,6 +211,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal,
+        saldoAFavor: saldoAFavorNumerico,
       };
 
       dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now(); 
@@ -270,7 +272,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 isLoadingSuministroCheck={false}
                 isSuministroPrincipalCerrado={isEffectivelyLockedForEditing} 
                 isEditingExistingSuministro={true}
-                initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing} 
+                initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing || (suministroToEdit.lecturaMedidorGeneralAnterior !== null && suministroToEdit.lecturaMedidorGeneralAnterior !== undefined)}
               />
               {!isEffectivelyLockedForEditing && (
                 <>
@@ -345,4 +347,5 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 };
 
 export default EditSuministroAguaDialog;
+
 
