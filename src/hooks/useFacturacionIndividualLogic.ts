@@ -18,7 +18,7 @@ import type { TorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas
 
 export const conceptoGastoSchema = z.object({
   conceptoGeneral: z.string().min(3, "El concepto debe tener al menos 3 caracteres.").max(100, "Máximo 100 caracteres."),
-  tipoConcepto: z.enum(["suministro", "cuota", "otros"], {
+  tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
   numeroSuministro: z.string().max(50, "El número de suministro no debe exceder los 50 caracteres.").optional().or(z.literal('')),
@@ -56,12 +56,12 @@ export const conceptoGastoSchema = z.object({
     path: ["tipoConceptoPersonalizado"],
 })
 .refine(data => {
-    if (data.tipoConcepto === 'suministro' && (!data.numeroSuministro || data.numeroSuministro.trim() === "")) {
+    if ((data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') && (!data.numeroSuministro || data.numeroSuministro.trim() === "")) {
         return false;
     }
     return true;
 }, {
-    message: "Si seleccionas 'Suministro', debes ingresar el número de suministro.",
+    message: "Si seleccionas un tipo de 'Suministro', debes ingresar el número de suministro.",
     path: ["numeroSuministro"],
 })
 .superRefine((data, ctx) => {
@@ -94,7 +94,7 @@ export interface ConceptoHistorialItem {
   condominioIdAplicable: string;
   nombreCondominioAplicable: string;
   conceptoGeneral: string;
-  tipoConcepto: 'suministro' | 'cuota' | 'otros';
+  tipoConcepto: 'suministro_energia' | 'suministro_agua' | 'cuota' | 'otros';
   numeroSuministro?: string | null;
   tipoConceptoPersonalizado: string;
   
@@ -125,7 +125,7 @@ export interface LecturaDetalladaFirestore {
   etapaId?: string | null;
   etapaNombre?: string | null;
   tipoUnidad: 'etapa_medidor_general' | 'area_comun_medidor' | 'garita_medidor';
-  nombreUnidad: string | null; // Nombre de la unidad (e.g., "Piscina Principal", "Garita Norte")
+  nombreUnidad: string | null; 
   tieneLecturaPropia?: boolean | null;
   lecturaAnterior?: number | null;
   lecturaActual?: number | null;
@@ -405,7 +405,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       nombreCondominioAplicable: selectedCondominio.nombre,
       conceptoGeneral: data.conceptoGeneral,
       tipoConcepto: data.tipoConcepto,
-      numeroSuministro: data.tipoConcepto === 'suministro' ? (data.numeroSuministro?.trim() || null) : null,
+      numeroSuministro: (data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') ? (data.numeroSuministro?.trim() || null) : null,
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
         : "",
@@ -503,7 +503,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral,
         tipoConcepto,
-        numeroSuministro: data.tipoConcepto === 'suministro' ? (data.numeroSuministro?.trim() || null) : null,
+        numeroSuministro: (data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') ? (data.numeroSuministro?.trim() || null) : null,
         aplicableA,
         frecuencia,
         tipoCalculoMonto,
@@ -620,4 +620,3 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog,
   };
 }
-

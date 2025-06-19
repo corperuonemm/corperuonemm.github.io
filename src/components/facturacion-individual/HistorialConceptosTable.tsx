@@ -52,8 +52,11 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
   };
 
   const getTipoConceptoDisplay = (concepto: ConceptoHistorialItem) => {
-    if (concepto.tipoConcepto === 'suministro') {
-        return 'Suministro';
+    if (concepto.tipoConcepto === 'suministro_energia') {
+        return 'Suministro Energía';
+    }
+    if (concepto.tipoConcepto === 'suministro_agua') {
+        return 'Suministro Agua';
     }
     if (concepto.tipoConcepto === 'otros' && concepto.tipoConceptoPersonalizado && concepto.tipoConceptoPersonalizado.trim() !== "") {
       return <span className="flex items-center gap-1"><Edit2 className="h-4 w-4 text-blue-600"/> {concepto.tipoConceptoPersonalizado}</span>;

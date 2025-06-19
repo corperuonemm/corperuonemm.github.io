@@ -46,16 +46,20 @@ const ConceptoNombreTipoFields: React.FC = () => {
                   if (value !== 'otros') {
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
-                  if (value !== 'suministro') {
+                  if (value !== 'suministro_energia' && value !== 'suministro_agua') {
                     setValue('numeroSuministro', '', { shouldValidate: false });
                   }
                 }}
                 value={field.value}
-                className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1"
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
-                  <FormControl><RadioGroupItem value="suministro" id="tipo-suministro" /></FormControl>
-                  <FormLabel htmlFor="tipo-suministro" className="font-normal text-sm">Suministro</FormLabel>
+                  <FormControl><RadioGroupItem value="suministro_energia" id="tipo-suministro-energia" /></FormControl>
+                  <FormLabel htmlFor="tipo-suministro-energia" className="font-normal text-sm">Suministro Energía</FormLabel>
+                </FormItem>
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
+                  <FormControl><RadioGroupItem value="suministro_agua" id="tipo-suministro-agua" /></FormControl>
+                  <FormLabel htmlFor="tipo-suministro-agua" className="font-normal text-sm">Suministro Agua</FormLabel>
                 </FormItem>
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="cuota" id="tipo-cuota" /></FormControl>
@@ -72,7 +76,7 @@ const ConceptoNombreTipoFields: React.FC = () => {
         )}
       />
 
-      {watchedTipoConcepto === 'suministro' && (
+      {(watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'suministro_agua') && (
         <FormField
           control={control}
           name="numeroSuministro"
@@ -108,4 +112,3 @@ const ConceptoNombreTipoFields: React.FC = () => {
 };
 
 export default ConceptoNombreTipoFields;
-
