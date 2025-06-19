@@ -37,9 +37,6 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
   const { control, getValues, watch } = useFormContext<SuministroAguaFormValues>();
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   
-  // Determines if the "anterior" fields are currently editable by the user.
-  // For new suministros, they are always editable initially.
-  // For existing, they are locked by default if a value exists, unless actual is also set (then fully locked).
   const [isEditingAnteriorLocal, setIsEditingAnteriorLocal] = useState(!isEditingExistingSuministro);
 
   const watchedLecturaAnterior = watch("lecturaAnterior");
@@ -47,30 +44,26 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 
   useEffect(() => {
     if (isEditingExistingSuministro) {
-      // If we are editing an existing record, lock anterior fields if a value exists,
-      // unless an actual reading is already present (which is handled by isSuministroPrincipalCerrado)
-      // or if no anterior reading was loaded.
       const hasExistingAnterior = watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null;
-      setIsEditingAnteriorLocal(!hasExistingAnterior); 
+      setIsEditingAnteriorLocal(!hasExistingAnterior);
     } else {
-      // For new Suministros, anterior fields are always initially editable.
       setIsEditingAnteriorLocal(true);
     }
   }, [isEditingExistingSuministro, watchedLecturaAnterior]);
 
-  const disableAnteriorFields = 
+  const disableAnteriorFields =
     isSuministroPrincipalCerrado || 
-    (isEditingExistingSuministro && !isEditingAnteriorLocal) ||
-    (isEditingExistingSuministro && (watchedLecturaActual !== null && watchedLecturaActual !== undefined));
+    (isEditingExistingSuministro && !isEditingAnteriorLocal && (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null)) || 
+    (watchedLecturaActual !== null && watchedLecturaActual !== undefined);
 
   const disableActualAndMontoFields = isSuministroPrincipalCerrado;
 
-  const showEditAnteriorButton = 
+  const showEditAnteriorButton =
     isEditingExistingSuministro &&
-    !isEditingAnteriorLocal &&
-    !isSuministroPrincipalCerrado && // Cannot edit anterior if the main record is already closed with an actual reading
-    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) &&
-    (watchedLecturaActual === null || watchedLecturaActual === undefined); // Cannot edit anterior if actual is being entered in this session
+    !isEditingAnteriorLocal && 
+    !isSuministroPrincipalCerrado &&
+    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) && 
+    (watchedLecturaActual === null || watchedLecturaActual === undefined);
 
 
   return (
@@ -220,5 +213,4 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
 };
 
 export default SuministroPrincipalFields;
-
     
