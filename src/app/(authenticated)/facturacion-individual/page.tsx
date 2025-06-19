@@ -34,7 +34,7 @@ import FormularioConceptoGeneral from '@/components/facturacion-individual/page-
 import FormularioSuministroAgua from '@/components/facturacion-individual/page-specific/FormularioSuministroAgua';
 import SuministroAguaConfirmDialog from '@/components/facturacion-individual/page-specific/SuministroAguaConfirmDialog';
 import EditSuministroAguaDialog from '@/components/facturacion-individual/page-specific/EditSuministroAguaDialog';
-import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable'; // Added import
+import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable'; 
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem, type ConceptoGastoFormValues, conceptoGastoSchema } from '@/hooks/useFacturacionIndividualLogic';
 import { Timestamp, doc, setDoc, getDoc, collection, query, deleteDoc, getDocs, orderBy as fsOrderBy } from 'firebase/firestore';
@@ -133,11 +133,8 @@ export const lecturaDetalladaSchema = z.object({
     if (data.lecturaActual === undefined || data.lecturaActual === null || data.lecturaActual < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual de ${itemType} inválida.`, path: [`lecturaActual`] });
     }
-    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaAnterior < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. anterior de ${itemType} inválida.`, path: ["lecturaAnterior"] });
-    }
-    if (typeof data.lecturaActual === 'number' && typeof data.lecturaAnterior === 'number' && data.lecturaActual < data.lecturaAnterior) {
-       ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
+    if (data.lecturaAnterior !== undefined && data.lecturaAnterior !== null && data.lecturaActual !== undefined && data.lecturaActual !== null && data.lecturaActual < data.lecturaAnterior) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Lect. actual < Lect. anterior para ${itemType}.`, path: [`lecturaActual`] });
     }
   }
   if (seleccionPrincipalHecha && data.distribucionCosto === "numero_unidades") {
@@ -373,6 +370,7 @@ export default function FacturacionIndividualPage() {
   const memoizedDropdownOptionsAreasComunes = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreAreaComun ? [{ value: `ac:${etapa.id}:${etapa.nombreAreaComun}`, label: `${etapa.nombreAreaComun} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
   const memoizedDropdownOptionsGaritas = useMemo(() => (logic.etapasDisponibles || []).flatMap(etapa => etapa.nombreGarita ? [{ value: `ga:${etapa.id}:${etapa.nombreGarita}`, label: `${etapa.nombreGarita} (Etapa: ${etapa.nombre.replace(/^Etapa\s+/i, '')})` }] : []), [logic.etapasDisponibles]);
 
+  const tieneLecturaPropiaFlagsAC = useMemo(() => JSON.stringify((watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia)), [JSON.stringify(watchedLecturasAreasComunes)]);
   const totalCostoEstimadoEtapasConLectura = useMemo(() => {
     if (!watchedLecturasEtapas || watchedLecturasEtapas.length === 0 || precioM3CalculadoSuministro <=0) return 0;
     return watchedLecturasEtapas.reduce((sum, etapa) => {
@@ -381,9 +379,8 @@ export default function FacturacionIndividualPage() {
         return sum + ((lc - la) * precioM3CalculadoSuministro);
       } return sum;
     }, 0);
-  }, [watchedLecturasEtapas, precioM3CalculadoSuministro]);
-
-  const tieneLecturaPropiaFlagsAC = useMemo(() => (watchedLecturasAreasComunes || []).map(ac => ac.tieneLecturaPropia), [watchedLecturasAreasComunes]);
+  }, [JSON.stringify(watchedLecturasEtapas), precioM3CalculadoSuministro]);
+  
   const totalCostoEstimadoAreasComunesConLectura = useMemo(() => {
     if (!watchedLecturasAreasComunes || watchedLecturasAreasComunes.length === 0 || precioM3CalculadoSuministro <=0) return 0;
     return watchedLecturasAreasComunes.reduce((sum, ac) => {
@@ -394,9 +391,9 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [watchedLecturasAreasComunes, precioM3CalculadoSuministro, tieneLecturaPropiaFlagsAC]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsAC]);
 
-  const tieneLecturaPropiaFlagsGA = useMemo(() => (watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia), [watchedLecturasGaritas]);
+  const tieneLecturaPropiaFlagsGA = useMemo(() => JSON.stringify((watchedLecturasGaritas || []).map(ga => ga.tieneLecturaPropia)), [JSON.stringify(watchedLecturasGaritas)]);
   const totalCostoEstimadoGaritasConLectura = useMemo(() => {
     if (!watchedLecturasGaritas || watchedLecturasGaritas.length === 0 || precioM3CalculadoSuministro <=0) return 0;
     return watchedLecturasGaritas.reduce((sum, ga) => {
@@ -407,7 +404,7 @@ export default function FacturacionIndividualPage() {
         }
       } return sum;
     }, 0);
-  }, [watchedLecturasGaritas, precioM3CalculadoSuministro, tieneLecturaPropiaFlagsGA]);
+  }, [JSON.stringify(watchedLecturasGaritas), precioM3CalculadoSuministro, tieneLecturaPropiaFlagsGA]);
 
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
     const montoTotalReciboNum = parseFloat(String(watchedMontoTotalRecibo)) || 0;
@@ -421,7 +418,7 @@ export default function FacturacionIndividualPage() {
     if (watchedLecturasAreasComunes) count += (watchedLecturasAreasComunes || []).filter(ac => ac.areaComunSelectionKey && !ac.tieneLecturaPropia).length;
     if (watchedLecturasGaritas) count += (watchedLecturasGaritas || []).filter(g => g.garitaSelectionKey && !g.tieneLecturaPropia).length;
     return count;
-  }, [watchedLecturasAreasComunes, watchedLecturasGaritas]);
+  }, [JSON.stringify(watchedLecturasAreasComunes), JSON.stringify(watchedLecturasGaritas)]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     const costo = (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa >= 0)
@@ -718,7 +715,7 @@ export default function FacturacionIndividualPage() {
     }
   }, [selectedCondominio, modoFacturacion, suministroAguaForm, suministroAguaDefaultValues, checkIfSuministroExistsAndLoad, fetchHistorialSuministrosAgua]);
 
-  const handleRequestEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
+  const handleEditSuministroAgua = (suministro: SuministroAguaDataFirestore) => {
     if (suministro.estadoSuministro === 'Emitido') {
       toast({ title: "Acción no permitida", description: "No se puede editar un suministro que ya ha sido emitido.", variant: "destructive" });
       return;
@@ -741,12 +738,6 @@ export default function FacturacionIndividualPage() {
     setSuministroForPreEditConfirm(null);
   };
 
-  const handleEditSuministroAgua = async (suministro: SuministroAguaDataFirestore) => {
-    // This function is now primarily for setting state for the dialog
-    if (!selectedCondominio?.id) return;
-    setSuministroToEditInDialog(suministro);
-    setIsEditSuministroDialogOpen(true);
-  };
 
   const handleDeleteSuministroAguaRequest = (suministro: SuministroAguaDataFirestore) => {
     setSuministroAguaAEliminar(suministro);
@@ -935,7 +926,7 @@ export default function FacturacionIndividualPage() {
                                 variant="outline"
                                 size="icon"
                                 className="h-7 w-7"
-                                onClick={() => handleRequestEditSuministroAgua(suministro)}
+                                onClick={() => handleEditSuministroAgua(suministro)}
                                 disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
                               ><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
                               <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
@@ -1032,3 +1023,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
