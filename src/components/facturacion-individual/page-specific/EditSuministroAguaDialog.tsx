@@ -193,7 +193,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
-    const estadoSuministroFinal: 'Pendiente' | 'Activo' = 
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
       (data.lecturaActual !== undefined && data.lecturaActual !== null) || 
       (suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null) 
       ? 'Activo' : 'Pendiente';
@@ -205,23 +205,27 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
-        estadoSuministro: estadoSuministroFinal, // Set estado
+        estadoSuministro: estadoSuministroFinal, 
       };
 
-      const isPrincipalCerrado = suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null;
-      if (isPrincipalCerrado) {
+      const isPrincipalCerradoOriginal = suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null;
+      
+      // Si el principal estaba cerrado, mantenemos sus datos originales de cierre,
+      // a menos que la intención sea reabrirlo (no implementado aquí, se asume edición de sub-unidades)
+      if (isPrincipalCerradoOriginal) {
         dataToSave.lecturaMedidorGeneralActual = suministroToEdit.lecturaMedidorGeneralActual;
         dataToSave.montoTotalReciboAgua = suministroToEdit.montoTotalReciboAgua;
         dataToSave.precioAguaM3Calculado = suministroToEdit.precioAguaM3Calculado;
         dataToSave.consumoMedidorGeneral = suministroToEdit.consumoMedidorGeneral;
         dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua;
-      } else {
-        dataToSave.fechaReciboAgua = Timestamp.now(); 
+      } else { // Si el principal NO estaba cerrado, guardamos los nuevos valores
+        dataToSave.fechaReciboAgua = Timestamp.now(); // O la fecha que el usuario ponga en el formulario
         dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
         dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
         dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
         dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
       }
+      
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
       dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
 
@@ -269,12 +273,12 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={() => {}} 
+                onNumeroSuministroBlur={() => {}} // No necesitamos blur check aquí, el número no cambia
                 suministroPrincipalExistsError={null} 
                 isLoadingSuministroCheck={false} 
                 isSuministroPrincipalCerrado={suministroToEdit.lecturaMedidorGeneralActual !== undefined && suministroToEdit.lecturaMedidorGeneralActual !== null}
                 isEditingExistingSuministro={true} 
-                initialAnteriorShouldBeLocked={suministroToEdit.lecturaMedidorGeneralAnterior !== undefined && suministroToEdit.lecturaMedidorGeneralAnterior !== null && !(suministroToEdit.lecturaMedidorGeneralActual === undefined || suministroToEdit.lecturaMedidorGeneralActual === null)} 
+                initialAnteriorShouldBeLocked={false} // Force unlock anterior in edit dialog
               />
               <DistribucionEtapasSection
                 etapasLecturasFields={etapasLecturasFields}
