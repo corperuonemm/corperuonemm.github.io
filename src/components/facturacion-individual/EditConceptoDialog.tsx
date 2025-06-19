@@ -15,7 +15,7 @@ import {
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import type { ConceptoGastoFormValues, ConceptoHistorialItem, EtapaInfo, TorreInfo, SuministroActivo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo
+import type { ConceptoGastoFormValues, ConceptoHistorialItem, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroActivo & EtapaConDetallesInfo
 
 // Import modular form field components
 import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
@@ -29,7 +29,7 @@ interface EditConceptoDialogProps {
   editForm: UseFormReturn<ConceptoGastoFormValues>;
   onSubmitEdit: (data: ConceptoGastoFormValues) => Promise<void>;
   conceptoToEdit: ConceptoHistorialItem | null;
-  etapasDisponibles: EtapaInfo[];
+  etapasDisponibles: EtapaConDetallesInfo[]; // Updated to EtapaConDetallesInfo
   torresDisponibles: TorreInfo[];
   isLoadingEtapas: boolean;
   isLoadingTorres: boolean;
@@ -38,8 +38,9 @@ interface EditConceptoDialogProps {
   fetchTorresParaDialog: (etapaId: string) => Promise<void>;
   proximaFechaEmisionEstimada: string | null; 
   isLoadingBillingDayConfig: boolean; 
-  suministrosAguaDisponibles: SuministroActivo[]; // Nueva prop
-  isLoadingSuministrosAgua: boolean; // Nueva prop
+  suministrosAguaDisponibles: SuministroActivo[]; 
+  isLoadingSuministrosAgua: boolean; 
+  // logic: any; // Prop para pasar el hook completo, puede ser más específico si se prefiere -> Removido
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -57,8 +58,9 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   fetchTorresParaDialog,
   proximaFechaEmisionEstimada, 
   isLoadingBillingDayConfig, 
-  suministrosAguaDisponibles, // Recibir nueva prop
-  isLoadingSuministrosAgua, // Recibir nueva prop
+  suministrosAguaDisponibles, 
+  isLoadingSuministrosAgua, 
+  // logic, // Removido
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
   const watchedEtapaIdEdit = editForm.watch("etapaSeleccionadaId");
@@ -98,6 +100,8 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                 <ConceptoNombreTipoFields
                   suministrosAguaDisponibles={suministrosAguaDisponibles}
                   isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                  etapasDisponibles={etapasDisponibles} 
+                  isLoadingEtapas={isLoadingEtapas}   
                 />
                 <ConceptoAlcanceFields
                   etapasDisponibles={etapasDisponibles}
@@ -143,5 +147,4 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
 };
 
 export default EditConceptoDialog;
-
     
