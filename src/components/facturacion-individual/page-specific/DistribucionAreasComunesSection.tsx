@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; 
+import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react";
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -65,19 +65,19 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
     if (isEditingExistingSuministro) {
       currentACValues?.forEach((ac, index) => {
-        if (ac.tieneLecturaPropia) { 
+        if (ac.tieneLecturaPropia) {
             if (ac.lecturaAnterior === undefined || ac.lecturaAnterior === null) {
-                initialEditableSet.add(index); 
+                initialEditableSet.add(index);
             }
         } else {
-            initialEditableSet.add(index); 
+            initialEditableSet.add(index);
         }
       });
     } else {
       areasComunesFields.forEach((item, index) => {
           const ac = getValues(`lecturasAreasComunes.${index}`);
-          if (ac?.tieneLecturaPropia) initialEditableSet.add(index); 
-          else initialEditableSet.add(index); 
+          if (ac?.tieneLecturaPropia) initialEditableSet.add(index);
+          else initialEditableSet.add(index);
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -85,8 +85,8 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
-    if (currentLecturaAC?.tieneLecturaPropia && 
-        (currentLecturaAC.lecturaAnterior !== undefined && currentLecturaAC.lecturaAnterior !== null) && 
+    if (currentLecturaAC?.tieneLecturaPropia &&
+        (currentLecturaAC.lecturaAnterior !== undefined && currentLecturaAC.lecturaAnterior !== null) &&
         !editableAnteriorIndices.has(index)) {
         setAreaComunIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
@@ -107,16 +107,16 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   return (
     <>
       <div className="space-y-3">
-          <FormLabel className="flex items-center gap-2 text-base font-semibold text-foreground">
+          <Label className="flex items-center gap-2 text-base font-semibold text-foreground">
               <Dumbbell className="h-5 w-5 text-primary" />
               Lecturas de Medidores de Áreas Comunes (Opcional)
-          </FormLabel>
+          </Label>
         {areasComunesFields.map((item, index) => {
           const currentLecturaAC = watchedAllLecturasAreasComunes?.[index];
           const currentItemACKey = currentLecturaAC?.areaComunSelectionKey;
           const isAreaComunSelected = !!currentItemACKey;
           const tieneLecturaPropiaAC = currentLecturaAC?.tieneLecturaPropia;
-          
+
           let consumoAC_Num = 0;
           let costoEstimadoAC_Num = 0;
 
@@ -156,22 +156,22 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
           );
 
           const hasActualReadingInFormForItemAC = currentLecturaAC?.lecturaActual !== undefined && currentLecturaAC?.lecturaActual !== null;
-          
-          const disableAnteriorFieldsAC = 
-            !tieneLecturaPropiaAC || 
-            hasActualReadingInFormForItemAC || 
-            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
-            
-          const disableActualFieldsAC = 
-            !tieneLecturaPropiaAC || 
-            (isEditingExistingSuministro && hasActualReadingInFormForItemAC); 
 
-          const showEditButtonForAnteriorAC =
+          const canEditAnteriorAC =
+            currentLecturaAC?.tieneLecturaPropia &&
             isEditingExistingSuministro &&
-            !!tieneLecturaPropiaAC && 
             !editableAnteriorIndices.has(index) &&
             (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItemAC;
+
+          const disableAnteriorFieldsAC =
+            !tieneLecturaPropiaAC ||
+            hasActualReadingInFormForItemAC ||
+            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaAC?.lecturaAnterior !== undefined && currentLecturaAC?.lecturaAnterior !== null));
+
+          const disableActualFieldsAC =
+            !tieneLecturaPropiaAC ||
+            (isEditingExistingSuministro && hasActualReadingInFormForItemAC);
 
 
           return (
@@ -201,22 +201,25 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <FormLabel className="text-[11px] flex items-center gap-1">
-                            <PencilIcon className="h-3.5 w-3.5 text-green-500" /> Lect. Anterior Área (m³)
-                          </FormLabel>
-                          <div className="flex items-center gap-2">
-                              <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 
-                                  value={laField.value === undefined || laField.value === null ? "" : laField.value}
-                                  onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                                  className="h-7 flex-grow" 
-                                  disabled={disableAnteriorFieldsAC}
-                              /></FormControl>
-                              {showEditButtonForAnteriorAC && (
-                                  <Button type="button" variant="outline" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => handleEditAnteriorClick(index)} title="Editar Lectura Anterior y Fecha">
-                                      <Edit3 className="h-3.5 w-3.5"/>
-                                  </Button>
-                              )}
+                          <div
+                            role={canEditAnteriorAC ? "button" : undefined}
+                            tabIndex={canEditAnteriorAC ? 0 : -1}
+                            className={cn(
+                              "text-[11px] flex items-center gap-1 py-1",
+                              canEditAnteriorAC && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1"
+                            )}
+                            onClick={canEditAnteriorAC ? () => handleEditAnteriorClick(index) : undefined}
+                            onKeyDown={canEditAnteriorAC ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
+                            aria-label={canEditAnteriorAC ? "Editar lectura anterior de área común" : "Lectura anterior de área común"}
+                          >
+                            <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Área (m³)
                           </div>
+                          <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField}
+                              value={laField.value === undefined || laField.value === null ? "" : laField.value}
+                              onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                              className="h-7 flex-grow"
+                              disabled={disableAnteriorFieldsAC}
+                          /></FormControl>
                           <FormMessage />
                       </FormItem>
                   )} />
@@ -225,7 +228,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     name={`lecturasAreasComunes.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <FormLabel className="text-[11px]">Fecha Lect. Anterior</FormLabel>
+                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label> {/* Adjusted margin */}
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -247,10 +250,10 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                       </FormItem>
                     )}
                   />
-                  <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Área (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsAC} 
+                  <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><Label className="text-[11px]">Lect. Actual Área (m³)</Label><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} disabled={disableActualFieldsAC}
                     value={lcField.value === undefined || lcField.value === null ? "" : lcField.value}
-                    onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                    className="h-7" 
+                    onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                    className="h-7"
                   /></FormControl><FormMessage /></FormItem>)} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
@@ -259,11 +262,11 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 </div>
                 {!tieneLecturaPropiaAC && isAreaComunSelected && <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">Costo estimado basado en el remanente del recibo general distribuido equitativamente.</p>}
                 <Separator className="my-2" />
-                <FormField control={control} name={`lecturasAreasComunes.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><FormLabel className="text-[11px] font-semibold">Distribuir Costo por:</FormLabel><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value || 'porcentaje'} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><FormLabel className="text-[11px] font-normal">N° Unidades</FormLabel></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><FormLabel className="text-[11px] font-normal">% Participación</FormLabel></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)} />
-                {getValues(`lecturasAreasComunes.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasAreasComunes.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><FormLabel className="text-[11px]">N° Unidades para División</FormLabel><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField} 
+                <FormField control={control} name={`lecturasAreasComunes.${index}.distribucionCosto`} render={({ field: distField }) => (<FormItem className="space-y-1"><Label className="text-[11px] font-semibold">Distribuir Costo por:</Label><FormControl><RadioGroup onValueChange={distField.onChange} value={distField.value || 'porcentaje'} className="flex flex-row gap-2"><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="numero_unidades" /></FormControl><Label className="text-[11px] font-normal">N° Unidades</Label></FormItem><FormItem className="flex items-center space-x-1"><FormControl><RadioGroupItem value="porcentaje" /></FormControl><Label className="text-[11px] font-normal">% Participación</Label></FormItem></RadioGroup></FormControl><FormMessage className="text-[10px]" /></FormItem>)} />
+                {getValues(`lecturasAreasComunes.${index}.distribucionCosto`) === 'numero_unidades' && (<><FormField control={control} name={`lecturasAreasComunes.${index}.numeroUnidadesParaDistribucion`} render={({ field: numUnidadesField }) => (<FormItem className="mt-1"><Label className="text-[11px]">N° Unidades para División</Label><FormControl><Input type="number" step="1" min="0" placeholder="0" {...numUnidadesField}
                     value={numUnidadesField.value === undefined || numUnidadesField.value === null ? "" : numUnidadesField.value}
-                    onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))} 
-                    className="h-7 text-xs" 
+                    onChange={e => numUnidadesField.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+                    className="h-7 text-xs"
                 /></FormControl><FormMessage className="text-[10px]" /></FormItem>)} /><div className="mt-1"><Label className="text-[11px]">S/. por Unidad (Calculado)</Label><Input type="text" value={`S/. ${costoPorUnidadAC.toFixed(2)}`} readOnly className="h-7 text-xs bg-background/50 font-semibold" /></div></>)}
                 <p className="text-[10px] text-muted-foreground mt-1">
                   Define cómo se distribuirá el costo de esta área (medido o asignado) a los departamentos.
@@ -304,4 +307,6 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 };
 
 export default DistribucionAreasComunesSection;
+
+
     

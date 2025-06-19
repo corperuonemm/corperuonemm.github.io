@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; 
+import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react";
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ interface DistribucionEtapasSectionProps {
   memoizedDropdownOptionsEtapas: { value: string; label: string; }[];
   isLoadingEtapas: boolean;
   precioM3CalculadoSuministro: number;
-  isEditingExistingSuministro: boolean; 
+  isEditingExistingSuministro: boolean;
 }
 
 const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
@@ -48,19 +48,19 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 }) => {
   const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasEtapas = watch("lecturasEtapas");
-  
+
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
   const [isConfirmEditAnteriorOpen, setIsConfirmEditAnteriorOpen] = useState(false);
   const [etapaIndexToConfirmEdit, setEtapaIndexToConfirmEdit] = useState<number | null>(null);
 
   useEffect(() => {
     const initialEditableSet = new Set<number>();
-    const currentEtapaValues = getValues("lecturasEtapas"); 
+    const currentEtapaValues = getValues("lecturasEtapas");
 
     if (isEditingExistingSuministro) {
       currentEtapaValues?.forEach((etapa, index) => {
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
-          initialEditableSet.add(index); 
+          initialEditableSet.add(index);
         }
       });
     } else {
@@ -72,9 +72,9 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
-    if (currentLecturaEtapa && 
-        (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) && 
-        !editableAnteriorIndices.has(index)) { 
+    if (currentLecturaEtapa &&
+        (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) &&
+        !editableAnteriorIndices.has(index)) {
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
@@ -93,15 +93,15 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   return (
     <>
       <div className="space-y-3">
-        <FormLabel className="flex items-center gap-2 text-base font-semibold text-foreground">
+        <Label className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Layers className="h-5 w-5 text-primary" />
           Lecturas de Medidores Generales de Etapas (Opcional)
-        </FormLabel>
+        </Label>
         {etapasLecturasFields.map((item, index) => {
           const currentItemEtapaId = watchedAllLecturasEtapas?.[index]?.etapaId;
           const isEtapaSelected = !!currentItemEtapaId;
           const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
-          
+
           let consumoEtapa_Num = 0;
           let costoEstimadoEtapa_Num = 0;
 
@@ -115,32 +115,32 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                   }
               }
           }
-          
+
           const displayConsumoEtapa = isEtapaSelected ? `${consumoEtapa_Num.toFixed(3)} m³` : 'N/A';
           const displayCostoEstimadoEtapa = isEtapaSelected ? `S/. ${costoEstimadoEtapa_Num.toFixed(2)}` : 'S/. 0.00';
 
           const availableEtapaOptions = memoizedDropdownOptionsEtapas.filter(
             option => {
-              if (option.value === currentItemEtapaId) return true; 
+              if (option.value === currentItemEtapaId) return true;
               return !watchedAllLecturasEtapas?.some(
                 (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.etapaId === option.value
               );
             }
           );
-          
-          const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
-          
-          const disableAnteriorFields = 
-            hasActualReadingInFormForItem || 
-            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
-                      
-          const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem; 
 
-          const showEditButtonForAnterior = 
+          const hasActualReadingInFormForItem = currentLecturaEtapa?.lecturaActual !== undefined && currentLecturaEtapa?.lecturaActual !== null;
+
+          const canEditAnterior =
             isEditingExistingSuministro &&
-            !editableAnteriorIndices.has(index) && 
-            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) && 
+            !editableAnteriorIndices.has(index) &&
+            (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null) &&
             !hasActualReadingInFormForItem;
+
+          const disableAnteriorFields =
+            hasActualReadingInFormForItem ||
+            (isEditingExistingSuministro && !editableAnteriorIndices.has(index) && (currentLecturaEtapa?.lecturaAnterior !== undefined && currentLecturaEtapa?.lecturaAnterior !== null));
+
+          const disableActualFields = isEditingExistingSuministro && hasActualReadingInFormForItem;
 
           return (
             <Card key={item.id} className="p-3 bg-muted/30">
@@ -168,24 +168,28 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <FormLabel className="text-[11px] flex items-center gap-1">
-                            <PencilIcon className="h-3.5 w-3.5 text-green-500" /> Lect. Anterior Etapa (m³)
-                          </FormLabel>
-                          <div className="flex items-center gap-2">
-                              <FormControl>
-                                <Input type="number" step="0.001" placeholder="0.000" {...laField} 
-                                  value={laField.value === undefined || laField.value === null ? "" : laField.value}
-                                  onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                                  className="h-7 flex-grow" 
-                                  disabled={disableAnteriorFields}
-                                />
-                              </FormControl>
-                              {showEditButtonForAnterior && (
-                                  <Button type="button" variant="outline" size="icon" className="h-7 w-7 flex-shrink-0" onClick={() => handleEditAnteriorClick(index)} title="Editar Lectura Anterior y Fecha">
-                                      <Edit3 className="h-3.5 w-3.5"/>
-                                  </Button>
-                              )}
+                          <div
+                            role={canEditAnterior ? "button" : undefined}
+                            tabIndex={canEditAnterior ? 0 : -1}
+                            className={cn(
+                              "text-[11px] flex items-center gap-1 py-1", // Added py-1 for click area
+                              canEditAnterior && "cursor-pointer hover:text-primary rounded-md hover:bg-primary/5 -ml-1 pl-1" // Hover styles and negative margin for alignment
+                            )}
+                            onClick={canEditAnterior ? () => handleEditAnteriorClick(index) : undefined}
+                            onKeyDown={canEditAnterior ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleEditAnteriorClick(index); } : undefined}
+                            aria-label={canEditAnterior ? "Editar lectura anterior de etapa" : "Lectura anterior de etapa"}
+                          >
+                            <PencilIcon className="h-3.5 w-3.5 text-green-500 flex-shrink-0" /> Lect. Anterior Etapa (m³)
                           </div>
+                          <FormControl>
+                            <Input
+                              type="number" step="0.001" placeholder="0.000" {...laField}
+                              value={laField.value === undefined || laField.value === null ? "" : laField.value}
+                              onChange={e => laField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                              className="h-7 flex-grow"
+                              disabled={disableAnteriorFields}
+                            />
+                          </FormControl>
                           <FormMessage />
                       </FormItem>
                   )} />
@@ -194,7 +198,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     name={`lecturasEtapas.${index}.fechaLecturaAnterior`}
                     render={({ field: dateField }) => (
                       <FormItem className="flex flex-col">
-                        <FormLabel className="text-[11px]">Fecha Lect. Anterior</FormLabel>
+                        <Label className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</Label> {/* Adjusted margin */}
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -216,11 +220,11 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                       </FormItem>
                     )}
                   />
-                  <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><FormLabel className="text-[11px]">Lect. Actual Etapa (m³)</FormLabel><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} 
+                  <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem><Label className="text-[11px]">Lect. Actual Etapa (m³)</Label><FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField}
                     value={lcField.value === undefined || lcField.value === null ? "" : lcField.value}
-                    onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} 
-                    className="h-7" 
-                    disabled={disableActualFields} 
+                    onChange={e => lcField.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                    className="h-7"
+                    disabled={disableActualFields}
                   /></FormControl><FormMessage /></FormItem>)} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
@@ -233,7 +237,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         })}
         <Button type="button" variant="outline" size="sm" className="text-xs h-7 mt-2" onClick={() => {
             appendEtapaLectura({ id: `etapa-${Date.now()}`, etapaId: '', nombreUnidad: '', tieneLecturaPropia: true, lecturaAnterior: undefined, fechaLecturaAnterior: undefined, lecturaActual: undefined });
-            setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length)); 
+            setEditableAnteriorIndices(prev => new Set(prev).add(etapasLecturasFields.length));
         }}>Añadir Lectura de Etapa</Button>
       </div>
 
@@ -263,4 +267,6 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 };
 
 export default DistribucionEtapasSection;
+
+
     
