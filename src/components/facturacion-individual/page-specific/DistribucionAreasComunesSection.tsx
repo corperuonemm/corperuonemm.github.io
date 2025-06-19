@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; // Added PencilIcon
+import { Dumbbell, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -70,14 +70,14 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                 initialEditableSet.add(index); 
             }
         } else {
-            initialEditableSet.add(index); // Always editable if no meter
+            initialEditableSet.add(index); 
         }
       });
     } else {
       areasComunesFields.forEach((item, index) => {
           const ac = getValues(`lecturasAreasComunes.${index}`);
           if (ac?.tieneLecturaPropia) initialEditableSet.add(index); 
-          else initialEditableSet.add(index); // Editable if no meter by default for new
+          else initialEditableSet.add(index); 
       });
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -202,7 +202,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                   <FormField control={control} name={`lecturasAreasComunes.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
                           <FormLabel className="text-[11px] flex items-center gap-1">
-                            <PencilIcon className="h-3 w-3 text-muted-foreground" /> Lect. Anterior Área (m³)
+                            <PencilIcon className="h-3.5 w-3.5 text-green-500" /> Lect. Anterior Área (m³)
                           </FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 
@@ -305,4 +305,3 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
 
 export default DistribucionAreasComunesSection;
     
-

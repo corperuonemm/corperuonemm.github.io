@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Aperture, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; // Added PencilIcon
+import { Aperture, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -199,7 +199,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                   <FormField control={control} name={`lecturasGaritas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
                           <FormLabel className="text-[11px] flex items-center gap-1">
-                            <PencilIcon className="h-3 w-3 text-muted-foreground" /> Lect. Anterior Garita (m³)
+                            <PencilIcon className="h-3.5 w-3.5 text-green-500" /> Lect. Anterior Garita (m³)
                           </FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} 

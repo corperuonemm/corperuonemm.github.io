@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; // Added PencilIcon
+import { Layers, Trash, CalendarDays, Edit3, ShieldAlert, Loader2, Edit2 as PencilIcon } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -62,10 +62,8 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
         if (etapa.lecturaAnterior === undefined || etapa.lecturaAnterior === null) {
           initialEditableSet.add(index); 
         }
-        // Si tiene valor, NO se añade, queda bloqueado por defecto.
       });
     } else {
-      // Para nuevos suministros, todos los campos de lectura anterior son editables por defecto.
       etapasLecturasFields.forEach((_, index) => initialEditableSet.add(index));
     }
     setEditableAnteriorIndices(initialEditableSet);
@@ -74,14 +72,12 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
   const handleEditAnteriorClick = (index: number) => {
     const currentLecturaEtapa = watchedAllLecturasEtapas?.[index];
-    // Solo mostrar diálogo si hay una lectura anterior existente y el campo está bloqueado
     if (currentLecturaEtapa && 
         (currentLecturaEtapa.lecturaAnterior !== undefined && currentLecturaEtapa.lecturaAnterior !== null) && 
         !editableAnteriorIndices.has(index)) { 
         setEtapaIndexToConfirmEdit(index);
         setIsConfirmEditAnteriorOpen(true);
     } else {
-        // Si no hay lectura anterior o ya está editable, simplemente asegurarse que esté editable
         setEditableAnteriorIndices(prev => new Set(prev).add(index));
     }
   };
@@ -125,8 +121,7 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
           const availableEtapaOptions = memoizedDropdownOptionsEtapas.filter(
             option => {
-              if (option.value === currentItemEtapaId) return true; // Always include the currently selected option for this item
-              // Exclude options already selected in other items
+              if (option.value === currentItemEtapaId) return true; 
               return !watchedAllLecturasEtapas?.some(
                 (otherItem, otherItemIndex) => otherItemIndex !== index && otherItem.etapaId === option.value
               );
@@ -173,9 +168,8 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                          <FormLabel className="text-[11px] flex items-center gap-1"> {/* Flex container for label and icon */}
-                            <PencilIcon className="h-3 w-3 text-muted-foreground" /> {/* Decorative Pencil Icon */}
-                            Lect. Anterior Etapa (m³)
+                          <FormLabel className="text-[11px] flex items-center gap-1">
+                            <PencilIcon className="h-3.5 w-3.5 text-green-500" /> Lect. Anterior Etapa (m³)
                           </FormLabel>
                           <div className="flex items-center gap-2">
                               <FormControl>
@@ -270,4 +264,3 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
 
 export default DistribucionEtapasSection;
     
-
