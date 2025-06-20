@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -30,12 +29,10 @@ interface FormularioConceptoGeneralProps {
   isLoadingBillingDayConfig: boolean;
   onSubmitConcepto: (data: ConceptoGastoFormValues) => Promise<void>;
   isNombreTipoSectionValid: boolean;
-  // enableAlcanceSection: boolean; // No longer used for rendering control
   isAlcanceSelectionValid: boolean;
-  // enableMontoSection: boolean; // No longer used for rendering control
   isMontoGastoValid: boolean;
   isNumeroDeptosValid: boolean;
-  // enableFrecuenciaSection: boolean; // No longer used for rendering control
+  isMontoSectionValid: boolean; // Prop para validez de la sección de monto
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
@@ -54,21 +51,15 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   isLoadingBillingDayConfig,
   onSubmitConcepto,
   isNombreTipoSectionValid,
-  // enableAlcanceSection, // Removed
   isAlcanceSelectionValid,
-  // enableMontoSection, // Removed
-  isMontoGastoValid,
-  isNumeroDeptosValid,
-  // enableFrecuenciaSection, // Removed
+  isMontoGastoValid, // No se usa directamente para opacidad
+  isNumeroDeptosValid, // No se usa directamente para opacidad
+  isMontoSectionValid, // Usar esta para la sección de Monto
   isSubmitEnabled,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
 }) => {
   const watchedTipoCalculoMonto = methodsCreate.watch("tipoCalculoMonto");
-
-  const isMontoSectionValid = watchedTipoCalculoMonto === 'division'
-    ? isMontoGastoValid && isNumeroDeptosValid
-    : isMontoGastoValid;
 
   return (
     <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
@@ -101,11 +92,11 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
             <Form {...methodsCreate}>
               <form key={formKey} onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
                 {/* Nombre del Concepto General y Tipo */}
-                <div className="opacity-100">
+                <div className="opacity-100"> {/* Siempre activo */}
                   <ConceptoNombreTipoFields
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                    etapasDisponibles={etapasDisponibles} 
+                    etapasDisponibles={etapasDisponibles}
                     isLoadingEtapas={isLoadingEtapas}
                   />
                 </div>
@@ -113,10 +104,7 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                 {/* Aplicar Concepto A: */}
                 <div className={cn(
                   "transition-opacity duration-300",
-                  {
-                    "opacity-100": isNombreTipoSectionValid,
-                    "opacity-50 pointer-events-none": !isNombreTipoSectionValid,
-                  }
+                  isNombreTipoSectionValid ? "opacity-100" : "opacity-50 pointer-events-none"
                 )}>
                   <ConceptoAlcanceFields
                     etapasDisponibles={etapasDisponibles}
@@ -130,10 +118,7 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                 {/* Detalles del Monto del Gasto */}
                 <div className={cn(
                   "transition-opacity duration-300",
-                  {
-                    "opacity-100": isNombreTipoSectionValid && isAlcanceSelectionValid,
-                    "opacity-50 pointer-events-none": !(isNombreTipoSectionValid && isAlcanceSelectionValid),
-                  }
+                  (isNombreTipoSectionValid && isAlcanceSelectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
                 )}>
                   <ConceptoMontoFields />
                 </div>
@@ -141,10 +126,7 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                 {/* Frecuencia del Concepto */}
                 <div className={cn(
                   "transition-opacity duration-300",
-                  {
-                    "opacity-100": isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid,
-                    "opacity-50 pointer-events-none": !(isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid),
-                  }
+                  (isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
                 )}>
                   <ConceptoFrecuenciaFields
                     proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}

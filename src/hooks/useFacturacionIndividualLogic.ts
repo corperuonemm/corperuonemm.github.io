@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -20,7 +19,8 @@ import type {
   LecturaDetalladaFirestore, 
   EtapaConDetallesInfo, 
   TorreInfo,
-  SuministroActivo
+  SuministroActivo,
+  SuministroSeleccionadoParaConcepto // Ensure this is imported
 } from '@/app/(authenticated)/facturacion-individual/page';
 import { conceptoGastoSchema } from '@/app/(authenticated)/facturacion-individual/page';
 
@@ -65,23 +65,22 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = {
     conceptoGeneral: "",
-    tipoConcepto: "cuota",
-    numeroSuministro: "",
+    tipoConcepto: undefined, // Clean default
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: "division",
+    tipoCalculoMonto: undefined, // Clean default
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: "condominio",
-    etapasMultiplesIds: [], 
-    etapaUnicaFiltroTorresId: undefined, 
-    torresMultiplesIds: [], 
-    frecuencia: "eliminar_al_facturar",
-    lecturasDetalladasSuministro: [],
+    aplicableA: undefined, // Clean default
+    etapasMultiplesIds: [],
+    etapaUnicaFiltroTorresId: undefined,
+    torresMultiplesIds: [],
+    frecuencia: undefined, // Clean default
+    suministrosParaConcepto: [],
   };
 
   const methodsCreate = useForm<ConceptoGastoFormValues>({
     resolver: zodResolver(conceptoGastoSchema),
-    mode: "onChange",
+    mode: "onChange", // Changed to onChange for more responsive validation flags
     defaultValues: initialFormValues,
   });
 
@@ -91,8 +90,73 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     defaultValues: { ...initialFormValues },
   });
 
-  const watchedAplicableACreate = methodsCreate.watch("aplicableA");
-  const watchedEtapaUnicaFiltroTorresIdCreate = methodsCreate.watch("etapaUnicaFiltroTorresId"); 
+  const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
+  const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
+  const watchedTipoConceptoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
+  const watchedSuministrosParaConcepto = methodsCreate.watch("suministrosParaConcepto");
+  const watchedAplicableA = methodsCreate.watch("aplicableA");
+  const watchedEtapasMultiplesIds = methodsCreate.watch("etapasMultiplesIds");
+  const watchedEtapaUnicaFiltroTorresId = methodsCreate.watch("etapaUnicaFiltroTorresId");
+  const watchedTorresMultiplesIds = methodsCreate.watch("torresMultiplesIds");
+  const watchedTipoCalculo = methodsCreate.watch("tipoCalculoMonto");
+  const watchedMontoGasto = methodsCreate.watch("montoGasto");
+  const watchedNumeroDepartamentos = methodsCreate.watch("numeroDepartamentosParaDivision");
+  const watchedFrecuencia = methodsCreate.watch("frecuencia");
+
+
+  const isNombreTipoSectionValid = !!(
+    !!watchedConceptoGeneral?.trim() &&
+    !!watchedTipoConcepto &&
+    (watchedTipoConcepto === 'otros' ? !!watchedTipoConceptoPersonalizado?.trim() : true) &&
+    (
+      (watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'suministro_agua')
+        ? (Array.isArray(watchedSuministrosParaConcepto) && watchedSuministrosParaConcepto.length > 0 && watchedSuministrosParaConcepto.every(s => !!s.numeroSuministro))
+        : true
+    )
+  );
+
+  const isAlcanceSelectionValid = !!(
+    !!watchedAplicableA &&
+    (watchedAplicableA === 'condominio' ? true : false) || // Condominio is always valid if selected
+    (watchedAplicableA === 'etapa' ? (Array.isArray(watchedEtapasMultiplesIds) && watchedEtapasMultiplesIds.length > 0) : false) ||
+    (watchedAplicableA === 'torre' ? (!!watchedEtapaUnicaFiltroTorresId && Array.isArray(watchedTorresMultiplesIds) && watchedTorresMultiplesIds.length > 0) : false)
+  );
+
+  const tipoConceptoIsSuministro = watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'suministro_agua';
+  const montoGastoFromSuministros = useMemo(() => {
+    if (tipoConceptoIsSuministro && Array.isArray(watchedSuministrosParaConcepto)) {
+      return watchedSuministrosParaConcepto.reduce((total, suministro) => {
+        const suministroTotal = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subTotal, lectura) => subTotal + (Number(lectura.monto) || 0), 0);
+        return total + suministroTotal;
+      }, 0);
+    }
+    return null;
+  }, [tipoConceptoIsSuministro, watchedSuministrosParaConcepto]);
+
+  const montoGastoFromSuministrosOk = tipoConceptoIsSuministro && typeof montoGastoFromSuministros === 'number' && montoGastoFromSuministros >= 0;
+
+  const isMontoGastoFieldValid = (
+    (tipoConceptoIsSuministro && montoGastoFromSuministrosOk) ||
+    (!tipoConceptoIsSuministro && typeof watchedMontoGasto === 'number' && watchedMontoGasto >= 0)
+  );
+
+  const isNumeroDeptosFieldValid = (
+    typeof watchedNumeroDepartamentos === 'number' &&
+    Number.isInteger(watchedNumeroDepartamentos) &&
+    watchedNumeroDepartamentos >= 0
+  );
+
+  const isMontoSectionValid = !!(
+    !!watchedTipoCalculo &&
+    (
+      watchedTipoCalculo === 'division'
+        ? (isMontoGastoFieldValid && isNumeroDeptosFieldValid)
+        : isMontoGastoFieldValid
+    )
+  );
+
+  const isSubmitEnabled = isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid && !!watchedFrecuencia;
+
 
   const fetchBillingDayConfig = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -156,7 +220,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       const q = query(etapasRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
       const fetchedEtapas: EtapaConDetallesInfo[] = snapshot.docs.map(docSnap => {
-        const data = docSnap.data() as FirestoreEtapaData; // Using EtapaData from condominio/etapas page
+        const data = docSnap.data() as any; // Using 'any' temporarily if FirestoreEtapaData is complex
         return {
           id: docSnap.id,
           nombre: data.nombre,
@@ -180,7 +244,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
       const q = query(torresRef, orderBy("nombre", "asc"));
       const snapshot = await getDocs(q);
-      const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as FirestoreTorreData).nombre }));
+      const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as any).nombre }));
       setTorresDisponibles(fetchedTorres);
     } catch (error) {
       toast({ title: "Error al cargar torres", variant: "destructive" });
@@ -211,9 +275,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           if (data.estadoSuministro === 'Activo' && data.precioAguaM3Calculado !== undefined && data.precioAguaM3Calculado !== null) {
             return {
               numeroSuministro: docSnap.id,
-              precioAguaM3Calculado: data.precioAguaM3Calculado,
-              lecturasAreasComunes: data.lecturasAreasComunes || [], 
-              lecturasGaritas: data.lecturasGaritas || [],       
+              precioAguaM3CalculadoDelSuministro: data.precioAguaM3Calculado, // Corrected field name
+              lecturasAreasComunes: data.lecturasAreasComunes || [],
+              lecturasGaritas: data.lecturasGaritas || [],
             };
           }
           return null;
@@ -242,13 +306,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
   }, [selectedCondominio?.id, fetchEtapas, fetchSuministrosAguaActivos]);
 
-  useEffect(() => { 
-    if (watchedAplicableACreate === 'torre' && watchedEtapaUnicaFiltroTorresIdCreate) {
-      fetchTorres(watchedEtapaUnicaFiltroTorresIdCreate);
+  useEffect(() => {
+    if (watchedAplicableA === 'torre' && watchedEtapaUnicaFiltroTorresId) {
+      fetchTorres(watchedEtapaUnicaFiltroTorresId);
     } else {
       setTorresDisponibles([]);
     }
-  }, [watchedAplicableACreate, watchedEtapaUnicaFiltroTorresIdCreate, fetchTorres]);
+  }, [watchedAplicableA, watchedEtapaUnicaFiltroTorresId, fetchTorres]);
 
 
   const fetchHistorialConceptos = useCallback(async () => {
@@ -274,19 +338,19 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         fetchedConceptos.push({
           id: docSnap.id,
           ...data,
-          tipoCalculoMonto: data.tipoCalculoMonto || 'division',
-          numeroSuministro: data.numeroSuministro || null,
+          tipoCalculoMonto: data.tipoCalculoMonto || 'division', // Default if undefined
+          // numeroSuministro: data.numeroSuministro || null, // Replaced by suministrosParaConcepto
           tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
           numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
           montoPorDepartamentoCalculado: (typeof data.montoPorDepartamentoCalculado === 'number' && !isNaN(data.montoPorDepartamentoCalculado)) ? data.montoPorDepartamentoCalculado : null,
-          etapasSeleccionadasIds: data.etapasSeleccionadasIds || null, 
+          etapasSeleccionadasIds: data.etapasSeleccionadasIds || null,
           nombresEtapasAplicables: data.nombresEtapasAplicables || null,
-          etapaUnicaFiltroTorresId: data.etapaUnicaFiltroTorresId || null, 
+          etapaUnicaFiltroTorresId: data.etapaUnicaFiltroTorresId || null,
           nombreEtapaUnicaFiltroTorres: data.nombreEtapaUnicaFiltroTorres || null,
-          torresSeleccionadasIds: data.torresSeleccionadasIds || null, 
+          torresSeleccionadasIds: data.torresSeleccionadasIds || null,
           nombresTorresAplicables: data.nombresTorresAplicables || null,
-          lecturasDetalladasSuministro: data.lecturasDetalladasSuministro || [],
+          suministrosParaConcepto: data.suministrosParaConcepto || [], // Default to empty array
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -312,8 +376,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     let montoGastoFinal: number | null = null;
     if ( (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') &&
-         Array.isArray(data.lecturasDetalladasSuministro) && data.lecturasDetalladasSuministro.length > 0 ) {
-        montoGastoFinal = data.lecturasDetalladasSuministro.reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
+         Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
+        montoGastoFinal = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
+            const sumOfLecturas = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subSum, lectura) => subSum + (Number(lectura.monto) || 0), 0);
+            return totalSum + sumOfLecturas;
+        },0);
     } else if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
@@ -339,26 +406,25 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
       conceptoGeneral: data.conceptoGeneral,
-      tipoConcepto: data.tipoConcepto,
-      numeroSuministro: (data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') ? (data.numeroSuministro?.trim() || null) : null,
+      tipoConcepto: data.tipoConcepto!, // Zod ensures this is defined
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
         : "",
-      tipoCalculoMonto: data.tipoCalculoMonto,
+      tipoCalculoMonto: data.tipoCalculoMonto!, // Zod ensures this is defined
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
-      aplicableA: data.aplicableA,
-      frecuencia: data.frecuencia,
+      aplicableA: data.aplicableA!, // Zod ensures this is defined
+      frecuencia: data.frecuencia!, // Zod ensures this is defined
       estado: 'pendiente',
-      lecturasDetalladasSuministro: (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') ? (data.lecturasDetalladasSuministro || []) : [],
-      
+      suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') ? (data.suministrosParaConcepto || []) : [],
+
       etapasSeleccionadasIds: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds || []) : null,
       nombresEtapasAplicables: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds?.map(id => etapasDisponibles.find(e => e.id === id)?.nombre || id) || []) : null,
-      
+
       etapaUnicaFiltroTorresId: data.aplicableA === 'torre' ? (data.etapaUnicaFiltroTorresId || null) : null,
       nombreEtapaUnicaFiltroTorres: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (etapasDisponibles.find(e => e.id === data.etapaUnicaFiltroTorresId)?.nombre || data.etapaUnicaFiltroTorresId) : null,
-      
+
       torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
       nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
@@ -387,19 +453,22 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setConceptoToEdit(concepto);
     methodsEdit.reset({
       ...concepto,
-      tipoCalculoMonto: concepto.tipoCalculoMonto || 'division',
-      numeroSuministro: concepto.numeroSuministro || "",
+      tipoConcepto: concepto.tipoConcepto,
+      tipoCalculoMonto: concepto.tipoCalculoMonto || undefined, // Use undefined for clean if not set
+      // numeroSuministro: concepto.numeroSuministro || "", // Replaced
       tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "",
       montoGasto: (typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) ? concepto.montoGasto : undefined,
       numeroDepartamentosParaDivision: (concepto.tipoCalculoMonto === 'division' && typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
+      aplicableA: concepto.aplicableA,
       etapasMultiplesIds: concepto.etapasSeleccionadasIds || [],
       etapaUnicaFiltroTorresId: concepto.etapaUnicaFiltroTorresId || undefined,
       torresMultiplesIds: concepto.torresSeleccionadasIds || [],
-      lecturasDetalladasSuministro: concepto.lecturasDetalladasSuministro || [],
+      frecuencia: concepto.frecuencia,
+      suministrosParaConcepto: concepto.suministrosParaConcepto || [],
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
-      await fetchEtapas(); 
+      await fetchEtapas();
     }
     if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId) {
       await fetchTorres(concepto.etapaUnicaFiltroTorresId);
@@ -407,8 +476,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     setIsEditDialogOpen(true);
   };
 
-  const fetchEtapasForDialog = fetchEtapas; 
-  const fetchTorresForDialog = fetchTorres; 
+  const fetchEtapasForDialog = fetchEtapas;
+  const fetchTorresForDialog = fetchTorres;
 
   const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id || !conceptoToEdit?.id) {
@@ -421,8 +490,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     let montoGastoFinal: number | null = null;
     if ( (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') &&
-         Array.isArray(data.lecturasDetalladasSuministro) && data.lecturasDetalladasSuministro.length > 0 ) {
-        montoGastoFinal = data.lecturasDetalladasSuministro.reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
+         Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
+        montoGastoFinal = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
+            const sumOfLecturas = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subSum, lectura) => subSum + (Number(lectura.monto) || 0), 0);
+            return totalSum + sumOfLecturas;
+        },0);
     } else if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
@@ -444,8 +516,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
 
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
-        conceptoGeneral, tipoConcepto, aplicableA, frecuencia, tipoCalculoMonto,
-        numeroSuministro: (data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') ? (data.numeroSuministro?.trim() || null) : null,
+        conceptoGeneral, tipoConcepto: tipoConcepto!, aplicableA: aplicableA!, frecuencia: frecuencia!, tipoCalculoMonto: tipoCalculoMonto!,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
@@ -456,7 +527,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         nombreEtapaUnicaFiltroTorres: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (etapasDisponibles.find(e => e.id === data.etapaUnicaFiltroTorresId)?.nombre || data.etapaUnicaFiltroTorresId) : null,
         torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
         nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
-        lecturasDetalladasSuministro: (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') ? (data.lecturasDetalladasSuministro || []) : [],
+        suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') ? (data.suministrosParaConcepto || []) : [],
     };
 
     const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
@@ -547,5 +618,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
+    // Expose validity flags for the create form
+    isNombreTipoSectionValid,
+    isAlcanceSelectionValid,
+    isMontoGastoValid: isMontoGastoFieldValid, // Renamed for clarity if used directly
+    isNumeroDeptosValid: isNumeroDeptosFieldValid, // Renamed for clarity
+    isMontoSectionValid,
+    isSubmitEnabled,
   };
 }
+
