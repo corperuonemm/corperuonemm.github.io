@@ -1,7 +1,7 @@
 
 "use client";
-import type React from 'react';
-import { Loader2, Save } from "lucide-react"; 
+import React, { useMemo } from 'react'; // Added useMemo
+import { Loader2, Save, Hash } from "lucide-react"; // Added Hash
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from '@/components/ui/label';
@@ -10,6 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import LecturaActualSection from './LecturaActualSection'; 
 import LecturaAnteriorSection from './LecturaAnteriorSection';
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input"; // Added Input
 import { cn } from '@/lib/utils';
 
 interface FacturacionAguaFormProps {
@@ -43,7 +44,7 @@ interface FacturacionAguaFormProps {
   condominioNombre: string;
   condominioId: string | undefined; 
   isFormularioHabilitado: boolean;
-  isMobile: boolean; // Nuevo prop
+  isMobile: boolean; 
 }
 
 const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
@@ -52,7 +53,7 @@ const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'ant
 
   if (tipo === 'actual') {
     return <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
-  } else { // anterior
+  } else { 
     return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
   }
 };
@@ -88,8 +89,22 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isSubmitting,
   condominioNombre,
   isFormularioHabilitado,
-  isMobile, // Destructurar el nuevo prop
+  isMobile, 
 }) => {
+
+  const consumoCalculado = useMemo(() => {
+    if (!showLecturaAnterior || !meterReading.trim() || !meterReadingAnterior.trim()) {
+      return "0.000";
+    }
+    const actual = parseFloat(meterReading);
+    const anterior = parseFloat(meterReadingAnterior);
+
+    if (isNaN(actual) || isNaN(anterior) || actual < anterior) {
+      return "Inválido";
+    }
+    return (actual - anterior).toFixed(3);
+  }, [meterReading, meterReadingAnterior, showLecturaAnterior]);
+
   return (
     <fieldset disabled={!isFormularioHabilitado}>
       <form 
@@ -142,7 +157,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           handleRetakeOrReupload={handleRetakeOrReupload}
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
-          isMobile={isMobile} // Pasar isMobile
+          isMobile={isMobile} 
         />
 
         <div className="flex items-center space-x-2 py-3">
@@ -172,15 +187,30 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
               isSubmitting={isSubmitting}
               isDepartamentoSelected={!!selectedDepartamentoId}
-              isMobile={isMobile} // Pasar isMobile
+              isMobile={isMobile} 
             />
+            <div className="space-y-2 pt-2">
+              <Label htmlFor="consumo-calculado" className="flex items-center gap-1">
+                <Hash className="h-4 w-4 text-muted-foreground"/>
+                Consumo Calculado (m³)
+              </Label>
+              <Input
+                id="consumo-calculado"
+                type="text"
+                value={`${consumoCalculado} m³`}
+                readOnly
+                className="bg-muted font-medium"
+                disabled={!isDepartamentoSelected || isSubmitting}
+              />
+               {consumoCalculado === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
+            </div>
           </>
         )}
         
         <Button 
           type="submit" 
           className="w-full mt-8" 
-          disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado}
+          disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado || (showLecturaAnterior && consumoCalculado === "Inválido")}
         >
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {isSubmitting ? "Guardando Lectura(s)..." : "Guardar Lectura(s)"}
