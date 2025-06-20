@@ -32,6 +32,15 @@ export interface DepartamentoInfo {
   propietarioNombre?: string;
   tieneLecturaActual?: boolean;
   tieneLecturaAnterior?: boolean; 
+  // Campos de Firestore para el consumo registrado
+  lectura_actual_contometro?: number | null;
+  lectura_anterior_contometro?: number | null;
+  fecha_lectura_actual?: Timestamp | null;
+  fecha_lectura_anterior?: Timestamp | null;
+  url_foto_lectura_actual?: string | null;
+  url_foto_lectura_anterior?: string | null;
+  fecha_foto_lectura_actual?: Timestamp | null;
+  fecha_foto_lectura_anterior?: Timestamp | null;
 }
 
 // Interfaz para el documento del mes que almacena los datos del recibo y el precio/m3 calculado
@@ -169,6 +178,16 @@ export default function RegistroContometroPage() {
                 id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, etapaNombre: etapaDisplay, torreNombre: torreDisplay,
                 numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
                 nombreCompleto: `Etapa ${etapaDisplay} - Torre ${torreDisplay} - Depto ${data.numero} (${data.propietarioNombre})`,
+                // Lecturas de Firestore
+                lectura_actual_contometro: data.lectura_actual_contometro,
+                lectura_anterior_contometro: data.lectura_anterior_contometro,
+                fecha_lectura_actual: data.fecha_lectura_actual,
+                fecha_lectura_anterior: data.fecha_lectura_anterior,
+                url_foto_lectura_actual: data.url_foto_lectura_actual,
+                url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
+                fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
+                // Indicadores para UI
                 tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
                 tieneLecturaAnterior: data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null,
               });
@@ -359,8 +378,18 @@ export default function RegistroContometroPage() {
             dep.id === selectedDepartamentoId 
               ? { 
                   ...dep, 
+                  lectura_actual_contometro: actualReadingWasSavedInThisOperation ? parseFloat(meterReading) : dep.lectura_actual_contometro,
+                  fecha_lectura_actual: actualReadingWasSavedInThisOperation ? Timestamp.now() : dep.fecha_lectura_actual,
+                  url_foto_lectura_actual: actualReadingWasSavedInThisOperation && dataToSave.url_foto_lectura_actual ? dataToSave.url_foto_lectura_actual : dep.url_foto_lectura_actual,
+                  fecha_foto_lectura_actual: actualReadingWasSavedInThisOperation && dataToSave.fecha_foto_lectura_actual ? dataToSave.fecha_foto_lectura_actual : dep.fecha_foto_lectura_actual,
+                  
+                  lectura_anterior_contometro: anteriorReadingWasSavedInThisOperation ? parseFloat(meterReadingAnterior) : (!showLecturaAnterior ? null : dep.lectura_anterior_contometro),
+                  fecha_lectura_anterior: anteriorReadingWasSavedInThisOperation ? (fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now()) : (!showLecturaAnterior ? null : dep.fecha_lectura_anterior),
+                  url_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.url_foto_lectura_anterior ? dataToSave.url_foto_lectura_anterior : (!showLecturaAnterior ? null : dep.url_foto_lectura_anterior),
+                  fecha_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.fecha_foto_lectura_anterior ? dataToSave.fecha_foto_lectura_anterior : (!showLecturaAnterior ? null : dep.fecha_foto_lectura_anterior),
+                  
                   tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual,
-                  tieneLecturaAnterior: anteriorReadingWasSavedInThisOperation ? true : dep.tieneLecturaAnterior,
+                  tieneLecturaAnterior: anteriorReadingWasSavedInThisOperation ? true : (!showLecturaAnterior ? false : dep.tieneLecturaAnterior),
                 } 
               : dep
         ));
@@ -420,6 +449,7 @@ export default function RegistroContometroPage() {
                 <FacturacionAguaForm
                   registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
                   selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
+                  currentDepartamento={currentDepartamento}
                   
                   meterReading={meterReading} setMeterReading={setMeterReading} previewUrl={previewUrl} 
                   handleFileChange={handleFileChange} 
@@ -450,3 +480,4 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
+

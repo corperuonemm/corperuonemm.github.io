@@ -18,6 +18,7 @@ interface FacturacionAguaFormProps {
   isLoadingDepartamentos: boolean;
   selectedDepartamentoId: string | undefined;
   setSelectedDepartamentoId: (value: string | undefined) => void;
+  currentDepartamento: DepartamentoInfo | undefined; // Nueva prop
   
   meterReading: string;
   setMeterReading: (value: string) => void;
@@ -64,6 +65,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isLoadingDepartamentos,
   selectedDepartamentoId,
   setSelectedDepartamentoId,
+  currentDepartamento, // Destructurar nueva prop
   
   meterReading,
   setMeterReading,
@@ -92,7 +94,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isMobile, 
 }) => {
 
-  const consumoCalculado = useMemo(() => {
+  const consumoCalculadoForm = useMemo(() => {
     if (!showLecturaAnterior || !meterReading.trim() || !meterReadingAnterior.trim()) {
       return "0.000";
     }
@@ -104,6 +106,20 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
     }
     return (actual - anterior).toFixed(3);
   }, [meterReading, meterReadingAnterior, showLecturaAnterior]);
+
+  const consumoRegistradoFirestore = useMemo(() => {
+    if (!currentDepartamento || currentDepartamento.lectura_actual_contometro === undefined || currentDepartamento.lectura_anterior_contometro === undefined || currentDepartamento.lectura_actual_contometro === null || currentDepartamento.lectura_anterior_contometro === null) {
+      return "0.000 m³";
+    }
+    const actual = Number(currentDepartamento.lectura_actual_contometro);
+    const anterior = Number(currentDepartamento.lectura_anterior_contometro);
+
+    if (isNaN(actual) || isNaN(anterior) || actual < anterior) {
+      return "N/A";
+    }
+    return `${(actual - anterior).toFixed(3)} m³`;
+  }, [currentDepartamento]);
+
 
   return (
     <fieldset disabled={!isFormularioHabilitado}>
@@ -146,6 +162,23 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
              Pendiente. (Triángulo: Anterior, Círculo: Actual)
           </p>
         </div>
+
+        {selectedDepartamentoId && (
+          <div className="space-y-2 pt-2">
+            <Label htmlFor="consumo-registrado-firestore" className="flex items-center gap-1">
+              <Hash className="h-4 w-4 text-muted-foreground"/>
+              Consumo Registrado en BD (m³)
+            </Label>
+            <Input
+              id="consumo-registrado-firestore"
+              type="text"
+              value={consumoRegistradoFirestore}
+              readOnly
+              className="bg-muted font-medium"
+              disabled={!selectedDepartamentoId || isSubmitting}
+            />
+          </div>
+        )}
 
         <LecturaActualSection
           meterReading={meterReading}
@@ -190,19 +223,19 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               isMobile={isMobile} 
             />
             <div className="space-y-2 pt-2">
-              <Label htmlFor="consumo-calculado" className="flex items-center gap-1">
+              <Label htmlFor="consumo-calculado-form" className="flex items-center gap-1">
                 <Hash className="h-4 w-4 text-muted-foreground"/>
-                Consumo Calculado (m³)
+                Consumo Calculado (Formulario Actual)
               </Label>
               <Input
-                id="consumo-calculado"
+                id="consumo-calculado-form"
                 type="text"
-                value={`${consumoCalculado} m³`}
+                value={`${consumoCalculadoForm} m³`}
                 readOnly
                 className="bg-muted font-medium"
                 disabled={!selectedDepartamentoId || isSubmitting}
               />
-               {consumoCalculado === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
+               {consumoCalculadoForm === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
             </div>
           </>
         )}
@@ -210,7 +243,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
         <Button 
           type="submit" 
           className="w-full mt-8" 
-          disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado || (showLecturaAnterior && consumoCalculado === "Inválido")}
+          disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado || (showLecturaAnterior && consumoCalculadoForm === "Inválido")}
         >
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {isSubmitting ? "Guardando Lectura(s)..." : "Guardar Lectura(s)"}
