@@ -29,13 +29,13 @@ interface FormularioConceptoGeneralProps {
   proximaFechaEmisionEstimada: string | null;
   isLoadingBillingDayConfig: boolean;
   onSubmitConcepto: (data: ConceptoGastoFormValues) => Promise<void>;
-  isNombreTipoSectionValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
-  enableAlcanceSection: boolean;
-  isAlcanceSelectionValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
-  enableMontoSection: boolean;
-  isMontoGastoValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
-  isNumeroDeptosValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
-  enableFrecuenciaSection: boolean;
+  isNombreTipoSectionValid: boolean;
+  // enableAlcanceSection: boolean; // No longer used for rendering control
+  isAlcanceSelectionValid: boolean;
+  // enableMontoSection: boolean; // No longer used for rendering control
+  isMontoGastoValid: boolean;
+  isNumeroDeptosValid: boolean;
+  // enableFrecuenciaSection: boolean; // No longer used for rendering control
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
@@ -54,16 +54,22 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   isLoadingBillingDayConfig,
   onSubmitConcepto,
   isNombreTipoSectionValid,
-  enableAlcanceSection,
+  // enableAlcanceSection, // Removed
   isAlcanceSelectionValid,
-  enableMontoSection,
+  // enableMontoSection, // Removed
   isMontoGastoValid,
   isNumeroDeptosValid,
-  enableFrecuenciaSection,
+  // enableFrecuenciaSection, // Removed
   isSubmitEnabled,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
 }) => {
+  const watchedTipoCalculoMonto = methodsCreate.watch("tipoCalculoMonto");
+
+  const isMontoSectionValid = watchedTipoCalculoMonto === 'division'
+    ? isMontoGastoValid && isNumeroDeptosValid
+    : isMontoGastoValid;
+
   return (
     <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
       <CardHeader className="p-4">
@@ -94,8 +100,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
           <FormProvider {...methodsCreate}>
             <Form {...methodsCreate}>
               <form key={formKey} onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
-                {/* Removed conditional opacity wrapper for Nombre/Tipo */}
-                <div>
+                {/* Nombre del Concepto General y Tipo */}
+                <div className="opacity-100">
                   <ConceptoNombreTipoFields
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
@@ -104,32 +110,47 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                   />
                 </div>
 
-                {enableAlcanceSection && (
-                  // Removed conditional opacity wrapper for Alcance
-                  <div>
-                    <ConceptoAlcanceFields
-                      etapasDisponibles={etapasDisponibles}
-                      torresDisponibles={torresDisponibles}
-                      isLoadingEtapas={isLoadingEtapas}
-                      isLoadingTorres={isLoadingTorres}
-                      condominioNombre={selectedCondominio.nombre}
-                    />
-                  </div>
-                )}
+                {/* Aplicar Concepto A: */}
+                <div className={cn(
+                  "transition-opacity duration-300",
+                  {
+                    "opacity-100": isNombreTipoSectionValid,
+                    "opacity-50 pointer-events-none": !isNombreTipoSectionValid,
+                  }
+                )}>
+                  <ConceptoAlcanceFields
+                    etapasDisponibles={etapasDisponibles}
+                    torresDisponibles={torresDisponibles}
+                    isLoadingEtapas={isLoadingEtapas}
+                    isLoadingTorres={isLoadingTorres}
+                    condominioNombre={selectedCondominio.nombre}
+                  />
+                </div>
 
-                {enableMontoSection && (
-                  // Removed conditional opacity wrapper for Monto
-                  <div>
-                    <ConceptoMontoFields />
-                  </div>
-                )}
+                {/* Detalles del Monto del Gasto */}
+                <div className={cn(
+                  "transition-opacity duration-300",
+                  {
+                    "opacity-100": isNombreTipoSectionValid && isAlcanceSelectionValid,
+                    "opacity-50 pointer-events-none": !(isNombreTipoSectionValid && isAlcanceSelectionValid),
+                  }
+                )}>
+                  <ConceptoMontoFields />
+                </div>
 
-                {enableFrecuenciaSection && (
+                {/* Frecuencia del Concepto */}
+                <div className={cn(
+                  "transition-opacity duration-300",
+                  {
+                    "opacity-100": isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid,
+                    "opacity-50 pointer-events-none": !(isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid),
+                  }
+                )}>
                   <ConceptoFrecuenciaFields
                     proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
                     isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                   />
-                )}
+                </div>
 
                 <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
                   {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
