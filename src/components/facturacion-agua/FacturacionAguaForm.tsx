@@ -200,7 +200,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
                 value={`${consumoCalculado} m³`}
                 readOnly
                 className="bg-muted font-medium"
-                disabled={!isDepartamentoSelected || isSubmitting}
+                disabled={!selectedDepartamentoId || isSubmitting}
               />
                {consumoCalculado === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
             </div>
