@@ -33,14 +33,14 @@ export interface DepartamentoInfoPDF {
   nombreCliente: string;
   numeroDepto: string; // User-entered number
   unidades: UnidadInmobiliariaPDF[];
-  etapaId?: string; // Added for Suministro lookup
+  etapaId?: string; 
   torreId?: string;
   etapaNombre?: string;
   torreNombre?: string;
   correo?: string;
   celular?: string;
-  url_foto_lectura_actual?: string;
-  url_foto_lectura_anterior?: string;
+  url_foto_lectura_actual?: string | null; // Allow null
+  url_foto_lectura_anterior?: string | null; // Allow null
   participacion?: string;
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
@@ -216,23 +216,25 @@ export default function ReciboUsuarioPage() {
                   etapaNombre: etapaDataFirestore.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
                   torreNombre: torreDataFirestore.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
                   correo: data.correo, celular: data.celular,
-                  url_foto_lectura_actual: data.url_foto_lectura_anterior, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                  url_foto_lectura_actual: data.url_foto_lectura_actual || null, 
+                  url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-                  etapaNombreTitularCuenta: undefined, etapaBancoRecaudacion: undefined, etapaCuentaRecaudacion: undefined, etapaCci: undefined,
-                  torreNombreTitularCuenta: undefined, torreBancoRecaudacion: undefined, torreCuentaRecaudacion: undefined, torreCci: undefined,
+                  etapaNombreTitularCuenta: null, etapaBancoRecaudacion: null, etapaCuentaRecaudacion: null, etapaCci: null,
+                  torreNombreTitularCuenta: null, torreBancoRecaudacion: null, torreCuentaRecaudacion: null, torreCci: null,
                 };
 
                 if (selectedCondominio?.nivelCobroBancario === 'etapa' && etapaDataFirestore.ingresarDetallesBancariosEtapa) {
-                    deptoInfo.etapaNombreTitularCuenta = etapaDataFirestore.nombreTitularCuentaEtapa;
-                    deptoInfo.etapaBancoRecaudacion = etapaDataFirestore.bancoRecaudacionEtapa;
-                    deptoInfo.etapaCuentaRecaudacion = etapaDataFirestore.cuentaRecaudacionEtapa;
-                    deptoInfo.etapaCci = etapaDataFirestore.cciEtapa;
-                } else if (selectedCondominio?.nivelCobroBancario === 'torre' && torreDataFirestore.ingresarDetallesBancariosTorre) {
-                    deptoInfo.torreNombreTitularCuenta = torreDataFirestore.nombreTitularCuentaTorre;
-                    deptoInfo.torreBancoRecaudacion = torreDataFirestore.bancoRecaudacionTorre;
-                    deptoInfo.torreCuentaRecaudacion = torreDataFirestore.cuentaRecaudacionTorre;
-                    deptoInfo.torreCci = torreDataFirestore.cciTorre;
+                    deptoInfo.etapaNombreTitularCuenta = etapaDataFirestore.nombreTitularCuentaEtapa || null;
+                    deptoInfo.etapaBancoRecaudacion = etapaDataFirestore.bancoRecaudacionEtapa || null;
+                    deptoInfo.etapaCuentaRecaudacion = etapaDataFirestore.cuentaRecaudacionEtapa || null;
+                    deptoInfo.etapaCci = etapaDataFirestore.cciEtapa || null;
+                }
+                if (selectedCondominio?.nivelCobroBancario === 'torre' && torreDataFirestore.ingresarDetallesBancariosTorre) {
+                    deptoInfo.torreNombreTitularCuenta = torreDataFirestore.nombreTitularCuentaTorre || null;
+                    deptoInfo.torreBancoRecaudacion = torreDataFirestore.bancoRecaudacionTorre || null;
+                    deptoInfo.torreCuentaRecaudacion = torreDataFirestore.cuentaRecaudacionTorre || null;
+                    deptoInfo.torreCci = torreDataFirestore.cciTorre || null;
                 }
                 allDepts.push(deptoInfo);
               });
@@ -552,6 +554,3 @@ export default function ReciboUsuarioPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
-    

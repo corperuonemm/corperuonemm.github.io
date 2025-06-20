@@ -31,8 +31,8 @@ export interface DepartamentoInfoPDF {
   correo?: string;
   celular?: string;
   participacion?: string;
-  url_foto_lectura_actual?: string;
-  url_foto_lectura_anterior?: string;
+  url_foto_lectura_actual?: string | null;
+  url_foto_lectura_anterior?: string | null;
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
   // Campos para datos bancarios de etapa/torre
@@ -83,8 +83,8 @@ export interface ReciboPreviewProps {
   consumoData: ConsumoData;
   cargosData: CargoItem[];
   totalAPagarData: string;
-  verificacionImagenUrl?: string;
-  verificacionImagenUrlAnterior?: string;
+  verificacionImagenUrl?: string | null; // Allow null
+  verificacionImagenUrlAnterior?: string | null; // Allow null
   precioAguaM3: number | null;
 }
 
