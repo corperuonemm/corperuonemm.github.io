@@ -17,16 +17,14 @@ export interface DatosReciboAgua {
   lecturaMedidorGeneralAnterior?: number | null;
   lecturaMedidorGeneralActual?: number | null;
   montoTotalReciboAgua?: number | null;
-  precioAguaM3Calculado?: number | null; // Este se calcula y se muestra, pero también se guarda
+  precioAguaM3Calculado?: number | null;
 }
 
 interface PrecioM3ManagementCardProps {
   selectedCondominioName: string | undefined;
-  isLoadingDatosRecibo: boolean; // Renamed from isLoadingPrecioM3
-  datosReciboGuardados: DatosReciboAgua | null; // Replaces isPrecioM3Establecido and precioM3
-  isEditingDatosRecibo: boolean; // Renamed from isEditingPrecioM3
-
-  // Props for controlled components in edit mode
+  isLoadingDatosRecibo: boolean;
+  datosReciboGuardados: DatosReciboAgua | null;
+  isEditingDatosRecibo: boolean;
   fechaReciboInput: Date | undefined;
   onFechaReciboInputChange: (date: Date | undefined) => void;
   lecturaAnteriorGeneralInput: string;
@@ -35,12 +33,11 @@ interface PrecioM3ManagementCardProps {
   onLecturaActualGeneralInputChange: (value: string) => void;
   montoReciboInput: string;
   onMontoReciboInputChange: (value: string) => void;
-
-  isProcessing: boolean; // Renamed from isGuardandoPrecioM3
-  onGuardarDatosRecibo: () => Promise<void>; // Renamed from onGuardarPrecioM3
-  onEditDatosRecibo: () => void; // Renamed from onEditPrecio
-  onCancelEditDatosRecibo: () => void; // Renamed from onCancelEditPrecio
-  onEliminarDatosRecibo: () => Promise<void>; // Renamed from onEliminarPrecioM3
+  isProcessing: boolean;
+  onGuardarDatosRecibo: () => Promise<void>;
+  onEditDatosRecibo: () => void;
+  onCancelEditDatosRecibo: () => void;
+  onEliminarDatosRecibo: () => Promise<void>;
 }
 
 const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
@@ -83,45 +80,24 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
   }, [montoReciboInput, consumoGeneralCalculado]);
 
   const hayDatosGuardados = !!datosReciboGuardados && datosReciboGuardados.precioAguaM3Calculado !== null && datosReciboGuardados.precioAguaM3Calculado !== undefined;
-  const isCardCompact = hayDatosGuardados && !isEditingDatosRecibo && !isLoadingDatosRecibo;
-
-  const cardTitle = isCardCompact
-    ? `Resumen: Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`
-    : `Registrar Datos del Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`;
+  
+  const cardTitle = `Registrar/Ver Datos del Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`;
+  const inputFieldsDisabled = isProcessing || (hayDatosGuardados && !isEditingDatosRecibo);
 
   return (
     <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-      <CardHeader className={cn(isCardCompact ? "py-3 px-4" : "py-4 px-6")}>
+      <CardHeader className="py-4 px-6">
         <CardTitle className="flex items-center gap-2 text-lg">
           <FileText className="h-5 w-5 text-primary"/>{cardTitle}
         </CardTitle>
-        {!isCardCompact && (
-          <CardDescription className="text-sm">
-            Ingresa los detalles del último recibo de agua del condominio para calcular el costo por m³.
-          </CardDescription>
-        )}
+        <CardDescription className="text-sm">
+          Ingresa los detalles del último recibo de agua del condominio para calcular el costo por m³.
+        </CardDescription>
       </CardHeader>
-      <CardContent className={cn(isCardCompact ? "px-4 pt-2 pb-1" : "py-4 px-6")}>
+      <CardContent className="py-4 px-6">
         {isLoadingDatosRecibo ? (
-          <div className="flex items-center justify-center h-16"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-        ) : isCardCompact && datosReciboGuardados ? (
-            <div className="space-y-1 text-sm">
-                <p><span className="font-semibold text-muted-foreground">Fecha Recibo:</span> <span className="text-foreground">{datosReciboGuardados.fechaReciboAgua ? format(new Date(datosReciboGuardados.fechaReciboAgua), 'PPP', {locale:es}) : 'N/A'}</span></p>
-                <p><span className="font-semibold text-muted-foreground">Lect. Anterior General:</span> <span className="text-foreground">{datosReciboGuardados.lecturaMedidorGeneralAnterior?.toFixed(3) || '0.000'} m³</span></p>
-                <p><span className="font-semibold text-muted-foreground">Lect. Actual General:</span> <span className="text-foreground">{datosReciboGuardados.lecturaMedidorGeneralActual?.toFixed(3) || '0.000'} m³</span></p>
-                <p><span className="font-semibold text-muted-foreground">Consumo Total Condominio:</span> <span className="text-foreground">{((datosReciboGuardados.lecturaMedidorGeneralActual || 0) - (datosReciboGuardados.lecturaMedidorGeneralAnterior || 0)).toFixed(3)} m³</span></p>
-                <p><span className="font-semibold text-muted-foreground">Monto Total Recibo:</span> <span className="text-foreground">S/. {datosReciboGuardados.montoTotalReciboAgua?.toFixed(2) || '0.00'}</span></p>
-                <p className="pt-1"><span className="font-bold text-primary">Precio Calculado por m³:</span> <span className="font-bold text-primary text-base">S/. {datosReciboGuardados.precioAguaM3Calculado?.toFixed(3) || '0.000'}</span></p>
-                 <div className="flex gap-2 pt-2 justify-end">
-                    <Button variant="outline" onClick={onEliminarDatosRecibo} disabled={isProcessing} className="h-8 px-3 text-xs">
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar Datos
-                    </Button>
-                    <Button onClick={onEditDatosRecibo} disabled={isProcessing} className="h-8 px-3 text-xs">
-                        <Edit className="mr-1.5 h-3.5 w-3.5" /> Editar Datos
-                    </Button>
-                </div>
-            </div>
-        ) : ( // Modo Edición o sin datos guardados
+          <div className="flex items-center justify-center h-40"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        ) : (
           <div className="space-y-4">
             <div>
               <Label htmlFor="fecha-recibo-agua" className="text-sm">Fecha del Recibo de Agua</Label>
@@ -130,7 +106,7 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
                   <Button
                     id="fecha-recibo-agua" variant={"outline"}
                     className={cn("w-full justify-start text-left font-normal h-9 text-sm", !fechaReciboInput && "text-muted-foreground")}
-                    disabled={isProcessing}
+                    disabled={inputFieldsDisabled}
                     onClick={() => setIsDatePickerOpen(true)}
                   >
                     <CalendarDays className="mr-2 h-4 w-4" />
@@ -145,11 +121,11 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="lectura-anterior-general" className="text-sm">Lect. Anterior Medidor General (m³)</Label>
-                <Input id="lectura-anterior-general" type="number" step="0.001" placeholder="Ej: 1500.000" value={lecturaAnteriorGeneralInput} onChange={(e) => onLecturaAnteriorGeneralInputChange(e.target.value)} disabled={isProcessing} className="h-9 text-sm"/>
+                <Input id="lectura-anterior-general" type="number" step="0.001" placeholder="Ej: 1500.000" value={lecturaAnteriorGeneralInput} onChange={(e) => onLecturaAnteriorGeneralInputChange(e.target.value)} disabled={inputFieldsDisabled} className="h-9 text-sm"/>
               </div>
               <div>
                 <Label htmlFor="lectura-actual-general" className="text-sm">Lect. Actual Medidor General (m³)</Label>
-                <Input id="lectura-actual-general" type="number" step="0.001" placeholder="Ej: 1650.500" value={lecturaActualGeneralInput} onChange={(e) => onLecturaActualGeneralInputChange(e.target.value)} disabled={isProcessing} className="h-9 text-sm"/>
+                <Input id="lectura-actual-general" type="number" step="0.001" placeholder="Ej: 1650.500" value={lecturaActualGeneralInput} onChange={(e) => onLecturaActualGeneralInputChange(e.target.value)} disabled={inputFieldsDisabled} className="h-9 text-sm"/>
               </div>
             </div>
              <div>
@@ -158,7 +134,7 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
             </div>
             <div>
               <Label htmlFor="monto-recibo-agua" className="text-sm">Monto Total del Recibo de Agua (S/.)</Label>
-              <Input id="monto-recibo-agua" type="number" step="0.01" placeholder="Ej: 560.75" value={montoReciboInput} onChange={(e) => onMontoReciboInputChange(e.target.value)} disabled={isProcessing} className="h-9 text-sm"/>
+              <Input id="monto-recibo-agua" type="number" step="0.01" placeholder="Ej: 560.75" value={montoReciboInput} onChange={(e) => onMontoReciboInputChange(e.target.value)} disabled={inputFieldsDisabled} className="h-9 text-sm"/>
             </div>
              <div>
                 <Label className="text-sm flex items-center gap-1"><TrendingUp className="h-4 w-4 text-muted-foreground"/>Precio Calculado por m³ (S/.)</Label>
@@ -168,27 +144,35 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
           </div>
         )}
       </CardContent>
-      {!isCardCompact && (
-        <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end pt-4">
-          {isLoadingDatosRecibo ? null :
-            (isEditingDatosRecibo || !hayDatosGuardados) ? (
-              <>
-                <Button onClick={onGuardarDatosRecibo} disabled={isProcessing || parseFloat(consumoGeneralCalculado) <=0 || parseFloat(montoReciboInput) <=0} className="w-full sm:w-auto h-9 text-sm">
-                  {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                  {hayDatosGuardados && isEditingDatosRecibo ? "Actualizar Datos del Recibo" : "Guardar Datos del Recibo"}
+      <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end pt-4">
+        {isLoadingDatosRecibo ? null :
+          !hayDatosGuardados || isEditingDatosRecibo ? (
+            <>
+              <Button onClick={onGuardarDatosRecibo} disabled={isProcessing || parseFloat(consumoGeneralCalculado) <=0 || parseFloat(montoReciboInput) <=0} className="w-full sm:w-auto h-9 text-sm">
+                {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                {hayDatosGuardados && isEditingDatosRecibo ? "Actualizar Datos del Recibo" : "Guardar Datos del Recibo"}
+              </Button>
+              {hayDatosGuardados && isEditingDatosRecibo && (
+                <Button variant="outline" onClick={onCancelEditDatosRecibo} disabled={isProcessing} className="w-full sm:w-auto h-9 text-sm">
+                  <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
                 </Button>
-                {hayDatosGuardados && isEditingDatosRecibo && (
-                  <Button variant="outline" onClick={onCancelEditDatosRecibo} disabled={isProcessing} className="w-full sm:w-auto h-9 text-sm">
-                    <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
-                  </Button>
-                )}
-              </>
-            ) : null
-          }
-        </CardFooter>
-      )}
+              )}
+            </>
+          ) : ( 
+            <>
+              <Button variant="outline" onClick={onEliminarDatosRecibo} disabled={isProcessing} className="w-full sm:w-auto h-9 text-sm">
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar Datos Actuales
+              </Button>
+              <Button onClick={onEditDatosRecibo} disabled={isProcessing} className="w-full sm:w-auto h-9 text-sm">
+                <Edit className="mr-1.5 h-3.5 w-3.5" /> Editar Datos Actuales
+              </Button>
+            </>
+          )
+        }
+      </CardFooter>
     </Card>
   );
 };
 
 export default PrecioM3ManagementCard;
+
