@@ -1,3 +1,4 @@
+
 "use client";
 
 import type React from 'react';
@@ -32,7 +33,7 @@ interface FormularioConceptoGeneralProps {
   isAlcanceSelectionValid: boolean;
   isMontoGastoValid: boolean;
   isNumeroDeptosValid: boolean;
-  isMontoSectionValid: boolean; // Prop para validez de la sección de monto
+  isMontoSectionValid: boolean; 
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
@@ -52,14 +53,13 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   onSubmitConcepto,
   isNombreTipoSectionValid,
   isAlcanceSelectionValid,
-  isMontoGastoValid, // No se usa directamente para opacidad
-  isNumeroDeptosValid, // No se usa directamente para opacidad
-  isMontoSectionValid, // Usar esta para la sección de Monto
+  isMontoGastoValid,
+  isNumeroDeptosValid,
+  isMontoSectionValid,
   isSubmitEnabled,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
 }) => {
-  const watchedTipoCalculoMonto = methodsCreate.watch("tipoCalculoMonto");
 
   return (
     <Card className="shadow-lg w-full max-w-5xl rounded-2xl">
@@ -91,17 +91,15 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
           <FormProvider {...methodsCreate}>
             <Form {...methodsCreate}>
               <form key={formKey} onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
-                {/* Nombre del Concepto General y Tipo */}
-                <div className="opacity-100"> {/* Siempre activo */}
+                <div className="opacity-100"> 
                   <ConceptoNombreTipoFields
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                    etapasDisponibles={etapasDisponibles}
+                    etapasDisponibles={etapasDisponibles} 
                     isLoadingEtapas={isLoadingEtapas}
                   />
                 </div>
 
-                {/* Aplicar Concepto A: */}
                 <div className={cn(
                   "transition-opacity duration-300",
                   isNombreTipoSectionValid ? "opacity-100" : "opacity-50 pointer-events-none"
@@ -115,7 +113,6 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                   />
                 </div>
 
-                {/* Detalles del Monto del Gasto */}
                 <div className={cn(
                   "transition-opacity duration-300",
                   (isNombreTipoSectionValid && isAlcanceSelectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
@@ -123,7 +120,6 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                   <ConceptoMontoFields />
                 </div>
 
-                {/* Frecuencia del Concepto */}
                 <div className={cn(
                   "transition-opacity duration-300",
                   (isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
@@ -148,4 +144,3 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
 };
 
 export default FormularioConceptoGeneral;
-
