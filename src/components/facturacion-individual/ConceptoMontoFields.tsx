@@ -1,14 +1,14 @@
 
 "use client";
 
-import React, { useEffect } from 'react'; // Added useEffect
+import React, { useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Coins, Users, DivideCircle, Tag } from "lucide-react";
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
-import { cn } from '@/lib/utils'; // Import cn for conditional styling
+import { cn } from '@/lib/utils';
 
 const ConceptoMontoFields: React.FC = () => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
@@ -17,31 +17,38 @@ const ConceptoMontoFields: React.FC = () => {
   const tipoCalculoMonto = watch("tipoCalculoMonto");
   const montoGasto = watch("montoGasto");
   const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
-  const lecturasDetalladasSuministro = watch("lecturasDetalladasSuministro"); // Watch the new field
+  const suministrosParaConcepto = watch("suministrosParaConcepto");
 
-  const isSuministroConLecturas = 
+  const isSuministroConLecturasDetalladas = 
     (tipoConcepto === 'suministro_agua' || tipoConcepto === 'suministro_energia') &&
-    Array.isArray(lecturasDetalladasSuministro) && 
-    lecturasDetalladasSuministro.length > 0;
+    Array.isArray(suministrosParaConcepto) && 
+    suministrosParaConcepto.length > 0;
 
   useEffect(() => {
-    if (isSuministroConLecturas) {
-      const totalMontoLecturas = lecturasDetalladasSuministro.reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
+    if (isSuministroConLecturasDetalladas) {
+      let totalMontoLecturas = 0;
+      suministrosParaConcepto.forEach(suministro => {
+        if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
+          suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
+            totalMontoLecturas += (Number(lectura.monto) || 0);
+          });
+        }
+      });
       setValue('montoGasto', totalMontoLecturas, { shouldValidate: true, shouldDirty: true });
     }
-  }, [lecturasDetalladasSuministro, isSuministroConLecturas, setValue]);
+  }, [suministrosParaConcepto, isSuministroConLecturasDetalladas, setValue, tipoConcepto]);
 
 
   React.useEffect(() => {
-    if (tipoCalculoMonto === 'porcentaje') {
+    if (tipoCalculoMonto === 'porcentaje' && !isSuministroConLecturasDetalladas) {
       setValue('numeroDepartamentosParaDivision', undefined, { shouldValidate: true });
     }
-  }, [tipoCalculoMonto, setValue]);
+  }, [tipoCalculoMonto, setValue, isSuministroConLecturasDetalladas]);
 
   let montoPorDepartamentoDisplay: string = "0.00";
   let montoGastoPlaceholder = "Ej: 500.00";
 
-  if (tipoCalculoMonto === 'division') {
+  if (tipoCalculoMonto === 'division' && !isSuministroConLecturasDetalladas) {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
         montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
@@ -71,8 +78,7 @@ const ConceptoMontoFields: React.FC = () => {
                 onValueChange={field.onChange}
                 value={field.value}
                 className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
-                // Disable this if montoGasto is derived from detailed readings
-                disabled={isSuministroConLecturas} 
+                disabled={isSuministroConLecturasDetalladas} 
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="division" id="calc-division" /></FormControl>
@@ -84,9 +90,9 @@ const ConceptoMontoFields: React.FC = () => {
                 </FormItem>
               </RadioGroup>
             </FormControl>
-            {isSuministroConLecturas && (
+            {isSuministroConLecturasDetalladas && (
               <p className="text-xs text-muted-foreground">
-                El tipo de cálculo se infiere de las lecturas detalladas.
+                El tipo de cálculo se infiere de las lecturas detalladas y montos de los suministros añadidos.
               </p>
             )}
             <FormMessage />
@@ -107,17 +113,17 @@ const ConceptoMontoFields: React.FC = () => {
               <Input
                 type="number"
                 step="0.01" 
-                placeholder={isSuministroConLecturas ? "Calculado de lecturas detalladas" : montoGastoPlaceholder}
+                placeholder={isSuministroConLecturasDetalladas ? "Calculado de suministros detallados" : montoGastoPlaceholder}
                 {...field} 
                 value={field.value ?? ""} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
-                className={cn("text-sm h-9", isSuministroConLecturas && "bg-muted/70 text-muted-foreground")}
-                readOnly={isSuministroConLecturas} // Make read-only if calculated
+                className={cn("text-sm h-9", isSuministroConLecturasDetalladas && "bg-muted/70 text-muted-foreground")}
+                readOnly={isSuministroConLecturasDetalladas}
               />
             </FormControl>
-            {isSuministroConLecturas && (
+            {isSuministroConLecturasDetalladas && (
               <p className="text-xs text-muted-foreground">
-                Este monto se calcula sumando los montos de las lecturas detalladas del suministro.
+                Este monto se calcula sumando los montos de las lecturas detalladas de todos los suministros añadidos.
               </p>
             )}
             <FormMessage />
@@ -125,13 +131,13 @@ const ConceptoMontoFields: React.FC = () => {
         )}
       />
       
-      {tipoCalculoMonto === 'porcentaje' && !isSuministroConLecturas && (
+      {tipoCalculoMonto === 'porcentaje' && !isSuministroConLecturasDetalladas && (
         <p className="text-xs text-muted-foreground pt-0.5">
           Este monto se cobrará a los propietarios según su % de participación definido en el condominio.
         </p>
       )}
 
-      {tipoCalculoMonto === 'division' && !isSuministroConLecturas && (
+      {tipoCalculoMonto === 'division' && !isSuministroConLecturasDetalladas && (
         <>
           <FormField
             control={control}
@@ -179,6 +185,3 @@ const ConceptoMontoFields: React.FC = () => {
 };
 
 export default ConceptoMontoFields;
-    
-
-    

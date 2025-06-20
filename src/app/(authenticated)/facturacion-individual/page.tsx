@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity } from "lucide-react"; // Added Activity
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormProvider, useForm, useFieldArray } from "react-hook-form";
@@ -33,9 +33,9 @@ import ModoFacturacionSelector from '@/components/facturacion-individual/page-sp
 import FormularioConceptoGeneral from '@/components/facturacion-individual/page-specific/FormularioConceptoGeneral';
 import FormularioSuministroAgua from '@/components/facturacion-individual/page-specific/FormularioSuministroAgua';
 import SuministroAguaConfirmDialog from '@/components/facturacion-individual/page-specific/SuministroAguaConfirmDialog';
-import EditSuministroAguaDialog from '@/components/facturacion-individual/page-specific/EditSuministroAguaDialog'; // Ensure this import is correct
+import EditSuministroAguaDialog from '@/components/facturacion-individual/page-specific/EditSuministroAguaDialog';
 import HistorialConceptosTable from '@/components/facturacion-individual/HistorialConceptosTable';
-import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog'; // Ensure this import is correct
+import EditConceptoDialog from '@/components/facturacion-individual/EditConceptoDialog';
 
 import { useFacturacionIndividualLogic, type ConceptoHistorialItem as ConceptoHistorialItemFromHook } from '@/hooks/useFacturacionIndividualLogic';
 import { Timestamp, doc, setDoc, getDoc, collection, query, deleteDoc, getDocs, orderBy as fsOrderBy } from 'firebase/firestore';
@@ -85,7 +85,7 @@ export interface SuministroAguaDataFirestore {
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
   estadoSuministro?: 'Pendiente' | 'Activo' | 'Emitido';
-  saldoAFavor?: number | null; 
+  saldoAFavor?: number | null;
 }
 
 export const lecturaDetalladaSuministroItemSchema = z.object({
@@ -98,12 +98,21 @@ export const lecturaDetalladaSuministroItemSchema = z.object({
 });
 export type LecturaDetalladaSuministroItem = z.infer<typeof lecturaDetalladaSuministroItemSchema>;
 
+export const suministroSeleccionadoParaConceptoSchema = z.object({
+  id: z.string(), // Unique ID for the form field array item
+  numeroSuministro: z.string({required_error: "Debe seleccionar un número de suministro."}).min(1, "Debe seleccionar un número de suministro."),
+  precioAguaM3CalculadoDelSuministro: z.number().optional().nullable(),
+  lecturasDetalladasParaEsteConcepto: z.array(lecturaDetalladaSuministroItemSchema).optional(),
+});
+export type SuministroSeleccionadoParaConcepto = z.infer<typeof suministroSeleccionadoParaConceptoSchema>;
+
 export const conceptoGastoSchema = z.object({
   conceptoGeneral: z.string().min(3, "El concepto debe tener al menos 3 caracteres.").max(100, "Máximo 100 caracteres."),
   tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
-  numeroSuministro: z.string().max(50, "El número de suministro no debe exceder los 50 caracteres.").optional().or(z.literal('')),
+  // numeroSuministro is replaced by suministrosParaConcepto
+  suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
@@ -122,7 +131,7 @@ export const conceptoGastoSchema = z.object({
   frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
     required_error: "Debes seleccionar la frecuencia.",
   }),
-  lecturasDetalladasSuministro: z.array(lecturaDetalladaSuministroItemSchema).optional(),
+  // lecturasDetalladasSuministro is now nested inside suministrosParaConcepto
 }).refine(data => {
   if (data.tipoConcepto === 'otros' && (!data.tipoConceptoPersonalizado || data.tipoConceptoPersonalizado.trim() === "")) {
     return false;
@@ -130,11 +139,11 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Si seleccionas 'Otros', debes especificar el tipo de concepto personalizado.", path: ["tipoConceptoPersonalizado"] })
 .refine(data => {
-  if ((data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') && (!data.numeroSuministro || data.numeroSuministro.trim() === "")) {
+  if ((data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') && (!data.suministrosParaConcepto || data.suministrosParaConcepto.length === 0 || data.suministrosParaConcepto.some(s => !s.numeroSuministro))) {
     return false;
   }
   return true;
-}, { message: "Si seleccionas un tipo de 'Suministro', debes seleccionar el número de suministro.", path: ["numeroSuministro"] })
+}, { message: "Si seleccionas un tipo de 'Suministro', debes añadir y seleccionar al menos un número de suministro válido.", path: ["suministrosParaConcepto"] })
 .refine(data => {
   if (data.aplicableA === 'etapa' && (!data.etapasMultiplesIds || data.etapasMultiplesIds.length === 0)) {
     return false;
@@ -154,9 +163,16 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Debes seleccionar al menos una torre si aplicas a 'Torre(s) Específica(s)'.", path: ["torresMultiplesIds"] })
 .superRefine((data, ctx) => {
-  if ((data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') && Array.isArray(data.lecturasDetalladasSuministro) && data.lecturasDetalladasSuministro.length > 0) {
-    const sumaLecturas = data.lecturasDetalladasSuministro.reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
-    if (sumaLecturas < 0) {
+  let calculatedMontoTotal = 0;
+  if ((data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') && Array.isArray(data.suministrosParaConcepto)) {
+    data.suministrosParaConcepto.forEach(suministro => {
+      if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
+        suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
+          calculatedMontoTotal += (Number(lectura.monto) || 0);
+        });
+      }
+    });
+     if (calculatedMontoTotal < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
     }
   } else {
@@ -179,9 +195,9 @@ export interface SuministroActivo {
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
 }
-export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHook, 'montoGasto' | 'etapaSeleccionadaId' | 'torreSeleccionadaId' | 'nombreEtapaAplicable' | 'nombreTorreAplicable'> {
+export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHook, 'montoGasto' | 'etapaSeleccionadaId' | 'torreSeleccionadaId' | 'nombreEtapaAplicable' | 'nombreTorreAplicable' | 'numeroSuministro' | 'lecturasDetalladasSuministro'> {
   montoGasto: number | null;
-  lecturasDetalladasSuministro?: LecturaDetalladaSuministroItem[];
+  suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[]; // Replaces numeroSuministro and lecturasDetalladasSuministro
   etapasSeleccionadasIds?: string[] | null;
   nombresEtapasAplicables?: string[] | null;
   etapaUnicaFiltroTorresId?: string | null;
@@ -200,17 +216,17 @@ export const suministroAguaSchema = z.object({
   lecturasEtapas: z.array(z.object({
     id: z.string().optional(),
     etapaId: z.string().optional().nullable(),
-    nombreUnidad: z.string().optional().nullable(), 
-    tieneLecturaPropia: z.boolean().default(true).optional(), 
+    nombreUnidad: z.string().optional().nullable(),
+    tieneLecturaPropia: z.boolean().default(true).optional(),
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
     lecturaActual: z.coerce.number().min(0).optional().nullable(),
   })).optional(),
   lecturasAreasComunes: z.array(z.object({
     id: z.string().optional(),
-    areaComunSelectionKey: z.string().optional().nullable(), 
-    etapaId: z.string().optional().nullable(), 
-    nombreUnidad: z.string().optional().nullable(), 
+    areaComunSelectionKey: z.string().optional().nullable(),
+    etapaId: z.string().optional().nullable(),
+    nombreUnidad: z.string().optional().nullable(),
     tieneLecturaPropia: z.boolean().default(false).optional(),
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
@@ -220,9 +236,9 @@ export const suministroAguaSchema = z.object({
   })).optional(),
   lecturasGaritas: z.array(z.object({
     id: z.string().optional(),
-    garitaSelectionKey: z.string().optional().nullable(), 
-    etapaId: z.string().optional().nullable(), 
-    nombreUnidad: z.string().optional().nullable(), 
+    garitaSelectionKey: z.string().optional().nullable(),
+    etapaId: z.string().optional().nullable(),
+    nombreUnidad: z.string().optional().nullable(),
     tieneLecturaPropia: z.boolean().default(false).optional(),
     lecturaAnterior: z.coerce.number().min(0).optional().nullable(),
     fechaLecturaAnterior: z.date().optional().nullable(),
@@ -548,7 +564,7 @@ export default function FacturacionIndividualPage() {
         if (lc >= la) { consumoUnidad = lc - la; if (precioM3CalculadoSuministro > 0) costoDirectoUnidad = consumoUnidad * precioM3CalculadoSuministro; }
         if (lectura.lecturaActual !== undefined && lectura.lecturaActual !== null) fechaLecturaActualFinal = Timestamp.now();
       } else if (!tieneLecturaPropiaFinal) {
-         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura; 
+         costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
          consumoUnidad = 0;
       }
 
@@ -612,7 +628,7 @@ export default function FacturacionIndividualPage() {
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal,
-        saldoAFavor: saldoAFavorNumerico, 
+        saldoAFavor: saldoAFavorNumerico,
       };
 
       if (isSuministroPrincipalCerrado && isEditingMode) {
@@ -662,7 +678,7 @@ export default function FacturacionIndividualPage() {
   const { methodsCreate, methodsEdit, historialConceptos, isLoadingConceptos, etapasDisponibles, torresDisponibles, isLoadingEtapas, isLoadingTorres, isDeleteDialogOpen, setIsDeleteDialogOpen, conceptoAEliminar, deleteConfirmInput, setDeleteConfirmInput, isDeleting, isEditDialogOpen, setIsEditDialogOpen, conceptoToEdit, billingDayConfig, isLoadingBillingDayConfig, proximaFechaEmisionEstimada, onSubmitConcepto, onSubmitEditConcepto, handleEditConcepto, handleOpenDeleteDialog, confirmDeleteConcepto, fetchEtapasForDialog, fetchTorresForDialog, suministrosAguaDisponibles, isLoadingSuministrosAgua } = logic;
 
   const memoizedDropdownOptionsEtapasLogic = useMemo(() => logic.etapasDisponibles.map(e => ({ value: e.id, label: e.nombre })), [logic.etapasDisponibles]);
-  
+
   const memoizedDropdownOptionsAreasComunesLogic = useMemo(() => {
     if (isLoadingEtapas || !etapasDisponibles) return [];
     return etapasDisponibles.flatMap(etapa =>
@@ -779,7 +795,7 @@ export default function FacturacionIndividualPage() {
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
-      <div className="flex flex-col gap-5 max-w-3xl mx-auto"> 
+      <div className="flex flex-col gap-5 max-w-3xl mx-auto">
         <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
             <div className="flex items-center gap-2">
                 <FileText className="h-6 w-6 text-primary" />
@@ -1023,8 +1039,8 @@ export default function FacturacionIndividualPage() {
             selectedCondominioId={selectedCondominio.id}
             selectedCondominioNombre={selectedCondominio.nombre}
             etapasDisponibles={logic.etapasDisponibles}
-            memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic} 
-            memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}     
+            memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic}
+            memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}
             isLoadingEtapas={isLoadingEtapas}
             onSuccessfulEdit={() => {
               fetchHistorialSuministrosAgua();
@@ -1038,8 +1054,4 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-    
-
-    
-
     
