@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
+// Changed import to SuministroAguaDataFirestore
+import type { SuministroAguaDataFirestore, ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -30,9 +31,9 @@ export interface UnidadInmobiliariaPDF {
 export interface DepartamentoInfoPDF {
   id: string;
   nombreCliente: string;
-  numeroDepto: string;
+  numeroDepto: string; // User-entered number
   unidades: UnidadInmobiliariaPDF[];
-  etapaId?: string;
+  etapaId?: string; // Added for Suministro lookup
   torreId?: string;
   etapaNombre?: string;
   torreNombre?: string;
@@ -62,7 +63,7 @@ export interface CondominioInfoPDF {
   cci?: string | null;
   direccion?: string | null;
   logoReciboUrl?: string | null;
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Asegurarse que esté aquí
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
 }
 
 interface BillingConfigFromDB {
@@ -107,8 +108,10 @@ export default function ReciboUsuarioPage() {
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = React.useState(true);
   const [calculatedReceiptDates, setCalculatedReceiptDates] = React.useState<CalculatedReceiptDates | null>(null);
 
-  const [precioAguaM3, setPrecioAguaM3] = React.useState<number | null>(null);
-  const [isLoadingPrecioAguaM3, setIsLoadingPrecioAguaM3] = React.useState(true);
+  // New states for suministros
+  const [suministrosDelMes, setSuministrosDelMes] = React.useState<SuministroAguaDataFirestore[]>([]);
+  const [isLoadingSuministros, setIsLoadingSuministros] = React.useState(true);
+  const [precioAguaM3ParaDeptoActual, setPrecioAguaM3ParaDeptoActual] = React.useState<number | null>(null);
 
   const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoGastoData[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = React.useState(true);
@@ -126,15 +129,15 @@ export default function ReciboUsuarioPage() {
     if (!selectedCondominio || !selectedCondominio.id) {
       setIsLoadingDepartamentos(false); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
       setBillingConfig(null); setCalculatedReceiptDates(null); setIsLoadingBillingConfig(false);
-      setPrecioAguaM3(null); setIsLoadingPrecioAguaM3(false);
+      setSuministrosDelMes([]); setIsLoadingSuministros(false); setPrecioAguaM3ParaDeptoActual(null); // Reset Suministro states
       setConceptosDelMes([]); setIsLoadingConceptos(false);
       return;
     }
 
     const fetchAllData = async () => {
-        setIsLoadingBillingConfig(true); setIsLoadingDepartamentos(true); setIsLoadingPrecioAguaM3(true); setIsLoadingConceptos(true);
+        setIsLoadingBillingConfig(true); setIsLoadingDepartamentos(true); setIsLoadingSuministros(true); setIsLoadingConceptos(true);
 
-        try {
+        try { // Billing Config
             const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
             const configSnap = await getDoc(configDocRef);
             if (configSnap.exists()) {
@@ -150,28 +153,25 @@ export default function ReciboUsuarioPage() {
         const today = new Date(); const currentYear = today.getFullYear(); const currentMonthStr = (today.getMonth() + 1).toString().padStart(2, '0');
         const currentYearMonth = `${currentYear}-${currentMonthStr}`;
 
-        // Fetch Precio Agua M3 from Suministros
+        // Fetch Suministros de Agua del Mes
         try {
             const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
-            const qSuministros = firestoreQuery(collection(db, suministrosPath), orderBy("datosReciboAguaUpdatedAt", "desc")); // Get latest if multiple
+            const qSuministros = firestoreQuery(collection(db, suministrosPath), orderBy("datosReciboAguaUpdatedAt", "desc"));
             const suministrosSnapshot = await getDocs(qSuministros);
-            if (!suministrosSnapshot.empty) {
-                const primerSuministroData = suministrosSnapshot.docs[0].data() as SuministroAguaDataFirestore;
-                if (primerSuministroData.precioAguaM3Calculado !== undefined && primerSuministroData.precioAguaM3Calculado !== null) {
-                    setPrecioAguaM3(primerSuministroData.precioAguaM3Calculado);
-                } else {
-                    setPrecioAguaM3(null);
-                    toast({ title: "Advertencia", description: "Precio del agua no definido en el suministro principal del mes.", variant: "default"});
-                }
-            } else {
-                setPrecioAguaM3(null);
-                toast({ title: "Advertencia", description: "No se encontraron datos de suministro de agua para el mes actual. El costo del agua no se calculará.", variant: "default"});
+            const fetchedSuministros: SuministroAguaDataFirestore[] = suministrosSnapshot.docs.map(docSnap => ({
+                ...(docSnap.data() as SuministroAguaDataFirestore),
+                numeroSuministroPrincipal: docSnap.id, // Ensure ID is captured
+            }));
+            setSuministrosDelMes(fetchedSuministros);
+            if (fetchedSuministros.length === 0) {
+                 toast({ title: "Advertencia", description: "No hay suministros de agua registrados para este mes. El costo del agua no se calculará.", variant: "default"});
             }
         } catch (error) {
-            console.error("Error fetching precio del agua from Suministros:", error); setPrecioAguaM3(null);
-            toast({ title: "Error al Cargar Precio del Agua", description: "No se pudo obtener el precio del agua desde Suministros.", variant: "destructive" });
-        } finally { setIsLoadingPrecioAguaM3(false); }
+            console.error("Error fetching suministros de agua:", error); setSuministrosDelMes([]);
+            toast({ title: "Error al Cargar Suministros", description: "No se pudieron obtener los suministros de agua.", variant: "destructive" });
+        } finally { setIsLoadingSuministros(false); }
 
+        // Fetch Conceptos de Gasto del Mes
         const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
         const conceptosCollRef = collection(db, conceptosItemsPath);
         const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc"));
@@ -185,16 +185,17 @@ export default function ReciboUsuarioPage() {
             toast({ title: "Error al Cargar Conceptos de Gasto", variant: "destructive" });
         } finally { setIsLoadingConceptos(false); }
 
+        // Fetch Departamentos
         const allDepts: DepartamentoInfoPDF[] = [];
         try {
           const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
           const etapasSnapshot = await getDocs(etapasCollectionRef);
           for (const etapaDoc of etapasSnapshot.docs) {
-            const etapaDataFirestore = etapaDoc.data() as FirestoreEtapaData; // Datos de la etapa actual
+            const etapaDataFirestore = etapaDoc.data() as FirestoreEtapaData;
             const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
             const torresSnapshot = await getDocs(torresCollectionRef);
             for (const torreDoc of torresSnapshot.docs) {
-              const torreDataFirestore = torreDoc.data() as FirestoreTorreData; // Datos de la torre actual
+              const torreDataFirestore = torreDoc.data() as FirestoreTorreData;
               const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
               const deptosSnapshot = await getDocs(deptosCollectionRef);
               deptosSnapshot.forEach((deptoDocSnap) => {
@@ -215,7 +216,7 @@ export default function ReciboUsuarioPage() {
                   etapaNombre: etapaDataFirestore.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
                   torreNombre: torreDataFirestore.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
                   correo: data.correo, celular: data.celular,
-                  url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                  url_foto_lectura_actual: data.url_foto_lectura_anterior, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
                   etapaNombreTitularCuenta: undefined, etapaBancoRecaudacion: undefined, etapaCuentaRecaudacion: undefined, etapaCci: undefined,
@@ -264,11 +265,33 @@ export default function ReciboUsuarioPage() {
     } else { setCalculatedReceiptDates(null); }
   }, [billingConfig]);
 
-
   const currentDepartamento = React.useMemo(() =>
     registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
   );
+
+  // Effect to determine precioAguaM3ParaDeptoActual
+  React.useEffect(() => {
+    if (currentDepartamento?.etapaId && suministrosDelMes.length > 0 && !isLoadingSuministros) {
+      let foundPrice: number | null = null;
+      for (const suministro of suministrosDelMes) {
+        if (suministro.lecturasEtapas?.some(et => et.etapaId === currentDepartamento.etapaId)) {
+          if (suministro.precioAguaM3Calculado !== undefined && suministro.precioAguaM3Calculado !== null) {
+            foundPrice = suministro.precioAguaM3Calculado;
+            break; 
+          }
+        }
+      }
+      setPrecioAguaM3ParaDeptoActual(foundPrice);
+      if (foundPrice === null && suministrosDelMes.length > 0) {
+         toast({ title: "Precio de Agua No Encontrado", description: `No se encontró un precio de agua específico para la etapa ${currentDepartamento.etapaNombre}. Se usará un valor por defecto o N/A.`, variant: "default"});
+      }
+    } else if (!isLoadingSuministros && suministrosDelMes.length > 0 && !currentDepartamento?.etapaId) {
+       setPrecioAguaM3ParaDeptoActual(null); // Clear if no depto or no etapaId
+    } else if (!isLoadingSuministros && suministrosDelMes.length === 0) {
+       setPrecioAguaM3ParaDeptoActual(null);
+    }
+  }, [currentDepartamento, suministrosDelMes, isLoadingSuministros, toast]);
 
   const totalAreaPropiedadesCliente = React.useMemo(() => {
     if (!currentDepartamento?.unidades) return 0;
@@ -297,15 +320,14 @@ export default function ReciboUsuarioPage() {
     const cargos: CargoItem[] = [];
     if (!currentDepartamento || !selectedCondominio) return cargos;
 
-    const precioM3Actual = (precioAguaM3 !== null && precioAguaM3 > 0) ? precioAguaM3 : 0;
+    const precioM3ActualParaCalculo = (precioAguaM3ParaDeptoActual !== null && precioAguaM3ParaDeptoActual > 0) ? precioAguaM3ParaDeptoActual : 0;
     const consumoTotalNumericoStr = String(Number(consumoDataCalculado.totalNumerico.toFixed(3)));
-    const montoConsumoAgua = consumoDataCalculado.totalNumerico * precioM3Actual;
+    const montoConsumoAgua = consumoDataCalculado.totalNumerico * precioM3ActualParaCalculo;
 
-    if (precioM3Actual > 0 && consumoDataCalculado.totalNumerico > 0) {
-      const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3Actual.toFixed(3)} por m³)`;
+    if (precioM3ActualParaCalculo > 0 && consumoDataCalculado.totalNumerico > 0) {
+      const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3ActualParaCalculo.toFixed(3)} por m³)`;
       cargos.push({ concepto: conceptoAgua, monto: montoConsumoAgua.toFixed(2) });
     }
-
 
     conceptosDelMes.forEach(concepto => {
       let aplica = false;
@@ -354,7 +376,7 @@ export default function ReciboUsuarioPage() {
       }
     });
     return cargos;
-  }, [currentDepartamento, selectedCondominio, conceptosDelMes, precioAguaM3, consumoDataCalculado.totalNumerico]);
+  }, [currentDepartamento, selectedCondominio, conceptosDelMes, precioAguaM3ParaDeptoActual, consumoDataCalculado.totalNumerico]);
 
   const totalAPagarDataDinamico = React.useMemo<string>(() => {
     return cargosDataDinamicos.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0).toFixed(2);
@@ -460,7 +482,7 @@ export default function ReciboUsuarioPage() {
       window.location.href = mailtoLink;
       toast({ title: "Cliente de Correo Abierto", description: "Prepara el correo y adjunta el PDF descargado."});
   };
-  const canDownloadOrEmail = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates && !isLoadingPrecioAguaM3 && !isLoadingConceptos && !isGeneratingPdf;
+  const canDownloadOrEmail = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates && !isLoadingSuministros && !isLoadingConceptos && !isGeneratingPdf;
 
   const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
       nombre: selectedCondominio.nombre,
@@ -498,7 +520,7 @@ export default function ReciboUsuarioPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingPrecioAguaM3 || isLoadingConceptos) && selectedCondominio ? (
+                {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingSuministros || isLoadingConceptos) && selectedCondominio ? (
                   <div className="flex justify-center items-center py-8 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-3 text-muted-foreground">Cargando detalles...</p> </div>
                 ) : currentDepartamento && selectedCondominio ? (
                    <ReciboPreview
@@ -513,9 +535,9 @@ export default function ReciboUsuarioPage() {
                       totalAPagarData={totalAPagarDataDinamico}
                       verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual}
                       verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior}
-                      precioAguaM3={precioAguaM3}
+                      precioAguaM3={precioAguaM3ParaDeptoActual} // Pass the specific price
                     />
-                ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos && !isLoadingPrecioAguaM3 && !isLoadingConceptos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
+                ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos && !isLoadingSuministros && !isLoadingConceptos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
                 {currentDepartamento && selectedCondominio && (
                    <CardFooter className="pt-8 flex flex-col sm:flex-row justify-end gap-3 print:hidden">
                       <Button onClick={handleSendEmail} disabled={!canDownloadOrEmail || !currentDepartamento?.correo} className="w-full sm:w-auto text-base py-3 px-6" size="lg" variant="outline"> <Mail className="mr-2 h-5 w-5" /> Enviar por Correo </Button>
@@ -531,4 +553,5 @@ export default function ReciboUsuarioPage() {
   );
 }
 
+    
     
