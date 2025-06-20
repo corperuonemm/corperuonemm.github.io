@@ -59,7 +59,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
   getValues,
   isLastSuministro,
 }) => {
-  const { fields: lecturasDetalladasFields, append: appendLecturaDetallada, remove: removeLecturaDetallada } = useFieldArray({
+  const { fields: lecturasDetalladasFields, append: appendLecturaDetallada, remove: removeLecturaDetallada, replace: replaceLecturasDetalladas } = useFieldArray({
     control,
     name: `suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`,
   });
@@ -82,6 +82,52 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
 
   const montoTotalLecturasDetalladasSuministro = (getValues(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`) || []).reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
 
+  const handleSuministroSelectionChange = (value: string) => {
+    const supplyData = suministrosAguaDisponibles.find(s => s.numeroSuministro === value);
+    setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData?.precioAguaM3CalculadoDelSuministro || null);
+
+    const newDetailedReadings: LecturaDetalladaSuministroItem[] = [];
+    if (supplyData) {
+      const precioSuministro = supplyData.precioAguaM3CalculadoDelSuministro;
+
+      (supplyData.lecturasAreasComunes || []).forEach(ac => {
+        let montoCalculado = 0;
+        if (ac.tieneLecturaPropia && ac.consumoCalculado !== undefined && ac.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
+          montoCalculado = ac.consumoCalculado * precioSuministro;
+        } else if (!ac.tieneLecturaPropia && ac.costoDirectoCalculado !== undefined && ac.costoDirectoCalculado !== null) {
+          montoCalculado = ac.costoDirectoCalculado;
+        }
+        newDetailedReadings.push({
+          id: `ac-from-supply-${ac.areaComunSelectionKey}-${Date.now()}`,
+          tipoUnidad: 'area_comun',
+          unidadId: ac.areaComunSelectionKey || undefined,
+          nombreUnidadDisplay: ac.nombreUnidad || undefined,
+          consumoM3: ac.tieneLecturaPropia ? ac.consumoCalculado : 0,
+          monto: parseFloat(montoCalculado.toFixed(2)),
+        });
+      });
+
+      (supplyData.lecturasGaritas || []).forEach(ga => {
+        let montoCalculado = 0;
+        if (ga.tieneLecturaPropia && ga.consumoCalculado !== undefined && ga.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
+          montoCalculado = ga.consumoCalculado * precioSuministro;
+        } else if (!ga.tieneLecturaPropia && ga.costoDirectoCalculado !== undefined && ga.costoDirectoCalculado !== null) {
+          montoCalculado = ga.costoDirectoCalculado;
+        }
+        newDetailedReadings.push({
+          id: `ga-from-supply-${ga.garitaSelectionKey}-${Date.now()}`,
+          tipoUnidad: 'garita',
+          unidadId: ga.garitaSelectionKey || undefined,
+          nombreUnidadDisplay: ga.nombreUnidad || undefined,
+          consumoM3: ga.tieneLecturaPropia ? ga.consumoCalculado : 0,
+          monto: parseFloat(montoCalculado.toFixed(2)),
+        });
+      });
+    }
+    replaceLecturasDetalladas(newDetailedReadings as any); // Replace all existing detailed readings
+  };
+
+
   return (
     <>
     <Card key={suministroItem.id} className="p-3 border-border shadow-sm bg-muted/20">
@@ -95,9 +141,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
               <Select
                 onValueChange={(value) => {
                   field.onChange(value);
-                  const supplyData = suministrosAguaDisponibles.find(s => s.numeroSuministro === value);
-                  setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData?.precioAguaM3CalculadoDelSuministro || null);
-                  setValue(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`, []);
+                  handleSuministroSelectionChange(value);
                 }}
                 value={field.value || ""}
                 disabled={isLoadingSuministrosAgua}
@@ -137,7 +181,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
             <AccordionTrigger className="text-xs font-medium hover:no-underline py-1.5">
               <div className="flex items-center gap-1.5">
                 <ListChecks className="h-3.5 w-3.5 text-primary"/>
-                Añadir Lecturas Detalladas para Suministro: {currentNumeroSuministro}
+                Añadir/Ver Lecturas Detalladas para Suministro: {currentNumeroSuministro}
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-1 pb-0">
@@ -191,3 +235,4 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
 };
 
 export default SuministroItemDetalles;
+
