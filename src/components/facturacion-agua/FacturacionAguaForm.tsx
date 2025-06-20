@@ -1,16 +1,16 @@
 
 "use client";
-import React, { useMemo } from 'react'; // Added useMemo
-import { Loader2, Save, Hash } from "lucide-react"; // Added Hash
+import React, { useMemo, useEffect } from 'react'; // Added useEffect
+import { Loader2, Save, Hash } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from '@/components/ui/label';
 import type { DepartamentoInfo } from '@/app/(authenticated)/facturacion-agua/page';
 import { Separator } from '@/components/ui/separator';
-import LecturaActualSection from './LecturaActualSection'; 
+import LecturaActualSection from './LecturaActualSection';
 import LecturaAnteriorSection from './LecturaAnteriorSection';
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input"; // Added Input
+import { Input } from "@/components/ui/input";
 import { cn } from '@/lib/utils';
 
 interface FacturacionAguaFormProps {
@@ -18,34 +18,36 @@ interface FacturacionAguaFormProps {
   isLoadingDepartamentos: boolean;
   selectedDepartamentoId: string | undefined;
   setSelectedDepartamentoId: (value: string | undefined) => void;
-  currentDepartamento: DepartamentoInfo | undefined; // Nueva prop
-  
+  currentDepartamento: DepartamentoInfo | undefined;
+
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
+  setPreviewUrl: (url: string | null) => void; // Added setter for previewUrl
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRef: React.RefObject<HTMLInputElement>; 
-  fileInputCaptureRef: React.RefObject<HTMLInputElement>; 
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  fileInputCaptureRef: React.RefObject<HTMLInputElement>;
   handleRetakeOrReupload: () => void;
 
   showLecturaAnterior: boolean;
-  handleToggleLecturaAnterior: () => void;
+  setShowLecturaAnterior: (show: boolean) => void; // Added setter for showLecturaAnterior
   meterReadingAnterior: string;
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
+  setPreviewUrlAnterior: (url: string | null) => void; // Added setter for previewUrlAnterior
   handleFileChangeAnterior: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  fileInputRefAnterior: React.RefObject<HTMLInputElement>; 
-  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>; 
+  fileInputRefAnterior: React.RefObject<HTMLInputElement>;
+  fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>;
   handleRetakeOrReuploadAnterior: () => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
-  
+
   handleSubmitReading: () => void;
   isSubmitting: boolean;
   condominioNombre: string;
-  condominioId: string | undefined; 
+  condominioId: string | undefined;
   isFormularioHabilitado: boolean;
-  isMobile: boolean; 
+  isMobile: boolean;
 }
 
 const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
@@ -54,7 +56,7 @@ const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'ant
 
   if (tipo === 'actual') {
     return <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
-  } else { 
+  } else {
     return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
   }
 };
@@ -65,34 +67,64 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isLoadingDepartamentos,
   selectedDepartamentoId,
   setSelectedDepartamentoId,
-  currentDepartamento, // Destructurar nueva prop
-  
+  currentDepartamento,
+
   meterReading,
   setMeterReading,
   previewUrl,
+  setPreviewUrl,
   handleFileChange,
   fileInputRef,
   fileInputCaptureRef,
   handleRetakeOrReupload,
 
   showLecturaAnterior,
-  handleToggleLecturaAnterior,
+  setShowLecturaAnterior,
   meterReadingAnterior,
   setMeterReadingAnterior,
   previewUrlAnterior,
+  setPreviewUrlAnterior,
   handleFileChangeAnterior,
   fileInputRefAnterior,
   fileInputCaptureRefAnterior,
   handleRetakeOrReuploadAnterior,
   fechaLecturaAnteriorSeleccionada,
   setFechaLecturaAnteriorSeleccionada,
-  
+
   handleSubmitReading,
   isSubmitting,
   condominioNombre,
   isFormularioHabilitado,
-  isMobile, 
+  isMobile,
 }) => {
+
+  useEffect(() => {
+    if (currentDepartamento) {
+      setMeterReading(currentDepartamento.lectura_actual_contometro?.toString() || "");
+      setPreviewUrl(currentDepartamento.url_foto_lectura_actual || null);
+
+      if (currentDepartamento.lectura_anterior_contometro !== undefined && currentDepartamento.lectura_anterior_contometro !== null) {
+        setMeterReadingAnterior(currentDepartamento.lectura_anterior_contometro.toString());
+        setShowLecturaAnterior(true);
+        setPreviewUrlAnterior(currentDepartamento.url_foto_lectura_anterior || null);
+        setFechaLecturaAnteriorSeleccionada(currentDepartamento.fecha_lectura_anterior?.toDate() || undefined);
+      } else {
+        setMeterReadingAnterior("");
+        setShowLecturaAnterior(false);
+        setPreviewUrlAnterior(null);
+        setFechaLecturaAnteriorSeleccionada(undefined);
+      }
+    } else {
+      // Clear fields if no department is selected
+      setMeterReading("");
+      setPreviewUrl(null);
+      setMeterReadingAnterior("");
+      setShowLecturaAnterior(false);
+      setPreviewUrlAnterior(null);
+      setFechaLecturaAnteriorSeleccionada(undefined);
+    }
+  }, [currentDepartamento, setMeterReading, setPreviewUrl, setMeterReadingAnterior, setShowLecturaAnterior, setPreviewUrlAnterior, setFechaLecturaAnteriorSeleccionada]);
+
 
   const consumoCalculadoForm = useMemo(() => {
     if (!showLecturaAnterior || !meterReading.trim() || !meterReadingAnterior.trim()) {
@@ -123,8 +155,8 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
 
   return (
     <fieldset disabled={!isFormularioHabilitado}>
-      <form 
-        onSubmit={(e) => { e.preventDefault(); handleSubmitReading(); }} 
+      <form
+        onSubmit={(e) => { e.preventDefault(); handleSubmitReading(); }}
         className={cn("space-y-6 transition-opacity duration-300", {
           "opacity-100": isFormularioHabilitado,
           "opacity-60 pointer-events-none": !isFormularioHabilitado,
@@ -143,7 +175,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
             <SelectContent>
               {registeredDepartamentos.map((depto) => (
                 <SelectItem key={depto.id} value={depto.id}>
-                  <div className="flex items-center gap-1.5"> 
+                  <div className="flex items-center gap-1.5">
                     <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
                     <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
                     <span className="ml-1">{depto.nombreCompleto}</span>
@@ -152,21 +184,21 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               ))}
             </SelectContent>
           </Select>
-           <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Leyenda:
             <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #22c55e' }} className="inline-block mx-0.5" />
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500 mr-1 align-middle" />
-             Registrada.
+            Registrada.
             <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #ef4444' }} className="inline-block ml-2 mx-0.5" />
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 mr-1 align-middle" />
-             Pendiente. (Triángulo: Anterior, Círculo: Actual)
+            Pendiente. (Triángulo: Anterior, Círculo: Actual)
           </p>
         </div>
 
         {selectedDepartamentoId && (
           <div className="space-y-2 pt-2">
             <Label htmlFor="consumo-registrado-firestore" className="flex items-center gap-1">
-              <Hash className="h-4 w-4 text-muted-foreground"/>
+              <Hash className="h-4 w-4 text-muted-foreground" />
               Consumo Registrado en BD (m³)
             </Label>
             <Input
@@ -190,14 +222,14 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           handleRetakeOrReupload={handleRetakeOrReupload}
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
-          isMobile={isMobile} 
+          isMobile={isMobile}
         />
 
         <div className="flex items-center space-x-2 py-3">
           <Switch
             id="toggle-lectura-anterior"
             checked={showLecturaAnterior}
-            onCheckedChange={handleToggleLecturaAnterior}
+            onCheckedChange={setShowLecturaAnterior}
             disabled={!selectedDepartamentoId || isSubmitting || !isFormularioHabilitado}
           />
           <Label htmlFor="toggle-lectura-anterior" className="text-sm">
@@ -220,11 +252,11 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
               isSubmitting={isSubmitting}
               isDepartamentoSelected={!!selectedDepartamentoId}
-              isMobile={isMobile} 
+              isMobile={isMobile}
             />
             <div className="space-y-2 pt-2">
               <Label htmlFor="consumo-calculado-form" className="flex items-center gap-1">
-                <Hash className="h-4 w-4 text-muted-foreground"/>
+                <Hash className="h-4 w-4 text-muted-foreground" />
                 Consumo Calculado (Formulario Actual)
               </Label>
               <Input
@@ -235,14 +267,14 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
                 className="bg-muted font-medium"
                 disabled={!selectedDepartamentoId || isSubmitting}
               />
-               {consumoCalculadoForm === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
+              {consumoCalculadoForm === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
             </div>
           </>
         )}
-        
-        <Button 
-          type="submit" 
-          className="w-full mt-8" 
+
+        <Button
+          type="submit"
+          className="w-full mt-8"
           disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado || (showLecturaAnterior && consumoCalculadoForm === "Inválido")}
         >
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
