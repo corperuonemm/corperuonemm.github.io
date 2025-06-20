@@ -66,14 +66,14 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const initialFormValues: ConceptoGastoFormValues = useMemo(() => ({
     conceptoGeneral: "",
-    tipoConcepto: undefined, 
-    numeroSuministro: "", // For energia
-    suministrosParaConcepto: [], // For agua
+    tipoConcepto: undefined,
+    numeroSuministro: "",
+    suministrosParaConcepto: [],
     tipoConceptoPersonalizado: "",
-    tipoCalculoMonto: undefined, 
+    tipoCalculoMonto: undefined,
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
-    aplicableA: undefined, 
+    aplicableA: undefined,
     etapasMultiplesIds: [],
     etapaUnicaFiltroTorresId: undefined,
     torresMultiplesIds: [],
@@ -96,8 +96,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
   const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
   const watchedTipoConceptoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
-  const watchedNumeroSuministro = methodsCreate.watch("numeroSuministro"); // For energia
-  const watchedSuministrosParaConcepto = methodsCreate.watch("suministrosParaConcepto"); // For agua
+  const watchedNumeroSuministro = methodsCreate.watch("numeroSuministro");
+  const watchedSuministrosParaConcepto = methodsCreate.watch("suministrosParaConcepto");
   const watchedAplicableA = methodsCreate.watch("aplicableA");
   const watchedEtapasMultiplesIds = methodsCreate.watch("etapasMultiplesIds");
   const watchedEtapaUnicaFiltroTorresId = methodsCreate.watch("etapaUnicaFiltroTorresId");
@@ -138,23 +138,23 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     return null;
   }, [watchedTipoConcepto, watchedSuministrosParaConcepto]);
 
-  const isMontoGastoFieldValid =
-    (watchedTipoConcepto === 'suministro_agua' && typeof montoGastoFromSuministrosAgua === 'number' && montoGastoFromSuministrosAgua >= 0) ||
-    ((watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'cuota' || watchedTipoConcepto === 'otros') && typeof watchedMontoGasto === 'number' && watchedMontoGasto >= 0);
+ const isMontoGastoValid = useMemo(() => {
+    return (watchedTipoConcepto === 'suministro_agua' && typeof montoGastoFromSuministrosAgua === 'number' && montoGastoFromSuministrosAgua >= 0) ||
+           ((watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'cuota' || watchedTipoConcepto === 'otros') && typeof watchedMontoGasto === 'number' && watchedMontoGasto >= 0);
+  }, [watchedTipoConcepto, montoGastoFromSuministrosAgua, watchedMontoGasto]);
 
-
-  const isNumeroDeptosFieldValid =
-    typeof watchedNumeroDepartamentos === 'number' &&
-    Number.isInteger(watchedNumeroDepartamentos) &&
-    watchedNumeroDepartamentos >= 0;
-
+  const isNumeroDeptosValid = useMemo(() => {
+    return typeof watchedNumeroDepartamentos === 'number' &&
+           Number.isInteger(watchedNumeroDepartamentos) &&
+           watchedNumeroDepartamentos >= 0;
+  }, [watchedNumeroDepartamentos]);
 
   const isMontoSectionValid =
     watchedTipoCalculo !== undefined &&
-    isMontoGastoFieldValid &&
-    ( watchedTipoCalculo === 'division' 
-        ? isNumeroDeptosFieldValid
-        : true 
+    isMontoGastoValid &&
+    ( watchedTipoCalculo === 'division'
+        ? isNumeroDeptosValid
+        : true
     );
 
   const isFrecuenciaValid = watchedFrecuencia !== undefined;
@@ -357,8 +357,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           nombreEtapaUnicaFiltroTorres: data.nombreEtapaUnicaFiltroTorres || null,
           torresSeleccionadasIds: data.torresSeleccionadasIds || null,
           nombresTorresAplicables: data.nombresTorresAplicables || null,
-          numeroSuministro: data.numeroSuministro || null, // For energia
-          suministrosParaConcepto: data.suministrosParaConcepto || [], // For agua
+          numeroSuministro: data.numeroSuministro || null,
+          suministrosParaConcepto: data.suministrosParaConcepto || [],
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -413,7 +413,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
       conceptoGeneral: data.conceptoGeneral,
-      tipoConcepto: data.tipoConcepto!, 
+      tipoConcepto: data.tipoConcepto!,
       tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim())
         ? data.tipoConceptoPersonalizado.trim()
         : "",
@@ -421,12 +421,12 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         ? data.numeroSuministro.trim()
         : null,
       suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
-      tipoCalculoMonto: data.tipoCalculoMonto!, 
+      tipoCalculoMonto: data.tipoCalculoMonto!,
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
-      aplicableA: data.aplicableA!, 
-      frecuencia: data.frecuencia!, 
+      aplicableA: data.aplicableA!,
+      frecuencia: data.frecuencia!,
       estado: 'pendiente',
       etapasSeleccionadasIds: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds || []) : null,
       nombresEtapasAplicables: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds?.map(id => etapasDisponibles.find(e => e.id === id)?.nombre || id) || []) : null,
@@ -469,8 +469,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       etapaUnicaFiltroTorresId: concepto.etapaUnicaFiltroTorresId || undefined,
       torresMultiplesIds: concepto.torresSeleccionadasIds || [],
       frecuencia: concepto.frecuencia,
-      numeroSuministro: concepto.numeroSuministro || "", // For energia
-      suministrosParaConcepto: concepto.suministrosParaConcepto || [], // For agua
+      numeroSuministro: concepto.numeroSuministro || "",
+      suministrosParaConcepto: concepto.suministrosParaConcepto || [],
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
@@ -625,13 +625,14 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
+    // Return validity flags
     isNombreTipoSectionValid,
     isAlcanceSelectionValid,
-    isMontoGastoValid: isMontoGastoFieldValid,
-    isNumeroDeptosValid: isNumeroDeptosFieldValid,
     isMontoSectionValid,
+    isMontoGastoValid,
+    isNumeroDeptosValid,
     isSubmitEnabled,
   };
 }
 
-
+    
