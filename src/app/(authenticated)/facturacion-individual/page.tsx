@@ -89,10 +89,10 @@ export interface SuministroAguaDataFirestore {
 }
 
 export const lecturaDetalladaSuministroItemSchema = z.object({
-  id: z.string().optional(),
+  id: z.string().optional(), // Client-side ID for react-hook-form field array
   tipoUnidad: z.enum(["area_comun", "garita"], { required_error: "Selecciona el tipo de unidad." }),
   unidadId: z.string({ required_error: "Selecciona la unidad específica."}).min(1, "Selecciona la unidad."),
-  nombreUnidadDisplay: z.string().optional(),
+  nombreUnidadDisplay: z.string().optional(), // For display purposes, not saved to Firestore directly for this item
   consumoM3: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Consumo debe ser >= 0.").optional().nullable(),
   monto: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Monto debe ser >= 0.").optional().nullable(),
 });
@@ -101,7 +101,7 @@ export type LecturaDetalladaSuministroItem = z.infer<typeof lecturaDetalladaSumi
 export const suministroSeleccionadoParaConceptoSchema = z.object({
   id: z.string(), // Unique ID for the form field array item
   numeroSuministro: z.string({required_error: "Debe seleccionar un número de suministro."}).min(1, "Debe seleccionar un número de suministro."),
-  precioAguaM3CalculadoDelSuministro: z.number().optional().nullable(),
+  precioAguaM3CalculadoDelSuministro: z.number().optional().nullable(), // To store the fetched price for calculation
   lecturasDetalladasParaEsteConcepto: z.array(lecturaDetalladaSuministroItemSchema).optional(),
 });
 export type SuministroSeleccionadoParaConcepto = z.infer<typeof suministroSeleccionadoParaConceptoSchema>;
@@ -111,7 +111,6 @@ export const conceptoGastoSchema = z.object({
   tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
-  // numeroSuministro is replaced by suministrosParaConcepto
   suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
@@ -131,7 +130,6 @@ export const conceptoGastoSchema = z.object({
   frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
     required_error: "Debes seleccionar la frecuencia.",
   }),
-  // lecturasDetalladasSuministro is now nested inside suministrosParaConcepto
 }).refine(data => {
   if (data.tipoConcepto === 'otros' && (!data.tipoConceptoPersonalizado || data.tipoConceptoPersonalizado.trim() === "")) {
     return false;
@@ -172,10 +170,10 @@ export const conceptoGastoSchema = z.object({
         });
       }
     });
-     if (calculatedMontoTotal < 0) {
+     if (calculatedMontoTotal < 0) { // Only validate if montoGasto is derived from detailed readings
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
     }
-  } else {
+  } else { // If not a suministro with detailed readings, validate montoGasto directly
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto debe ser cero o un número positivo.", path: ["montoGasto"] });
     }
@@ -194,16 +192,19 @@ export interface SuministroActivo {
   precioAguaM3Calculado?: number | null;
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
+  // Added, to fetch precioAguaM3Calculado from SuministroAguaDataFirestore
+  precioAguaM3CalculadoDelSuministro?: number | null;
 }
 export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHook, 'montoGasto' | 'etapaSeleccionadaId' | 'torreSeleccionadaId' | 'nombreEtapaAplicable' | 'nombreTorreAplicable' | 'numeroSuministro' | 'lecturasDetalladasSuministro'> {
   montoGasto: number | null;
-  suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[]; // Replaces numeroSuministro and lecturasDetalladasSuministro
+  suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[];
   etapasSeleccionadasIds?: string[] | null;
   nombresEtapasAplicables?: string[] | null;
   etapaUnicaFiltroTorresId?: string | null;
   nombreEtapaUnicaFiltroTorres?: string | null;
   torresSeleccionadasIds?: string[] | null;
   nombresTorresAplicables?: string[] | null;
+  // lecturasDetalladasSuministro is now part of suministrosParaConcepto
 }
 
 export const suministroAguaSchema = z.object({
@@ -360,7 +361,7 @@ export default function FacturacionIndividualPage() {
             return sum + ((lc - la) * precioM3CalculadoSuministro);
         } return sum;
     }, 0);
-  }, [watchedLecturasEtapasString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasEtapasString, precioM3CalculadoSuministro]); // Corrected dependency from watchedLecturasEtapas
 
   const totalCostoEstimadoAreasComunesConMedidor_Num = useMemo(() => {
     return (watchedLecturasAreasComunes || []).reduce((sum: number, ac: any) => {
@@ -372,7 +373,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasAreasComunesString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasAreasComunesString, precioM3CalculadoSuministro]); // Corrected dependency
 
   const totalCostoEstimadoGaritasConMedidor_Num = useMemo(() => {
     return (watchedLecturasGaritas || []).reduce((sum: number, ga: any) => {
@@ -384,7 +385,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasGaritasString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasGaritasString, precioM3CalculadoSuministro]); // Corrected dependency
 
   const montoTotalCubiertoPorMedidores_Num = useMemo(() => {
     return totalCostoEstimadoEtapasConMedidor_Num + totalCostoEstimadoAreasComunesConMedidor_Num + totalCostoEstimadoGaritasConMedidor_Num;
@@ -400,7 +401,7 @@ export default function FacturacionIndividualPage() {
     (watchedLecturasAreasComunes || []).forEach((ac: any) => { if (ac.areaComunSelectionKey && !ac.tieneLecturaPropia) count++; });
     (watchedLecturasGaritas || []).forEach((ga: any) => { if (ga.garitaSelectionKey && !ga.tieneLecturaPropia) count++; });
     return count;
-  }, [watchedLecturasAreasComunesString, watchedLecturasGaritasString]);
+  }, [watchedLecturasAreasComunesString, watchedLecturasGaritasString]); // Corrected dependencies
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteDelReciboPrincipal_Num !== 0) {

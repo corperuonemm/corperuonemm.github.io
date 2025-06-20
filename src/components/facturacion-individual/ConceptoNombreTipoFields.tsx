@@ -6,11 +6,12 @@ import { useFormContext, useFieldArray } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator"; // Corrected import
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextIcon, Package, Edit2, Droplets, Zap, PlusCircle } from 'lucide-react';
-import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import SuministroItemDetalles from './page-specific/SuministroItemDetalles'; 
-import { Button } from '@/components/ui/button'; // Added Button import
+import { Button } from '@/components/ui/button';
+import { Separator } from "@/components/ui/separator";
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
@@ -146,9 +147,8 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                 watch={watch}
                 setValue={setValue}
                 getValues={getValues}
-                isLastSuministro={suministroIndex === suministrosFields.length -1}
+                isLastSuministro={suministroIndex === suministrosFields.length - 1}
               />
-              {suministroIndex < suministrosFields.length - 1 && <Separator className="my-3" />}
             </React.Fragment>
           ))}
           <Button type="button" variant="link" size="sm" onClick={handleAddSuministro} className="text-xs h-auto p-1 mt-2">

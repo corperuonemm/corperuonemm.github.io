@@ -37,7 +37,6 @@ interface SuministroItemDetallesProps {
   isLoadingEtapas: boolean;
   memoizedDropdownOptionsAreasComunes: { value: string; label: string; }[];
   memoizedDropdownOptionsGaritas: { value: string; label: string; }[];
-  // Pass watch, setValue, getValues from the parent form
   watch: UseFormReturn<ConceptoGastoFormValues>['watch'];
   setValue: UseFormReturn<ConceptoGastoFormValues>['setValue'];
   getValues: UseFormReturn<ConceptoGastoFormValues>['getValues'];
@@ -57,7 +56,8 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
   memoizedDropdownOptionsGaritas,
   watch,
   setValue,
-  getValues
+  getValues,
+  isLastSuministro,
 }) => {
   const { fields: lecturasDetalladasFields, append: appendLecturaDetallada, remove: removeLecturaDetallada } = useFieldArray({
     control,
@@ -76,15 +76,14 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
     if (typeof consumo === 'number' && typeof precio === 'number' && precio > 0) {
       setValue(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto.${lecturaIndex}.monto`, parseFloat((consumo * precio).toFixed(2)), { shouldValidate: true });
     } else if (typeof consumo === 'number' && (precio === undefined || precio === null || precio <= 0) ) {
-      // If price is not available, but consumo is, we keep monto as is (user might input manually)
-      // Or, if we want to clear monto if no price, uncomment below:
-      // setValue(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto.${lecturaIndex}.monto`, undefined, { shouldValidate: true });
+      // If price is not available, but consumo is, user must input monto manually
     }
   };
 
   const montoTotalLecturasDetalladasSuministro = (getValues(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`) || []).reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
 
   return (
+    <>
     <Card key={suministroItem.id} className="p-3 border-border shadow-sm bg-muted/20">
       <div className="flex justify-between items-center mb-2">
         <FormField
@@ -97,8 +96,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                 onValueChange={(value) => {
                   field.onChange(value);
                   const supplyData = suministrosAguaDisponibles.find(s => s.numeroSuministro === value);
-                  setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData?.precioAguaM3Calculado || null);
-                  // Reset lecturas detalladas if supply changes for simplicity or add more complex logic
+                  setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData?.precioAguaM3CalculadoDelSuministro || null);
                   setValue(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`, []);
                 }}
                 value={field.value || ""}
@@ -116,8 +114,8 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                     suministrosAguaDisponibles.map(s => (
                       <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
                         {s.numeroSuministro}
-                        {s.precioAguaM3Calculado !== undefined && s.precioAguaM3Calculado !== null && (
-                          <span className="text-xs text-muted-foreground ml-2">(S/. {s.precioAguaM3Calculado.toFixed(3)}/m³)</span>
+                        {s.precioAguaM3CalculadoDelSuministro !== undefined && s.precioAguaM3CalculadoDelSuministro !== null && (
+                          <span className="text-xs text-muted-foreground ml-2">(S/. {s.precioAguaM3CalculadoDelSuministro.toFixed(3)}/m³)</span>
                         )}
                       </SelectItem>
                     ))
@@ -143,7 +141,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
               </div>
             </AccordionTrigger>
             <AccordionContent className="pt-1 pb-0">
-              {precioAguaM3DelSuministro !== undefined && precioAguaM3DelSuministro !== null ? (
+              {precioAguaM3DelSuministro !== undefined && precioAguaM3DelSuministro !== null && precioAguaM3DelSuministro > 0 ? (
                   <div className="p-1.5 mb-1.5 text-[10px] bg-blue-50 dark:bg-blue-900/30 border border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 rounded-md flex items-center gap-1">
                       <Info className="h-3 w-3 flex-shrink-0" />
                       Precio/m³ para este suministro: <strong className="text-blue-800 dark:text-blue-200">S/. {precioAguaM3DelSuministro.toFixed(3)}</strong>. Se usará para calcular montos si ingresas consumo.
@@ -174,7 +172,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                           </Table>
                           </div>
                       )}
-                      <Button type="button" variant="outline" size="sm" className="text-[10px] h-6 mt-1.5" onClick={() => appendLecturaDetallada({ tipoUnidad: 'area_comun', unidadId: '', consumoM3: undefined, monto: undefined } as any)}><PlusCircle className="mr-1 h-3 w-3" /> Añadir Lectura Detallada</Button>
+                      <Button type="button" variant="outline" size="sm" className="text-[10px] h-6 mt-1.5" onClick={() => appendLecturaDetallada({ id: `lectura-det-${Date.now()}`, tipoUnidad: 'area_comun', unidadId: '', consumoM3: undefined, monto: undefined } as any)}><PlusCircle className="mr-1 h-3 w-3" /> Añadir Lectura Detallada</Button>
                   </CardContent>
                     {lecturasDetalladasFields.length > 0 && (
                       <CardFooter className="p-1.5 border-t bg-muted/50">
@@ -187,6 +185,8 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
         </Accordion>
       )}
     </Card>
+    {!isLastSuministro && <Separator className="my-3" />}
+    </>
   );
 };
 

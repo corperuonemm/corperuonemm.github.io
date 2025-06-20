@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect } from 'react';
@@ -60,7 +61,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   isLoadingSuministrosAgua,
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
-  const watchedEtapaUnicaFiltroTorresIdEdit = editForm.watch("etapaUnicaFiltroTorresId"); // Updated for new logic
+  const watchedEtapaUnicaFiltroTorresIdEdit = editForm.watch("etapaUnicaFiltroTorresId"); 
 
   useEffect(() => {
     if (!isOpen || !conceptoToEdit) return;
@@ -73,7 +74,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   useEffect(() => {
     if (!isOpen || !conceptoToEdit) return;
 
-    if (watchedAplicableAEdit === 'torre' && watchedEtapaUnicaFiltroTorresIdEdit) { // Updated for new logic
+    if (watchedAplicableAEdit === 'torre' && watchedEtapaUnicaFiltroTorresIdEdit) { 
       fetchTorresParaDialog(watchedEtapaUnicaFiltroTorresIdEdit);
     }
   }, [isOpen, conceptoToEdit, watchedAplicableAEdit, watchedEtapaUnicaFiltroTorresIdEdit, fetchTorresParaDialog]);
@@ -97,7 +98,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                 <ConceptoNombreTipoFields
                   suministrosAguaDisponibles={suministrosAguaDisponibles}
                   isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                  etapasDisponibles={etapasDisponibles}
+                  etapasDisponibles={etapasDisponibles} 
                   isLoadingEtapas={isLoadingEtapas}
                 />
                 <ConceptoAlcanceFields
@@ -114,6 +115,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                 />
               </div>
 
+              {/*
               <div className="mt-6 pt-6 border-t">
                 <h4 className="text-lg font-semibold mb-2">Detalle de Montos por Departamento (Próximamente)</h4>
                 <p className="text-sm text-muted-foreground">
@@ -126,6 +128,7 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                     {conceptoToEdit.tipoConcepto === 'cuota' && <li>N°, Departamento, Monto</li>}
                 </ul>
               </div>
+              */}
 
               <DialogFooter className="pt-4">
                 <DialogClose asChild>
