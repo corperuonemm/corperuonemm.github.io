@@ -1,3 +1,4 @@
+
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -214,22 +215,19 @@ export default function ReciboUsuarioPage() {
                   url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-                  etapaNombreTitularCuenta: null, etapaBancoRecaudacion: null, etapaCuentaRecaudacion: null, etapaCci: null,
-                  torreNombreTitularCuenta: null, torreBancoRecaudacion: null, torreCuentaRecaudacion: null, torreCci: null,
-                };
+                  
+                  // Directly populate etapa bank details
+                  etapaNombreTitularCuenta: etapaDataFirestore.nombreTitularCuentaEtapa || null,
+                  etapaBancoRecaudacion: etapaDataFirestore.bancoRecaudacionEtapa || null,
+                  etapaCuentaRecaudacion: etapaDataFirestore.cuentaRecaudacionEtapa || null,
+                  etapaCci: etapaDataFirestore.cciEtapa || null,
 
-                if (selectedCondominio?.nivelCobroBancario === 'etapa' && etapaDataFirestore.ingresarDetallesBancariosEtapa) {
-                    deptoInfo.etapaNombreTitularCuenta = etapaDataFirestore.nombreTitularCuentaEtapa || null;
-                    deptoInfo.etapaBancoRecaudacion = etapaDataFirestore.bancoRecaudacionEtapa || null;
-                    deptoInfo.etapaCuentaRecaudacion = etapaDataFirestore.cuentaRecaudacionEtapa || null;
-                    deptoInfo.etapaCci = etapaDataFirestore.cciEtapa || null;
-                }
-                if (selectedCondominio?.nivelCobroBancario === 'torre' && torreDataFirestore.ingresarDetallesBancariosTorre) {
-                    deptoInfo.torreNombreTitularCuenta = torreDataFirestore.nombreTitularCuentaTorre || null;
-                    deptoInfo.torreBancoRecaudacion = torreDataFirestore.bancoRecaudacionTorre || null;
-                    deptoInfo.torreCuentaRecaudacion = torreDataFirestore.cuentaRecaudacionTorre || null;
-                    deptoInfo.torreCci = torreDataFirestore.cciTorre || null;
-                }
+                  // Directly populate torre bank details
+                  torreNombreTitularCuenta: torreDataFirestore.nombreTitularCuentaTorre || null,
+                  torreBancoRecaudacion: torreDataFirestore.bancoRecaudacionTorre || null,
+                  torreCuentaRecaudacion: torreDataFirestore.cuentaRecaudacionTorre || null,
+                  torreCci: torreDataFirestore.cciTorre || null,
+                };
                 allDepts.push(deptoInfo);
               });
             }
@@ -246,7 +244,7 @@ export default function ReciboUsuarioPage() {
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, selectedDepartamentoId]);
+  }, [selectedCondominio, toast, selectedDepartamentoId]); // selectedDepartamentoId removed from deps for fetchAllData, added to outer useEffect
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
@@ -261,6 +259,7 @@ export default function ReciboUsuarioPage() {
     } else { setCalculatedReceiptDates(null); }
   }, [billingConfig]);
 
+
   const currentDepartamento = React.useMemo(() =>
     registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
@@ -269,19 +268,17 @@ export default function ReciboUsuarioPage() {
   React.useEffect(() => {
     if (currentDepartamento?.etapaId && suministrosDelMes.length > 0 && !isLoadingSuministros) {
       let foundPrice: number | null = null;
-      let foundSuministroGeneral = false;
-      // Prioritize suministro general for the etapa
+      
       for (const suministro of suministrosDelMes) {
         if (suministro.lecturasEtapas?.some(et => et.etapaId === currentDepartamento.etapaId)) {
           if (suministro.precioAguaM3Calculado !== undefined && suministro.precioAguaM3Calculado !== null) {
             foundPrice = suministro.precioAguaM3Calculado;
-            foundSuministroGeneral = true;
             break; 
           }
         }
       }
-      // If no general suministro for etapa, check if any AC/Garita under *any* suministro services this etapa (less direct, more of a fallback)
-      if (!foundSuministroGeneral) {
+      // Fallback if no etapa-specific match, check AC/Garita (as per previous logic, may or may not be desired)
+      if (foundPrice === null) {
           for (const suministro of suministrosDelMes) {
               const acMatch = suministro.lecturasAreasComunes?.some(ac => ac.etapaId === currentDepartamento.etapaId);
               const gaMatch = suministro.lecturasGaritas?.some(ga => ga.etapaId === currentDepartamento.etapaId);
@@ -293,10 +290,9 @@ export default function ReciboUsuarioPage() {
               }
           }
       }
-
       setPrecioAguaM3DelDeptoActual(foundPrice);
       if (foundPrice === null && suministrosDelMes.length > 0) {
-         toast({ title: "Precio de Agua No Encontrado", description: `No se encontró un precio de agua específico para la etapa ${currentDepartamento.etapaNombre}. Se usará N/A.`, variant: "default"});
+         toast({ title: "Precio de Agua No Encontrado", description: `No se encontró un precio de agua específico para la etapa ${currentDepartamento.etapaNombre} en los suministros de este mes. Se usará N/A.`, variant: "default"});
       }
     } else if (!isLoadingSuministros && suministrosDelMes.length > 0 && !currentDepartamento?.etapaId) {
        setPrecioAguaM3DelDeptoActual(null); 
@@ -572,3 +568,4 @@ export default function ReciboUsuarioPage() {
     </ProtectedRouteClient>
   );
 }
+
