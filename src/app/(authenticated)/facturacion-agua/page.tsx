@@ -12,8 +12,10 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import { useIsMobile } from '@/hooks/use-mobile'; 
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
 import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioNotSelectedView';
-import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
+// PrecioM3ManagementCard import is no longer needed here if the component is removed
+// import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard'; 
 import type { DatosReciboAgua } from '@/components/facturacion-agua/PrecioM3ManagementCard';
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -379,6 +381,8 @@ export default function RegistroContometroPage() {
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
       <div className="flex flex-col gap-6">
+        <FacturacionAguaHeader /> 
+
         {isLoadingCondominioContext ? (
           <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
         ) : !selectedCondominio || !selectedCondominio.id ? (
@@ -397,27 +401,7 @@ export default function RegistroContometroPage() {
               </CardHeader>
             </Card>
 
-            <PrecioM3ManagementCard
-              selectedCondominioName={selectedCondominio.nombre}
-              isLoadingDatosRecibo={isLoadingDatosReciboAgua}
-              datosReciboGuardados={datosReciboAguaGuardados}
-              isEditingDatosRecibo={isEditingDatosReciboAgua}
-              
-              fechaReciboInput={fechaReciboInput}
-              onFechaReciboInputChange={setFechaReciboInput}
-              lecturaAnteriorGeneralInput={lecturaAnteriorGeneralInput}
-              onLecturaAnteriorGeneralInputChange={setLecturaAnteriorGeneralInput}
-              lecturaActualGeneralInput={lecturaActualGeneralInput}
-              onLecturaActualGeneralInputChange={setLecturaActualGeneralInput}
-              montoReciboInput={montoReciboInput}
-              onMontoReciboInputChange={setMontoReciboInput}
-              
-              isProcessing={isProcessingDatosRecibo}
-              onGuardarDatosRecibo={handleGuardarDatosRecibo}
-              onEditDatosRecibo={handleEditDatosRecibo}
-              onCancelEditDatosRecibo={handleCancelEditDatosRecibo}
-              onEliminarDatosRecibo={handleEliminarDatosRecibo}
-            />
+            {/* PrecioM3ManagementCard removed */}
 
             <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
               'opacity-100': isFormularioLecturasHabilitado,
