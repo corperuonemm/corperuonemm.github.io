@@ -8,10 +8,10 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TextIcon, Package, Edit2, Droplets, Zap, PlusCircle } from 'lucide-react';
-import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
-import SuministroItemDetalles from './page-specific/SuministroItemDetalles'; 
+import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import SuministroItemDetalles from './page-specific/SuministroItemDetalles';
 import { Button } from '@/components/ui/button';
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/ui/separator"; // Corrected import from previous step
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
@@ -29,7 +29,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
   const { control, watch, setValue, getValues } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
 
-  const { fields: suministrosFields, append: appendSuministro, remove: removeSuministro } = useFieldArray({
+  const { fields: suministrosFields, append: appendSuministro, remove: removeSuministro, replace: replaceSuministros } = useFieldArray({
     control,
     name: "suministrosParaConcepto",
   });
@@ -37,12 +37,12 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
   const handleAddSuministro = () => {
     appendSuministro({
       id: `suministro-${Date.now()}`,
-      numeroSuministro: undefined, 
+      numeroSuministro: undefined,
       precioAguaM3CalculadoDelSuministro: null,
       lecturasDetalladasParaEsteConcepto: [],
     });
   };
-  
+
   const memoizedDropdownOptionsAreasComunes = React.useMemo(() => {
     if (isLoadingEtapas || !etapasDisponibles) return [];
     return etapasDisponibles.flatMap(etapa =>
@@ -97,9 +97,12 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                   if (value !== 'otros') {
                     setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
                   }
-                  if (value !== 'suministro_energia' && value !== 'suministro_agua') {
+                  if (value !== 'suministro_agua') { // Only 'suministro_agua' uses this detailed section
+                    replaceSuministros([]); // Clear detailed supplies if not Suministro Agua
                     setValue('suministrosParaConcepto', [], { shouldValidate: true });
                   } else if (getValues('suministrosParaConcepto')?.length === 0) {
+                     // Only add if it's now 'suministro_agua' and there are no items.
+                     // This prevents re-adding if user clicks 'suministro_agua' again when items already exist.
                     handleAddSuministro();
                   }
                 }}
@@ -129,7 +132,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
         )}
       />
 
-      {(watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'suministro_agua') && (
+      {watchedTipoConcepto === 'suministro_agua' && (
         <div className="space-y-4 pt-3">
           {suministrosFields.map((suministroItem, suministroIndex) => (
             <React.Fragment key={suministroItem.id}>
