@@ -1,10 +1,11 @@
+
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, Settings, DollarSign, Edit, Trash2, XCircle, CalendarDays, Hash, FileText, TrendingUp } from "lucide-react"; 
+import { Loader2, Save, Settings, DollarSign, Edit, Trash2, XCircle, CalendarDays, Hash, FileText, TrendingUp } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from '@/lib/utils';
@@ -24,7 +25,7 @@ interface PrecioM3ManagementCardProps {
   isLoadingDatosRecibo: boolean; // Renamed from isLoadingPrecioM3
   datosReciboGuardados: DatosReciboAgua | null; // Replaces isPrecioM3Establecido and precioM3
   isEditingDatosRecibo: boolean; // Renamed from isEditingPrecioM3
-  
+
   // Props for controlled components in edit mode
   fechaReciboInput: Date | undefined;
   onFechaReciboInputChange: (date: Date | undefined) => void;
@@ -34,7 +35,7 @@ interface PrecioM3ManagementCardProps {
   onLecturaActualGeneralInputChange: (value: string) => void;
   montoReciboInput: string;
   onMontoReciboInputChange: (value: string) => void;
-  
+
   isProcessing: boolean; // Renamed from isGuardandoPrecioM3
   onGuardarDatosRecibo: () => Promise<void>; // Renamed from onGuardarPrecioM3
   onEditDatosRecibo: () => void; // Renamed from onEditPrecio
@@ -83,9 +84,9 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
 
   const hayDatosGuardados = !!datosReciboGuardados && datosReciboGuardados.precioAguaM3Calculado !== null && datosReciboGuardados.precioAguaM3Calculado !== undefined;
   const isCardCompact = hayDatosGuardados && !isEditingDatosRecibo && !isLoadingDatosRecibo;
-  
-  const cardTitle = isCardCompact 
-    ? "DATOS DEL RECIBO DE AGUA ESTABLECIDOS" 
+
+  const cardTitle = isCardCompact
+    ? `Resumen: Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`
     : `Registrar Datos del Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`;
 
   return (
@@ -169,14 +170,14 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
       </CardContent>
       {!isCardCompact && (
         <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end pt-4">
-          {isLoadingDatosRecibo ? null : 
+          {isLoadingDatosRecibo ? null :
             (isEditingDatosRecibo || !hayDatosGuardados) ? (
               <>
                 <Button onClick={onGuardarDatosRecibo} disabled={isProcessing || parseFloat(consumoGeneralCalculado) <=0 || parseFloat(montoReciboInput) <=0} className="w-full sm:w-auto h-9 text-sm">
                   {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                   {hayDatosGuardados && isEditingDatosRecibo ? "Actualizar Datos del Recibo" : "Guardar Datos del Recibo"}
                 </Button>
-                {hayDatosGuardados && isEditingDatosRecibo && ( 
+                {hayDatosGuardados && isEditingDatosRecibo && (
                   <Button variant="outline" onClick={onCancelEditDatosRecibo} disabled={isProcessing} className="w-full sm:w-auto h-9 text-sm">
                     <XCircle className="mr-2 h-4 w-4" /> Cancelar Edición
                   </Button>
