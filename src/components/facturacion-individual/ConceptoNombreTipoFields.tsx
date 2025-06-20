@@ -7,7 +7,8 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info, Separator } from 'lucide-react'; // Added Separator
+import { Separator } from "@/components/ui/separator"; // Corrected import
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info } from 'lucide-react';
 import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import {
   Accordion,
@@ -16,7 +17,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter } from '@/components/ui/card'; // Removed CardHeader, CardDescription
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -50,7 +51,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
   const handleAddSuministro = () => {
     appendSuministro({
       id: `suministro-${Date.now()}`,
-      numeroSuministro: undefined,
+      numeroSuministro: undefined, 
       precioAguaM3CalculadoDelSuministro: null,
       lecturasDetalladasParaEsteConcepto: [],
     });
@@ -113,7 +114,6 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                   if (value !== 'suministro_energia' && value !== 'suministro_agua') {
                     setValue('suministrosParaConcepto', [], { shouldValidate: true });
                   } else if (getValues('suministrosParaConcepto')?.length === 0) {
-                    // Auto-add one supply field if switching to supply type and none exist
                     handleAddSuministro();
                   }
                 }}
@@ -300,3 +300,6 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 };
 
 export default ConceptoNombreTipoFields;
+
+
+    
