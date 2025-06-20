@@ -12,22 +12,31 @@ import { cn } from '@/lib/utils';
 
 const ConceptoMontoFields: React.FC = () => {
   const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
-  
+
   const tipoConcepto = watch("tipoConcepto");
   const tipoCalculoMonto = watch("tipoCalculoMonto");
   const montoGasto = watch("montoGasto");
   const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
   const suministrosParaConcepto = watch("suministrosParaConcepto");
 
-  const isSuministroConLecturasDetalladas = 
+  const isSuministroConLecturasDetalladas =
     (tipoConcepto === 'suministro_agua' || tipoConcepto === 'suministro_energia') &&
-    Array.isArray(suministrosParaConcepto) && 
+    Array.isArray(suministrosParaConcepto) &&
     suministrosParaConcepto.length > 0;
+
+  // Create a dependency that changes if any monto within any detailed lectura changes
+  const stringifiedMontosDetallados = JSON.stringify(
+    (suministrosParaConcepto || []).map(s =>
+      (s.lecturasDetalladasParaEsteConcepto || []).map(l => l.monto)
+    )
+  );
 
   useEffect(() => {
     if (isSuministroConLecturasDetalladas) {
       let totalMontoDesdeSuministros = 0;
-      suministrosParaConcepto.forEach(suministro => {
+      // Ensure we use the 'suministrosParaConcepto' from the watch call,
+      // which is reactive to form state changes.
+      (suministrosParaConcepto || []).forEach(suministro => {
         if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
           suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
             totalMontoDesdeSuministros += (Number(lectura.monto) || 0);
@@ -36,7 +45,8 @@ const ConceptoMontoFields: React.FC = () => {
       });
       setValue('montoGasto', parseFloat(totalMontoDesdeSuministros.toFixed(2)), { shouldValidate: true, shouldDirty: true });
     }
-  }, [suministrosParaConcepto, isSuministroConLecturasDetalladas, setValue, tipoConcepto]);
+    // Use stringifiedMontosDetallados in dependency array
+  }, [stringifiedMontosDetallados, isSuministroConLecturasDetalladas, setValue, tipoConcepto, suministrosParaConcepto]);
 
 
   React.useEffect(() => {
@@ -52,7 +62,7 @@ const ConceptoMontoFields: React.FC = () => {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
         montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
-      } else { 
+      } else {
         montoPorDepartamentoDisplay = montoGasto.toFixed(2);
       }
     } else {
@@ -63,7 +73,7 @@ const ConceptoMontoFields: React.FC = () => {
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
       <h3 className="text-base font-semibold text-primary mb-1.5">Detalles del Monto del Gasto</h3>
-      
+
       <FormField
         control={control}
         name="tipoCalculoMonto"
@@ -78,7 +88,6 @@ const ConceptoMontoFields: React.FC = () => {
                 onValueChange={field.onChange}
                 value={field.value}
                 className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
-                // RadioGroup is NOT disabled when isSuministroConLecturasDetalladas is true
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="division" id="calc-division" /></FormControl>
@@ -107,13 +116,13 @@ const ConceptoMontoFields: React.FC = () => {
             <FormControl>
               <Input
                 type="number"
-                step="0.01" 
+                step="0.01"
                 placeholder={isSuministroConLecturasDetalladas ? "Calculado de suministros detallados" : montoGastoPlaceholder}
-                {...field} 
-                value={field.value ?? ""} 
+                {...field}
+                value={field.value ?? ""}
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                 className={cn("text-sm h-9", isSuministroConLecturasDetalladas && "bg-muted/70 text-muted-foreground")}
-                readOnly={isSuministroConLecturasDetalladas} // Always read-only if derived from supplies
+                readOnly={isSuministroConLecturasDetalladas}
               />
             </FormControl>
             {isSuministroConLecturasDetalladas && (
@@ -125,14 +134,14 @@ const ConceptoMontoFields: React.FC = () => {
           </FormItem>
         )}
       />
-      
-      {tipoCalculoMonto === 'porcentaje' && ( // This description applies whether it's a supply or not
+
+      {tipoCalculoMonto === 'porcentaje' && (
         <p className="text-xs text-muted-foreground pt-0.5">
           Este monto total se cobrará a los propietarios según su % de participación definido en el condominio.
         </p>
       )}
 
-      {tipoCalculoMonto === 'division' && ( // This section applies whether it's a supply or not
+      {tipoCalculoMonto === 'division' && (
         <>
           <FormField
             control={control}
@@ -148,8 +157,8 @@ const ConceptoMontoFields: React.FC = () => {
                     type="number"
                     step="1"
                     placeholder="Ej: 10 (0 o vacío si no aplica)"
-                    {...field} 
-                    value={field.value ?? ""} 
+                    {...field}
+                    value={field.value ?? ""}
                     onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
                     className="text-sm h-9"
                   />
@@ -180,3 +189,4 @@ const ConceptoMontoFields: React.FC = () => {
 };
 
 export default ConceptoMontoFields;
+
