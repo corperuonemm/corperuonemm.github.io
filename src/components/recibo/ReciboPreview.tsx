@@ -110,7 +110,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
     const nivel = selectedCondominio.nivelCobroBancario;
 
     if (nivel === 'etapa' && currentDepartamento.etapaId) {
-        // Check if etapa-specific details exist and are non-empty
+        // Use etapa-specific details if any are present
         if (currentDepartamento.etapaNombreTitularCuenta || currentDepartamento.etapaBancoRecaudacion || currentDepartamento.etapaCuentaRecaudacion || currentDepartamento.etapaCci) {
             return {
                 nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
@@ -119,11 +119,11 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
                 cci: currentDepartamento.etapaCci,
             };
         }
-        // If etapa details are expected but empty, return N/A or empty object to signal that
+        // If nivelCobroBancario IS 'etapa', but this specific etapa has NO details, return N/A
         return { nombreTitularCuenta: null, bancoRecaudacion: null, cuentaRecaudacion: null, cci: null };
 
     } else if (nivel === 'torre' && currentDepartamento.torreId) {
-        // Check if torre-specific details exist and are non-empty
+        // Use torre-specific details if any are present
         if (currentDepartamento.torreNombreTitularCuenta || currentDepartamento.torreBancoRecaudacion || currentDepartamento.torreCuentaRecaudacion || currentDepartamento.torreCci) {
             return {
                 nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
@@ -132,11 +132,11 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
                 cci: currentDepartamento.torreCci,
             };
         }
-        // If torre details are expected but empty, return N/A or empty object
+        // If nivelCobroBancario IS 'torre', but this specific torre has NO details, return N/A
         return { nombreTitularCuenta: null, bancoRecaudacion: null, cuentaRecaudacion: null, cci: null };
     }
     
-    // Default to condominio level if nivel is 'condominio' or not set, or if specific level details were missing
+    // Default to condominio level if nivel is 'condominio' or not set
     return {
         nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
         bancoRecaudacion: selectedCondominio.bancoRecaudacion,
