@@ -34,7 +34,7 @@ interface EditSuministroAguaDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   suministroToEdit: SuministroAguaDataFirestore;
-  historialSuministrosAgua: SuministroAguaDataFirestore[]; 
+  historialSuministrosAgua: SuministroAguaDataFirestore[];
   selectedCondominioId: string;
   selectedCondominioNombre: string;
   etapasDisponibles: EtapaConDetallesInfo[];
@@ -48,7 +48,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   isOpen,
   onOpenChange,
   suministroToEdit,
-  historialSuministrosAgua, 
+  historialSuministrosAgua,
   selectedCondominioId,
   selectedCondominioNombre,
   etapasDisponibles,
@@ -64,8 +64,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 
   const editSuministroForm = useForm<SuministroAguaFormValues>({
     resolver: zodResolver(suministroAguaSchema),
-    defaultValues: {},
-    mode: "onChange", 
+    defaultValues: {}, // Initialize with empty, reset will populate
+    mode: "onChange",
   });
 
   const { fields: etapasLecturasFields, append: appendEtapaLectura, remove: removeEtapaLectura } = useFieldArray({ control: editSuministroForm.control, name: "lecturasEtapas" });
@@ -73,7 +73,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({ control: editSuministroForm.control, name: "lecturasGaritas" });
 
   useEffect(() => {
-    if (isOpen && suministroToEdit) {
+    if (isOpen && suministroToEdit && !isLoadingEtapas) { // Ensure etapas are loaded before resetting
       const mapLecturaToForm = (lectura: LecturaDetalladaFirestore) => ({
         ...lectura,
         fechaLecturaAnterior: lectura.fechaLecturaAnterior?.toDate() || undefined,
@@ -91,7 +91,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         isEditingExistingSuministro: true,
       });
     }
-  }, [isOpen, suministroToEdit, editSuministroForm]);
+  }, [isOpen, suministroToEdit, editSuministroForm, isLoadingEtapas]); // Added isLoadingEtapas to dependencies
 
   const watchedLecturaAnteriorSuministro = editSuministroForm.watch("lecturaAnterior");
   const watchedLecturaActualSuministro = editSuministroForm.watch("lecturaActual");
@@ -195,7 +195,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal, saldoAFavor: saldoAFavorNumerico,
       };
-      dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now(); 
+      dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now();
       dataToSave.lecturaMedidorGeneralActual = data.lecturaActual; dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
       dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro; dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
@@ -251,9 +251,8 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                     isLoadingEtapas={isLoadingEtapas}
                     precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                     isEditingExistingSuministro={true}
-                    forceUnlockAllSubUnitAnteriores={true} 
                     isLocked={isEffectivelyLockedForEditing}
-                    historialSuministrosAgua={historialSuministrosAgua} 
+                    historialSuministrosAgua={historialSuministrosAgua}
                     currentSuministroNumero={suministroToEdit.numeroSuministroPrincipal}
                   />
                   <DistribucionAreasComunesSection
