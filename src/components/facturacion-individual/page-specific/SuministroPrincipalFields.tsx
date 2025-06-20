@@ -77,17 +77,16 @@ const SuministroPrincipalFields: React.FC<SuministroPrincipalFieldsProps> = ({
     setIsConfirmEditAnteriorOpen(false);
   };
 
+  const disableAnteriorFields =
+    isSuministroPrincipalCerrado ||
+    (isEditingExistingSuministro && !isEditingAnteriorLocal) ||
+    (watchedLecturaActual !== null && watchedLecturaActual !== undefined && watchedLecturaActual !== 0);
+
   const showEditAnteriorButton =
     isEditingExistingSuministro &&
     !isEditingAnteriorLocal &&
     !isSuministroPrincipalCerrado &&
-    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null) &&
-    (watchedLecturaActual === null || watchedLecturaActual === undefined);
-
-  const disableAnteriorFields =
-    isSuministroPrincipalCerrado ||
-    (isEditingExistingSuministro && !isEditingAnteriorLocal) ||
-    (watchedLecturaActual !== null && watchedLecturaActual !== undefined);
+    (watchedLecturaAnterior !== undefined && watchedLecturaAnterior !== null);
 
   const disableActualAndMontoFields = isSuministroPrincipalCerrado;
 
