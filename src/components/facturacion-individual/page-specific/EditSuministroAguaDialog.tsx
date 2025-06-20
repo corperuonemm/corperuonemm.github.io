@@ -20,9 +20,8 @@ import { db } from '@/lib/firebase';
 import { doc, setDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { isValid } from 'date-fns';
 
-// Import SuministroAguaFormValues from its definition in page.tsx, but also suministroAguaSchema
 import type { SuministroAguaDataFirestore, SuministroAguaFormValues, EtapaConDetallesInfo, LecturaDetalladaFirestore } from '@/app/(authenticated)/facturacion-individual/page';
-import { suministroAguaSchema } from '@/app/(authenticated)/facturacion-individual/page'; // Correctly importing the schema
+import { suministroAguaSchema } from '@/app/(authenticated)/facturacion-individual/page';
 
 import SuministroPrincipalFields from './SuministroPrincipalFields';
 import DistribucionEtapasSection from './DistribucionEtapasSection';
@@ -64,7 +63,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const [dataForConfirmation, setDataForConfirmation] = useState<SuministroAguaFormValues | null>(null);
 
   const editSuministroForm = useForm<SuministroAguaFormValues>({
-    resolver: zodResolver(suministroAguaSchema), // Using the imported schema
+    resolver: zodResolver(suministroAguaSchema),
     defaultValues: {},
     mode: "onChange", 
   });
@@ -101,7 +100,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const watchedLecturasAreasComunes = editSuministroForm.watch("lecturasAreasComunes");
   const watchedLecturasGaritas = editSuministroForm.watch("lecturasGaritas");
 
-
   const consumoCalculadoSuministro = useMemo(() => {
     const la = parseFloat(String(watchedLecturaAnteriorSuministro));
     const lc = parseFloat(String(watchedLecturaActualSuministro));
@@ -123,7 +121,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 
   const isEffectivelyLockedForEditing = suministroToEdit.estadoSuministro === 'Emitido';
 
-
   const handleActualSubmit = async (data: SuministroAguaFormValues) => {
     setIsSubmitting(true);
     const today = new Date();
@@ -140,7 +137,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       let consumoUnidad: number | null = null; let costoDirectoUnidad: number | null = null;
       const esEtapa = defaultTipoUnidad === 'etapa_medidor_general';
       const tieneLecturaPropiaFinal = esEtapa ? true : !!lectura.tieneLecturaPropia;
-
       let fechaLecturaActualFinal: Timestamp | null = null;
       let fechaLecturaAnteriorFinal: Timestamp | null = null;
 
@@ -152,14 +148,9 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
          costoDirectoUnidad = costoEstimadoPorUnidadSinLectura;
          consumoUnidad = 0;
       }
-
-      if (lectura.fechaLecturaAnterior && isValid(lectura.fechaLecturaAnterior)) {
-        fechaLecturaAnteriorFinal = Timestamp.fromDate(lectura.fechaLecturaAnterior);
-      }
-
+      if (lectura.fechaLecturaAnterior && isValid(lectura.fechaLecturaAnterior)) { fechaLecturaAnteriorFinal = Timestamp.fromDate(lectura.fechaLecturaAnterior); }
       let finalEtapaId: string | null = null; let finalNombreUnidad: string | null = null; let finalEtapaNombre: string | null = null;
-      let finalAreaComunSelectionKey: string | null = null;
-      let finalGaritaSelectionKey: string | null = null;
+      let finalAreaComunSelectionKey: string | null = null; let finalGaritaSelectionKey: string | null = null;
 
       if (esEtapa && lectura.etapaId) {
         finalEtapaId = lectura.etapaId;
@@ -176,21 +167,16 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         const parts = finalGaritaSelectionKey.split(':');
         if (parts.length === 3) { finalEtapaId = parts[1]; finalNombreUnidad = parts[2]; const etapaOriginal = etapasDisponibles.find(e => e.id === finalEtapaId); finalEtapaNombre = etapaOriginal?.nombre || null; }
         else { finalNombreUnidad = lectura.nombreUnidad || null; }
-      } else {
-        finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null;
-      }
+      } else { finalEtapaId = lectura.etapaId || null; finalNombreUnidad = lectura.nombreUnidad || null; }
 
       return {
-        id: lectura.id,
-        etapaId: finalEtapaId, etapaNombre: finalEtapaNombre,
-        areaComunSelectionKey: finalAreaComunSelectionKey,
-        garitaSelectionKey: finalGaritaSelectionKey,
+        id: lectura.id, etapaId: finalEtapaId, etapaNombre: finalEtapaNombre,
+        areaComunSelectionKey: finalAreaComunSelectionKey, garitaSelectionKey: finalGaritaSelectionKey,
         tipoUnidad: defaultTipoUnidad, nombreUnidad: finalNombreUnidad,
         tieneLecturaPropia: tieneLecturaPropiaFinal,
         lecturaAnterior: (tieneLecturaPropiaFinal && typeof lectura.lecturaAnterior === 'number') ? lectura.lecturaAnterior : null,
         lecturaActual: (tieneLecturaPropiaFinal && typeof lectura.lecturaActual === 'number') ? lectura.lecturaActual : null,
-        fechaLecturaAnterior: fechaLecturaAnteriorFinal,
-        fechaLecturaActual: fechaLecturaActualFinal,
+        fechaLecturaAnterior: fechaLecturaAnteriorFinal, fechaLecturaActual: fechaLecturaActualFinal,
         consumoCalculado: (tieneLecturaPropiaFinal && typeof consumoUnidad === 'number') ? consumoUnidad : (tieneLecturaPropiaFinal === false ? 0 : null),
         costoDirectoCalculado: (typeof costoDirectoUnidad === 'number' && !isNaN(costoDirectoUnidad)) ? costoDirectoUnidad : null,
         distribucionCosto: esEtapa ? null : (lectura.distribucionCosto || 'porcentaje'),
@@ -198,51 +184,36 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
-    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = 
-        suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : 
-        (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
-    
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
     const saldoAFavorNumerico = montoRestanteParaDistribucionEquitativa < -0.001 ? parseFloat(montoRestanteParaDistribucionEquitativa.toFixed(2)) : null;
 
     try {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
-        numeroSuministroPrincipal: data.numeroSuministro.trim(),
-        datosReciboAguaUpdatedAt: Timestamp.now(),
+        numeroSuministroPrincipal: data.numeroSuministro.trim(), datosReciboAguaUpdatedAt: Timestamp.now(),
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
-        estadoSuministro: estadoSuministroFinal,
-        saldoAFavor: saldoAFavorNumerico,
+        estadoSuministro: estadoSuministroFinal, saldoAFavor: saldoAFavorNumerico,
       };
-
       dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now(); 
-      dataToSave.lecturaMedidorGeneralActual = data.lecturaActual;
-      dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
-      dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro;
-      dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
-
+      dataToSave.lecturaMedidorGeneralActual = data.lecturaActual; dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
+      dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro; dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
       dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
       dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
 
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Suministro Actualizado", description: `Suministro N° ${data.numeroSuministro.trim()} actualizado.` });
-      onSuccessfulEdit();
-      onOpenChange(false);
+      onSuccessfulEdit(); onOpenChange(false);
     } catch (error: any) {
       console.error("Error updating suministro:", error);
       toast({ title: "Error al Actualizar", description: error.message, variant: "destructive" });
-    } finally {
-      setIsSubmitting(false);
-      setIsConfirmDialogOpen(false);
-    }
+    } finally { setIsSubmitting(false); setIsConfirmDialogOpen(false); }
   };
 
   const handleTriggerSave = () => {
     editSuministroForm.trigger().then(isValid => {
-      if (isValid) {
-        setDataForConfirmation(editSuministroForm.getValues());
-        setIsConfirmDialogOpen(true);
-      } else {
+      if (isValid) { setDataForConfirmation(editSuministroForm.getValues()); setIsConfirmDialogOpen(true); }
+      else {
         toast({ title: "Formulario Inválido", description: "Revisa los campos marcados.", variant: "destructive" });
         editSuministroForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación edit dialog:", errors); })();
       }
@@ -252,32 +223,27 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
-        <DialogContent className={cn(
-          "sm:max-w-2xl",
-          "rounded-2xl",
-          "max-h-[90vh] flex flex-col"
-        )}>
+        <DialogContent className={cn("sm:max-w-2xl", "rounded-2xl", "max-h-[90vh] flex flex-col")}>
           <DialogHeader>
             <DialogTitle>Editar Suministro de Agua: {suministroToEdit.numeroSuministroPrincipal}</DialogTitle>
-            <DialogDescription>
-              Modifica los detalles del registro de suministro de agua.
-            </DialogDescription>
+            <DialogDescription>Modifica los detalles del registro de suministro de agua.</DialogDescription>
           </DialogHeader>
           <FormProvider {...editSuministroForm}>
             <form onSubmit={(e) => e.preventDefault()} className="space-y-4 flex-1 overflow-y-auto p-1">
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-                onNumeroSuministroBlur={() => {}} // No blur action needed here as NumeroSuministro is read-only in edit.
+                onNumeroSuministroBlur={() => {}}
                 suministroPrincipalExistsError={null}
                 isLoadingSuministroCheck={false}
-                isSuministroPrincipalCerrado={isEffectivelyLockedForEditing} // Use the effective lock status
+                isSuministroPrincipalCerrado={isEffectivelyLockedForEditing}
                 isEditingExistingSuministro={true}
                 initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing || (suministroToEdit.lecturaMedidorGeneralAnterior !== null && suministroToEdit.lecturaMedidorGeneralAnterior !== undefined)}
               />
               {!isEffectivelyLockedForEditing && (
                 <>
                   <DistribucionEtapasSection
+                    selectedCondominioId={selectedCondominioId}
                     etapasLecturasFields={etapasLecturasFields}
                     appendEtapaLectura={appendEtapaLectura}
                     removeEtapaLectura={removeEtapaLectura}
@@ -319,9 +285,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
             </form>
           </FormProvider>
           <DialogFooter className="pt-4 border-t">
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={isSubmitting}>Cancelar</Button>
-            </DialogClose>
+            <DialogClose asChild><Button type="button" variant="outline" disabled={isSubmitting}>Cancelar</Button></DialogClose>
             <Button type="button" onClick={handleTriggerSave} disabled={isSubmitting || isEffectivelyLockedForEditing}>
               {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Guardar Cambios
@@ -329,7 +293,6 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
       {dataForConfirmation && (
         <SuministroAguaConfirmDialog
           isOpen={isConfirmDialogOpen}
@@ -346,10 +309,4 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     </>
   );
 };
-
 export default EditSuministroAguaDialog;
-
-
-
-
-    

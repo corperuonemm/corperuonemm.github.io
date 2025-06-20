@@ -17,7 +17,7 @@ import type { CondominioDisplayData } from '@/contexts/CondominioContext';
 interface FormularioSuministroAguaProps {
   selectedCondominio: CondominioDisplayData | null;
   suministroAguaForm: UseFormReturn<SuministroAguaFormValues>;
-  historialSuministrosAgua: SuministroAguaDataFirestore[]; // Nueva prop
+  historialSuministrosAgua: SuministroAguaDataFirestore[];
   
   etapasLecturasFields: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['fields'];
   appendEtapaLectura: UseFieldArrayReturn<SuministroAguaFormValues, "lecturasEtapas", "id">['append'];
@@ -53,7 +53,7 @@ interface FormularioSuministroAguaProps {
 const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
   selectedCondominio,
   suministroAguaForm,
-  historialSuministrosAgua, // Recibir historial
+  historialSuministrosAgua,
   etapasLecturasFields, appendEtapaLectura, removeEtapaLectura, memoizedDropdownOptionsEtapas, isLoadingEtapas,
   areasComunesFields, appendAreaComun, removeAreaComun, memoizedDropdownOptionsAreasComunes,
   garitasFields, appendGarita, removeGarita, memoizedDropdownOptionsGaritas,
@@ -82,18 +82,8 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
     (typeof lecturaActual === 'number' && !isNaN(lecturaActual)) &&
     (typeof montoTotalRecibo === 'number' && !isNaN(montoTotalRecibo) && montoTotalRecibo > 0);
 
-
-  const isPrincipalSectionActiveForSave =
-    !isLoadingSuministroCheck &&
-    !isSuministroPrincipalCerrado;
-
-  const isButtonDisabled =
-    isSubmittingSuministro ||
-    !selectedCondominio ||
-    !suministroAguaForm.formState.isValid ||
-    (isPrincipalSectionActiveForSave && !arePrincipalFieldsPopulated) ||
-    (!!suministroPrincipalExistsError && !formIsEditingFlag) ||
-    isLoadingSuministroCheck;
+  const isPrincipalSectionActiveForSave = !isLoadingSuministroCheck && !isSuministroPrincipalCerrado;
+  const isButtonDisabled = isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || (isPrincipalSectionActiveForSave && !arePrincipalFieldsPopulated) || (!!suministroPrincipalExistsError && !formIsEditingFlag) || isLoadingSuministroCheck;
 
   return (
     <FormProvider {...suministroAguaForm}>
@@ -101,16 +91,11 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
         <Card className="shadow-lg rounded-2xl" id="form-suministro-agua-card">
           <CardHeader className="p-4">
             <CardTitle className="text-lg">Registrar Datos del Recibo de Agua del Condominio (Mes Actual)</CardTitle>
-            <CardDescription className="text-sm">
-              Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³.
-            </CardDescription>
+            <CardDescription className="text-sm">Ingresa los detalles del último recibo de agua del condominio ({selectedCondominio?.nombre || "N/A"}) para calcular el costo por m³.</CardDescription>
           </CardHeader>
           <CardContent className="p-4">
             {!selectedCondominio ? (
-              <div className="flex flex-col items-center text-center gap-3 py-6">
-                <AlertTriangle className="h-10 w-10 text-amber-500" />
-                <p className="text-md font-semibold">No has seleccionado un condominio</p>
-              </div>
+              <div className="flex flex-col items-center text-center gap-3 py-6"><AlertTriangle className="h-10 w-10 text-amber-500" /><p className="text-md font-semibold">No has seleccionado un condominio</p></div>
             ) : (
               <SuministroPrincipalFields
                 consumoCalculadoSuministro={consumoCalculadoSuministro}
@@ -130,12 +115,11 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
           <Card className="shadow-lg rounded-2xl">
             <CardHeader className="p-4">
               <CardTitle className="text-base">Distribución de Agua (Opcional)</CardTitle>
-              <CardDescription className="text-xs">
-                Si el condominio tiene medidores generales para etapas, áreas comunes o garitas, puedes registrar sus consumos aquí para prorratear parte del costo del recibo principal.
-              </CardDescription>
+              <CardDescription className="text-xs">Si el condominio tiene medidores generales para etapas, áreas comunes o garitas, puedes registrar sus consumos aquí para prorratear parte del costo del recibo principal.</CardDescription>
             </CardHeader>
             <CardContent className="p-4 space-y-4">
               <DistribucionEtapasSection
+                selectedCondominioId={selectedCondominio?.id}
                 etapasLecturasFields={etapasLecturasFields}
                 appendEtapaLectura={appendEtapaLectura}
                 removeEtapaLectura={removeEtapaLectura}
@@ -145,8 +129,8 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 isEditingExistingSuministro={isEditingExistingSuministro}
                 forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} 
                 isLocked={isSuministroPrincipalCerrado}
-                historialSuministrosAgua={historialSuministrosAgua} // Pasar historial
-                currentSuministroNumero={suministroAguaForm.watch("numeroSuministro")} // Pasar número de suministro actual
+                historialSuministrosAgua={historialSuministrosAgua}
+                currentSuministroNumero={suministroAguaForm.watch("numeroSuministro")}
               />
               <DistribucionAreasComunesSection
                 areasComunesFields={areasComunesFields}
@@ -172,22 +156,14 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
                 isLocked={isSuministroPrincipalCerrado}
               />
-              <p className="text-xs text-muted-foreground mt-4 text-center">
-                El costo de áreas/garitas sin medidor propio se distribuirá entre las unidades finales según la configuración de "Distribuir Costo por".
-                El monto exacto dependerá del costo total no asignado del condominio y las configuraciones de distribución para cada una.
-              </p>
+              <p className="text-xs text-muted-foreground mt-4 text-center">El costo de áreas/garitas sin medidor propio se distribuirá entre las unidades finales según la configuración de "Distribuir Costo por". El monto exacto dependerá del costo total no asignado del condominio y las configuraciones de distribución para cada una.</p>
             </CardContent>
           </Card>
         )}
 
         {selectedCondominio && (
           <div className="pt-2">
-            <Button
-              type="button"
-              onClick={handleTriggerSuministroSave}
-              className="w-full sm:w-auto rounded-xl"
-              disabled={isButtonDisabled}
-            >
+            <Button type="button" onClick={handleTriggerSuministroSave} className="w-full sm:w-auto rounded-xl" disabled={isButtonDisabled}>
               {isLoadingSuministroCheck ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isSubmittingSuministro ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               {isLoadingSuministroCheck ? "Verificando..." : isSubmittingSuministro ? "Guardando..." : "Guardar Datos del Recibo de Agua"}
             </Button>
@@ -197,8 +173,4 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
     </FormProvider>
   );
 };
-
 export default FormularioSuministroAgua;
-    
-
-
