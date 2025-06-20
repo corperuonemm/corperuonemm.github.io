@@ -81,20 +81,12 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
 
   const hayDatosGuardados = !!datosReciboGuardados && datosReciboGuardados.precioAguaM3Calculado !== null && datosReciboGuardados.precioAguaM3Calculado !== undefined;
   
-  const cardTitle = `Registrar/Ver Datos del Recibo de Agua (Mes Actual) - ${selectedCondominioName || 'Condominio'}`;
   const inputFieldsDisabled = isProcessing || (hayDatosGuardados && !isEditingDatosRecibo);
 
   return (
     <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-      <CardHeader className="py-4 px-6">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <FileText className="h-5 w-5 text-primary"/>{cardTitle}
-        </CardTitle>
-        <CardDescription className="text-sm">
-          Ingresa los detalles del último recibo de agua del condominio para calcular el costo por m³.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="py-4 px-6">
+      {/* CardHeader eliminado */}
+      <CardContent className="pt-6 py-4 px-6"> {/* Ajustado el padding superior si es necesario */}
         {isLoadingDatosRecibo ? (
           <div className="flex items-center justify-center h-40"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
         ) : (
@@ -144,7 +136,7 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
           </div>
         )}
       </CardContent>
-      <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end pt-4">
+      <CardFooter className="flex flex-col sm:flex-row gap-2 justify-end pt-4 pb-6 px-6"> {/* Ajustado padding inferior */}
         {isLoadingDatosRecibo ? null :
           !hayDatosGuardados || isEditingDatosRecibo ? (
             <>
@@ -175,4 +167,3 @@ const PrecioM3ManagementCard: React.FC<PrecioM3ManagementCardProps> = ({
 };
 
 export default PrecioM3ManagementCard;
-
