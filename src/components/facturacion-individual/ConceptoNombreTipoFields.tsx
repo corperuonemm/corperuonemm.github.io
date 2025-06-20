@@ -6,10 +6,11 @@ import { useFormContext, useFieldArray } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/ui/separator"; // Corrected import
 import { TextIcon, Package, Edit2, Droplets, Zap, PlusCircle } from 'lucide-react';
 import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
-import SuministroItemDetalles from './page-specific/SuministroItemDetalles'; // Import the new component
+import SuministroItemDetalles from './page-specific/SuministroItemDetalles'; 
+import { Button } from '@/components/ui/button'; // Added Button import
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
