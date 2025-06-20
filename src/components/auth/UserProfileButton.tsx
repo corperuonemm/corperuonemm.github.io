@@ -209,7 +209,7 @@ export default function UserProfileButton() {
             )}
             title="Versión del Software"
           >
-            Soft. v1.0
+            Soft. v1.1
           </div>
         </div>
       </div>
