@@ -26,6 +26,8 @@ export interface DepartamentoInfoPDF {
   nombreCliente: string;
   numeroDepto: string;
   unidades: UnidadInmobiliariaPDF[];
+  etapaId?: string;
+  torreId?: string;
   etapaNombre?: string;
   torreNombre?: string;
   correo?: string;
@@ -83,8 +85,8 @@ export interface ReciboPreviewProps {
   consumoData: ConsumoData;
   cargosData: CargoItem[];
   totalAPagarData: string;
-  verificacionImagenUrl?: string | null; // Allow null
-  verificacionImagenUrlAnterior?: string | null; // Allow null
+  verificacionImagenUrl?: string | null; 
+  verificacionImagenUrlAnterior?: string | null; 
   precioAguaM3: number | null;
 }
 
@@ -107,22 +109,26 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
     if (!selectedCondominio || !currentDepartamento) return null;
     const nivel = selectedCondominio.nivelCobroBancario;
 
-    if (nivel === 'etapa') {
-        return {
-            nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
-            bancoRecaudacion: currentDepartamento.etapaBancoRecaudacion,
-            cuentaRecaudacion: currentDepartamento.etapaCuentaRecaudacion,
-            cci: currentDepartamento.etapaCci,
-        };
-    } else if (nivel === 'torre') {
-        return {
-            nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
-            bancoRecaudacion: currentDepartamento.torreBancoRecaudacion,
-            cuentaRecaudacion: currentDepartamento.torreCuentaRecaudacion,
-            cci: currentDepartamento.torreCci,
-        };
+    if (nivel === 'etapa' && currentDepartamento.etapaId) {
+        if (currentDepartamento.etapaNombreTitularCuenta || currentDepartamento.etapaBancoRecaudacion || currentDepartamento.etapaCuentaRecaudacion || currentDepartamento.etapaCci) {
+            return {
+                nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
+                bancoRecaudacion: currentDepartamento.etapaBancoRecaudacion,
+                cuentaRecaudacion: currentDepartamento.etapaCuentaRecaudacion,
+                cci: currentDepartamento.etapaCci,
+            };
+        }
+    } else if (nivel === 'torre' && currentDepartamento.torreId) {
+        if (currentDepartamento.torreNombreTitularCuenta || currentDepartamento.torreBancoRecaudacion || currentDepartamento.torreCuentaRecaudacion || currentDepartamento.torreCci) {
+            return {
+                nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
+                bancoRecaudacion: currentDepartamento.torreBancoRecaudacion,
+                cuentaRecaudacion: currentDepartamento.torreCuentaRecaudacion,
+                cci: currentDepartamento.torreCci,
+            };
+        }
     }
-    // Default to condominio level if nivel is 'condominio' or undefined
+    // Default to condominio level
     return {
         nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
         bancoRecaudacion: selectedCondominio.bancoRecaudacion,
