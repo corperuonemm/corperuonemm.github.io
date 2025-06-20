@@ -7,11 +7,12 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TextIcon, Package, Edit2, Droplets, Zap, PlusCircle } from 'lucide-react';
-import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
+import { Separator } from "@/components/ui/separator"; // Corrected import
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info } from 'lucide-react';
+import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import SuministroItemDetalles from './page-specific/SuministroItemDetalles';
 import { Button } from '@/components/ui/button';
-import { Separator } from "@/components/ui/separator"; // Corrected import from previous step
+
 
 interface ConceptoNombreTipoFieldsProps {
   suministrosAguaDisponibles: SuministroActivo[];
@@ -63,6 +64,22 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
     );
   }, [isLoadingEtapas, etapasDisponibles]);
 
+  const handleTipoConceptoChange = (value: string | undefined) => {
+    setValue('tipoConcepto', value as ConceptoGastoFormValues['tipoConcepto'], { shouldValidate: true });
+    if (value !== 'otros') {
+      setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
+    }
+    if (value !== 'suministro_agua') {
+      replaceSuministros([]);
+      setValue('suministrosParaConcepto', [], { shouldValidate: true });
+    } else if (getValues('suministrosParaConcepto')?.length === 0) {
+      handleAddSuministro();
+    }
+    if (value !== 'suministro_energia') {
+      setValue('numeroSuministro', '', { shouldValidate: true });
+    }
+  };
+
 
   return (
     <div className="space-y-2 p-3 border rounded-2xl shadow-sm bg-card">
@@ -92,20 +109,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
             <FormLabel className="flex items-center gap-2 text-base font-semibold"><Package className="h-5 w-5 text-primary" />Tipo de Concepto</FormLabel>
             <FormControl>
               <RadioGroup
-                onValueChange={(value) => {
-                  field.onChange(value);
-                  if (value !== 'otros') {
-                    setValue('tipoConceptoPersonalizado', '', { shouldValidate: false });
-                  }
-                  if (value !== 'suministro_agua') { // Only 'suministro_agua' uses this detailed section
-                    replaceSuministros([]); // Clear detailed supplies if not Suministro Agua
-                    setValue('suministrosParaConcepto', [], { shouldValidate: true });
-                  } else if (getValues('suministrosParaConcepto')?.length === 0) {
-                     // Only add if it's now 'suministro_agua' and there are no items.
-                     // This prevents re-adding if user clicks 'suministro_agua' again when items already exist.
-                    handleAddSuministro();
-                  }
-                }}
+                onValueChange={handleTipoConceptoChange}
                 value={field.value}
                 className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1"
               >
@@ -131,6 +135,22 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
           </FormItem>
         )}
       />
+      
+      {watchedTipoConcepto === 'suministro_energia' && (
+        <FormField
+          control={control}
+          name="numeroSuministro"
+          render={({ field }) => (
+            <FormItem className="pt-2">
+              <FormLabel className="flex items-center gap-2 text-sm font-semibold"><Hash className="h-4 w-4 text-primary" />Número de Suministro (Energía)</FormLabel>
+              <FormControl>
+                <Input placeholder="Ingresa N° de suministro de energía" {...field} className="text-sm p-2 h-auto"/>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
 
       {watchedTipoConcepto === 'suministro_agua' && (
         <div className="space-y-4 pt-3">
@@ -143,7 +163,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
                 removeSuministro={removeSuministro}
                 suministrosAguaDisponibles={suministrosAguaDisponibles}
                 isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                etapasDisponibles={etapasDisponibles}
+                etapasDisponibles={etapasDisponibles} 
                 isLoadingEtapas={isLoadingEtapas}
                 memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunes}
                 memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritas}
@@ -180,3 +200,4 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 };
 
 export default ConceptoNombreTipoFields;
+

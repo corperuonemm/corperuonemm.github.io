@@ -89,19 +89,19 @@ export interface SuministroAguaDataFirestore {
 }
 
 export const lecturaDetalladaSuministroItemSchema = z.object({
-  id: z.string().optional(), // Client-side ID for react-hook-form field array
+  id: z.string().optional(), 
   tipoUnidad: z.enum(["area_comun", "garita"], { required_error: "Selecciona el tipo de unidad." }),
   unidadId: z.string({ required_error: "Selecciona la unidad específica."}).min(1, "Selecciona la unidad."),
-  nombreUnidadDisplay: z.string().optional(), // For display purposes, not saved to Firestore directly for this item
+  nombreUnidadDisplay: z.string().optional(), 
   consumoM3: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Consumo debe ser >= 0.").optional().nullable(),
   monto: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Monto debe ser >= 0.").optional().nullable(),
 });
 export type LecturaDetalladaSuministroItem = z.infer<typeof lecturaDetalladaSuministroItemSchema>;
 
 export const suministroSeleccionadoParaConceptoSchema = z.object({
-  id: z.string(), // Unique ID for the form field array item
+  id: z.string(), 
   numeroSuministro: z.string({required_error: "Debe seleccionar un número de suministro."}).min(1, "Debe seleccionar un número de suministro."),
-  precioAguaM3CalculadoDelSuministro: z.number().optional().nullable(), // To store the fetched price for calculation
+  precioAguaM3CalculadoDelSuministro: z.number().optional().nullable(),
   lecturasDetalladasParaEsteConcepto: z.array(lecturaDetalladaSuministroItemSchema).optional(),
 });
 export type SuministroSeleccionadoParaConcepto = z.infer<typeof suministroSeleccionadoParaConceptoSchema>;
@@ -111,7 +111,8 @@ export const conceptoGastoSchema = z.object({
   tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
   }),
-  suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
+  numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')), // For "suministro_energia"
+  suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(), // For "suministro_agua"
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
@@ -137,11 +138,17 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Si seleccionas 'Otros', debes especificar el tipo de concepto personalizado.", path: ["tipoConceptoPersonalizado"] })
 .refine(data => {
-  if ((data.tipoConcepto === 'suministro_energia' || data.tipoConcepto === 'suministro_agua') && (!data.suministrosParaConcepto || data.suministrosParaConcepto.length === 0 || data.suministrosParaConcepto.some(s => !s.numeroSuministro))) {
+  if (data.tipoConcepto === 'suministro_energia' && (!data.numeroSuministro || data.numeroSuministro.trim() === "")) {
     return false;
   }
   return true;
-}, { message: "Si seleccionas un tipo de 'Suministro', debes añadir y seleccionar al menos un número de suministro válido.", path: ["suministrosParaConcepto"] })
+}, { message: "Si el tipo es 'Suministro Energía', debes ingresar el Número de Suministro.", path: ["numeroSuministro"] })
+.refine(data => {
+  if (data.tipoConcepto === 'suministro_agua' && (!data.suministrosParaConcepto || data.suministrosParaConcepto.length === 0 || data.suministrosParaConcepto.some(s => !s.numeroSuministro))) {
+    return false;
+  }
+  return true;
+}, { message: "Si el tipo es 'Suministro Agua', debes añadir y seleccionar al menos un suministro válido.", path: ["suministrosParaConcepto"] })
 .refine(data => {
   if (data.aplicableA === 'etapa' && (!data.etapasMultiplesIds || data.etapasMultiplesIds.length === 0)) {
     return false;
@@ -162,7 +169,7 @@ export const conceptoGastoSchema = z.object({
 }, { message: "Debes seleccionar al menos una torre si aplicas a 'Torre(s) Específica(s)'.", path: ["torresMultiplesIds"] })
 .superRefine((data, ctx) => {
   let calculatedMontoTotal = 0;
-  if ((data.tipoConcepto === 'suministro_agua' || data.tipoConcepto === 'suministro_energia') && Array.isArray(data.suministrosParaConcepto)) {
+  if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto)) {
     data.suministrosParaConcepto.forEach(suministro => {
       if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
         suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
@@ -170,14 +177,21 @@ export const conceptoGastoSchema = z.object({
         });
       }
     });
-     if (calculatedMontoTotal < 0) { // Only validate if montoGasto is derived from detailed readings
+     if (calculatedMontoTotal < 0) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
     }
-  } else { // If not a suministro with detailed readings, validate montoGasto directly
+  } else if (data.tipoConcepto !== 'suministro_energia' && data.tipoConcepto !== 'suministro_agua') { 
+    // For "cuota" and "otros", montoGasto must be directly provided and non-negative.
+    // For "suministro_energia", montoGasto is also direct.
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto debe ser cero o un número positivo.", path: ["montoGasto"] });
     }
+  } else if (data.tipoConcepto === 'suministro_energia') {
+    if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto de energía debe ser cero o un número positivo.", path: ["montoGasto"] });
+    }
   }
+
   if (data.tipoCalculoMonto === 'division') {
     if (data.numeroDepartamentosParaDivision !== undefined && data.numeroDepartamentosParaDivision !== null &&
         (typeof data.numeroDepartamentosParaDivision !== 'number' || !Number.isInteger(data.numeroDepartamentosParaDivision) || data.numeroDepartamentosParaDivision < 0)) {
@@ -189,22 +203,20 @@ export const conceptoGastoSchema = z.object({
 export type ConceptoGastoFormValues = z.infer<typeof conceptoGastoSchema>;
 export interface SuministroActivo {
   numeroSuministro: string;
-  precioAguaM3Calculado?: number | null;
+  precioAguaM3CalculadoDelSuministro?: number | null;
   lecturasAreasComunes?: LecturaDetalladaFirestore[];
   lecturasGaritas?: LecturaDetalladaFirestore[];
-  // Added, to fetch precioAguaM3Calculado from SuministroAguaDataFirestore
-  precioAguaM3CalculadoDelSuministro?: number | null;
 }
 export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHook, 'montoGasto' | 'etapaSeleccionadaId' | 'torreSeleccionadaId' | 'nombreEtapaAplicable' | 'nombreTorreAplicable' | 'numeroSuministro' | 'lecturasDetalladasSuministro'> {
   montoGasto: number | null;
-  suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[];
+  numeroSuministro?: string | null; // For energia
+  suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[]; // For agua
   etapasSeleccionadasIds?: string[] | null;
   nombresEtapasAplicables?: string[] | null;
   etapaUnicaFiltroTorresId?: string | null;
   nombreEtapaUnicaFiltroTorres?: string | null;
   torresSeleccionadasIds?: string[] | null;
   nombresTorresAplicables?: string[] | null;
-  // lecturasDetalladasSuministro is now part of suministrosParaConcepto
 }
 
 export const suministroAguaSchema = z.object({
@@ -361,7 +373,7 @@ export default function FacturacionIndividualPage() {
             return sum + ((lc - la) * precioM3CalculadoSuministro);
         } return sum;
     }, 0);
-  }, [watchedLecturasEtapasString, precioM3CalculadoSuministro]); // Corrected dependency from watchedLecturasEtapas
+  }, [watchedLecturasEtapasString, precioM3CalculadoSuministro]); 
 
   const totalCostoEstimadoAreasComunesConMedidor_Num = useMemo(() => {
     return (watchedLecturasAreasComunes || []).reduce((sum: number, ac: any) => {
@@ -373,7 +385,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasAreasComunesString, precioM3CalculadoSuministro]); // Corrected dependency
+  }, [watchedLecturasAreasComunesString, precioM3CalculadoSuministro]); 
 
   const totalCostoEstimadoGaritasConMedidor_Num = useMemo(() => {
     return (watchedLecturasGaritas || []).reduce((sum: number, ga: any) => {
@@ -385,7 +397,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasGaritasString, precioM3CalculadoSuministro]); // Corrected dependency
+  }, [watchedLecturasGaritasString, precioM3CalculadoSuministro]); 
 
   const montoTotalCubiertoPorMedidores_Num = useMemo(() => {
     return totalCostoEstimadoEtapasConMedidor_Num + totalCostoEstimadoAreasComunesConMedidor_Num + totalCostoEstimadoGaritasConMedidor_Num;
@@ -401,7 +413,7 @@ export default function FacturacionIndividualPage() {
     (watchedLecturasAreasComunes || []).forEach((ac: any) => { if (ac.areaComunSelectionKey && !ac.tieneLecturaPropia) count++; });
     (watchedLecturasGaritas || []).forEach((ga: any) => { if (ga.garitaSelectionKey && !ga.tieneLecturaPropia) count++; });
     return count;
-  }, [watchedLecturasAreasComunesString, watchedLecturasGaritasString]); // Corrected dependencies
+  }, [watchedLecturasAreasComunesString, watchedLecturasGaritasString]); 
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteDelReciboPrincipal_Num !== 0) {
@@ -812,14 +824,14 @@ export default function FacturacionIndividualPage() {
             isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres}
             proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
             onSubmitConcepto={onSubmitConcepto}
-            isNombreTipoSectionValid={true}
-            enableAlcanceSection={true}
-            isAlcanceSelectionValid={true}
-            enableMontoSection={true}
-            isMontoGastoValid={true}
-            isNumeroDeptosValid={true}
-            enableFrecuenciaSection={true}
-            isSubmitEnabled={true}
+            isNombreTipoSectionValid={isNombreTipoSectionValid}
+            enableAlcanceSection={isNombreTipoSectionValid}
+            isAlcanceSelectionValid={isAlcanceSelectionValid}
+            enableMontoSection={isNombreTipoSectionValid && isAlcanceSelectionValid}
+            isMontoGastoValid={logic.isMontoGastoValid}
+            isNumeroDeptosValid={logic.isNumeroDeptosValid}
+            isMontoSectionValid={isMontoSectionValid} 
+            isSubmitEnabled={isSubmitEnabled}
             suministrosAguaDisponibles={suministrosAguaDisponibles}
             isLoadingSuministrosAgua={isLoadingSuministrosAgua}
           />
@@ -1056,3 +1068,4 @@ export default function FacturacionIndividualPage() {
   );
 }
     
+
