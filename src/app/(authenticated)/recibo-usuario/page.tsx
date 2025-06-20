@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
+import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroAguaDataFirestore
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -93,10 +93,7 @@ export interface CargoItem {
   monto: string; 
 }
 
-interface DocumentoMesConceptos { 
-  precioAguaM3Calculado?: number | null; // Cambiado de precioAguaM3
-  datosReciboAguaUpdatedAt?: Timestamp; // Cambiado de precioAguaUpdatedAt
-}
+// No se necesita DocumentoMesConceptos aquí, se usará SuministroAguaDataFirestore
 
 
 export default function ReciboUsuarioPage() {
@@ -155,14 +152,27 @@ export default function ReciboUsuarioPage() {
 
         const today = new Date(); const currentYear = today.getFullYear(); const currentMonthStr = (today.getMonth() + 1).toString().padStart(2, '0');
         const currentYearMonth = `${currentYear}-${currentMonthStr}`;
-        const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
+        
+        // Fetch Precio Agua M3 from Suministros
         try {
-            const precioDocSnap = await getDoc(doc(db, precioDocPath));
-            if (precioDocSnap.exists()) {
-                const data = precioDocSnap.data() as DocumentoMesConceptos;
-                setPrecioAguaM3((data.precioAguaM3Calculado !== undefined && data.precioAguaM3Calculado !== null && !isNaN(data.precioAguaM3Calculado)) ? data.precioAguaM3Calculado : null);
-            } else { setPrecioAguaM3(null); }
-        } catch (error) { console.error("Error fetching precio del agua:", error); setPrecioAguaM3(null); toast({ title: "Error al Cargar Precio del Agua", variant: "destructive" });
+            const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
+            const qSuministros = firestoreQuery(collection(db, suministrosPath), orderBy("datosReciboAguaUpdatedAt", "desc")); // Get latest if multiple
+            const suministrosSnapshot = await getDocs(qSuministros);
+            if (!suministrosSnapshot.empty) {
+                const primerSuministroData = suministrosSnapshot.docs[0].data() as SuministroAguaDataFirestore;
+                if (primerSuministroData.precioAguaM3Calculado !== undefined && primerSuministroData.precioAguaM3Calculado !== null) {
+                    setPrecioAguaM3(primerSuministroData.precioAguaM3Calculado);
+                } else {
+                    setPrecioAguaM3(null);
+                    toast({ title: "Advertencia", description: "Precio del agua no definido en el suministro principal del mes.", variant: "default"});
+                }
+            } else { 
+                setPrecioAguaM3(null);
+                toast({ title: "Advertencia", description: "No se encontraron datos de suministro de agua para el mes actual. El costo del agua no se calculará.", variant: "default"});
+            }
+        } catch (error) { 
+            console.error("Error fetching precio del agua from Suministros:", error); setPrecioAguaM3(null); 
+            toast({ title: "Error al Cargar Precio del Agua", description: "No se pudo obtener el precio del agua desde Suministros.", variant: "destructive" });
         } finally { setIsLoadingPrecioAguaM3(false); }
         
         const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
@@ -211,7 +221,6 @@ export default function ReciboUsuarioPage() {
                   url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-                  // Inicializar campos bancarios
                   etapaNombreTitularCuenta: undefined, etapaBancoRecaudacion: undefined, etapaCuentaRecaudacion: undefined, etapaCci: undefined,
                   torreNombreTitularCuenta: undefined, torreBancoRecaudacion: undefined, torreCuentaRecaudacion: undefined, torreCci: undefined,
                 };
@@ -300,8 +309,8 @@ export default function ReciboUsuarioPage() {
     conceptosDelMes.forEach(concepto => {
       let aplica = false;
       if (concepto.aplicableA === 'condominio') { aplica = true; }
-      else if (concepto.aplicableA === 'etapa' && concepto.etapaSeleccionadaId === currentDepartamento.etapaId) { aplica = true; }
-      else if (concepto.aplicableA === 'torre' && concepto.torreSeleccionadaId === currentDepartamento.torreId && concepto.etapaSeleccionadaId === currentDepartamento.etapaId) { aplica = true; }
+      else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(currentDepartamento.etapaId || "")) { aplica = true; } // Updated
+      else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === currentDepartamento.etapaId && concepto.torresSeleccionadasIds?.includes(currentDepartamento.torreId || "")) { aplica = true; } // Updated
 
       if (aplica) {
         let montoCalculadoConcepto = 0;
@@ -317,8 +326,8 @@ export default function ReciboUsuarioPage() {
         }
         
         let nombreConceptoDisplay = concepto.conceptoGeneral;
-        if (concepto.tipoConcepto === 'suministro' && concepto.numeroSuministro) {
-          nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
+        if (concepto.tipoConcepto === 'suministro_energia' || concepto.tipoConcepto === 'suministro_agua') {
+             nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro || 'N/A'})`;
         }
 
         cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
@@ -473,7 +482,7 @@ export default function ReciboUsuarioPage() {
                   <div className="flex justify-center items-center py-8 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-3 text-muted-foreground">Cargando detalles...</p> </div>
                 ) : currentDepartamento && selectedCondominio ? (
                    <ReciboPreview id="recibo-para-pdf-preview" selectedCondominio={condominioParaPreview} currentDepartamento={currentDepartamento} calculatedReceiptDates={calculatedReceiptDates} isLoadingBillingConfig={isLoadingBillingConfig} totalAreaPropiedadesCliente={totalAreaPropiedadesCliente} consumoData={consumoDataCalculado} cargosData={cargosDataDinamicos} totalAPagarData={totalAPagarDataDinamico} verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual} verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior} />
-                ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
+                ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos && !isLoadingPrecioAguaM3 && !isLoadingConceptos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
                 {currentDepartamento && selectedCondominio && (
                    <CardFooter className="pt-8 flex flex-col sm:flex-row justify-end gap-3 print:hidden">
                       <Button onClick={handleSendEmail} disabled={!canDownloadOrEmail || !currentDepartamento?.correo} className="w-full sm:w-auto text-base py-3 px-6" size="lg" variant="outline"> <Mail className="mr-2 h-5 w-5" /> Enviar por Correo </Button>
@@ -488,3 +497,4 @@ export default function ReciboUsuarioPage() {
     </ProtectedRouteClient>
   );
 }
+
