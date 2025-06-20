@@ -29,12 +29,12 @@ interface FormularioConceptoGeneralProps {
   proximaFechaEmisionEstimada: string | null;
   isLoadingBillingDayConfig: boolean;
   onSubmitConcepto: (data: ConceptoGastoFormValues) => Promise<void>;
-  isNombreTipoSectionValid: boolean;
+  isNombreTipoSectionValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
   enableAlcanceSection: boolean;
-  isAlcanceSelectionValid: boolean;
+  isAlcanceSelectionValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
   enableMontoSection: boolean;
-  isMontoGastoValid: boolean;
-  isNumeroDeptosValid: boolean;
+  isMontoGastoValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
+  isNumeroDeptosValid: boolean; // Prop might still be used by parent for logic, but not for opacity here
   enableFrecuenciaSection: boolean;
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
@@ -94,7 +94,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
           <FormProvider {...methodsCreate}>
             <Form {...methodsCreate}>
               <form key={formKey} onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
-                <div className={cn("transition-opacity duration-300", isNombreTipoSectionValid ? "opacity-100" : "opacity-60")}>
+                {/* Removed conditional opacity wrapper for Nombre/Tipo */}
+                <div>
                   <ConceptoNombreTipoFields
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
@@ -104,7 +105,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                 </div>
 
                 {enableAlcanceSection && (
-                  <div className={cn("transition-opacity duration-300", isAlcanceSelectionValid ? "opacity-100" : "opacity-60")}>
+                  // Removed conditional opacity wrapper for Alcance
+                  <div>
                     <ConceptoAlcanceFields
                       etapasDisponibles={etapasDisponibles}
                       torresDisponibles={torresDisponibles}
@@ -116,7 +118,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                 )}
 
                 {enableMontoSection && (
-                  <div className={cn("transition-opacity duration-300", isMontoGastoValid && isNumeroDeptosValid ? "opacity-100" : "opacity-60")}>
+                  // Removed conditional opacity wrapper for Monto
+                  <div>
                     <ConceptoMontoFields />
                   </div>
                 )}
@@ -142,3 +145,4 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
 };
 
 export default FormularioConceptoGeneral;
+
