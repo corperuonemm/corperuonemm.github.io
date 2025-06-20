@@ -175,7 +175,7 @@ export default function CreateCondominioPage() {
       } = {
         nombre: data.nombre,
         direccion: data.direccion,
-        nivelCobroBancario: data.nivelCobroBancario,
+        nivelCobroBancario: data.nivelCobroBancario, // This field is saved
         cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
         cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
         nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",

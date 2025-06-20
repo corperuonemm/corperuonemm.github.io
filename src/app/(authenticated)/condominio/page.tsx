@@ -166,7 +166,7 @@ export default function CondominioPage() {
     editForm.reset({
       nombre: condominio.nombre,
       direccion: condominio.direccion,
-      nivelCobroBancario: condominio.nivelCobroBancario || "condominio",
+      nivelCobroBancario: condominio.nivelCobroBancario || "condominio", // This is key for the user's request
       ingresarDetallesBancariosCondominio: (condominio.nivelCobroBancario === "condominio" || !condominio.nivelCobroBancario) && tieneDetallesBancarios,
       cuentaRecaudacion: condominio.cuentaRecaudacion || "",
       cci: condominio.cci || "",
@@ -222,12 +222,12 @@ export default function CondominioPage() {
       const fieldsToUpdate: Partial<CondominioDisplayData> = {
         nombre: data.nombre,
         direccion: data.direccion,
-        nivelCobroBancario: data.nivelCobroBancario,
-        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
-        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
-        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",
-        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || "") : "",
-        adminEmail: data.adminEmail || "",
+        nivelCobroBancario: data.nivelCobroBancario, // Ensure this is saved
+        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || null) : null,
+        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || null) : null,
+        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || null) : null,
+        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || null) : null,
+        adminEmail: data.adminEmail || null,
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
         metrajeCondominio: metrajeParaGuardar,
