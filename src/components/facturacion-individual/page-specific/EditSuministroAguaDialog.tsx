@@ -73,25 +73,40 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({ control: editSuministroForm.control, name: "lecturasGaritas" });
 
   useEffect(() => {
-    if (isOpen && suministroToEdit && !isLoadingEtapas) { // Ensure etapas are loaded before resetting
+    if (isOpen && suministroToEdit && !isLoadingEtapas) {
       const mapLecturaToForm = (lectura: LecturaDetalladaFirestore) => ({
         ...lectura,
         fechaLecturaAnterior: lectura.fechaLecturaAnterior?.toDate() || undefined,
       });
 
-      editSuministroForm.reset({
+      const resetData = {
         numeroSuministro: suministroToEdit.numeroSuministroPrincipal || "",
         lecturaAnterior: suministroToEdit.lecturaMedidorGeneralAnterior,
         fechaLecturaMedidorGeneralAnterior: suministroToEdit.fechaLecturaMedidorGeneralAnterior?.toDate() || undefined,
         lecturaActual: suministroToEdit.lecturaMedidorGeneralActual,
         montoTotalRecibo: suministroToEdit.montoTotalReciboAgua,
         lecturasEtapas: (suministroToEdit.lecturasEtapas || []).map(mapLecturaToForm),
-        lecturasAreasComunes: (suministroToEdit.lecturasAreasComunes || []).map(mapLecturaToForm),
-        lecturasGaritas: (suministroToEdit.lecturasGaritas || []).map(mapLecturaToForm),
+        lecturasAreasComunes: (suministroToEdit.lecturasAreasComunes || []).map(acFirestore => {
+          const mappedAC = mapLecturaToForm(acFirestore);
+          const optionExists = memoizedDropdownOptionsAreasComunes.some(opt => opt.value === mappedAC.areaComunSelectionKey);
+          return {
+            ...mappedAC,
+            areaComunSelectionKey: optionExists ? mappedAC.areaComunSelectionKey : undefined,
+          };
+        }),
+        lecturasGaritas: (suministroToEdit.lecturasGaritas || []).map(gaFirestore => {
+          const mappedGA = mapLecturaToForm(gaFirestore);
+          const optionExists = memoizedDropdownOptionsGaritas.some(opt => opt.value === mappedGA.garitaSelectionKey);
+          return {
+            ...mappedGA,
+            garitaSelectionKey: optionExists ? mappedGA.garitaSelectionKey : undefined,
+          };
+        }),
         isEditingExistingSuministro: true,
-      });
+      };
+      editSuministroForm.reset(resetData);
     }
-  }, [isOpen, suministroToEdit, editSuministroForm, isLoadingEtapas]); // Added isLoadingEtapas to dependencies
+  }, [isOpen, suministroToEdit, editSuministroForm, isLoadingEtapas, memoizedDropdownOptionsAreasComunes, memoizedDropdownOptionsGaritas]);
 
   const watchedLecturaAnteriorSuministro = editSuministroForm.watch("lecturaAnterior");
   const watchedLecturaActualSuministro = editSuministroForm.watch("lecturaActual");
