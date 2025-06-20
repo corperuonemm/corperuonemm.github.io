@@ -110,27 +110,27 @@ export const conceptoGastoSchema = z.object({
   conceptoGeneral: z.string().min(3, "El concepto debe tener al menos 3 caracteres.").max(100, "Máximo 100 caracteres."),
   tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
-  }),
+  }).optional(), // Make optional for initial state
   numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')), // For "suministro_energia"
   suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(), // For "suministro_agua"
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
-  }).default("division"),
+  }).optional(), // Make optional for initial state
   montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
 
   aplicableA: z.enum(["condominio", "etapa", "torre"], {
     required_error: "Debes seleccionar a quién aplica el concepto.",
-  }),
+  }).optional(), // Make optional for initial state
   etapasMultiplesIds: z.array(z.string()).optional(),
   etapaUnicaFiltroTorresId: z.string().optional(),
   torresMultiplesIds: z.array(z.string()).optional(),
 
   frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
     required_error: "Debes seleccionar la frecuencia.",
-  }),
+  }).optional(), // Make optional for initial state
 }).refine(data => {
   if (data.tipoConcepto === 'otros' && (!data.tipoConceptoPersonalizado || data.tipoConceptoPersonalizado.trim() === "")) {
     return false;
@@ -295,7 +295,11 @@ export default function FacturacionIndividualPage() {
   const [formKeySuministro, setFormKeySuministro] = useState(Date.now());
   const [modoFacturacion, setModoFacturacion] = useState<'general' | 'agua'>('general');
   const [isSubmittingSuministro, setIsSubmittingSuministro] = useState(false);
-  const [isSuministroConfirmOpen, setIsSuministroConfirmOpen] = useState(false);
+  
+  // State for SuministroAguaConfirmDialog
+  const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
+  const [dataForConfirmation, setDataForConfirmation] = useState<SuministroAguaFormValues | null>(null);
+
 
   const [suministroDataForDialog, setSuministroDataForDialog] = useState<SuministroAguaFormValues | null>(null);
 
@@ -701,7 +705,7 @@ export default function FacturacionIndividualPage() {
 
       suministroAguaForm.reset(suministroAguaDefaultValues);
       setFormKeySuministro(Date.now());
-      setIsSuministroConfirmOpen(false); setSuministroDataForDialog(null);
+      setIsConfirmDialogOpen(false); setDataForConfirmation(null);
       setSuministroPrincipalExistsError(null);
       setIsSuministroPrincipalCerrado(false);
       setInitialAnteriorShouldBeLocked(false);
@@ -715,8 +719,8 @@ export default function FacturacionIndividualPage() {
   const handleTriggerSuministroSave = () => {
     suministroAguaForm.trigger().then(isValid => {
       if (isValid) {
-        setSuministroDataForDialog(suministroAguaForm.getValues());
-        setIsSuministroConfirmOpen(true);
+        setDataForConfirmation(suministroAguaForm.getValues());
+        setIsConfirmDialogOpen(true);
       } else {
         toast({ title: "Formulario Inválido", description: "Por favor, revisa los campos marcados con errores." , variant: "destructive", duration: 7000 });
         suministroAguaForm.handleSubmit(() => {}, (errors) => { console.log("Errores validación suministro:", errors); })();
@@ -861,9 +865,7 @@ export default function FacturacionIndividualPage() {
             proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
             onSubmitConcepto={onSubmitConcepto}
             isNombreTipoSectionValid={isNombreTipoSectionValid}
-            enableAlcanceSection={isNombreTipoSectionValid} // Prop to pass
             isAlcanceSelectionValid={isAlcanceSelectionValid}
-            enableMontoSection={isNombreTipoSectionValid && isAlcanceSelectionValid} // Prop to pass
             isMontoGastoValid={isMontoGastoValid}
             isNumeroDeptosValid={isNumeroDeptosValid}
             isMontoSectionValid={isMontoSectionValid}
@@ -1103,5 +1105,7 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
 
     
