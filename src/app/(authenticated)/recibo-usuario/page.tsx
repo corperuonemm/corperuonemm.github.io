@@ -13,12 +13,12 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page'; // Added SuministroAguaDataFirestore
+import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator'; 
+import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 
 
 // Definición de interfaces para mantener la claridad del código
@@ -32,15 +32,15 @@ export interface DepartamentoInfoPDF {
   nombreCliente: string;
   numeroDepto: string;
   unidades: UnidadInmobiliariaPDF[];
-  etapaId?: string; 
-  torreId?: string; 
+  etapaId?: string;
+  torreId?: string;
   etapaNombre?: string;
   torreNombre?: string;
   correo?: string;
   celular?: string;
   url_foto_lectura_actual?: string;
   url_foto_lectura_anterior?: string;
-  participacion?: string; 
+  participacion?: string;
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
 
@@ -84,17 +84,14 @@ export interface CalculatedReceiptDates {
 export interface ConsumoData {
   anterior: string;
   actual: string;
-  total: string; 
-  totalNumerico: number; 
+  total: string;
+  totalNumerico: number;
 }
 
 export interface CargoItem {
   concepto: string;
-  monto: string; 
+  monto: string;
 }
-
-// No se necesita DocumentoMesConceptos aquí, se usará SuministroAguaDataFirestore
-
 
 export default function ReciboUsuarioPage() {
   const { role } = useAuth();
@@ -112,7 +109,7 @@ export default function ReciboUsuarioPage() {
 
   const [precioAguaM3, setPrecioAguaM3] = React.useState<number | null>(null);
   const [isLoadingPrecioAguaM3, setIsLoadingPrecioAguaM3] = React.useState(true);
-  
+
   const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoGastoData[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = React.useState(true);
 
@@ -152,7 +149,7 @@ export default function ReciboUsuarioPage() {
 
         const today = new Date(); const currentYear = today.getFullYear(); const currentMonthStr = (today.getMonth() + 1).toString().padStart(2, '0');
         const currentYearMonth = `${currentYear}-${currentMonthStr}`;
-        
+
         // Fetch Precio Agua M3 from Suministros
         try {
             const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
@@ -166,15 +163,15 @@ export default function ReciboUsuarioPage() {
                     setPrecioAguaM3(null);
                     toast({ title: "Advertencia", description: "Precio del agua no definido en el suministro principal del mes.", variant: "default"});
                 }
-            } else { 
+            } else {
                 setPrecioAguaM3(null);
                 toast({ title: "Advertencia", description: "No se encontraron datos de suministro de agua para el mes actual. El costo del agua no se calculará.", variant: "default"});
             }
-        } catch (error) { 
-            console.error("Error fetching precio del agua from Suministros:", error); setPrecioAguaM3(null); 
+        } catch (error) {
+            console.error("Error fetching precio del agua from Suministros:", error); setPrecioAguaM3(null);
             toast({ title: "Error al Cargar Precio del Agua", description: "No se pudo obtener el precio del agua desde Suministros.", variant: "destructive" });
         } finally { setIsLoadingPrecioAguaM3(false); }
-        
+
         const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
         const conceptosCollRef = collection(db, conceptosItemsPath);
         const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc"));
@@ -202,12 +199,12 @@ export default function ReciboUsuarioPage() {
               const deptosSnapshot = await getDocs(deptosCollectionRef);
               deptosSnapshot.forEach((deptoDocSnap) => {
                 const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-                let participacionString = "0.00"; 
+                let participacionString = "0.00";
                 if (selectedCondominio?.porcentaje && selectedCondominio?.metrajeCondominio && selectedCondominio.metrajeCondominio > 0 && data.unidadesAdicionales) {
                     const totalMetrosDept = data.unidadesAdicionales.reduce((sum, u) => sum + (Number(u.metrosCuadrados) || 0), 0);
                     if (totalMetrosDept > 0) {
                         const percentage = (totalMetrosDept / selectedCondominio.metrajeCondominio) * 100;
-                        participacionString = String(Number(percentage.toFixed(4))); 
+                        participacionString = String(Number(percentage.toFixed(4)));
                     }
                 }
 
@@ -240,19 +237,19 @@ export default function ReciboUsuarioPage() {
               });
             }
           }
-          allDepts.sort((a,b) => { 
+          allDepts.sort((a,b) => {
             const etapaComp = (a.etapaNombre || '').localeCompare(b.etapaNombre || ''); if (etapaComp !== 0) return etapaComp;
             const torreComp = (a.torreNombre || '').localeCompare(b.torreNombre || ''); if (torreComp !== 0) return torreComp;
             return (a.numeroDepto || '').localeCompare(b.numeroDepto || '');
           });
           setRegisteredDepartamentos(allDepts);
-          if (allDepts.length > 0 && !allDepts.find(d => d.id === selectedDepartamentoId)) { /* setSelectedDepartamentoId(allDepts[0].id); */ } 
+          if (allDepts.length > 0 && !allDepts.find(d => d.id === selectedDepartamentoId)) { /* setSelectedDepartamentoId(allDepts[0].id); */ }
           else if (allDepts.length === 0) { setSelectedDepartamentoId(undefined); }
         } catch (error) { console.error("Error fetching departamentos:", error); toast({ title: "Error al Cargar Departamentos", variant: "destructive" }); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, selectedDepartamentoId]); 
+  }, [selectedCondominio, toast, selectedDepartamentoId]);
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
@@ -281,7 +278,7 @@ export default function ReciboUsuarioPage() {
   const consumoDataCalculado = React.useMemo<ConsumoData>(() => {
     if (!currentDepartamento) return { anterior: "Sin Lectura", actual: "Sin Lectura", total: "0 m³", totalNumerico: 0 };
     const lecturaActualNum = currentDepartamento.lectura_actual_contometro; const lecturaAnteriorNum = currentDepartamento.lectura_anterior_contometro;
-    
+
     const formatReading = (val?: number | null) => (typeof val === 'number' && !isNaN(val)) ? `${String(Number(val.toFixed(3)))} m³` : "Sin Lectura";
     const actualStr = formatReading(lecturaActualNum);
     const anteriorStr = formatReading(lecturaAnteriorNum);
@@ -289,9 +286,9 @@ export default function ReciboUsuarioPage() {
     let totalStr = "0 m³"; let totalNum = 0;
     if (typeof lecturaActualNum === 'number' && typeof lecturaAnteriorNum === 'number' && !isNaN(lecturaActualNum) && !isNaN(lecturaAnteriorNum)) {
       const consumo = lecturaActualNum - lecturaAnteriorNum;
-      if (consumo >= 0) { totalNum = consumo; totalStr = `${String(Number(consumo.toFixed(3)))} m³`; } 
+      if (consumo >= 0) { totalNum = consumo; totalStr = `${String(Number(consumo.toFixed(3)))} m³`; }
       else { totalStr = "Inválido"; }
-    } else if (actualStr !== "Sin Lectura" && anteriorStr === "Sin Lectura") { totalStr = "N/A"; } 
+    } else if (actualStr !== "Sin Lectura" && anteriorStr === "Sin Lectura") { totalStr = "N/A"; }
       else if (actualStr === "Sin Lectura" && anteriorStr !== "Sin Lectura") { totalStr = "N/A"; }
     return { anterior: anteriorStr, actual: actualStr, total: totalStr, totalNumerico: totalNum };
   }, [currentDepartamento]);
@@ -303,34 +300,57 @@ export default function ReciboUsuarioPage() {
     const precioM3Actual = (precioAguaM3 !== null && precioAguaM3 > 0) ? precioAguaM3 : 0;
     const consumoTotalNumericoStr = String(Number(consumoDataCalculado.totalNumerico.toFixed(3)));
     const montoConsumoAgua = consumoDataCalculado.totalNumerico * precioM3Actual;
-    const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3Actual.toFixed(2)} por m³)`;
-    cargos.push({ concepto: conceptoAgua, monto: montoConsumoAgua.toFixed(2) });
+
+    if (precioM3Actual > 0 && consumoDataCalculado.totalNumerico > 0) {
+      const conceptoAgua = `Consumo de agua (${consumoTotalNumericoStr} m³ @ S/. ${precioM3Actual.toFixed(3)} por m³)`;
+      cargos.push({ concepto: conceptoAgua, monto: montoConsumoAgua.toFixed(2) });
+    }
+
 
     conceptosDelMes.forEach(concepto => {
       let aplica = false;
       if (concepto.aplicableA === 'condominio') { aplica = true; }
-      else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(currentDepartamento.etapaId || "")) { aplica = true; } // Updated
-      else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === currentDepartamento.etapaId && concepto.torresSeleccionadasIds?.includes(currentDepartamento.torreId || "")) { aplica = true; } // Updated
+      else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(currentDepartamento.etapaId || "")) { aplica = true; }
+      else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === currentDepartamento.etapaId && concepto.torresSeleccionadasIds?.includes(currentDepartamento.torreId || "")) { aplica = true; }
 
       if (aplica) {
         let montoCalculadoConcepto = 0;
-        if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) {
+
+        if (concepto.tipoConcepto === 'suministro_agua' && Array.isArray(concepto.suministrosParaConcepto)) {
+            (concepto.suministrosParaConcepto).forEach(suministroConcepto => {
+                if (Array.isArray(suministroConcepto.lecturasDetalladasParaEsteConcepto)) {
+                    suministroConcepto.lecturasDetalladasParaEsteConcepto.forEach(lecturaDetallada => {
+                        const lecturaAplicaAEtapaDepto = lecturaDetallada.unidadId?.includes(`etapa:${currentDepartamento.etapaId}:`);
+                        const esAreaComunDeEtapa = lecturaDetallada.tipoUnidad === 'area_comun' && lecturaAplicaAEtapaDepto;
+                        const esGaritaDeEtapa = lecturaDetallada.tipoUnidad === 'garita' && lecturaAplicaAEtapaDepto;
+
+                        if (esAreaComunDeEtapa || esGaritaDeEtapa) {
+                           if (typeof lecturaDetallada.monto === 'number' && !isNaN(lecturaDetallada.monto)) {
+                             montoCalculadoConcepto += lecturaDetallada.monto;
+                           }
+                        }
+                    });
+                }
+            });
+        } else if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) {
           const participacionNum = parseFloat(currentDepartamento.participacion || "0");
           if (!isNaN(participacionNum) && participacionNum > 0) {
             montoCalculadoConcepto = (participacionNum / 100) * concepto.montoGasto;
           }
-        } else { 
-           montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado)) 
-             ? concepto.montoPorDepartamentoCalculado 
-             : 0; 
+        } else if (concepto.tipoCalculoMonto === 'division') {
+           montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado))
+             ? concepto.montoPorDepartamentoCalculado
+             : 0;
         }
-        
+
         let nombreConceptoDisplay = concepto.conceptoGeneral;
-        if (concepto.tipoConcepto === 'suministro_energia' || concepto.tipoConcepto === 'suministro_agua') {
+        if (concepto.tipoConcepto === 'suministro_energia') {
              nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro || 'N/A'})`;
         }
 
-        cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
+        if (montoCalculadoConcepto > 0) {
+          cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
+        }
       }
     });
     return cargos;
@@ -363,7 +383,7 @@ export default function ReciboUsuarioPage() {
     else if (180 <= h && h < 240) { r = 0; g = x; b = c; }
     else if (240 <= h && h < 300) { r = x; g = 0; b = c; }
     else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
-    
+
     r = Math.round((r + m) * 255);
     g = Math.round((g + m) * 255);
     b = Math.round((b + m) * 255);
@@ -420,16 +440,16 @@ export default function ReciboUsuarioPage() {
       } else {
         toast({ title: "Error al Generar PDF", description: "No se pudo crear el documento PDF.", variant: "destructive" });
       }
-    } catch (error: any) { 
-        console.error("Error al generar PDF:", error); 
+    } catch (error: any) {
+        console.error("Error al generar PDF:", error);
         toast({ title: "Error al Generar PDF", description: error.message || "Ocurrió un error inesperado.", variant: "destructive" });
-    } finally { 
-        setIsGeneratingPdf(false); 
+    } finally {
+        setIsGeneratingPdf(false);
     }
   };
 
 
-  const handleSendEmail = () => { 
+  const handleSendEmail = () => {
       if (!currentDepartamento?.correo) {
           toast({ title: "Correo no disponible", description: "Este departamento no tiene un correo electrónico registrado.", variant: "destructive"});
           return;
@@ -441,8 +461,8 @@ export default function ReciboUsuarioPage() {
       toast({ title: "Cliente de Correo Abierto", description: "Prepara el correo y adjunta el PDF descargado."});
   };
   const canDownloadOrEmail = !isLoadingDepartamentos && currentDepartamento && selectedCondominio && !isLoadingCondominioContext && !isLoadingBillingConfig && calculatedReceiptDates && !isLoadingPrecioAguaM3 && !isLoadingConceptos && !isGeneratingPdf;
-  
-  const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? { 
+
+  const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
       nombre: selectedCondominio.nombre,
       direccion: selectedCondominio.direccion,
       nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
@@ -481,7 +501,20 @@ export default function ReciboUsuarioPage() {
                 {(isLoadingDepartamentos || isLoadingBillingConfig || isLoadingPrecioAguaM3 || isLoadingConceptos) && selectedCondominio ? (
                   <div className="flex justify-center items-center py-8 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary" /> <p className="ml-3 text-muted-foreground">Cargando detalles...</p> </div>
                 ) : currentDepartamento && selectedCondominio ? (
-                   <ReciboPreview id="recibo-para-pdf-preview" selectedCondominio={condominioParaPreview} currentDepartamento={currentDepartamento} calculatedReceiptDates={calculatedReceiptDates} isLoadingBillingConfig={isLoadingBillingConfig} totalAreaPropiedadesCliente={totalAreaPropiedadesCliente} consumoData={consumoDataCalculado} cargosData={cargosDataDinamicos} totalAPagarData={totalAPagarDataDinamico} verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual} verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior} />
+                   <ReciboPreview
+                      id="recibo-para-pdf-preview"
+                      selectedCondominio={condominioParaPreview}
+                      currentDepartamento={currentDepartamento}
+                      calculatedReceiptDates={calculatedReceiptDates}
+                      isLoadingBillingConfig={isLoadingBillingConfig}
+                      totalAreaPropiedadesCliente={totalAreaPropiedadesCliente}
+                      consumoData={consumoDataCalculado}
+                      cargosData={cargosDataDinamicos}
+                      totalAPagarData={totalAPagarDataDinamico}
+                      verificacionImagenUrl={currentDepartamento?.url_foto_lectura_actual}
+                      verificacionImagenUrlAnterior={currentDepartamento?.url_foto_lectura_anterior}
+                      precioAguaM3={precioAguaM3}
+                    />
                 ) : ( <p className="text-center text-muted-foreground py-6 print:hidden"> {selectedCondominio && registeredDepartamentos.length > 0 ? 'Selecciona un departamento para ver su recibo.' : selectedCondominio && registeredDepartamentos.length === 0 && !isLoadingBillingConfig && !isLoadingDepartamentos && !isLoadingPrecioAguaM3 && !isLoadingConceptos ? 'No hay departamentos registrados.' : 'Selecciona un condominio.' } </p> )}
                 {currentDepartamento && selectedCondominio && (
                    <CardFooter className="pt-8 flex flex-col sm:flex-row justify-end gap-3 print:hidden">
@@ -498,3 +531,4 @@ export default function ReciboUsuarioPage() {
   );
 }
 
+    

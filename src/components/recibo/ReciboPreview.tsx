@@ -30,9 +30,9 @@ export interface DepartamentoInfoPDF {
   torreNombre?: string;
   correo?: string;
   celular?: string;
-  participacion?: string; 
-  url_foto_lectura_actual?: string; 
-  url_foto_lectura_anterior?: string; 
+  participacion?: string;
+  url_foto_lectura_actual?: string;
+  url_foto_lectura_anterior?: string;
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
   // Campos para datos bancarios de etapa/torre
@@ -54,7 +54,7 @@ export interface CondominioInfoPDF {
   cci?: string | null;
   direccion?: string | null;
   logoReciboUrl?: string | null;
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; 
+  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
 }
 
 export interface CalculatedReceiptDates {
@@ -74,7 +74,7 @@ export interface CargoItem {
 }
 
 export interface ReciboPreviewProps {
-  id?: string; 
+  id?: string;
   selectedCondominio: CondominioInfoPDF | null;
   currentDepartamento: DepartamentoInfoPDF | undefined;
   calculatedReceiptDates: CalculatedReceiptDates | null;
@@ -85,6 +85,7 @@ export interface ReciboPreviewProps {
   totalAPagarData: string;
   verificacionImagenUrl?: string;
   verificacionImagenUrlAnterior?: string;
+  precioAguaM3: number | null;
 }
 
 const ReciboPreview: React.FC<ReciboPreviewProps> = ({
@@ -99,6 +100,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   totalAPagarData,
   verificacionImagenUrl,
   verificacionImagenUrlAnterior,
+  precioAguaM3,
 }) => {
 
   const getDatosPago = () => {
@@ -132,13 +134,13 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   const datosPagoParaSeccion = getDatosPago();
 
   return (
-    <div 
-      id={id} 
+    <div
+      id={id}
       className="border-2 border-foreground/20 bg-card text-card-foreground shadow-xl rounded-lg text-sm leading-relaxed print:border-none print:shadow-none print:p-0 overflow-hidden"
     >
-      <CabeceraRecibo 
-        condominio={selectedCondominio} 
-        logoUrl={selectedCondominio?.logoReciboUrl} 
+      <CabeceraRecibo
+        condominio={selectedCondominio}
+        logoUrl={selectedCondominio?.logoReciboUrl}
       />
 
       <div className="p-3 sm:p-4 md:p-5 flow-root">
@@ -148,7 +150,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
           <SeccionDetallesRecibo
             reciboDates={calculatedReceiptDates}
             isLoadingBillingConfig={isLoadingBillingConfig}
-            participacion={currentDepartamento?.participacion} 
+            participacion={currentDepartamento?.participacion}
           />
         </div>
 
@@ -157,27 +159,27 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
           <SeccionVerificacionLecturaAnterior imagenUrlAnterior={verificacionImagenUrlAnterior} />
           <SeccionVerificacionLectura imagenUrl={verificacionImagenUrl} />
         </div>
-        
+
         {/* Fila 3: Principal de Contenido (Consumo/Unidades y Cargos) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 mb-6">
           {/* Columna Izquierda: Consumo y Unidades */}
           <div className="flex flex-col gap-4">
-            <SeccionConsumoAgua consumo={consumoData} />
-            <SeccionUnidades 
-              unidades={currentDepartamento?.unidades} 
-              totalArea={totalAreaPropiedadesCliente} 
+            <SeccionConsumoAgua consumo={consumoData} precioAguaM3={precioAguaM3} />
+            <SeccionUnidades
+              unidades={currentDepartamento?.unidades}
+              totalArea={totalAreaPropiedadesCliente}
               participacion={currentDepartamento?.participacion}
             />
           </div>
-          
+
           {/* Columna Derecha: Cargos */}
           <div className="flex flex-col gap-4">
             <SeccionCargos cargos={cargosData} />
           </div>
         </div>
-        
+
         <BarraTotal total={totalAPagarData} />
-        <SeccionPagos datosPago={datosPagoParaSeccion} />
+        <SeccionPagos datos={datosPagoParaSeccion} />
         <FooterRecibo />
       </div>
     </div>

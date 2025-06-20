@@ -11,9 +11,14 @@ interface ConsumoData {
 
 interface SeccionConsumoAguaProps {
   consumo: ConsumoData;
+  precioAguaM3: number | null; // Added
 }
 
-const SeccionConsumoAgua: React.FC<SeccionConsumoAguaProps> = ({ consumo }) => {
+const SeccionConsumoAgua: React.FC<SeccionConsumoAguaProps> = ({ consumo, precioAguaM3 }) => {
+  const displayPrecioAguaM3 = precioAguaM3 !== null && precioAguaM3 > 0 
+    ? `S/. ${precioAguaM3.toFixed(3)} / m³` 
+    : 'N/A';
+
   return (
     <div className="space-y-1 min-w-0"> 
       <div>
@@ -42,6 +47,10 @@ const SeccionConsumoAgua: React.FC<SeccionConsumoAguaProps> = ({ consumo }) => {
                 <td className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">CONSUMO TOTAL</td>
                 <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{consumo.total}</td>
               </tr>
+              <tr>
+                <td className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">PRECIO POR M³</td>
+                <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayPrecioAguaM3}</td>
+              </tr>
             </tfoot>
           </table>
         </div>
@@ -51,3 +60,4 @@ const SeccionConsumoAgua: React.FC<SeccionConsumoAguaProps> = ({ consumo }) => {
 };
 
 export default SeccionConsumoAgua;
+
