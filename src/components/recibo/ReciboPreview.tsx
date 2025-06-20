@@ -201,4 +201,3 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 };
 
 export default ReciboPreview;
-
