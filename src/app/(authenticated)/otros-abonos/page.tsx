@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore'; // Imported orderBy
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
@@ -87,7 +87,7 @@ export default function EmisionRecibosGeneralesPage() {
       // 2. Obtener Conceptos de Gasto del Mes
       const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
       const conceptosCollRef = collection(db, conceptosItemsPath);
-      const qConceptos = firestoreQuery(conceptosCollRef, firestoreQuery(collection(db, conceptosItemsPath), Timestamp.fromDate(new Date(year, parseInt(month)-1, 1)) <= firestoreQuery(collection(db, conceptosItemsPath), firestoreQuery(collection(db, conceptosItemsPath), orderBy("fechaCreacion", "asc")))));
+      const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc")); // Corrected query
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
       setConceptosGastoMesActual(fetchedConceptos);
@@ -146,8 +146,10 @@ export default function EmisionRecibosGeneralesPage() {
         fetchedConceptos.forEach(concepto => {
           let aplica = false;
           if (concepto.aplicableA === 'condominio') aplica = true;
-          else if (concepto.aplicableA === 'etapa' && concepto.etapaSeleccionadaId === depto.etapaId) aplica = true;
-          else if (concepto.aplicableA === 'torre' && concepto.torreSeleccionadaId === depto.torreId && concepto.etapaSeleccionadaId === depto.etapaId) aplica = true;
+          // Check for etapasMultiplesIds in concepto for 'etapa' applicability
+          else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId)) aplica = true;
+          // Check for torresMultiplesIds and etapaUnicaFiltroTorresId for 'torre' applicability
+          else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === depto.etapaId && concepto.torresSeleccionadasIds?.includes(depto.torreId)) aplica = true;
 
           if (aplica) {
             let montoConceptoParaDepto = 0;
@@ -227,9 +229,9 @@ export default function EmisionRecibosGeneralesPage() {
                 <p className="text-lg font-semibold">No has seleccionado un condominio</p>
                 <p className="text-muted-foreground text-justify px-4 sm:px-8">
                   Para ver la información de esta sección, primero debes seleccionar un condominio activo.
-                  {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
+                  {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
                 </p>
-                {role === 'manager' && (
+                {role === 'gerente' && (
                   <Link href="/condominio" passHref>
                     <Button variant="outline">
                       <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
@@ -350,3 +352,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
