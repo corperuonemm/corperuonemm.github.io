@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useMemo, useEffect } from 'react'; // Added useEffect
+import React, { useMemo, useEffect } from 'react';
 import { Loader2, Save, Hash } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,18 +23,18 @@ interface FacturacionAguaFormProps {
   meterReading: string;
   setMeterReading: (value: string) => void;
   previewUrl: string | null;
-  setPreviewUrl: (url: string | null) => void; // Added setter for previewUrl
+  setPreviewUrl: (url: string | null) => void;
   handleFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   fileInputRef: React.RefObject<HTMLInputElement>;
   fileInputCaptureRef: React.RefObject<HTMLInputElement>;
   handleRetakeOrReupload: () => void;
 
   showLecturaAnterior: boolean;
-  setShowLecturaAnterior: (show: boolean) => void; // Added setter for showLecturaAnterior
+  setShowLecturaAnterior: (show: boolean) => void;
   meterReadingAnterior: string;
   setMeterReadingAnterior: (value: string) => void;
   previewUrlAnterior: string | null;
-  setPreviewUrlAnterior: (url: string | null) => void; // Added setter for previewUrlAnterior
+  setPreviewUrlAnterior: (url: string | null) => void;
   handleFileChangeAnterior: (event: React.ChangeEvent<HTMLInputElement>) => void;
   fileInputRefAnterior: React.RefObject<HTMLInputElement>;
   fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>;
@@ -115,7 +115,6 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
         setFechaLecturaAnteriorSeleccionada(undefined);
       }
     } else {
-      // Clear fields if no department is selected
       setMeterReading("");
       setPreviewUrl(null);
       setMeterReadingAnterior("");
@@ -196,19 +195,38 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
         </div>
 
         {selectedDepartamentoId && (
-          <div className="space-y-2 pt-2">
-            <Label htmlFor="consumo-registrado-firestore" className="flex items-center gap-1">
-              <Hash className="h-4 w-4 text-muted-foreground" />
-              Consumo Registrado en BD (m³)
-            </Label>
-            <Input
-              id="consumo-registrado-firestore"
-              type="text"
-              value={consumoRegistradoFirestore}
-              readOnly
-              className="bg-muted font-medium"
-              disabled={!selectedDepartamentoId || isSubmitting}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="space-y-2">
+              <Label htmlFor="consumo-registrado-firestore" className="flex items-center gap-1">
+                <Hash className="h-4 w-4 text-muted-foreground" />
+                Consumo Registrado en BD (m³)
+              </Label>
+              <Input
+                id="consumo-registrado-firestore"
+                type="text"
+                value={consumoRegistradoFirestore}
+                readOnly
+                className="bg-muted font-medium"
+                disabled={isSubmitting}
+              />
+            </div>
+            {showLecturaAnterior && (
+                <div className="space-y-2">
+                    <Label htmlFor="consumo-calculado-form" className="flex items-center gap-1">
+                        <Hash className="h-4 w-4 text-muted-foreground" />
+                        Consumo Calculado (Formulario Actual)
+                    </Label>
+                    <Input
+                        id="consumo-calculado-form"
+                        type="text"
+                        value={`${consumoCalculadoForm} m³`}
+                        readOnly
+                        className="bg-muted font-medium"
+                        disabled={isSubmitting}
+                    />
+                    {consumoCalculadoForm === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
+                </div>
+            )}
           </div>
         )}
 
@@ -254,21 +272,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               isDepartamentoSelected={!!selectedDepartamentoId}
               isMobile={isMobile}
             />
-            <div className="space-y-2 pt-2">
-              <Label htmlFor="consumo-calculado-form" className="flex items-center gap-1">
-                <Hash className="h-4 w-4 text-muted-foreground" />
-                Consumo Calculado (Formulario Actual)
-              </Label>
-              <Input
-                id="consumo-calculado-form"
-                type="text"
-                value={`${consumoCalculadoForm} m³`}
-                readOnly
-                className="bg-muted font-medium"
-                disabled={!selectedDepartamentoId || isSubmitting}
-              />
-              {consumoCalculadoForm === "Inválido" && <p className="text-xs text-destructive mt-1">La lectura actual debe ser mayor o igual a la anterior.</p>}
-            </div>
+            {/* "Consumo Calculado" ya se movió arriba */}
           </>
         )}
 
