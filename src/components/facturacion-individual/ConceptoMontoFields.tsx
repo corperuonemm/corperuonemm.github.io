@@ -26,15 +26,15 @@ const ConceptoMontoFields: React.FC = () => {
 
   useEffect(() => {
     if (isSuministroConLecturasDetalladas) {
-      let totalMontoLecturas = 0;
+      let totalMontoDesdeSuministros = 0;
       suministrosParaConcepto.forEach(suministro => {
         if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
           suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
-            totalMontoLecturas += (Number(lectura.monto) || 0);
+            totalMontoDesdeSuministros += (Number(lectura.monto) || 0);
           });
         }
       });
-      setValue('montoGasto', totalMontoLecturas, { shouldValidate: true, shouldDirty: true });
+      setValue('montoGasto', parseFloat(totalMontoDesdeSuministros.toFixed(2)), { shouldValidate: true, shouldDirty: true });
     }
   }, [suministrosParaConcepto, isSuministroConLecturasDetalladas, setValue, tipoConcepto]);
 
@@ -48,7 +48,7 @@ const ConceptoMontoFields: React.FC = () => {
   let montoPorDepartamentoDisplay: string = "0.00";
   let montoGastoPlaceholder = "Ej: 500.00";
 
-  if (tipoCalculoMonto === 'division' && !isSuministroConLecturasDetalladas) {
+  if (tipoCalculoMonto === 'division') {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
         montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
@@ -71,14 +71,14 @@ const ConceptoMontoFields: React.FC = () => {
           <FormItem className="space-y-1.5 pb-2">
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
                 <Tag className="h-4 w-4 text-primary" />
-                Aplicar Monto Como:
+                Aplicar Monto Total Como:
             </FormLabel>
             <FormControl>
               <RadioGroup
                 onValueChange={field.onChange}
                 value={field.value}
                 className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
-                disabled={isSuministroConLecturasDetalladas} 
+                // RadioGroup is NOT disabled when isSuministroConLecturasDetalladas is true
               >
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="division" id="calc-division" /></FormControl>
@@ -90,11 +90,6 @@ const ConceptoMontoFields: React.FC = () => {
                 </FormItem>
               </RadioGroup>
             </FormControl>
-            {isSuministroConLecturasDetalladas && (
-              <p className="text-xs text-muted-foreground">
-                El tipo de cálculo se infiere de las lecturas detalladas y montos de los suministros añadidos.
-              </p>
-            )}
             <FormMessage />
           </FormItem>
         )}
@@ -118,7 +113,7 @@ const ConceptoMontoFields: React.FC = () => {
                 value={field.value ?? ""} 
                 onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
                 className={cn("text-sm h-9", isSuministroConLecturasDetalladas && "bg-muted/70 text-muted-foreground")}
-                readOnly={isSuministroConLecturasDetalladas}
+                readOnly={isSuministroConLecturasDetalladas} // Always read-only if derived from supplies
               />
             </FormControl>
             {isSuministroConLecturasDetalladas && (
@@ -131,13 +126,13 @@ const ConceptoMontoFields: React.FC = () => {
         )}
       />
       
-      {tipoCalculoMonto === 'porcentaje' && !isSuministroConLecturasDetalladas && (
+      {tipoCalculoMonto === 'porcentaje' && ( // This description applies whether it's a supply or not
         <p className="text-xs text-muted-foreground pt-0.5">
-          Este monto se cobrará a los propietarios según su % de participación definido en el condominio.
+          Este monto total se cobrará a los propietarios según su % de participación definido en el condominio.
         </p>
       )}
 
-      {tipoCalculoMonto === 'division' && !isSuministroConLecturasDetalladas && (
+      {tipoCalculoMonto === 'division' && ( // This section applies whether it's a supply or not
         <>
           <FormField
             control={control}

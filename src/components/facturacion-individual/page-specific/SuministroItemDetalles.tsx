@@ -6,9 +6,9 @@ import { useFormContext, useFieldArray, type Control, type UseFormReturn, type F
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "@/components/ui/separator"; // Corrected import
 import { ListChecks, PlusCircle, Trash2, Info, Loader2 } from 'lucide-react';
-import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem } from '@/app/(authenticated)/facturacion-individual/page';
+import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import {
   Accordion,
   AccordionContent,
@@ -29,7 +29,7 @@ import {
 interface SuministroItemDetallesProps {
   control: Control<ConceptoGastoFormValues>;
   suministroIndex: number;
-  suministroItem: Record<"id", string>; // From parent useFieldArray
+  suministroItem: Record<"id", string>; 
   removeSuministro: (index: number) => void;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
@@ -68,6 +68,15 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
   const selectedSuministroData = suministrosAguaDisponibles.find(s => s.numeroSuministro === currentNumeroSuministro);
   const precioAguaM3DelSuministro = selectedSuministroData?.precioAguaM3CalculadoDelSuministro;
 
+  const allSelectedSupplyNumbers = (getValues("suministrosParaConcepto") || [])
+    .map((s, idx) => idx !== suministroIndex ? s.numeroSuministro : null)
+    .filter(Boolean);
+
+  const availableSupplyOptionsForThisItem = suministrosAguaDisponibles.filter(
+    s => !allSelectedSupplyNumbers.includes(s.numeroSuministro) || s.numeroSuministro === currentNumeroSuministro
+  );
+
+
   const handleMontoDetalladoChange = (lecturaIndex: number) => {
     const lecturas = getValues(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`);
     const consumo = lecturas?.[lecturaIndex]?.consumoM3;
@@ -75,8 +84,6 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
 
     if (typeof consumo === 'number' && typeof precio === 'number' && precio > 0) {
       setValue(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto.${lecturaIndex}.monto`, parseFloat((consumo * precio).toFixed(2)), { shouldValidate: true });
-    } else if (typeof consumo === 'number' && (precio === undefined || precio === null || precio <= 0) ) {
-      // If price is not available, but consumo is, user must input monto manually
     }
   };
 
@@ -98,7 +105,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
           montoCalculado = ac.costoDirectoCalculado;
         }
         newDetailedReadings.push({
-          id: `ac-from-supply-${ac.areaComunSelectionKey}-${Date.now()}`,
+          id: `ac-from-supply-${ac.areaComunSelectionKey}-${Date.now()}-${Math.random()}`,
           tipoUnidad: 'area_comun',
           unidadId: ac.areaComunSelectionKey || undefined,
           nombreUnidadDisplay: ac.nombreUnidad || undefined,
@@ -115,7 +122,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
           montoCalculado = ga.costoDirectoCalculado;
         }
         newDetailedReadings.push({
-          id: `ga-from-supply-${ga.garitaSelectionKey}-${Date.now()}`,
+          id: `ga-from-supply-${ga.garitaSelectionKey}-${Date.now()}-${Math.random()}`,
           tipoUnidad: 'garita',
           unidadId: ga.garitaSelectionKey || undefined,
           nombreUnidadDisplay: ga.nombreUnidad || undefined,
@@ -124,7 +131,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
         });
       });
     }
-    replaceLecturasDetalladas(newDetailedReadings as any); // Replace all existing detailed readings
+    replaceLecturasDetalladas(newDetailedReadings as any);
   };
 
 
@@ -154,8 +161,8 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                 <SelectContent>
                   {isLoadingSuministrosAgua ? (
                     <div className="flex items-center justify-center p-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                  ) : suministrosAguaDisponibles.length > 0 ? (
-                    suministrosAguaDisponibles.map(s => (
+                  ) : availableSupplyOptionsForThisItem.length > 0 ? (
+                    availableSupplyOptionsForThisItem.map(s => (
                       <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
                         {s.numeroSuministro}
                         {s.precioAguaM3CalculadoDelSuministro !== undefined && s.precioAguaM3CalculadoDelSuministro !== null && (
@@ -164,7 +171,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                       </SelectItem>
                     ))
                   ) : (
-                    <div className="p-2 text-xs text-muted-foreground text-center">No hay suministros activos.</div>
+                    <div className="p-2 text-xs text-muted-foreground text-center">No hay más suministros disponibles.</div>
                   )}
                 </SelectContent>
               </Select>
@@ -216,7 +223,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
                           </Table>
                           </div>
                       )}
-                      <Button type="button" variant="outline" size="sm" className="text-[10px] h-6 mt-1.5" onClick={() => appendLecturaDetallada({ id: `lectura-det-${Date.now()}`, tipoUnidad: 'area_comun', unidadId: '', consumoM3: undefined, monto: undefined } as any)}><PlusCircle className="mr-1 h-3 w-3" /> Añadir Lectura Detallada</Button>
+                      <Button type="button" variant="outline" size="sm" className="text-[10px] h-6 mt-1.5" onClick={() => appendLecturaDetallada({ id: `lectura-det-${Date.now()}-${Math.random()}`, tipoUnidad: 'area_comun', unidadId: '', consumoM3: undefined, monto: undefined } as any)}><PlusCircle className="mr-1 h-3 w-3" /> Añadir Lectura Detallada</Button>
                   </CardContent>
                     {lecturasDetalladasFields.length > 0 && (
                       <CardFooter className="p-1.5 border-t bg-muted/50">
@@ -235,4 +242,3 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
 };
 
 export default SuministroItemDetalles;
-
