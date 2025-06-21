@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -104,8 +105,8 @@ service cloud.firestore {
         allow create, update, delete: if isGerente() || isAdministrador();
       }
       
-      // Rules for the flat 'Agua_Suministros' subcollection
-      match /Agua_Suministros/{suministroId} {
+      // Rules for the flat 'Agua' subcollection
+      match /Agua/{suministroId} {
         allow read: if isGerente() || isSupervisor() || isAdministrador();
         allow create, update, delete: if isGerente() || isAdministrador();
       }
