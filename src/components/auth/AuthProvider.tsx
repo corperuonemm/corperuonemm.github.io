@@ -200,7 +200,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           uid: newUser.uid,
           email: newUser.email,
           role: userRoleInFirestore,
-          requestedRole: requestedRoleForApproval, // Almacenar el rol solicitado si está pendiente
+          requestedRole: requestedRoleForApproval || null, // FIX: Ensure value is not undefined
           name: newUser.email.split('@')[0] || 'Usuario',
           createdAt: Timestamp.fromDate(new Date()),
         });
