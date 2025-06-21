@@ -4,8 +4,9 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCondominio } from '@/contexts/CondominioContext';
-import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
+import { db, functions } from '@/lib/firebase';
+import { collection, getDocs, doc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -353,79 +354,57 @@ export default function CondominioPage() {
   
   const handleConfirmDelete = async () => {
     if (isSupervisor) {
-        toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive" });
-        return;
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive" });
+      return;
     }
     if (deletePasswordInput !== MANAGER_KEY) {
-        toast({ title: "Error de Autenticación", description: "Clave de gerente incorrecta.", variant: "destructive" });
-        return;
+      toast({ title: "Error de Autenticación", description: "Clave de gerente incorrecta.", variant: "destructive" });
+      return;
     }
     if (!condominioToDeleteName) return;
 
     setIsDeleting(true);
-    toast({ title: "Eliminación en Proceso...", description: `Borrando ${condominioToDeleteName} y todos sus datos. Esto puede tardar...`, variant: "default", duration: 15000 });
+    toast({
+      title: "Eliminación en Proceso...",
+      description: `Borrando ${condominioToDeleteName} y todos sus datos. Esto puede tardar varios minutos...`,
+      variant: "default",
+      duration: 15000,
+    });
 
     try {
-        const condominioRef = doc(db, 'condominios', condominioToDeleteName);
-        const docsToDelete: DocumentReference[] = [];
+      const recursivelyDeleteCondominio = httpsCallable(functions, 'recursivelyDeleteCondominio');
+      const result = await recursivelyDeleteCondominio({ condominioId: condominioToDeleteName });
+      
+      const data = result.data as { success: boolean; message: string };
 
-        const flatSubcollections = ['Agua', 'conceptos_gasto', 'configuracion', 'alquileres_sum'];
-        for (const subCollName of flatSubcollections) {
-            const subCollRef = collection(db, condominioRef.path, subCollName);
-            const snapshot = await getDocs(subCollRef);
-            snapshot.forEach(docSnap => docsToDelete.push(docSnap.ref));
-        }
+      if (data.success) {
+        toast({
+          title: "Condominio Eliminado Completamente",
+          description: data.message,
+        });
 
-        const etapasRef = collection(db, condominioRef.path, 'etapas');
-        const etapasSnap = await getDocs(etapasRef);
-        for (const etapaDoc of etapasSnap.docs) {
-            const etapaSubcollections = ['torres', 'garitas', 'areas_comunes'];
-            for (const etapaSubCollName of etapaSubcollections) {
-                const subCollRef = collection(db, etapaDoc.ref.path, etapaSubCollName);
-                const subCollSnap = await getDocs(subCollRef);
-                for (const itemDoc of subCollSnap.docs) {
-                    if (etapaSubCollName === 'torres') {
-                        const deptosRef = collection(db, itemDoc.ref.path, 'departamentos');
-                        const deptosSnap = await getDocs(deptosRef);
-                        deptosSnap.forEach(deptoDoc => docsToDelete.push(deptoDoc.ref));
-                    }
-                    docsToDelete.push(itemDoc.ref);
-                }
-            }
-            docsToDelete.push(etapaDoc.ref);
-        }
-
-        if (docsToDelete.length > 0) {
-            const batchSize = 500;
-            for (let i = 0; i < docsToDelete.length; i += batchSize) {
-                const batch = writeBatch(db);
-                const chunk = docsToDelete.slice(i, i + batchSize);
-                chunk.forEach(docRef => batch.delete(docRef));
-                await batch.commit();
-            }
-        }
-        
-        await deleteDoc(condominioRef);
-
+        // Optimistically update the UI
         const updatedList = condominiosList.filter(c => c.id !== condominioToDeleteName);
         setCondominiosList(updatedList);
         if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
-            clearSelectedCondominio();
+          clearSelectedCondominio();
         }
-
-        toast({
-            title: "Condominio Eliminado Completamente",
-            description: `El condominio "${condominioToDeleteName}" y todos sus datos asociados han sido eliminados.`,
-        });
-
+      } else {
+         throw new Error(data.message || 'La función de borrado no tuvo éxito.');
+      }
     } catch (error: any) {
-        console.error("Error durante el borrado recursivo:", error);
-        toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado. Refresca y vuelve a intentarlo.`, variant: "destructive", duration: 10000 });
+      console.error("Error llamando a la función de borrado:", error);
+      toast({
+        title: "Error al Eliminar Condominio",
+        description: error.message || "Ocurrió un error en el servidor. Revisa los logs de la función.",
+        variant: "destructive",
+        duration: 10000,
+      });
     } finally {
-        setIsDeleting(false);
-        setIsDeleteDialogOpen(false);
-        setCondominioToDeleteName(null);
-        setDeletePasswordInput("");
+      setIsDeleting(false);
+      setIsDeleteDialogOpen(false);
+      setCondominioToDeleteName(null);
+      setDeletePasswordInput("");
     }
   };
   
@@ -475,8 +454,3 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
-
-
-
-
-
