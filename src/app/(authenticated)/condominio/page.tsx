@@ -5,7 +5,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -361,16 +361,26 @@ export default function CondominioPage() {
     try {
       const condominioId = condominioToDeleteName;
       const condominioRef = doc(db, 'condominios', condominioId);
-
-      const deleteSubCollection = async (collPath: string) => {
-        const collRef = collection(db, collPath);
-        const snapshot = await getDocs(collRef);
+      
+      const subcollectionsToDelete = [
+        "configuracion", 
+        "conceptos_gasto", 
+        "Agua_Suministros", 
+        "alquileres_sum",
+        "etapas"
+      ];
+  
+      // Helper function to delete all documents in a collection/subcollection
+      const deleteCollection = async (collectionPath: string) => {
+        const q = query(collection(db, collectionPath));
+        const snapshot = await getDocs(q);
         if (snapshot.empty) return;
-        for (const docSnap of snapshot.docs) {
-          await deleteDoc(doc(db, collPath, docSnap.id));
-        }
+        const batch = writeBatch(db);
+        snapshot.docs.forEach(docSnap => batch.delete(docSnap.ref));
+        await batch.commit();
       };
-
+  
+      // Delete nested subcollections (etapas -> torres -> departamentos)
       const etapasRef = collection(condominioRef, 'etapas');
       const etapasSnap = await getDocs(etapasRef);
       for (const etapaDoc of etapasSnap.docs) {
@@ -379,19 +389,25 @@ export default function CondominioPage() {
         const torresSnap = await getDocs(torresRef);
         for (const torreDoc of torresSnap.docs) {
           const torreRef = doc(torresRef, torreDoc.id);
-          await deleteSubCollection(`${torreRef.path}/departamentos`);
+          // Delete departamentos within torre
+          await deleteCollection(`${torreRef.path}/departamentos`);
+          // Delete torre doc itself
           await deleteDoc(torreRef);
         }
-        await deleteSubCollection(`${etapaRef.path}/garitas`);
-        await deleteSubCollection(`${etapaRef.path}/areas_comunes`);
+        // Delete other etapa subcollections
+        await deleteCollection(`${etapaRef.path}/garitas`);
+        await deleteCollection(`${etapaRef.path}/areas_comunes`);
+        // Delete etapa doc itself
         await deleteDoc(etapaRef);
       }
-
-      await deleteSubCollection(`${condominioRef.path}/configuracion`);
-      await deleteSubCollection(`${condominioRef.path}/conceptos_gasto`);
-      await deleteSubCollection(`${condominioRef.path}/Agua_Suministros`);
-      await deleteSubCollection(`${condominioRef.path}/alquileres_sum`);
-  
+      
+      // Delete other top-level subcollections
+      await deleteCollection(`${condominioRef.path}/configuracion`);
+      await deleteCollection(`${condominioRef.path}/conceptos_gasto`);
+      await deleteCollection(`${condominioRef.path}/Agua_Suministros`);
+      await deleteCollection(`${condominioRef.path}/alquileres_sum`);
+      
+      // Finally, delete the main condominium document
       await deleteDoc(condominioRef);
   
       const updatedList = contextAllCondominios.filter(c => c.id !== condominioId);
@@ -462,5 +478,3 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
