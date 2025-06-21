@@ -359,72 +359,50 @@ export default function CondominioPage() {
     toast({ title: "Eliminación en Proceso...", description: `Eliminando ${condominioToDeleteName} y todos sus datos. Esto puede tardar...`, variant: "default", duration: 15000 });
     
     try {
-      const condominioId = condominioToDeleteName;
-      const condominioRef = doc(db, 'condominios', condominioId);
+      const condominioRef = doc(db, 'condominios', condominioToDeleteName);
   
-      // Array to hold all deletion promises, although we will await them sequentially for clarity
-      const deletePromises: Promise<any>[] = [];
-      
-      const topLevelSubcollections = ['configuracion', 'conceptos_gasto', 'Agua_Suministros', 'alquileres_sum'];
-
-      // Delete top-level non-nested subcollections first
-      for (const subcollectionName of topLevelSubcollections) {
-          const subcollectionRef = collection(db, condominioRef.path, subcollectionName);
-          const snapshot = await getDocs(subcollectionRef);
-          const batch = writeBatch(db);
-          snapshot.forEach(docSnap => batch.delete(docSnap.ref));
-          deletePromises.push(batch.commit());
-      }
-      
-      await Promise.all(deletePromises); // Wait for top-level subcollection deletion to finish
-
-      // Now handle nested 'etapas' collection
-      const etapasRef = collection(db, condominioRef.path, 'etapas');
-      const etapasSnap = await getDocs(etapasRef);
-
-      for (const etapaDoc of etapasSnap.docs) {
-          const etapaBatch = writeBatch(db);
+      // Helper function to delete a collection and all its subcollections recursively
+      const deleteCollection = async (collectionPath: string) => {
+        const collectionRef = collection(db, collectionPath);
+        const snapshot = await getDocs(collectionRef);
+        const batch = writeBatch(db);
+        for (const docSnap of snapshot.docs) {
+          await deleteCollectionRecursive(docSnap.ref.path);
+          batch.delete(docSnap.ref);
+        }
+        await batch.commit();
+      };
+  
+      // Helper function to delete a document and its subcollections
+      const deleteCollectionRecursive = async (documentPath: string) => {
+          const topLevelSubcollections = ['etapas', 'configuracion', 'conceptos_gasto', 'Agua_Suministros', 'alquileres_sum'];
           
-          // Delete departments within towers
-          const torresRef = collection(db, etapaDoc.ref.path, 'torres');
-          const torresSnap = await getDocs(torresRef);
-          for (const torreDoc of torresSnap.docs) {
-              const deptosRef = collection(db, torreDoc.ref.path, 'departamentos');
-              const deptosSnap = await getDocs(deptosRef);
-              deptosSnap.forEach(deptoDoc => etapaBatch.delete(deptoDoc.ref));
-              // Delete the tower itself after its departments
-              etapaBatch.delete(torreDoc.ref);
+          for (const subcollectionName of topLevelSubcollections) {
+              const subcollectionPath = `${documentPath}/${subcollectionName}`;
+              const subcollectionRef = collection(db, subcollectionPath);
+              const subcollectionSnapshot = await getDocs(subcollectionRef);
+              
+              for (const docSnap of subcollectionSnapshot.docs) {
+                  await deleteCollectionRecursive(docSnap.ref.path); 
+                  await deleteDoc(docSnap.ref);
+              }
           }
-          
-          // Delete garitas
-          const garitasRef = collection(db, etapaDoc.ref.path, 'garitas');
-          const garitasSnap = await getDocs(garitasRef);
-          garitasSnap.forEach(garitaDoc => etapaBatch.delete(garitaDoc.ref));
-          
-          // Delete areas_comunes
-          const areasComunesRef = collection(db, etapaDoc.ref.path, 'areas_comunes');
-          const areasComunesSnap = await getDocs(areasComunesRef);
-          areasComunesSnap.forEach(areaComunDoc => etapaBatch.delete(areaComunDoc.ref));
+      };
 
-          // Finally, delete the etapa itself
-          etapaBatch.delete(etapaDoc.ref);
-          
-          // Commit all deletions for this etapa in one batch
-          await etapaBatch.commit();
-      }
-
-      // After all subcollections and their documents are deleted, delete the main condominio document
+      // Start the recursive deletion from the main document path
+      await deleteCollectionRecursive(condominioRef.path);
+      // Finally, delete the main document itself
       await deleteDoc(condominioRef);
-  
-      const updatedList = contextAllCondominios.filter(c => c.id !== condominioId);
+
+      const updatedList = contextAllCondominios.filter(c => c.id !== condominioToDeleteName);
       setCondominiosList(updatedList);
-      if (selectedCondominio && selectedCondominio.id === condominioId) {
+      if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
         clearSelectedCondominio();
       }
   
       toast({
         title: "Condominio Eliminado Completamente",
-        description: `El condominio "${condominioId}" y todos sus datos asociados han sido eliminados.`,
+        description: `El condominio "${condominioToDeleteName}" y todos sus datos asociados han sido eliminados.`,
       });
   
     } catch (error: any) {
@@ -483,4 +461,5 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
 
