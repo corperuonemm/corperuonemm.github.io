@@ -5,7 +5,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, doc, deleteDoc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
 
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -353,93 +353,79 @@ export default function CondominioPage() {
   
   const handleConfirmDelete = async () => {
     if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive" });
-      return;
+        toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive" });
+        return;
     }
     if (deletePasswordInput !== MANAGER_KEY) {
-      toast({ title: "Error de Autenticación", description: "Clave de gerente incorrecta.", variant: "destructive" });
-      return;
+        toast({ title: "Error de Autenticación", description: "Clave de gerente incorrecta.", variant: "destructive" });
+        return;
     }
     if (!condominioToDeleteName) return;
-  
+
     setIsDeleting(true);
     toast({ title: "Eliminación en Proceso...", description: `Borrando ${condominioToDeleteName} y todos sus datos. Esto puede tardar...`, variant: "default", duration: 15000 });
-  
-    try {
-      const condominioRef = doc(db, 'condominios', condominioToDeleteName);
-  
-      // Define all top-level subcollections to be deleted
-      const topLevelSubcollections = [
-        'Agua', 
-        'conceptos_gasto',
-        'configuracion',
-        'alquileres_sum'
-        // Add other direct subcollections of condominio here if any
-      ];
 
-      // Recursively delete the 'etapas' subcollection and its nested content
-      const etapasRef = collection(db, condominioRef.path, 'etapas');
-      const etapasSnap = await getDocs(etapasRef);
-  
-      for (const etapaDoc of etapasSnap.docs) {
-        const etapaRef = etapaDoc.ref;
-        
-        // Define subcollections within an etapa
-        const etapaSubcollections = ['torres', 'garitas', 'areas_comunes'];
-        for(const subColl of etapaSubcollections) {
-            const subCollRef = collection(db, etapaRef.path, subColl);
-            const subCollSnap = await getDocs(subCollRef);
-            for (const itemDoc of subCollSnap.docs) {
-                // Special handling for 'torres' which has a nested 'departamentos' collection
-                if (subColl === 'torres') {
-                    const deptosRef = collection(db, itemDoc.ref.path, 'departamentos');
-                    const deptosSnap = await getDocs(deptosRef);
-                    const deptoBatch = writeBatch(db);
-                    deptosSnap.forEach(deptoDoc => deptoBatch.delete(deptoDoc.ref));
-                    await deptoBatch.commit();
+    try {
+        const condominioRef = doc(db, 'condominios', condominioToDeleteName);
+        const docsToDelete: DocumentReference[] = [];
+
+        const flatSubcollections = ['Agua', 'conceptos_gasto', 'configuracion', 'alquileres_sum'];
+        for (const subCollName of flatSubcollections) {
+            const subCollRef = collection(db, condominioRef.path, subCollName);
+            const snapshot = await getDocs(subCollRef);
+            snapshot.forEach(docSnap => docsToDelete.push(docSnap.ref));
+        }
+
+        const etapasRef = collection(db, condominioRef.path, 'etapas');
+        const etapasSnap = await getDocs(etapasRef);
+        for (const etapaDoc of etapasSnap.docs) {
+            const etapaSubcollections = ['torres', 'garitas', 'areas_comunes'];
+            for (const etapaSubCollName of etapaSubcollections) {
+                const subCollRef = collection(db, etapaDoc.ref.path, etapaSubCollName);
+                const subCollSnap = await getDocs(subCollRef);
+                for (const itemDoc of subCollSnap.docs) {
+                    if (etapaSubCollName === 'torres') {
+                        const deptosRef = collection(db, itemDoc.ref.path, 'departamentos');
+                        const deptosSnap = await getDocs(deptosRef);
+                        deptosSnap.forEach(deptoDoc => docsToDelete.push(deptoDoc.ref));
+                    }
+                    docsToDelete.push(itemDoc.ref);
                 }
-                // Delete the document in the subcollection (e.g., torre, garita, area_comun)
-                await deleteDoc(itemDoc.ref);
+            }
+            docsToDelete.push(etapaDoc.ref);
+        }
+
+        if (docsToDelete.length > 0) {
+            const batchSize = 500;
+            for (let i = 0; i < docsToDelete.length; i += batchSize) {
+                const batch = writeBatch(db);
+                const chunk = docsToDelete.slice(i, i + batchSize);
+                chunk.forEach(docRef => batch.delete(docRef));
+                await batch.commit();
             }
         }
-        // After cleaning subcollections, delete the etapa document itself
-        await deleteDoc(etapaRef);
-      }
-  
-      // Delete documents from other top-level subcollections
-      for (const subcollectionName of topLevelSubcollections) {
-        const subcollectionRef = collection(db, condominioRef.path, subcollectionName);
-        const snapshot = await getDocs(subcollectionRef);
-        if (!snapshot.empty) {
-            const batch = writeBatch(db);
-            snapshot.forEach(docSnap => batch.delete(docSnap.ref));
-            await batch.commit();
+        
+        await deleteDoc(condominioRef);
+
+        const updatedList = condominiosList.filter(c => c.id !== condominioToDeleteName);
+        setCondominiosList(updatedList);
+        if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
+            clearSelectedCondominio();
         }
-      }
-  
-      // Finally, delete the main condominium document
-      await deleteDoc(condominioRef);
-  
-      // Update UI
-      const updatedList = condominiosList.filter(c => c.id !== condominioToDeleteName);
-      setCondominiosList(updatedList);
-      if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
-        clearSelectedCondominio();
-      }
-  
-      toast({
-        title: "Condominio Eliminado Completamente",
-        description: `El condominio "${condominioToDeleteName}" y todos sus datos asociados han sido eliminados.`,
-      });
-  
+
+        toast({
+            title: "Condominio Eliminado Completamente",
+            description: `El condominio "${condominioToDeleteName}" y todos sus datos asociados han sido eliminados.`,
+        });
+
     } catch (error: any) {
-      console.error("Error durante el borrado recursivo:", error);
-      toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado. Refresca y vuelve a intentarlo.`, variant: "destructive", duration: 10000 });
+        console.error("Error durante el borrado recursivo:", error);
+        toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado. Refresca y vuelve a intentarlo.`, variant: "destructive", duration: 10000 });
     } finally {
-      setIsDeleting(false);
-      setIsDeleteDialogOpen(false);
-      setCondominioToDeleteName(null);
-      setDeletePasswordInput("");
+        setIsDeleting(false);
+        setIsDeleteDialogOpen(false);
+        setCondominioToDeleteName(null);
+        setDeletePasswordInput("");
     }
   };
   
@@ -489,6 +475,7 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
 
 
 
