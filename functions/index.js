@@ -1,4 +1,4 @@
-
+// CÓDIGO FINAL, POTENTE Y FORMATEADO
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 
@@ -36,8 +36,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   // --- PERMISSION CHECK ---
   if (!context.auth) {
     throw new functions.https.HttpsError(
-      "unauthenticated",
-      "La función solo puede ser llamada por un usuario autenticado.",
+        "unauthenticated",
+        "La función solo puede ser llamada por un usuario autenticado.",
     );
   }
 
@@ -47,7 +47,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     const userDoc = await userDocRef.get();
     if (!userDoc.exists) {
       throw new functions.https.HttpsError(
-        "not-found", "No se encontró el perfil de usuario.",
+          "not-found", "No se encontró el perfil de usuario.",
       );
     }
     userRole = userDoc.data().role;
@@ -55,13 +55,13 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     const msg = `Could not fetch user role for UID ${context.auth.uid}`;
     functions.logger.error(msg, e);
     throw new functions.https.HttpsError(
-      "internal", "Error al verificar permisos de usuario.",
+        "internal", "Error al verificar permisos de usuario.",
     );
   }
 
   if (userRole !== "gerente") {
     throw new functions.https.HttpsError(
-      "permission-denied", "Solo los gerentes pueden realizar esta acción.",
+        "permission-denied", "Solo los gerentes pueden realizar esta acción.",
     );
   }
   // --- END PERMISSION CHECK ---
@@ -69,8 +69,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   const condominioId = data.condominioId;
   if (!condominioId || typeof condominioId !== "string") {
     throw new functions.https.HttpsError(
-      "invalid-argument",
-      "Se debe proporcionar un \"condominioId\" válido.",
+        "invalid-argument",
+        "Se debe proporcionar un \"condominioId\" válido.",
     );
   }
 
@@ -83,16 +83,14 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   try {
     await storage.deleteFiles({prefix: storagePrefix});
     functions.logger.info(
-      `Archivos de Storage eliminados en: ${storagePrefix}`,
+        `Archivos de Storage eliminados en: ${storagePrefix}`,
     );
   } catch (error) {
     functions.logger.error(
-      `Error al borrar en Storage para ${storagePrefix}. ` +
+        `Error al borrar en Storage para ${storagePrefix}. ` +
       "Proceso continuará.",
-      error,
+        error,
     );
-    // We don't re-throw here because the folder might not exist,
-    // and we still want to delete the Firestore data.
   }
 
   // --- 2. RECURSIVELY DELETE FIRESTORE DATA ---

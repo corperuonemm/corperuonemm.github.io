@@ -87,10 +87,10 @@ export default function RegistroContometroPage() {
   const [isSubmittingLecturaDepto, setIsSubmittingLecturaDepto] = React.useState<boolean>(false);
   const [isConfirmNoPhotoOpen, setIsConfirmNoPhotoOpen] = React.useState(false);
 
-  const currentDepartamento = React.useMemo(() =>
-    registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
-    [selectedDepartamentoId, registeredDepartamentos]
-  );
+  const currentDepartamento = React.useMemo(() => {
+    if (!selectedDepartamentoId) return undefined;
+    return registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
+  }, [selectedDepartamentoId, registeredDepartamentos]);
 
   const isFormularioLecturasHabilitado = !!selectedCondominio;
 
@@ -221,7 +221,7 @@ export default function RegistroContometroPage() {
     
     setIsSubmittingLecturaDepto(true);
     try {
-      const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", selectedDepartamentoId);
+      const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
       const dataToSave: Partial<FirestoreDepartamentoData> = {};
       let actualReadingWasSavedInThisOperation = false;
       let anteriorReadingWasSavedInThisOperation = false;
@@ -233,8 +233,8 @@ export default function RegistroContometroPage() {
           let fileNameActual = ''; let fileExtensionActual = '.jpg'; const nameParts = selectedFile.name.split('.');
           if (nameParts.length > 1) { const ext = nameParts.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionActual = `.${ext}`; }
           const randomSuffixActual = Math.random().toString(36).substring(2, 8);
-          fileNameActual = `${selectedCondominio.id}_${selectedDepartamentoId}_actual_${Date.now()}_${randomSuffixActual}${fileExtensionActual}`;
-          const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${selectedDepartamentoId}/${fileNameActual}`;
+          fileNameActual = `${selectedCondominio.id}_${currentDepartamento.id}_actual_${Date.now()}_${randomSuffixActual}${fileExtensionActual}`;
+          const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameActual}`;
           const storageRef = storageFirebaseRef(storage, storagePath); const uploadTask = uploadBytesResumable(storageRef, selectedFile);
           await new Promise<void>((resolve, reject) => { uploadTask.on('state_changed', () => { }, reject, async () => { try { dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref); dataToSave.fecha_foto_lectura_actual = Timestamp.now(); resolve(); } catch (error) { reject(error); } }); });
         } else if (!dataToSave.url_foto_lectura_actual && currentDepartamento.url_foto_lectura_actual && meterReading === currentDepartamento.lectura_actual_contometro?.toString()) {
@@ -247,49 +247,57 @@ export default function RegistroContometroPage() {
 
       }
 
-      if (showLecturaAnterior && meterReadingAnterior.trim()) {
-        dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior); dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
-        anteriorReadingWasSavedInThisOperation = true;
-        if (selectedFileAnterior) {
-          let fileNameAnterior = ''; let fileExtensionAnterior = '.jpg'; const namePartsAnterior = selectedFileAnterior.name.split('.');
-          if (namePartsAnterior.length > 1) { const ext = namePartsAnterior.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionAnterior = `.${ext}`; }
-          const randomSuffixAnterior = Math.random().toString(36).substring(2, 8);
-          fileNameAnterior = `${selectedCondominio.id}_${selectedDepartamentoId}_anterior_${Date.now()}_${randomSuffixAnterior}${fileExtensionAnterior}`;
-          const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${selectedDepartamentoId}/${fileNameAnterior}`;
-          const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior); const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
-          await new Promise<void>((resolve, reject) => { uploadTaskAnterior.on('state_changed', () => { }, reject, async () => { try { dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref); dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now(); resolve(); } catch (error) { reject(error); } }); });
-        } else if (!dataToSave.url_foto_lectura_anterior && currentDepartamento.url_foto_lectura_anterior && meterReadingAnterior === currentDepartamento.lectura_anterior_contometro?.toString()) {
-            dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
-            dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
-        } else if (!selectedFileAnterior && dataToSave.url_foto_lectura_anterior === undefined) {
-            dataToSave.url_foto_lectura_anterior = null;
-            dataToSave.fecha_foto_lectura_anterior = null;
+      if (showLecturaAnterior) {
+        if(meterReadingAnterior.trim()) {
+            dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior); dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
+            anteriorReadingWasSavedInThisOperation = true;
+            if (selectedFileAnterior) {
+            let fileNameAnterior = ''; let fileExtensionAnterior = '.jpg'; const namePartsAnterior = selectedFileAnterior.name.split('.');
+            if (namePartsAnterior.length > 1) { const ext = namePartsAnterior.pop()?.toLowerCase(); if (ext && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) fileExtensionAnterior = `.${ext}`; }
+            const randomSuffixAnterior = Math.random().toString(36).substring(2, 8);
+            fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffixAnterior}${fileExtensionAnterior}`;
+            const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
+            const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior); const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
+            await new Promise<void>((resolve, reject) => { uploadTaskAnterior.on('state_changed', () => { }, reject, async () => { try { dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref); dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now(); resolve(); } catch (error) { reject(error); } }); });
+            } else if (!dataToSave.url_foto_lectura_anterior && currentDepartamento.url_foto_lectura_anterior && meterReadingAnterior === currentDepartamento.lectura_anterior_contometro?.toString()) {
+                dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
+                dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
+            } else if (!selectedFileAnterior && dataToSave.url_foto_lectura_anterior === undefined) {
+                dataToSave.url_foto_lectura_anterior = null;
+                dataToSave.fecha_foto_lectura_anterior = null;
+            }
         }
-      } else if (!showLecturaAnterior) {
-         // Do not modify anterior fields if the section is hidden
       }
 
       if (Object.keys(dataToSave).length > 0) {
         await updateDoc(departamentoDocRef, dataToSave);
         toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
 
-        setRegisteredDepartamentos(prev => prev.map(dep =>
-          dep.id === selectedDepartamentoId
-            ? {
-              ...dep,
-              lectura_actual_contometro: actualReadingWasSavedInThisOperation ? parseFloat(meterReading) : dep.lectura_actual_contometro,
-              fecha_lectura_actual: actualReadingWasSavedInThisOperation ? Timestamp.now() : dep.fecha_lectura_actual,
-              url_foto_lectura_actual: dataToSave.url_foto_lectura_actual !== undefined ? dataToSave.url_foto_lectura_actual : dep.url_foto_lectura_actual,
-              fecha_foto_lectura_actual: dataToSave.fecha_foto_lectura_actual !== undefined ? dataToSave.fecha_foto_lectura_actual : dep.fecha_foto_lectura_actual,
-              lectura_anterior_contometro: anteriorReadingWasSavedInThisOperation ? parseFloat(meterReadingAnterior) : dep.lectura_anterior_contometro,
-              fecha_lectura_anterior: anteriorReadingWasSavedInThisOperation ? (fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now()) : dep.fecha_lectura_anterior,
-              url_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.url_foto_lectura_anterior !== undefined ? dataToSave.url_foto_lectura_anterior : dep.url_foto_lectura_anterior,
-              fecha_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.fecha_foto_lectura_anterior !== undefined ? dataToSave.fecha_foto_lectura_anterior : dep.fecha_foto_lectura_anterior,
-              tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual,
-              tieneLecturaAnterior: anteriorReadingWasSavedInThisOperation ? true : dep.tieneLecturaAnterior,
+        setRegisteredDepartamentos(prev => prev.map(dep => {
+           if (dep.id === currentDepartamento?.id && dep.etapaId === currentDepartamento?.etapaId && dep.torreId === currentDepartamento?.torreId) {
+             const updatedDep = { ...dep };
+            if (actualReadingWasSavedInThisOperation) {
+              updatedDep.lectura_actual_contometro = parseFloat(meterReading);
+              updatedDep.fecha_lectura_actual = Timestamp.now();
+              updatedDep.tieneLecturaActual = true;
             }
-            : dep
-        ));
+            if (dataToSave.url_foto_lectura_actual !== undefined) {
+              updatedDep.url_foto_lectura_actual = dataToSave.url_foto_lectura_actual;
+              updatedDep.fecha_foto_lectura_actual = dataToSave.fecha_foto_lectura_actual;
+            }
+            if (anteriorReadingWasSavedInThisOperation) {
+              updatedDep.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
+              updatedDep.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
+              updatedDep.tieneLecturaAnterior = true;
+            }
+            if (dataToSave.url_foto_lectura_anterior !== undefined) {
+                updatedDep.url_foto_lectura_anterior = dataToSave.url_foto_lectura_anterior;
+                updatedDep.fecha_foto_lectura_anterior = dataToSave.fecha_foto_lectura_anterior;
+            }
+            return updatedDep;
+           }
+           return dep;
+        }));
       } else {
         toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos para guardar.", variant: "default" });
       }

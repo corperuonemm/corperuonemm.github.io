@@ -172,15 +172,18 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               <SelectValue placeholder={isLoadingDepartamentos ? "Cargando..." : (registeredDepartamentos.length === 0 ? "No hay deptos." : "Seleccionar departamento")} />
             </SelectTrigger>
             <SelectContent>
-              {registeredDepartamentos.map((depto) => (
-                <SelectItem key={depto.id} value={depto.id}>
-                  <div className="flex items-center gap-1.5">
-                    <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
-                    <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
-                    <span className="ml-1">{depto.nombreCompleto}</span>
-                  </div>
-                </SelectItem>
-              ))}
+              {registeredDepartamentos.map((depto) => {
+                const uniqueId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
+                return (
+                  <SelectItem key={uniqueId} value={uniqueId}>
+                    <div className="flex items-center gap-1.5">
+                      <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
+                      <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
+                      <span className="ml-1">{depto.nombreCompleto}</span>
+                    </div>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground mt-1">
@@ -289,4 +292,3 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   );
 };
 export default FacturacionAguaForm;
-
