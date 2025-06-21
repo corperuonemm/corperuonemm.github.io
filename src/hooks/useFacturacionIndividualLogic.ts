@@ -268,10 +268,16 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       return;
     }
     setIsLoadingSuministrosAgua(true);
-    const suministrosPath = `condominios/${selectedCondominio.id}/Agua_Suministros`;
+    const suministrosPath = `condominios/${selectedCondominio.id}/Agua`;
 
     try {
-      const q = query(collection(db, suministrosPath));
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = (today.getMonth() + 1).toString().padStart(2, '0');
+      const currentYearMonth = `${year}-${month}`;
+      const suministrosDelMesPath = `${suministrosPath}/${currentYearMonth}/Suministros`;
+
+      const q = query(collection(db, suministrosDelMesPath));
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroActivo[] = querySnapshot.docs
         .map(docSnap => {
@@ -325,11 +331,15 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       return;
     }
     setIsLoadingConceptos(true);
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
-    const conceptosCollectionRef = collection(db, conceptosPath);
-    const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
-
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    
     try {
+      const conceptosCollectionRef = collection(db, conceptosPath);
+      const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedConceptos: ConceptoHistorialItem[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -355,7 +365,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       setHistorialConceptos(fetchedConceptos);
     } catch (error) {
       console.error("Error fetching conceptos:", error);
-      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos.", variant: "destructive" });
+      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos del mes.", variant: "destructive" });
     } finally {
       setIsLoadingConceptos(false);
     }
@@ -427,8 +437,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
     
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
-    const conceptosCollectionRef = collection(db, conceptosPath);
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+
+    const conceptosCollectionRef = collection(db, conceptosItemsPath);
 
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
@@ -524,7 +539,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
     
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoToEdit.id}`;
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoToEdit.id}`;
 
     try {
         await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
@@ -550,7 +569,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
 
     setIsDeleting(true);
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoAEliminar.id}`;
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const currentYearMonth = `${year}-${month}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoAEliminar.id}`;
 
     try {
       await deleteDoc(doc(db, conceptoDocPath));
