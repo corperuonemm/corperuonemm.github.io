@@ -75,20 +75,20 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   }
 
   const logMsg = `Iniciando borrado de "${condominioId}" por ` +
-                 `el gerente ${context.auth.uid}.`;
+    `el gerente ${context.auth.uid}.`;
   functions.logger.info(logMsg);
 
   // --- 1. DELETE ENTIRE STORAGE FOLDER FOR THIS CONDOMINIO ---
   const storagePrefix = `condominios/${condominioId}/`;
   try {
-    await storage.deleteFiles({ prefix: storagePrefix });
+    await storage.deleteFiles({prefix: storagePrefix});
     functions.logger.info(
-      `Se eliminaron todos los archivos de Storage en la ruta: ${storagePrefix}`,
+      `Archivos de Storage eliminados en: ${storagePrefix}`,
     );
   } catch (error) {
     functions.logger.error(
-      `Error al eliminar archivos de Storage para el prefijo ${storagePrefix}. ` +
-      "El proceso continuará con el borrado de Firestore.",
+      `Error al borrar en Storage para ${storagePrefix}. ` +
+      "Proceso continuará.",
       error,
     );
     // We don't re-throw here because the folder might not exist,
@@ -135,6 +135,6 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   return {
     success: true,
     message: `Condominio "${condominioId}" y todos sus datos ` +
-             `(incluyendo archivos) han sido eliminados.`,
+      `(incluyendo archivos) han sido eliminados.`,
   };
 });
