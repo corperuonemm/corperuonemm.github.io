@@ -468,11 +468,7 @@ export default function FacturacionIndividualPage() {
       return;
     }
     setIsLoadingHistorialSuministros(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
+    const suministrosPath = `condominios/${selectedCondominio.id}/Agua`;
 
     try {
       const q = query(collection(db, suministrosPath), fsOrderBy("datosReciboAguaUpdatedAt", "desc"));
@@ -515,9 +511,7 @@ export default function FacturacionIndividualPage() {
     setIsLoadingSuministroCheck(true);
     setSuministroPrincipalExistsError(null);
 
-    const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${numeroSuministro.trim()}`;
+    const docPath = `condominios/${selectedCondominio.id}/Agua/${numeroSuministro.trim()}`;
 
     try {
       const docSnap = await getDoc(doc(db, docPath));
@@ -587,14 +581,12 @@ export default function FacturacionIndividualPage() {
     const isEditingMode = !!data.isEditingExistingSuministro;
     setIsSubmittingSuministro(true);
 
-    const today = new Date(); const year = today.getFullYear(); const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro.trim()}`;
+    const docPath = `condominios/${selectedCondominio.id}/Agua/${data.numeroSuministro.trim()}`;
 
     if (!isEditingMode) {
         const docSnap = await getDoc(doc(db, docPath));
         if (docSnap.exists()) {
-            toast({ title: "Error: Suministro ya existe", description: `El Suministro N° ${data.numeroSuministro.trim()} ya fue registrado este mes. Edítalo desde el historial.`, variant: "destructive", duration: 7000 });
+            toast({ title: "Error: Suministro ya existe", description: `El Suministro N° ${data.numeroSuministro.trim()} ya fue registrado. Edítalo desde el historial.`, variant: "destructive", duration: 7000 });
             setIsSubmittingSuministro(false);
             return;
         }
@@ -817,11 +809,7 @@ export default function FacturacionIndividualPage() {
       return;
     }
     setIsDeletingSuministroAgua(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const docPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros/${suministroAguaAEliminar.numeroSuministroPrincipal}`;
+    const docPath = `condominios/${selectedCondominio.id}/Agua/${suministroAguaAEliminar.numeroSuministroPrincipal}`;
     try {
       await deleteDoc(doc(db, docPath));
       toast({ title: "Suministro Eliminado", description: `El registro del suministro N° ${suministroAguaAEliminar.numeroSuministroPrincipal} ha sido eliminado.` });
@@ -961,17 +949,17 @@ export default function FacturacionIndividualPage() {
             <CardHeader className="p-4">
               <div className="flex items-center gap-2">
                 <History className="h-6 w-6 text-primary" />
-                <CardTitle className="text-lg">Historial de Suministros de Agua Registrados (Mes Actual)</CardTitle>
+                <CardTitle className="text-lg">Historial de Suministros de Agua</CardTitle>
               </div>
               <CardDescription className="text-sm">
-                Listado de los registros de suministro de agua para el condominio: {selectedCondominio?.nombre || "N/A"} del mes en curso.
+                Listado de los registros de suministro de agua para el condominio: {selectedCondominio?.nombre || "N/A"}.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4">
               {isLoadingHistorialSuministros ? (
                  <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando historial...</p></div>
               ) : historialSuministrosAgua.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No hay registros de suministro de agua para este mes.</p>
+                <p className="text-muted-foreground text-center py-4">No hay registros de suministro de agua.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
