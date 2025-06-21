@@ -15,7 +15,7 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 
 interface DeleteCondominioDialogProps {
   isOpen: boolean;
@@ -24,6 +24,7 @@ interface DeleteCondominioDialogProps {
   deletePasswordInput: string;
   setDeletePasswordInput: (value: string) => void;
   handleConfirmDelete: () => void;
+  isDeleting: boolean;
 }
 
 const DeleteCondominioDialog: React.FC<DeleteCondominioDialogProps> = ({
@@ -33,6 +34,7 @@ const DeleteCondominioDialog: React.FC<DeleteCondominioDialogProps> = ({
   deletePasswordInput,
   setDeletePasswordInput,
   handleConfirmDelete,
+  isDeleting,
 }) => {
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
@@ -40,10 +42,10 @@ const DeleteCondominioDialog: React.FC<DeleteCondominioDialogProps> = ({
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center">
             <ShieldAlert className="mr-2 h-5 w-5 text-destructive" />
-            ¿Confirmar Eliminación?
+            ¿Confirmar Eliminación Completa?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            Estás a punto de eliminar el condominio "{condominioToDeleteName}". Esta acción no se puede deshacer y NO eliminará subcolecciones (etapas, torres, departamentos).
+            Estás a punto de eliminar el condominio "{condominioToDeleteName}" y <strong className="text-destructive">TODOS sus datos asociados</strong> (etapas, torres, departamentos, conceptos, etc.). Esta acción no se puede deshacer.
             Por favor, ingresa la clave de gerente para confirmar.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -56,15 +58,18 @@ const DeleteCondominioDialog: React.FC<DeleteCondominioDialogProps> = ({
             value={deletePasswordInput}
             onChange={(e) => setDeletePasswordInput(e.target.value)}
             className="rounded-md"
+            disabled={isDeleting}
           />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => onOpenChange(false)} className="rounded-md">Cancelar</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => onOpenChange(false)} className="rounded-md" disabled={isDeleting}>Cancelar</AlertDialogCancel>
           <AlertDialogAction 
             onClick={handleConfirmDelete} 
             className={buttonVariants({variant: "destructive", className: "rounded-md"})}
+            disabled={isDeleting}
           >
-            Confirmar Eliminación
+            {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+            {isDeleting ? "Eliminando..." : "Confirmar Eliminación"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

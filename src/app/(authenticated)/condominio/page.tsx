@@ -99,6 +99,7 @@ export default function CondominioPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [condominioToDeleteName, setCondominioToDeleteName] = React.useState<string | null>(null);
   const [deletePasswordInput, setDeletePasswordInput] = React.useState("");
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
   const [isEditDialogOpen, setIsEditDialogOpen] = React.useState(false);
   const [condominioToEdit, setCondominioToEdit] = React.useState<CondominioDisplayData | null>(null);
@@ -235,13 +236,10 @@ export default function CondominioPage() {
         logoReciboUrl: currentLogoUrl,
       };
       
-      // Sanitize fieldsToUpdate to ensure no undefined values are passed to Firestore
       Object.keys(fieldsToUpdate).forEach(keyStr => {
         const key = keyStr as keyof CondominioDisplayData;
-        // @ts-ignore
         if (fieldsToUpdate[key] === undefined) {
-          // @ts-ignore
-          fieldsToUpdate[key] = null; 
+          (fieldsToUpdate as any)[key] = null; 
         }
       });
 
@@ -259,7 +257,7 @@ export default function CondominioPage() {
         }
 
         const newDocumentData: CondominioDisplayData = {
-          id: data.nombre, // Nuevo ID
+          id: data.nombre, 
           createdAt: condominioToEdit.createdAt || Timestamp.fromDate(new Date()),
           numeroEtapas: condominioToEdit.numeroEtapas ?? null,
           numeroTorres: condominioToEdit.numeroTorres ?? null,
@@ -280,13 +278,10 @@ export default function CondominioPage() {
           updatedAt: fieldsToUpdate.updatedAt!,
         };
         
-        // Final check for undefined in newDocumentData before setDoc
         Object.keys(newDocumentData).forEach(keyStr => {
             const key = keyStr as keyof CondominioDisplayData;
-            // @ts-ignore
-            if (newDocumentData[key] === undefined) {
-                 // @ts-ignore
-                newDocumentData[key] = null;
+            if ((newDocumentData as any)[key] === undefined) {
+                (newDocumentData as any)[key] = null;
             }
         });
         
@@ -303,14 +298,12 @@ export default function CondominioPage() {
         );
         setCondominiosList(updatedList);
         if (selectedCondominio && selectedCondominio.id === originalCondominioId) {
-          setSelectedCondominio({ ...newDocumentData }); // Cast might be needed if types mismatch temporarily
+          setSelectedCondominio({ ...newDocumentData });
         }
 
       } else { 
         const condominioDocRef = doc(db, "condominios", originalCondominioId);
-        // fieldsToUpdate is already sanitized
         await updateDoc(condominioDocRef, fieldsToUpdate as Record<string, any>);
-
 
         toast({
           title: "Condominio Actualizado",
@@ -357,49 +350,90 @@ export default function CondominioPage() {
       return;
     }
     if (deletePasswordInput !== MANAGER_KEY) {
-      toast({
-        title: "Error de Autenticación",
-        description: "Clave de gerente incorrecta.",
-        variant: "destructive",
-      });
+      toast({ title: "Error de Autenticación", description: "Clave de gerente incorrecta.", variant: "destructive" });
       return;
     }
-
-    if (condominioToDeleteName) {
-      try {
-        await deleteDoc(doc(db, "condominios", condominioToDeleteName));
-
-        const updatedList = contextAllCondominios.filter(c => c.id !== condominioToDeleteName);
-        setCondominiosList(updatedList);
-
-        if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
-          clearSelectedCondominio();
+    if (!condominioToDeleteName) return;
+  
+    setIsDeleting(true);
+    toast({ title: "Eliminación en Proceso...", description: `Eliminando ${condominioToDeleteName} y todos sus datos. Esto puede tardar unos momentos.`, variant: "default", duration: 10000 });
+  
+    try {
+      const condominioId = condominioToDeleteName;
+      const condominioRef = doc(db, 'condominios', condominioId);
+  
+      // Delete top-level collections/documents for the condominio
+      const topLevelCollections = ['conceptos_gasto', 'Agua_Suministros'];
+      for (const coll of topLevelCollections) {
+        const collRef = collection(condominioRef, coll);
+        const collSnap = await getDocs(collRef);
+        for (const docSnap of collSnap.docs) {
+          await deleteDoc(doc(collRef, docSnap.id));
         }
-
-        toast({
-          title: "Condominio Eliminado",
-          description: `El condominio "${condominioToDeleteName}" ha sido eliminado de Firestore. Subcolecciones no eliminadas.`,
-        });
-      } catch (error: any) {
-        console.error("Error deleting condominio from Firestore:", error);
-        let description = "No se pudo eliminar el condominio de la base de datos.";
-        if (error.message) {
-            description = `Error de Firebase: ${error.message}`;
-        }
-        if (error.code) {
-            console.error("Firebase error code:", error.code);
-            description += ` (Código: ${error.code})`;
-        }
-        toast({
-          title: "Error al Eliminar de Firestore",
-          description: description,
-          variant: "destructive",
-        });
       }
-      setCondominioToDeleteName(null);
+      try {
+        await deleteDoc(doc(condominioRef, 'configuracion', 'facturacion'));
+      } catch (e) {
+        console.warn("Config doc not found or could not be deleted, continuing...", e);
+      }
+  
+      // Delete all etapas and their nested subcollections
+      const etapasRef = collection(condominioRef, 'etapas');
+      const etapasSnap = await getDocs(etapasRef);
+      for (const etapaDoc of etapasSnap.docs) {
+        const etapaRef = doc(etapasRef, etapaDoc.id);
+  
+        // Delete torres and their departamentos
+        const torresRef = collection(etapaRef, 'torres');
+        const torresSnap = await getDocs(torresRef);
+        for (const torreDoc of torresSnap.docs) {
+          const torreRef = doc(torresRef, torreDoc.id);
+          const deptosRef = collection(torreRef, 'departamentos');
+          const deptosSnap = await getDocs(deptosRef);
+          for (const deptoDoc of deptosSnap.docs) {
+            await deleteDoc(doc(deptosRef, deptoDoc.id));
+          }
+          await deleteDoc(torreRef); // Delete torre doc after its subcollection is cleared
+        }
+  
+        // Delete other subcollections in etapa
+        const subcollectionsInEtapa = ['garitas', 'areas_comunes'];
+        for (const subColl of subcollectionsInEtapa) {
+          const subCollRef = collection(etapaRef, subColl);
+          const subCollSnap = await getDocs(subCollRef);
+          for (const docSnap of subCollSnap.docs) {
+            await deleteDoc(doc(subCollRef, docSnap.id));
+          }
+        }
+  
+        await deleteDoc(etapaRef); // Delete etapa doc after its subcollections are cleared
+      }
+  
+      // Finally, delete the main condominio document
+      await deleteDoc(condominioRef);
+  
+      const updatedList = contextAllCondominios.filter(c => c.id !== condominioId);
+      setCondominiosList(updatedList);
+      if (selectedCondominio && selectedCondominio.id === condominioId) {
+        clearSelectedCondominio();
+      }
+  
+      toast({
+        title: "Condominio Eliminado Completamente",
+        description: `El condominio "${condominioId}" y todos sus datos asociados han sido eliminados.`,
+      });
+  
+    } catch (error: any) {
+      console.error("Error during recursive delete:", error);
+      toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado.`, variant: "destructive" });
+    } finally {
+      setIsDeleting(false);
       setIsDeleteDialogOpen(false);
+      setCondominioToDeleteName(null);
+      setDeletePasswordInput("");
     }
   };
+  
 
   const handleSelectCondominio = (condominio: CondominioDisplayData) => {
     setSelectedCondominio(condominio);
@@ -441,6 +475,7 @@ export default function CondominioPage() {
         deletePasswordInput={deletePasswordInput}
         setDeletePasswordInput={setDeletePasswordInput}
         handleConfirmDelete={handleConfirmDelete}
+        isDeleting={isDeleting}
       />
     </ProtectedRouteClient>
   );
