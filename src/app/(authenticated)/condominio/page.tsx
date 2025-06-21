@@ -354,64 +354,68 @@ export default function CondominioPage() {
       return;
     }
     if (!condominioToDeleteName) return;
-  
+
     setIsDeleting(true);
     toast({ title: "Eliminación en Proceso...", description: `Eliminando ${condominioToDeleteName} y todos sus datos. Esto puede tardar...`, variant: "default", duration: 15000 });
-  
+    
     try {
       const condominioId = condominioToDeleteName;
       const condominioRef = doc(db, 'condominios', condominioId);
+  
+      // Array to hold all deletion promises, although we will await them sequentially for clarity
+      const deletePromises: Promise<any>[] = [];
       
-      const docsToDelete: any[] = [];
-      
-      // 1. Get all documents from top-level subcollections
       const topLevelSubcollections = ['configuracion', 'conceptos_gasto', 'Agua_Suministros', 'alquileres_sum'];
+
+      // Delete top-level non-nested subcollections first
       for (const subcollectionName of topLevelSubcollections) {
           const subcollectionRef = collection(db, condominioRef.path, subcollectionName);
           const snapshot = await getDocs(subcollectionRef);
-          snapshot.forEach(docSnap => docsToDelete.push(docSnap.ref));
+          const batch = writeBatch(db);
+          snapshot.forEach(docSnap => batch.delete(docSnap.ref));
+          deletePromises.push(batch.commit());
       }
       
-      // 2. Traverse Etapas -> Torres -> Departamentos
+      await Promise.all(deletePromises); // Wait for top-level subcollection deletion to finish
+
+      // Now handle nested 'etapas' collection
       const etapasRef = collection(db, condominioRef.path, 'etapas');
       const etapasSnap = await getDocs(etapasRef);
+
       for (const etapaDoc of etapasSnap.docs) {
-          docsToDelete.push(etapaDoc.ref); // Add etapa doc for deletion
-
-          // Sub-collections of Etapa
-          const garitasRef = collection(db, etapaDoc.ref.path, 'garitas');
-          const garitasSnap = await getDocs(garitasRef);
-          garitasSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
-
-          const areasComunesRef = collection(db, etapaDoc.ref.path, 'areas_comunes');
-          const areasComunesSnap = await getDocs(areasComunesRef);
-          areasComunesSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
-
+          const etapaBatch = writeBatch(db);
+          
+          // Delete departments within towers
           const torresRef = collection(db, etapaDoc.ref.path, 'torres');
           const torresSnap = await getDocs(torresRef);
           for (const torreDoc of torresSnap.docs) {
-              docsToDelete.push(torreDoc.ref); // Add torre doc for deletion
-
-              // Sub-collections of Torre
-              const departamentosRef = collection(db, torreDoc.ref.path, 'departamentos');
-              const departamentosSnap = await getDocs(departamentosRef);
-              departamentosSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
+              const deptosRef = collection(db, torreDoc.ref.path, 'departamentos');
+              const deptosSnap = await getDocs(deptosRef);
+              deptosSnap.forEach(deptoDoc => etapaBatch.delete(deptoDoc.ref));
+              // Delete the tower itself after its departments
+              etapaBatch.delete(torreDoc.ref);
           }
+          
+          // Delete garitas
+          const garitasRef = collection(db, etapaDoc.ref.path, 'garitas');
+          const garitasSnap = await getDocs(garitasRef);
+          garitasSnap.forEach(garitaDoc => etapaBatch.delete(garitaDoc.ref));
+          
+          // Delete areas_comunes
+          const areasComunesRef = collection(db, etapaDoc.ref.path, 'areas_comunes');
+          const areasComunesSnap = await getDocs(areasComunesRef);
+          areasComunesSnap.forEach(areaComunDoc => etapaBatch.delete(areaComunDoc.ref));
+
+          // Finally, delete the etapa itself
+          etapaBatch.delete(etapaDoc.ref);
+          
+          // Commit all deletions for this etapa in one batch
+          await etapaBatch.commit();
       }
 
-      // Add the main doc itself
-      docsToDelete.push(condominioRef);
-
-      // Firestore allows up to 500 operations per batch.
-      // We chunk the deletions into multiple batches if needed.
-      const BATCH_SIZE = 499; // A bit under 500 for safety
-      for (let i = 0; i < docsToDelete.length; i += BATCH_SIZE) {
-          const chunk = docsToDelete.slice(i, i + BATCH_SIZE);
-          const batch = writeBatch(db);
-          chunk.forEach(docRef => batch.delete(docRef));
-          await batch.commit();
-      }
-
+      // After all subcollections and their documents are deleted, delete the main condominio document
+      await deleteDoc(condominioRef);
+  
       const updatedList = contextAllCondominios.filter(c => c.id !== condominioId);
       setCondominiosList(updatedList);
       if (selectedCondominio && selectedCondominio.id === condominioId) {
@@ -434,7 +438,6 @@ export default function CondominioPage() {
     }
   };
   
-
   const handleSelectCondominio = (condominio: CondominioDisplayData) => {
     setSelectedCondominio(condominio);
   };
@@ -480,3 +483,4 @@ export default function CondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
