@@ -109,31 +109,22 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
     if (!selectedCondominio || !currentDepartamento) return null;
     const nivel = selectedCondominio.nivelCobroBancario;
 
-    if (nivel === 'etapa' && currentDepartamento.etapaId) {
-        // Use etapa-specific details if any are present
-        if (currentDepartamento.etapaNombreTitularCuenta || currentDepartamento.etapaBancoRecaudacion || currentDepartamento.etapaCuentaRecaudacion || currentDepartamento.etapaCci) {
-            return {
-                nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
-                bancoRecaudacion: currentDepartamento.etapaBancoRecaudacion,
-                cuentaRecaudacion: currentDepartamento.etapaCuentaRecaudacion,
-                cci: currentDepartamento.etapaCci,
-            };
-        }
-        // If nivelCobroBancario IS 'etapa', but this specific etapa has NO details, return N/A
-        return { nombreTitularCuenta: null, bancoRecaudacion: null, cuentaRecaudacion: null, cci: null };
-
-    } else if (nivel === 'torre' && currentDepartamento.torreId) {
-        // Use torre-specific details if any are present
-        if (currentDepartamento.torreNombreTitularCuenta || currentDepartamento.torreBancoRecaudacion || currentDepartamento.torreCuentaRecaudacion || currentDepartamento.torreCci) {
-            return {
-                nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
-                bancoRecaudacion: currentDepartamento.torreBancoRecaudacion,
-                cuentaRecaudacion: currentDepartamento.torreCuentaRecaudacion,
-                cci: currentDepartamento.torreCci,
-            };
-        }
-        // If nivelCobroBancario IS 'torre', but this specific torre has NO details, return N/A
-        return { nombreTitularCuenta: null, bancoRecaudacion: null, cuentaRecaudacion: null, cci: null };
+    if (nivel === 'etapa') {
+      return {
+          nombreTitularCuenta: currentDepartamento.etapaNombreTitularCuenta,
+          bancoRecaudacion: currentDepartamento.etapaBancoRecaudacion,
+          cuentaRecaudacion: currentDepartamento.etapaCuentaRecaudacion,
+          cci: currentDepartamento.etapaCci,
+      };
+    }
+    
+    if (nivel === 'torre') {
+      return {
+          nombreTitularCuenta: currentDepartamento.torreNombreTitularCuenta,
+          bancoRecaudacion: currentDepartamento.torreBancoRecaudacion,
+          cuentaRecaudacion: currentDepartamento.torreCuentaRecaudacion,
+          cci: currentDepartamento.torreCci,
+      };
     }
     
     // Default to condominio level if nivel is 'condominio' or not set
