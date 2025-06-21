@@ -154,27 +154,22 @@ export default function RegistroContometroPage() {
   const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
   
   const handleRetakeOrReuploadAnterior = async () => {
-    // Clear local UI state immediately for responsiveness
     setPreviewUrlAnterior(null);
     setSelectedFileAnterior(null);
     if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
     if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = "";
 
-    // If there's a stored URL, proceed to delete it from backend
     if (currentDepartamento?.url_foto_lectura_anterior && selectedCondominio?.id) {
         try {
-            // Delete from Firebase Storage
             const fileRef = storageFirebaseRef(storage, currentDepartamento.url_foto_lectura_anterior);
             await deleteObject(fileRef);
 
-            // Update Firestore document
             const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
             await updateDoc(departamentoDocRef, {
                 url_foto_lectura_anterior: null,
                 fecha_foto_lectura_anterior: null,
             });
 
-            // Update local state to reflect the change
             setRegisteredDepartamentos(prev =>
                 prev.map(dep =>
                     dep.id === currentDepartamento.id
@@ -189,7 +184,6 @@ export default function RegistroContometroPage() {
             });
 
         } catch (error: any) {
-            // Handle cases where the file might not exist in storage but the URL is in firestore
             if (error.code === 'storage/object-not-found') {
                 console.warn("Storage object not found, but proceeding to clear Firestore URL.");
                 const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
@@ -268,11 +262,6 @@ export default function RegistroContometroPage() {
             dataToSave.url_foto_lectura_anterior = null;
             dataToSave.fecha_foto_lectura_anterior = null;
         }
-
-      } else if (!showLecturaAnterior) {
-        dataToSave.lectura_anterior_contometro = null as any; dataToSave.fecha_lectura_anterior = null as any;
-        dataToSave.url_foto_lectura_anterior = null as any; dataToSave.fecha_foto_lectura_anterior = null as any;
-        anteriorReadingWasSavedInThisOperation = false;
       }
 
       if (Object.keys(dataToSave).length > 0) {
@@ -287,14 +276,12 @@ export default function RegistroContometroPage() {
               fecha_lectura_actual: actualReadingWasSavedInThisOperation ? Timestamp.now() : dep.fecha_lectura_actual,
               url_foto_lectura_actual: dataToSave.url_foto_lectura_actual !== undefined ? dataToSave.url_foto_lectura_actual : dep.url_foto_lectura_actual,
               fecha_foto_lectura_actual: dataToSave.fecha_foto_lectura_actual !== undefined ? dataToSave.fecha_foto_lectura_actual : dep.fecha_foto_lectura_actual,
-
-              lectura_anterior_contometro: showLecturaAnterior && anteriorReadingWasSavedInThisOperation ? parseFloat(meterReadingAnterior) : (!showLecturaAnterior ? null : dep.lectura_anterior_contometro),
-              fecha_lectura_anterior: showLecturaAnterior && anteriorReadingWasSavedInThisOperation ? (fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now()) : (!showLecturaAnterior ? null : dep.fecha_lectura_anterior),
-              url_foto_lectura_anterior: showLecturaAnterior && dataToSave.url_foto_lectura_anterior !== undefined ? dataToSave.url_foto_lectura_anterior : (!showLecturaAnterior ? null : dep.url_foto_lectura_anterior),
-              fecha_foto_lectura_anterior: showLecturaAnterior && dataToSave.fecha_foto_lectura_anterior !== undefined ? dataToSave.fecha_foto_lectura_anterior : (!showLecturaAnterior ? null : dep.fecha_foto_lectura_anterior),
-
+              lectura_anterior_contometro: anteriorReadingWasSavedInThisOperation ? parseFloat(meterReadingAnterior) : dep.lectura_anterior_contometro,
+              fecha_lectura_anterior: anteriorReadingWasSavedInThisOperation ? (fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now()) : dep.fecha_lectura_anterior,
+              url_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.url_foto_lectura_anterior !== undefined ? dataToSave.url_foto_lectura_anterior : dep.url_foto_lectura_anterior,
+              fecha_foto_lectura_anterior: anteriorReadingWasSavedInThisOperation && dataToSave.fecha_foto_lectura_anterior !== undefined ? dataToSave.fecha_foto_lectura_anterior : dep.fecha_foto_lectura_anterior,
               tieneLecturaActual: actualReadingWasSavedInThisOperation ? true : dep.tieneLecturaActual,
-              tieneLecturaAnterior: showLecturaAnterior && anteriorReadingWasSavedInThisOperation ? true : (!showLecturaAnterior ? false : dep.tieneLecturaAnterior),
+              tieneLecturaAnterior: anteriorReadingWasSavedInThisOperation ? true : dep.tieneLecturaAnterior,
             }
             : dep
         ));
