@@ -343,7 +343,7 @@ export default function CondominioPage() {
     setDeletePasswordInput("");
     setIsDeleteDialogOpen(true);
   };
-
+  
   const handleConfirmDelete = async () => {
     if (isSupervisor) {
       toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar condominios.", variant: "destructive"});
@@ -356,60 +356,62 @@ export default function CondominioPage() {
     if (!condominioToDeleteName) return;
   
     setIsDeleting(true);
-    toast({ title: "Eliminación en Proceso...", description: `Eliminando ${condominioToDeleteName} y todos sus datos. Esto puede tardar unos momentos.`, variant: "default", duration: 10000 });
+    toast({ title: "Eliminación en Proceso...", description: `Eliminando ${condominioToDeleteName} y todos sus datos. Esto puede tardar...`, variant: "default", duration: 15000 });
   
     try {
       const condominioId = condominioToDeleteName;
       const condominioRef = doc(db, 'condominios', condominioId);
       
-      const subcollectionsToDelete = [
-        "configuracion", 
-        "conceptos_gasto", 
-        "Agua_Suministros", 
-        "alquileres_sum",
-        "etapas"
-      ];
-  
-      // Helper function to delete all documents in a collection/subcollection
-      const deleteCollection = async (collectionPath: string) => {
-        const q = query(collection(db, collectionPath));
-        const snapshot = await getDocs(q);
-        if (snapshot.empty) return;
-        const batch = writeBatch(db);
-        snapshot.docs.forEach(docSnap => batch.delete(docSnap.ref));
-        await batch.commit();
-      };
-  
-      // Delete nested subcollections (etapas -> torres -> departamentos)
-      const etapasRef = collection(condominioRef, 'etapas');
-      const etapasSnap = await getDocs(etapasRef);
-      for (const etapaDoc of etapasSnap.docs) {
-        const etapaRef = doc(etapasRef, etapaDoc.id);
-        const torresRef = collection(etapaRef, 'torres');
-        const torresSnap = await getDocs(torresRef);
-        for (const torreDoc of torresSnap.docs) {
-          const torreRef = doc(torresRef, torreDoc.id);
-          // Delete departamentos within torre
-          await deleteCollection(`${torreRef.path}/departamentos`);
-          // Delete torre doc itself
-          await deleteDoc(torreRef);
-        }
-        // Delete other etapa subcollections
-        await deleteCollection(`${etapaRef.path}/garitas`);
-        await deleteCollection(`${etapaRef.path}/areas_comunes`);
-        // Delete etapa doc itself
-        await deleteDoc(etapaRef);
+      const docsToDelete: any[] = [];
+      
+      // 1. Get all documents from top-level subcollections
+      const topLevelSubcollections = ['configuracion', 'conceptos_gasto', 'Agua_Suministros', 'alquileres_sum'];
+      for (const subcollectionName of topLevelSubcollections) {
+          const subcollectionRef = collection(db, condominioRef.path, subcollectionName);
+          const snapshot = await getDocs(subcollectionRef);
+          snapshot.forEach(docSnap => docsToDelete.push(docSnap.ref));
       }
       
-      // Delete other top-level subcollections
-      await deleteCollection(`${condominioRef.path}/configuracion`);
-      await deleteCollection(`${condominioRef.path}/conceptos_gasto`);
-      await deleteCollection(`${condominioRef.path}/Agua_Suministros`);
-      await deleteCollection(`${condominioRef.path}/alquileres_sum`);
-      
-      // Finally, delete the main condominium document
-      await deleteDoc(condominioRef);
-  
+      // 2. Traverse Etapas -> Torres -> Departamentos
+      const etapasRef = collection(db, condominioRef.path, 'etapas');
+      const etapasSnap = await getDocs(etapasRef);
+      for (const etapaDoc of etapasSnap.docs) {
+          docsToDelete.push(etapaDoc.ref); // Add etapa doc for deletion
+
+          // Sub-collections of Etapa
+          const garitasRef = collection(db, etapaDoc.ref.path, 'garitas');
+          const garitasSnap = await getDocs(garitasRef);
+          garitasSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
+
+          const areasComunesRef = collection(db, etapaDoc.ref.path, 'areas_comunes');
+          const areasComunesSnap = await getDocs(areasComunesRef);
+          areasComunesSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
+
+          const torresRef = collection(db, etapaDoc.ref.path, 'torres');
+          const torresSnap = await getDocs(torresRef);
+          for (const torreDoc of torresSnap.docs) {
+              docsToDelete.push(torreDoc.ref); // Add torre doc for deletion
+
+              // Sub-collections of Torre
+              const departamentosRef = collection(db, torreDoc.ref.path, 'departamentos');
+              const departamentosSnap = await getDocs(departamentosRef);
+              departamentosSnap.forEach(docSnap => docsToDelete.push(docSnap.ref));
+          }
+      }
+
+      // Add the main doc itself
+      docsToDelete.push(condominioRef);
+
+      // Firestore allows up to 500 operations per batch.
+      // We chunk the deletions into multiple batches if needed.
+      const BATCH_SIZE = 499; // A bit under 500 for safety
+      for (let i = 0; i < docsToDelete.length; i += BATCH_SIZE) {
+          const chunk = docsToDelete.slice(i, i + BATCH_SIZE);
+          const batch = writeBatch(db);
+          chunk.forEach(docRef => batch.delete(docRef));
+          await batch.commit();
+      }
+
       const updatedList = contextAllCondominios.filter(c => c.id !== condominioId);
       setCondominiosList(updatedList);
       if (selectedCondominio && selectedCondominio.id === condominioId) {
@@ -423,7 +425,7 @@ export default function CondominioPage() {
   
     } catch (error: any) {
       console.error("Error during recursive delete:", error);
-      toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado.`, variant: "destructive" });
+      toast({ title: "Error al Eliminar Condominio", description: `Ocurrió un error: ${error.message}. Es posible que algunos datos no se hayan eliminado. Refresca y vuelve a intentarlo.`, variant: "destructive" });
     } finally {
       setIsDeleting(false);
       setIsDeleteDialogOpen(false);
