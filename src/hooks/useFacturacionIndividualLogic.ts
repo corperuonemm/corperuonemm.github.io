@@ -268,11 +268,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       return;
     }
     setIsLoadingSuministrosAgua(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
+    const suministrosPath = `condominios/${selectedCondominio.id}/Agua_Suministros`;
 
     try {
       const q = query(collection(db, suministrosPath));
@@ -329,12 +325,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       return;
     }
     setIsLoadingConceptos(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
     const conceptosCollectionRef = collection(db, conceptosPath);
     const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
 
@@ -364,7 +355,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       setHistorialConceptos(fetchedConceptos);
     } catch (error) {
       console.error("Error fetching conceptos:", error);
-      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos del mes actual.", variant: "destructive" });
+      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos.", variant: "destructive" });
     } finally {
       setIsLoadingConceptos(false);
     }
@@ -435,17 +426,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
       nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
-
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
     const conceptosCollectionRef = collection(db, conceptosPath);
 
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
-      toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" añadido para el mes ${currentYearMonth}.` });
+      toast({ title: "Concepto Guardado", description: `"${data.conceptoGeneral}" ha sido añadido.` });
       methodsCreate.reset(initialFormValues);
       setFormKey(Date.now());
       fetchHistorialConceptos();
@@ -536,12 +523,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
         nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
-
-    const fechaCreacionConcepto = conceptoToEdit.fechaCreacion.toDate();
-    const year = fechaCreacionConcepto.getFullYear();
-    const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
-    const conceptYearMonth = `${year}-${month}`;
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptYearMonth}/items/${conceptoToEdit.id}`;
+    
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoToEdit.id}`;
 
     try {
         await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
@@ -567,18 +550,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
 
     setIsDeleting(true);
-    const fullConceptoToDelete = historialConceptos.find(c => c.id === conceptoAEliminar.id);
-    if (!fullConceptoToDelete) {
-        toast({ title: "Error", description: "No se encontró el concepto para eliminar.", variant: "destructive"});
-        setIsDeleting(false);
-        return;
-    }
-
-    const fechaCreacionConcepto = fullConceptoToDelete.fechaCreacion.toDate();
-    const year = fechaCreacionConcepto.getFullYear();
-    const month = (fechaCreacionConcepto.getMonth() + 1).toString().padStart(2, '0');
-    const conceptYearMonth = `${year}-${month}`;
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptYearMonth}/items/${conceptoAEliminar.id}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoAEliminar.id}`;
 
     try {
       await deleteDoc(doc(db, conceptoDocPath));
@@ -634,5 +606,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     isSubmitEnabled,
   };
 }
+    
 
     
