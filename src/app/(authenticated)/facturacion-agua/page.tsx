@@ -6,7 +6,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
-import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -152,7 +152,74 @@ export default function RegistroContometroPage() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
   const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
   const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
-  const handleRetakeOrReuploadAnterior = () => { setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
+  
+  const handleRetakeOrReuploadAnterior = async () => {
+    // Clear local UI state immediately for responsiveness
+    setPreviewUrlAnterior(null);
+    setSelectedFileAnterior(null);
+    if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
+    if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = "";
+
+    // If there's a stored URL, proceed to delete it from backend
+    if (currentDepartamento?.url_foto_lectura_anterior && selectedCondominio?.id) {
+        try {
+            // Delete from Firebase Storage
+            const fileRef = storageFirebaseRef(storage, currentDepartamento.url_foto_lectura_anterior);
+            await deleteObject(fileRef);
+
+            // Update Firestore document
+            const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
+            await updateDoc(departamentoDocRef, {
+                url_foto_lectura_anterior: null,
+                fecha_foto_lectura_anterior: null,
+            });
+
+            // Update local state to reflect the change
+            setRegisteredDepartamentos(prev =>
+                prev.map(dep =>
+                    dep.id === currentDepartamento.id
+                        ? { ...dep, url_foto_lectura_anterior: null, fecha_foto_lectura_anterior: null }
+                        : dep
+                )
+            );
+            
+            toast({
+                title: "Foto Anterior Eliminada",
+                description: "La foto anterior ha sido eliminada del servidor.",
+            });
+
+        } catch (error: any) {
+            // Handle cases where the file might not exist in storage but the URL is in firestore
+            if (error.code === 'storage/object-not-found') {
+                console.warn("Storage object not found, but proceeding to clear Firestore URL.");
+                const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
+                await updateDoc(departamentoDocRef, {
+                    url_foto_lectura_anterior: null,
+                    fecha_foto_lectura_anterior: null,
+                });
+                setRegisteredDepartamentos(prev =>
+                    prev.map(dep =>
+                        dep.id === currentDepartamento.id
+                            ? { ...dep, url_foto_lectura_anterior: null, fecha_foto_lectura_anterior: null }
+                            : dep
+                    )
+                );
+                toast({
+                    title: "Referencia de Foto Eliminada",
+                    description: "La foto no se encontró en el almacenamiento, pero la referencia ha sido eliminada.",
+                    variant: "default"
+                });
+            } else {
+                console.error("Error deleting previous photo:", error);
+                toast({
+                    title: "Error al Eliminar Foto",
+                    description: "No se pudo eliminar la foto anterior. Por favor, inténtalo de nuevo.",
+                    variant: "destructive",
+                });
+            }
+        }
+    }
+  };
   
   const proceedWithSave = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona condominio y depto.", variant: "destructive" }); return; }
