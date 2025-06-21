@@ -259,11 +259,11 @@ export default function GestionarEtapasPage() {
       const etapaDataToSave: Omit<EtapaData, 'id'> = {
         nombre: fullEtapaName,
         createdAt: Timestamp.fromDate(new Date()),
-        ingresarDetallesBancariosEtapa: condominio.nivelCobroBancario === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
-        cuentaRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cuentaRecaudacionEtapa || "") : "",
-        cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
-        nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
-        bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
+        ingresarDetallesBancariosEtapa: condominio.cobros === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
+        cuentaRecaudacionEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cuentaRecaudacionEtapa || "") : "",
+        cciEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
+        nombreTitularCuentaEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
+        bancoRecaudacionEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
         nombreGarita: nombreGaritaAGuardar,
         nombreAreaComun: nombreAreaComunAGuardar,
       };
@@ -302,7 +302,7 @@ export default function GestionarEtapasPage() {
     if (isSupervisor || !condominio) return;
     setEtapaToEdit(etapa);
     formEdit.reset({
-      ingresarDetallesBancariosEtapa: (condominio.nivelCobroBancario === 'etapa' && etapa.ingresarDetallesBancariosEtapa) ? etapa.ingresarDetallesBancariosEtapa : false,
+      ingresarDetallesBancariosEtapa: (condominio.cobros === 'etapa' && etapa.ingresarDetallesBancariosEtapa) ? etapa.ingresarDetallesBancariosEtapa : false,
       cuentaRecaudacionEtapa: etapa.cuentaRecaudacionEtapa || "",
       cciEtapa: etapa.cciEtapa || "",
       nombreTitularCuentaEtapa: etapa.nombreTitularCuentaEtapa || "",
@@ -327,11 +327,11 @@ export default function GestionarEtapasPage() {
       const newNombreAreaComun = (data.crearAreaComun && identificadorEtapa) ? `Area comun ${identificadorEtapa}` : null;
       
       const updateData: Partial<EtapaData> = {
-        ingresarDetallesBancariosEtapa: condominio.nivelCobroBancario === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
-        cuentaRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cuentaRecaudacionEtapa || "") : "",
-        cciEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
-        nombreTitularCuentaEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
-        bancoRecaudacionEtapa: (condominio.nivelCobroBancario === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
+        ingresarDetallesBancariosEtapa: condominio.cobros === 'etapa' ? data.ingresarDetallesBancariosEtapa : false,
+        cuentaRecaudacionEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cuentaRecaudacionEtapa || "") : "",
+        cciEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.cciEtapa || "") : "",
+        nombreTitularCuentaEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa) ? (data.nombreTitularCuentaEtapa || "") : "",
+        bancoRecaudacionEtapa: (condominio.cobros === 'etapa' && data.ingresarDetallesBancariosEtapa && data.bancoRecaudacionEtapa !== NONE_BANK_VALUE) ? (data.bancoRecaudacionEtapa || "") : "",
         nombreGarita: newNombreGarita,
         nombreAreaComun: newNombreAreaComun,
       };
@@ -577,7 +577,7 @@ export default function GestionarEtapasPage() {
           <CardHeader>
             <CardTitle>Añadir Nueva Etapa Manualmente</CardTitle>
             <CardDescription>Ingresa el identificador para una nueva etapa en {condominio.nombre}. El nombre final será "Etapa [identificador]".
-              {condominio.nivelCobroBancario === 'etapa' && (<span className="block mt-1 text-primary font-medium">Este condominio tiene cobros por etapa. Puedes añadir detalles bancarios aquí.</span>)}
+              {condominio.cobros === 'etapa' && (<span className="block mt-1 text-primary font-medium">Este condominio tiene cobros por etapa. Puedes añadir detalles bancarios aquí.</span>)}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -598,7 +598,7 @@ export default function GestionarEtapasPage() {
                     <Button type="submit" disabled={isSupervisor || formCreate.formState.isSubmitting || isDeleting} className="w-full sm:w-auto mt-4 sm:mt-0">{formCreate.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <PlusCircle className="mr-2"/>}Añadir Etapa</Button>
                   </div>
                   {/* Detalles Bancarios */}
-                  {condominio.nivelCobroBancario === 'etapa' && (
+                  {condominio.cobros === 'etapa' && (
                     <div className="space-y-4 pt-4 border-t mt-4">
                       <FormField control={formCreate.control} name="ingresarDetallesBancariosEtapa" render={({ field }) => (
                         <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30">
@@ -636,7 +636,7 @@ export default function GestionarEtapasPage() {
                     <div className="mt-6 p-4 border rounded-lg bg-background shadow">
                       <h4 className="text-md font-semibold mb-3 text-center text-primary flex items-center justify-center gap-2"><Eye className="h-5 w-5"/> Previsualización de Creación</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {watchedIngresarDetallesEtapaCreate && condominio.nivelCobroBancario === 'etapa' && (
+                        {watchedIngresarDetallesEtapaCreate && condominio.cobros === 'etapa' && (
                           <div className="p-3 border rounded-md bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-center">
                             <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Detalles Bancarios para</p>
                             <p className="text-lg font-bold text-blue-800 dark:text-blue-200">Etapa {watchedIdentificadorEtapaCreate}</p>
@@ -655,7 +655,7 @@ export default function GestionarEtapasPage() {
                           </div>
                         )}
                       </div>
-                      {!(watchedIngresarDetallesEtapaCreate && condominio.nivelCobroBancario === 'etapa') && !watchedCrearGaritaCreate && !watchedCrearAreaComunCreate && (
+                      {!(watchedIngresarDetallesEtapaCreate && condominio.cobros === 'etapa') && !watchedCrearGaritaCreate && !watchedCrearAreaComunCreate && (
                           <p className="text-xs text-muted-foreground text-center mt-2">Activa las opciones para ver previsualizaciones.</p>
                       )}
                     </div>
@@ -720,7 +720,7 @@ export default function GestionarEtapasPage() {
                   <Card key={etapa.id} className="shadow-md flex flex-col">
                     <CardHeader className="flex-grow">
                       <CardTitle className="flex items-center gap-2"><Layers className="h-5 text-primary"/>{etapa.nombre}</CardTitle>
-                      {condominio.nivelCobroBancario === 'etapa' && etapa.ingresarDetallesBancariosEtapa && (
+                      {condominio.cobros === 'etapa' && etapa.ingresarDetallesBancariosEtapa && (
                         <CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1">
                           <Landmark className="h-3 w-3"/>Detalles bancarios definidos.
                         </CardDescription>
@@ -765,7 +765,7 @@ export default function GestionarEtapasPage() {
             </DialogPrimHeader>
             <Form {...formEdit}>
               <form onSubmit={formEdit.handleSubmit(onSubmitEditEtapa)} className="space-y-4 py-4">
-                {condominio.nivelCobroBancario === 'etapa' ? (
+                {condominio.cobros === 'etapa' ? (
                   <>
                     <FormField
                       control={formEdit.control}
@@ -810,7 +810,7 @@ export default function GestionarEtapasPage() {
                     <div className="mt-6 p-4 border rounded-lg bg-background shadow">
                       <h4 className="text-md font-semibold mb-3 text-center text-primary flex items-center justify-center gap-2"><Eye className="h-5 w-5"/> Previsualización de Cambios</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {watchedIngresarDetallesEtapaEdit && condominio.nivelCobroBancario === 'etapa' && (
+                        {watchedIngresarDetallesEtapaEdit && condominio.cobros === 'etapa' && (
                           <div className="p-3 border rounded-md bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-center">
                             <p className="text-sm font-medium text-blue-700 dark:text-blue-300">Detalles Bancarios para</p>
                             <p className="text-lg font-bold text-blue-800 dark:text-blue-200">Etapa {identificadorEtapaEdit}</p>
@@ -829,14 +829,14 @@ export default function GestionarEtapasPage() {
                           </div>
                         )}
                       </div>
-                       {!watchedCrearGaritaEdit && !watchedCrearAreaComunEdit && !(watchedIngresarDetallesEtapaEdit && condominio.nivelCobroBancario === 'etapa') && (
+                       {!watchedCrearGaritaEdit && !watchedCrearAreaComunEdit && !(watchedIngresarDetallesEtapaEdit && condominio.cobros === 'etapa') && (
                           <p className="text-xs text-muted-foreground text-center mt-2">Activa las opciones para ver previsualizaciones.</p>
                       )}
                     </div>
                   )}
                 <DialogPrimFooter className="pt-4">
                   <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
-                  <Button type="submit" disabled={formEdit.formState.isSubmitting || (condominio.nivelCobroBancario !== 'etapa' && watchedIngresarDetallesEtapaEdit) }>
+                  <Button type="submit" disabled={formEdit.formState.isSubmitting || (condominio.cobros !== 'etapa' && watchedIngresarDetallesEtapaEdit) }>
                     {formEdit.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Guardar Cambios
                   </Button>
                 </DialogPrimFooter>
@@ -873,7 +873,7 @@ export default function GestionarEtapasPage() {
               disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
               className={buttonVariants({ variant: "destructive" })}
             >
-              {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <Trash2 className="mr-2"/>}Eliminar Documento de Etapa
+              {isDeleting ? <Loader2 className="mr-2"/> : <Trash2 className="mr-2"/>}Eliminar Documento de Etapa
             </AlertDialogAction>
           </AlertDialogPrimFooter>
         </AlertDialogPrimContent>
@@ -881,11 +881,3 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
-    
-
-    
-
-
-
-
-    

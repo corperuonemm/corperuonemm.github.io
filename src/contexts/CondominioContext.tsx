@@ -26,7 +26,7 @@ export interface CondominioDisplayData {
   mancomunado?: boolean; 
   logoReciboUrl?: string;
   metrajeCondominio?: number | null;
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre'; // Nuevo campo
+  cobros?: 'condominio' | 'etapa' | 'torre'; // Renamed field
 }
 
 interface CondominioContextType {
@@ -180,4 +180,3 @@ export const useCondominio = (): CondominioContextType => {
   }
   return context;
 };
-

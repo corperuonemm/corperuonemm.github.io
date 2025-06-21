@@ -56,7 +56,7 @@ export interface CondominioInfoPDF {
   cci?: string | null;
   direccion?: string | null;
   logoReciboUrl?: string | null;
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
+  cobros?: 'condominio' | 'etapa' | 'torre';
 }
 
 export interface CalculatedReceiptDates {
@@ -107,7 +107,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 
   const getDatosPago = () => {
     if (!selectedCondominio || !currentDepartamento) return null;
-    const nivel = selectedCondominio.nivelCobroBancario;
+    const nivel = selectedCondominio.cobros;
 
     if (nivel === 'etapa') {
       return {

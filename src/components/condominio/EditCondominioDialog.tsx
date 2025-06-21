@@ -46,14 +46,14 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
   isLoadingAdmins,
   NONE_BANK_VALUE,
 }) => {
-  const watchedNivelCobro = editForm.watch("nivelCobroBancario");
+  const watchedCobros = editForm.watch("cobros");
   const watchedIngresarDetallesBancariosCondominio = editForm.watch("ingresarDetallesBancariosCondominio");
 
   useEffect(() => {
-    if (isOpen && watchedNivelCobro !== "condominio") {
+    if (isOpen && watchedCobros !== "condominio") {
       editForm.setValue("ingresarDetallesBancariosCondominio", false);
     }
-  }, [isOpen, watchedNivelCobro, editForm]);
+  }, [isOpen, watchedCobros, editForm]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -76,7 +76,7 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
                 </h3>
                 <FormField
                     control={editForm.control}
-                    name="nivelCobroBancario"
+                    name="cobros"
                     render={({ field }) => (
                         <FormItem className="space-y-3">
                         <FormLabel className="text-base">Nivel de Cobro Bancario</FormLabel>
@@ -104,7 +104,7 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
                         </FormItem>
                     )}
                 />
-                {watchedNivelCobro === "condominio" && (
+                {watchedCobros === "condominio" && (
                     <FormField
                         control={editForm.control}
                         name="ingresarDetallesBancariosCondominio"
@@ -125,7 +125,7 @@ const EditCondominioDialog: React.FC<EditCondominioDialogProps> = ({
                 )}
             </div>
             
-            {watchedNivelCobro === "condominio" && watchedIngresarDetallesBancariosCondominio && (
+            {watchedCobros === "condominio" && watchedIngresarDetallesBancariosCondominio && (
               <EditBankingDetailsFields NONE_BANK_VALUE={NONE_BANK_VALUE} />
             )}
             

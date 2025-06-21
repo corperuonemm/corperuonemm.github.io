@@ -62,7 +62,7 @@ export interface CondominioInfoPDF {
   cci?: string | null;
   direccion?: string | null;
   logoReciboUrl?: string | null;
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
+  cobros?: 'condominio' | 'etapa' | 'torre';
 }
 
 interface BillingConfigFromDB {
@@ -216,13 +216,11 @@ export default function ReciboUsuarioPage() {
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
                   
-                  // Directly populate etapa bank details
                   etapaNombreTitularCuenta: etapaDataFirestore.nombreTitularCuentaEtapa || null,
                   etapaBancoRecaudacion: etapaDataFirestore.bancoRecaudacionEtapa || null,
                   etapaCuentaRecaudacion: etapaDataFirestore.cuentaRecaudacionEtapa || null,
                   etapaCci: etapaDataFirestore.cciEtapa || null,
 
-                  // Directly populate torre bank details
                   torreNombreTitularCuenta: torreDataFirestore.nombreTitularCuentaTorre || null,
                   torreBancoRecaudacion: torreDataFirestore.bancoRecaudacionTorre || null,
                   torreCuentaRecaudacion: torreDataFirestore.cuentaRecaudacionTorre || null,
@@ -244,7 +242,7 @@ export default function ReciboUsuarioPage() {
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, selectedDepartamentoId]); // selectedDepartamentoId removed from deps for fetchAllData, added to outer useEffect
+  }, [selectedCondominio, toast, selectedDepartamentoId]);
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
@@ -277,7 +275,7 @@ export default function ReciboUsuarioPage() {
           }
         }
       }
-      // Fallback if no etapa-specific match, check AC/Garita (as per previous logic, may or may not be desired)
+      
       if (foundPrice === null) {
           for (const suministro of suministrosDelMes) {
               const acMatch = suministro.lecturasAreasComunes?.some(ac => ac.etapaId === currentDepartamento.etapaId);
@@ -457,7 +455,7 @@ export default function ReciboUsuarioPage() {
       cci: selectedCondominio.cci,
       direccion: selectedCondominio.direccion,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
-      nivelCobroBancario: selectedCondominio.nivelCobroBancario,
+      cobros: selectedCondominio.cobros,
     };
 
     try {
@@ -508,7 +506,7 @@ export default function ReciboUsuarioPage() {
       cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
       cci: selectedCondominio.cci,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
-      nivelCobroBancario: selectedCondominio.nivelCobroBancario,
+      cobros: selectedCondominio.cobros,
    } : null;
 
 
@@ -568,4 +566,3 @@ export default function ReciboUsuarioPage() {
     </ProtectedRouteClient>
   );
 }
-

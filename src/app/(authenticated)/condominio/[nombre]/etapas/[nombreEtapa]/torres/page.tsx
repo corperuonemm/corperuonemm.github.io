@@ -218,11 +218,11 @@ export default function GestionarTorresPorEtapaPage() {
       const torreDataToSave: Omit<TorreData, 'id'> = {
         nombre: fullTorreName,
         createdAt: Timestamp.fromDate(new Date()),
-        ingresarDetallesBancariosTorre: condominio.nivelCobroBancario === 'torre' ? data.ingresarDetallesBancariosTorre : false,
-        cuentaRecaudacionTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cuentaRecaudacionTorre || "") : "",
-        cciTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cciTorre || "") : "",
-        nombreTitularCuentaTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.nombreTitularCuentaTorre || "") : "",
-        bancoRecaudacionTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre && data.bancoRecaudacionTorre !== NONE_BANK_VALUE) ? (data.bancoRecaudacionTorre || "") : "",
+        ingresarDetallesBancariosTorre: condominio.cobros === 'torre' ? data.ingresarDetallesBancariosTorre : false,
+        cuentaRecaudacionTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cuentaRecaudacionTorre || "") : "",
+        cciTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cciTorre || "") : "",
+        nombreTitularCuentaTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.nombreTitularCuentaTorre || "") : "",
+        bancoRecaudacionTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre && data.bancoRecaudacionTorre !== NONE_BANK_VALUE) ? (data.bancoRecaudacionTorre || "") : "",
       };
 
       await setDoc(torreDocRef, torreDataToSave);
@@ -239,7 +239,7 @@ export default function GestionarTorresPorEtapaPage() {
     if (isSupervisor || !condominio) return;
     setTorreToEdit(torre);
     formEdit.reset({
-      ingresarDetallesBancariosTorre: (condominio.nivelCobroBancario === 'torre' && torre.ingresarDetallesBancariosTorre) ? torre.ingresarDetallesBancariosTorre : false,
+      ingresarDetallesBancariosTorre: (condominio.cobros === 'torre' && torre.ingresarDetallesBancariosTorre) ? torre.ingresarDetallesBancariosTorre : false,
       cuentaRecaudacionTorre: torre.cuentaRecaudacionTorre || "",
       cciTorre: torre.cciTorre || "",
       nombreTitularCuentaTorre: torre.nombreTitularCuentaTorre || "",
@@ -256,11 +256,11 @@ export default function GestionarTorresPorEtapaPage() {
     try {
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToEdit.id);
       const updateData: Partial<TorreData> = {
-        ingresarDetallesBancariosTorre: condominio.nivelCobroBancario === 'torre' ? data.ingresarDetallesBancariosTorre : false,
-        cuentaRecaudacionTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cuentaRecaudacionTorre || "") : "",
-        cciTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cciTorre || "") : "",
-        nombreTitularCuentaTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.nombreTitularCuentaTorre || "") : "",
-        bancoRecaudacionTorre: (condominio.nivelCobroBancario === 'torre' && data.ingresarDetallesBancariosTorre && data.bancoRecaudacionTorre !== NONE_BANK_VALUE) ? (data.bancoRecaudacionTorre || "") : "",
+        ingresarDetallesBancariosTorre: condominio.cobros === 'torre' ? data.ingresarDetallesBancariosTorre : false,
+        cuentaRecaudacionTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cuentaRecaudacionTorre || "") : "",
+        cciTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.cciTorre || "") : "",
+        nombreTitularCuentaTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre) ? (data.nombreTitularCuentaTorre || "") : "",
+        bancoRecaudacionTorre: (condominio.cobros === 'torre' && data.ingresarDetallesBancariosTorre && data.bancoRecaudacionTorre !== NONE_BANK_VALUE) ? (data.bancoRecaudacionTorre || "") : "",
       };
       await updateDoc(torreDocRef, updateData);
       toast({ title: "Torre Actualizada" });
@@ -348,8 +348,8 @@ export default function GestionarTorresPorEtapaPage() {
       toast({ title: "Error", description: "No se ha cargado la información del condominio o etapa.", variant: "destructive" });
       return;
     }
-    if (condominio.nivelCobroBancario !== 'torre') {
-        toast({ title: "Advertencia", description: `La carga masiva de torres con detalles bancarios solo es relevante si el condominio está configurado para cobros por torre. (Actual: ${condominio.nivelCobroBancario})`, variant: "default", duration: 7000});
+    if (condominio.cobros !== 'torre') {
+        toast({ title: "Advertencia", description: `La carga masiva de torres con detalles bancarios solo es relevante si el condominio está configurado para cobros por torre. (Actual: ${condominio.cobros})`, variant: "default", duration: 7000});
     }
 
     setIsProcessingUpload(true);
@@ -423,7 +423,7 @@ export default function GestionarTorresPorEtapaPage() {
           <CardHeader>
             <CardTitle>Añadir Nueva Torre Manualmente a Etapa: {etapa.nombre}</CardTitle>
             <CardDescription>Ingresa identificador para torre en {condominio.nombre}, Etapa {etapa.nombre}. Nombre final: "Torre [identificador]".
-              {condominio.nivelCobroBancario === 'torre' && (<span className="block mt-1 text-primary font-medium">Condominio con cobros por torre. Puedes añadir detalles bancarios.</span>)}
+              {condominio.cobros === 'torre' && (<span className="block mt-1 text-primary font-medium">Condominio con cobros por torre. Puedes añadir detalles bancarios.</span>)}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -439,7 +439,7 @@ export default function GestionarTorresPorEtapaPage() {
                       </FormItem>)} />
                     <Button type="submit" disabled={isSupervisor || formCreate.formState.isSubmitting || isDeleting} className="w-full sm:w-auto mt-4 sm:mt-0">{formCreate.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : <PlusCircle className="mr-2"/>}Añadir Torre</Button>
                   </div>
-                  {condominio.nivelCobroBancario === 'torre' && (
+                  {condominio.cobros === 'torre' && (
                     <div className="space-y-4 pt-4 border-t mt-4">
                       <FormField control={formCreate.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/30"><div className="space-y-0.5"><FormLabel>Ingresar Detalles Bancarios Torre</FormLabel><FormDescription className="text-xs">Activa para añadir cuenta, CCI, etc., para esta torre.</FormDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} disabled={isSupervisor || isDeleting}/></FormControl></FormItem>)} />
                       {watchedIngresarDetallesTorreCreate && (
@@ -504,7 +504,7 @@ export default function GestionarTorresPorEtapaPage() {
                   <Card key={torre.id} className="shadow-md flex flex-col">
                     <CardHeader className="flex-grow">
                       <CardTitle className="flex items-center gap-2"><Building2 className="h-5 text-primary"/>{torre.nombre}</CardTitle>
-                      {condominio.nivelCobroBancario === 'torre' && torre.ingresarDetallesBancariosTorre && (<CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1"><Landmark className="h-3"/>Detalles bancarios definidos</CardDescription>)}
+                      {condominio.cobros === 'torre' && torre.ingresarDetallesBancariosTorre && (<CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1"><Landmark className="h-3"/>Detalles bancarios definidos</CardDescription>)}
                     </CardHeader>
                     <CardFooter className="flex flex-col items-stretch gap-2 pt-4 mt-auto">
                       <Link href={`/condominio/${encodeURIComponent(condominioNombre)}/etapas/${encodeURIComponent(etapaNombre)}/torres/${encodeURIComponent(torre.id)}/agregar-departamento`} className="w-full">
@@ -535,7 +535,7 @@ export default function GestionarTorresPorEtapaPage() {
             </DialogPrimHeader>
             <Form {...formEdit}>
               <form onSubmit={formEdit.handleSubmit(onSubmitEditTorre)} className="space-y-4 py-4">
-                {condominio.nivelCobroBancario === 'torre' ? (
+                {condominio.cobros === 'torre' ? (
                   <>
                     <FormField control={formEdit.control} name="ingresarDetallesBancariosTorre" render={({ field }) => (<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm"><div className="space-y-0.5"><FormLabel>Ingresar/Editar Detalles Bancarios</FormLabel><FormDescription className="text-xs">Activa para modificar cuenta, CCI, etc.</FormDescription></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>)} />
                     {watchedIngresarDetallesTorreEdit && (
@@ -552,7 +552,7 @@ export default function GestionarTorresPorEtapaPage() {
                 )}
                 <DialogPrimFooter className="pt-4">
                   <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
-                  <Button type="submit" disabled={formEdit.formState.isSubmitting || (condominio.nivelCobroBancario !== 'torre' && watchedIngresarDetallesTorreEdit) }>
+                  <Button type="submit" disabled={formEdit.formState.isSubmitting || (condominio.cobros !== 'torre' && watchedIngresarDetallesTorreEdit) }>
                     {formEdit.formState.isSubmitting ? <Loader2 className="animate-spin mr-2"/> : null} Guardar Cambios
                   </Button>
                 </DialogPrimFooter>

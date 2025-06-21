@@ -38,7 +38,7 @@ export interface CondominioDisplayData {
   mancomunado?: boolean;
   metrajeCondominio?: number | null;
   logoReciboUrl?: string | null; 
-  nivelCobroBancario?: 'condominio' | 'etapa' | 'torre';
+  cobros?: 'condominio' | 'etapa' | 'torre';
 }
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_EDIT__";
@@ -47,7 +47,7 @@ export const editCondominioDialogSchema = z.object({
   nombre: z.string().min(3, { message: "El nombre debe tener al menos 3 caracteres." }).max(100, { message: "El nombre no puede exceder los 100 caracteres." }),
   direccion: z.string().min(5, { message: "La dirección debe tener al menos 5 caracteres." }).max(200, { message: "La dirección no puede exceder los 200 caracteres." }),
   
-  nivelCobroBancario: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
+  cobros: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
   ingresarDetallesBancariosCondominio: z.boolean().default(false).optional(),
   
   cuentaRecaudacion: z.string().max(100, "Máximo 100 caracteres para la cuenta.").optional().or(z.literal('')),
@@ -111,7 +111,7 @@ export default function CondominioPage() {
     defaultValues: {
       nombre: "",
       direccion: "",
-      nivelCobroBancario: "condominio",
+      cobros: "condominio",
       ingresarDetallesBancariosCondominio: false,
       cuentaRecaudacion: "",
       cci: "",
@@ -166,8 +166,8 @@ export default function CondominioPage() {
     editForm.reset({
       nombre: condominio.nombre,
       direccion: condominio.direccion,
-      nivelCobroBancario: condominio.nivelCobroBancario || "condominio", // This is key for the user's request
-      ingresarDetallesBancariosCondominio: (condominio.nivelCobroBancario === "condominio" || !condominio.nivelCobroBancario) && tieneDetallesBancarios,
+      cobros: condominio.cobros || "condominio", 
+      ingresarDetallesBancariosCondominio: (condominio.cobros === "condominio" || !condominio.cobros) && tieneDetallesBancarios,
       cuentaRecaudacion: condominio.cuentaRecaudacion || "",
       cci: condominio.cci || "",
       nombreTitularCuenta: condominio.nombreTitularCuenta || "",
@@ -222,11 +222,11 @@ export default function CondominioPage() {
       const fieldsToUpdate: Partial<CondominioDisplayData> = {
         nombre: data.nombre,
         direccion: data.direccion,
-        nivelCobroBancario: data.nivelCobroBancario, // Ensure this is saved
-        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || null) : null,
-        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || null) : null,
-        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || null) : null,
-        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || null) : null,
+        cobros: data.cobros, 
+        cuentaRecaudacion: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || null) : null,
+        cci: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || null) : null,
+        nombreTitularCuenta: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || null) : null,
+        bancoRecaudacion: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || null) : null,
         adminEmail: data.adminEmail || null,
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
@@ -267,7 +267,7 @@ export default function CondominioPage() {
           
           nombre: fieldsToUpdate.nombre!,
           direccion: fieldsToUpdate.direccion!,
-          nivelCobroBancario: fieldsToUpdate.nivelCobroBancario!,
+          cobros: fieldsToUpdate.cobros!,
           cuentaRecaudacion: fieldsToUpdate.cuentaRecaudacion,
           cci: fieldsToUpdate.cci,
           nombreTitularCuenta: fieldsToUpdate.nombreTitularCuenta,

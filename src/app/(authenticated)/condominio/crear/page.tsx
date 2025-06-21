@@ -30,7 +30,7 @@ const createCondominioSchema = z.object({
   nombre: z.string().min(3, { message: "El nombre debe tener al menos 3 caracteres." }).max(100, { message: "El nombre no puede exceder los 100 caracteres." }),
   direccion: z.string().min(5, { message: "La dirección debe tener al menos 5 caracteres." }).max(200, { message: "La dirección no puede exceder los 200 caracteres." }),
 
-  nivelCobroBancario: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
+  cobros: z.enum(["condominio", "etapa", "torre"], { required_error: "Debes seleccionar el nivel de cobro bancario."}).default("condominio"),
   ingresarDetallesBancariosCondominio: z.boolean().default(false).optional(),
 
   cuentaRecaudacion: z.string().max(100, "Máximo 100 caracteres para la cuenta.").optional().or(z.literal('')),
@@ -55,7 +55,7 @@ const createCondominioSchema = z.object({
   path: ["metrajeCondominio"],
 })
 .refine(data => {
-  if (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) {
+  if (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) {
     if (!data.cuentaRecaudacion?.trim() && !data.cci?.trim() && !data.nombreTitularCuenta?.trim() && (!data.bancoRecaudacion?.trim() || data.bancoRecaudacion === NONE_BANK_VALUE)) {
       // Si se eligió ingresar datos y todos están vacíos, no es error per se (son opcionales)
       // La validación individual de los campos bancarios maneja esto.
@@ -83,7 +83,7 @@ export default function CreateCondominioPage() {
     defaultValues: {
       nombre: "",
       direccion: "",
-      nivelCobroBancario: "condominio",
+      cobros: "condominio",
       ingresarDetallesBancariosCondominio: false,
       cuentaRecaudacion: "",
       cci: "",
@@ -96,14 +96,14 @@ export default function CreateCondominioPage() {
     },
   });
 
-  const watchedNivelCobro = methods.watch("nivelCobroBancario");
+  const watchedCobros = methods.watch("cobros");
   const watchedIngresarDetallesBancariosCondominio = methods.watch("ingresarDetallesBancariosCondominio");
 
   React.useEffect(() => {
-    if (watchedNivelCobro !== "condominio") {
+    if (watchedCobros !== "condominio") {
       methods.setValue("ingresarDetallesBancariosCondominio", false);
     }
-  }, [watchedNivelCobro, methods]);
+  }, [watchedCobros, methods]);
 
   React.useEffect(() => {
     const fetchAdmins = async () => {
@@ -175,11 +175,11 @@ export default function CreateCondominioPage() {
       } = {
         nombre: data.nombre,
         direccion: data.direccion,
-        nivelCobroBancario: data.nivelCobroBancario, // This field is saved
-        cuentaRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
-        cci: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
-        nombreTitularCuenta: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",
-        bancoRecaudacion: (data.nivelCobroBancario === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || "") : "",
+        cobros: data.cobros, 
+        cuentaRecaudacion: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cuentaRecaudacion || "") : "",
+        cci: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.cci || "") : "",
+        nombreTitularCuenta: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) ? (data.nombreTitularCuenta || "") : "",
+        bancoRecaudacion: (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio && data.bancoRecaudacion !== NONE_BANK_VALUE) ? (data.bancoRecaudacion || "") : "",
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
@@ -238,7 +238,7 @@ export default function CreateCondominioPage() {
                     </h3>
                     <FormField
                         control={methods.control}
-                        name="nivelCobroBancario"
+                        name="cobros"
                         render={({ field }) => (
                             <FormItem className="space-y-3">
                             <FormLabel className="text-base">¿A qué nivel se asociarán los detalles bancarios principales para los cobros?</FormLabel>
@@ -266,7 +266,7 @@ export default function CreateCondominioPage() {
                             </FormItem>
                         )}
                     />
-                    {watchedNivelCobro === "condominio" && (
+                    {watchedCobros === "condominio" && (
                         <FormField
                             control={methods.control}
                             name="ingresarDetallesBancariosCondominio"
@@ -290,7 +290,7 @@ export default function CreateCondominioPage() {
                     )}
                   </div>
 
-                  {watchedNivelCobro === "condominio" && watchedIngresarDetallesBancariosCondominio && (
+                  {watchedCobros === "condominio" && watchedIngresarDetallesBancariosCondominio && (
                     <BankingDetailsFormSection />
                   )}
 
