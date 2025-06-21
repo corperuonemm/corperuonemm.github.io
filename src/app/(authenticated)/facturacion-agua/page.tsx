@@ -17,6 +17,16 @@ import CondominioNotSelectedView from '@/components/facturacion-agua/CondominioN
 import FacturacionAguaForm from '@/components/facturacion-agua/FacturacionAguaForm';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export interface DepartamentoInfo {
   id: string;
@@ -75,16 +85,13 @@ export default function RegistroContometroPage() {
   const [fechaLecturaAnteriorSeleccionada, setFechaLecturaAnteriorSeleccionada] = React.useState<Date | undefined>();
 
   const [isSubmittingLecturaDepto, setIsSubmittingLecturaDepto] = React.useState<boolean>(false);
+  const [isConfirmNoPhotoOpen, setIsConfirmNoPhotoOpen] = React.useState(false);
 
   const currentDepartamento = React.useMemo(() =>
     registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
   );
 
-  // Logic for PrecioM3ManagementCard (now removed) is not needed here anymore.
-  // The isFormularioLecturasHabilitado can be simplified or removed if the pre-condition
-  // of setting general receipt data is handled elsewhere or assumed to be true.
-  // For now, assuming it's always enabled if a condominio is selected.
   const isFormularioLecturasHabilitado = !!selectedCondominio;
 
 
@@ -147,12 +154,10 @@ export default function RegistroContometroPage() {
   const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
   const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
   const handleRetakeOrReuploadAnterior = () => { setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
-
-  const handleSubmitLecturaDepto = async () => {
+  
+  const proceedWithSave = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona condominio y depto.", variant: "destructive" }); return; }
-    if (!isFormularioLecturasHabilitado) { toast({ title: "Error", description: "El formulario no está habilitado (puede que falte configurar datos generales del recibo).", variant: "destructive" }); return; }
-    if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) { toast({ title: "Error", description: "Ingresa lectura actual o anterior.", variant: "destructive" }); return; }
-
+    
     setIsSubmittingLecturaDepto(true);
     try {
       const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", selectedDepartamentoId);
@@ -171,10 +176,9 @@ export default function RegistroContometroPage() {
           const storageRef = storageFirebaseRef(storage, storagePath); const uploadTask = uploadBytesResumable(storageRef, selectedFile);
           await new Promise<void>((resolve, reject) => { uploadTask.on('state_changed', () => { }, reject, async () => { try { dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref); dataToSave.fecha_foto_lectura_actual = Timestamp.now(); resolve(); } catch (error) { reject(error); } }); });
         } else if (!dataToSave.url_foto_lectura_actual && currentDepartamento.url_foto_lectura_actual && meterReading === currentDepartamento.lectura_actual_contometro?.toString()) {
-          // Keep existing photo if reading hasn't changed and no new file is selected
           dataToSave.url_foto_lectura_actual = currentDepartamento.url_foto_lectura_actual;
           dataToSave.fecha_foto_lectura_actual = currentDepartamento.fecha_foto_lectura_actual;
-        } else if (!selectedFile && dataToSave.url_foto_lectura_actual === undefined) { // Explicitly clear if no file and not keeping old
+        } else if (!selectedFile && dataToSave.url_foto_lectura_actual === undefined) { 
            dataToSave.url_foto_lectura_actual = null;
            dataToSave.fecha_foto_lectura_actual = null;
         }
@@ -202,14 +206,13 @@ export default function RegistroContometroPage() {
       } else if (!showLecturaAnterior) {
         dataToSave.lectura_anterior_contometro = null as any; dataToSave.fecha_lectura_anterior = null as any;
         dataToSave.url_foto_lectura_anterior = null as any; dataToSave.fecha_foto_lectura_anterior = null as any;
-        anteriorReadingWasSavedInThisOperation = false; // Ensure this reflects the intention to clear
+        anteriorReadingWasSavedInThisOperation = false;
       }
 
       if (Object.keys(dataToSave).length > 0) {
         await updateDoc(departamentoDocRef, dataToSave);
         toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
 
-        // Update local state for immediate UI feedback
         setRegisteredDepartamentos(prev => prev.map(dep =>
           dep.id === selectedDepartamentoId
             ? {
@@ -229,13 +232,6 @@ export default function RegistroContometroPage() {
             }
             : dep
         ));
-        // Clear form fields AFTER successful save and local state update
-        // setMeterReading(""); handleRetakeOrReupload();
-        // setMeterReadingAnterior(""); handleRetakeOrReuploadAnterior(); setFechaLecturaAnteriorSeleccionada(undefined);
-        // setShowLecturaAnterior(false); // Optionally reset this
-        // Consider not resetting if user might want to immediately see the saved values or make another quick edit.
-        // For now, the useEffect that listens to currentDepartamento will repopulate with the (now updated) Firestore data.
-
       } else {
         toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos para guardar.", variant: "default" });
       }
@@ -245,6 +241,39 @@ export default function RegistroContometroPage() {
       setIsSubmittingLecturaDepto(false);
     }
   };
+
+  const handleSubmitLecturaDepto = async () => {
+    if (!isFormularioLecturasHabilitado) { toast({ title: "Error", description: "El formulario no está habilitado.", variant: "destructive" }); return; }
+    if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) { toast({ title: "Error", description: "Ingresa lectura actual o anterior.", variant: "destructive" }); return; }
+
+    const hasCurrentReading = meterReading.trim() !== "";
+    const hasAnteriorReading = showLecturaAnterior && meterReadingAnterior.trim() !== "";
+
+    let warnForCurrent = false;
+    if (hasCurrentReading && !selectedFile) {
+        const hasExistingPhoto = !!currentDepartamento?.url_foto_lectura_actual;
+        const readingIsUnchanged = meterReading === currentDepartamento?.lectura_actual_contometro?.toString();
+        if (!(hasExistingPhoto && readingIsUnchanged)) {
+            warnForCurrent = true;
+        }
+    }
+
+    let warnForAnterior = false;
+    if (hasAnteriorReading && !selectedFileAnterior) {
+        const hasExistingPhoto = !!currentDepartamento?.url_foto_lectura_anterior;
+        const readingIsUnchanged = meterReadingAnterior === currentDepartamento?.lectura_anterior_contometro?.toString();
+        if (!(hasExistingPhoto && readingIsUnchanged)) {
+            warnForAnterior = true;
+        }
+    }
+
+    if (warnForCurrent || warnForAnterior) {
+        setIsConfirmNoPhotoOpen(true);
+    } else {
+        await proceedWithSave();
+    }
+  };
+
 
   const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
 
@@ -318,7 +347,30 @@ export default function RegistroContometroPage() {
           </>
         )}
       </div>
+
+       <AlertDialog open={isConfirmNoPhotoOpen} onOpenChange={setIsConfirmNoPhotoOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Confirmar sin Foto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              No has adjuntado una foto para la lectura que estás registrando. Se recomienda siempre adjuntar una foto como evidencia. ¿Estás seguro de que deseas continuar sin la foto?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setIsConfirmNoPhotoOpen(false)} disabled={isSubmittingLecturaDepto}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setIsConfirmNoPhotoOpen(false);
+                proceedWithSave();
+              }}
+              disabled={isSubmittingLecturaDepto}
+            >
+              {isSubmittingLecturaDepto ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+              Continuar sin Foto
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ProtectedRouteClient>
   );
 }
-
