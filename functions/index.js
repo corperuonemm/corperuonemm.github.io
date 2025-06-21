@@ -1,4 +1,4 @@
-// CÓDIGO FINAL CON LÓGICA DE BORRADO DE IMÁGENES Y COLECCIONES MEJORADA
+
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 
@@ -7,48 +7,11 @@ const db = admin.firestore();
 const storage = admin.storage().bucket();
 
 /**
- * Deletes a file from Firebase Storage from a download URL.
- * @param {string} url The download URL of the file.
- * @param {FirebaseFunctions.logger} logger The functions logger.
- */
-const deleteFileFromUrl = async (url, logger) => {
-  if (!url || !url.startsWith("https://firebasestorage.googleapis.com/")) {
-    return;
-  }
-  try {
-    const decodedUrl = decodeURIComponent(url);
-    const filePath = decodedUrl.substring(
-        decodedUrl.indexOf("/o/") + 3,
-        decodedUrl.indexOf("?alt=media"),
-    );
-
-    const file = storage.file(filePath);
-    await file.delete();
-    logger.info(`Successfully deleted file: ${filePath}`);
-  } catch (error) {
-    if (error.code === 404) {
-      logger.warn(
-          `File not found, could not delete from Storage: ${url}. ` +
-          "It might have been deleted already.",
-      );
-    } else {
-      logger.error(`Error deleting file from Storage for URL ${url}:`, error);
-    }
-  }
-};
-
-/**
- * Deletes documents from a collection in batches.
+ * Deletes all documents from a collection in batches.
  * @param {string} collectionPath The path of the collection to delete.
  * @param {number} batchSize The number of documents to delete per batch.
- * @param {object} options Optional parameters.
- * @param {Function} options.onDocDelete An async function for each document.
  */
-const deleteCollectionByPath = async (
-    collectionPath,
-    batchSize,
-    options = {},
-) => {
+const deleteCollectionByPath = async (collectionPath, batchSize) => {
   const collectionRef = db.collection(collectionPath);
   const query = collectionRef.orderBy("__name__").limit(batchSize);
 
@@ -56,18 +19,11 @@ const deleteCollectionByPath = async (
 
   while (snapshot.size > 0) {
     const batch = db.batch();
-    const deletePromises = [];
-
-    for (const doc of snapshot.docs) {
-      if (options.onDocDelete) {
-        deletePromises.push(options.onDocDelete(doc));
-      }
+    snapshot.docs.forEach((doc) => {
       batch.delete(doc.ref);
-    }
+    });
 
-    await Promise.all(deletePromises);
     await batch.commit();
-
     snapshot = await query.get();
   }
 };
@@ -80,8 +36,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   // --- PERMISSION CHECK ---
   if (!context.auth) {
     throw new functions.https.HttpsError(
-        "unauthenticated",
-        "La función solo puede ser llamada por un usuario autenticado.",
+      "unauthenticated",
+      "La función solo puede ser llamada por un usuario autenticado.",
     );
   }
 
@@ -91,7 +47,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     const userDoc = await userDocRef.get();
     if (!userDoc.exists) {
       throw new functions.https.HttpsError(
-          "not-found", "No se encontró el perfil de usuario.",
+        "not-found", "No se encontró el perfil de usuario.",
       );
     }
     userRole = userDoc.data().role;
@@ -99,13 +55,13 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     const msg = `Could not fetch user role for UID ${context.auth.uid}`;
     functions.logger.error(msg, e);
     throw new functions.https.HttpsError(
-        "internal", "Error al verificar permisos de usuario.",
+      "internal", "Error al verificar permisos de usuario.",
     );
   }
 
   if (userRole !== "gerente") {
     throw new functions.https.HttpsError(
-        "permission-denied", "Solo los gerentes pueden realizar esta acción.",
+      "permission-denied", "Solo los gerentes pueden realizar esta acción.",
     );
   }
   // --- END PERMISSION CHECK ---
@@ -113,8 +69,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   const condominioId = data.condominioId;
   if (!condominioId || typeof condominioId !== "string") {
     throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Se debe proporcionar un \"condominioId\" válido.",
+      "invalid-argument",
+      "Se debe proporcionar un \"condominioId\" válido.",
     );
   }
 
@@ -122,24 +78,28 @@ exports.recursivelyDeleteCondominio = functions.runWith({
                  `el gerente ${context.auth.uid}.`;
   functions.logger.info(logMsg);
 
+  // --- 1. DELETE ENTIRE STORAGE FOLDER FOR THIS CONDOMINIO ---
+  const storagePrefix = `condominios/${condominioId}/`;
+  try {
+    await storage.deleteFiles({ prefix: storagePrefix });
+    functions.logger.info(
+      `Se eliminaron todos los archivos de Storage en la ruta: ${storagePrefix}`,
+    );
+  } catch (error) {
+    functions.logger.error(
+      `Error al eliminar archivos de Storage para el prefijo ${storagePrefix}. ` +
+      "El proceso continuará con el borrado de Firestore.",
+      error,
+    );
+    // We don't re-throw here because the folder might not exist,
+    // and we still want to delete the Firestore data.
+  }
+
+  // --- 2. RECURSIVELY DELETE FIRESTORE DATA ---
   const condominioPath = `condominios/${condominioId}`;
   const condominioDocRef = db.doc(condominioPath);
 
-  // 1. Delete logo from main condo doc
-  try {
-    const condominioSnap = await condominioDocRef.get();
-    if (condominioSnap.exists()) {
-      const condominioData = condominioSnap.data();
-      if (condominioData.logoReciboUrl) {
-        await deleteFileFromUrl(condominioData.logoReciboUrl, functions.logger);
-      }
-    }
-  } catch (e) {
-    const msg = `Could not fetch main condo doc to delete logo: ${e}`;
-    functions.logger.error(msg);
-  }
-
-  // 2. Recursively delete nested collections
+  // Delete nested collections
   const etapasPath = `${condominioPath}/etapas`;
   const etapasSnapshot = await db.collection(etapasPath).get();
 
@@ -151,28 +111,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     for (const torreDoc of torresSnapshot.docs) {
       const torrePath = torreDoc.ref.path;
       const departamentosPath = `${torrePath}/departamentos`;
-
-      await deleteCollectionByPath(departamentosPath, 500, {
-        onDocDelete: async (deptoDoc) => {
-          const deptoData = deptoDoc.data();
-          const imagePromises = [];
-          if (deptoData.url_foto_lectura_actual) {
-            imagePromises.push(
-                deleteFileFromUrl(
-                    deptoData.url_foto_lectura_actual, functions.logger,
-                ),
-            );
-          }
-          if (deptoData.url_foto_lectura_anterior) {
-            imagePromises.push(
-                deleteFileFromUrl(
-                    deptoData.url_foto_lectura_anterior, functions.logger,
-                ),
-            );
-          }
-          await Promise.all(imagePromises);
-        },
-      });
+      await deleteCollectionByPath(departamentosPath, 500);
     }
     await deleteCollectionByPath(torresPath, 500);
     await deleteCollectionByPath(`${etapaPath}/garitas`, 500);
@@ -180,7 +119,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   }
   await deleteCollectionByPath(etapasPath, 500);
 
-  // 3. Delete top-level subcollections
+  // Delete top-level subcollections
   const topLevelSubcollections = [
     "Agua", "conceptos_gasto", "configuracion", "alquileres_sum",
   ];
@@ -188,13 +127,14 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     await deleteCollectionByPath(`${condominioPath}/${subcollection}`, 500);
   }
 
-  // 4. Finally, delete the main condominio document
+  // Finally, delete the main condominio document
   await condominioDocRef.delete();
 
   functions.logger.info(`Borrado completo de "${condominioId}" finalizado.`);
 
   return {
     success: true,
-    message: `Condominio "${condominioId}" y sus datos han sido eliminados.`,
+    message: `Condominio "${condominioId}" y todos sus datos ` +
+             `(incluyendo archivos) han sido eliminados.`,
   };
 });
