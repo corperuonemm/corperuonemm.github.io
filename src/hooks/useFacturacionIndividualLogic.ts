@@ -271,13 +271,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const suministrosPath = `condominios/${selectedCondominio.id}/Agua`;
 
     try {
-      const today = new Date();
-      const year = today.getFullYear();
-      const month = (today.getMonth() + 1).toString().padStart(2, '0');
-      const currentYearMonth = `${year}-${month}`;
-      const suministrosDelMesPath = `${suministrosPath}/${currentYearMonth}/Suministros`;
-
-      const q = query(collection(db, suministrosDelMesPath));
+      const q = query(collection(db, suministrosPath));
       const querySnapshot = await getDocs(q);
       const fetchedSuministros: SuministroActivo[] = querySnapshot.docs
         .map(docSnap => {
@@ -629,6 +623,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     isSubmitEnabled,
   };
 }
+    
+
     
 
     
