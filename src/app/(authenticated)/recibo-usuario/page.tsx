@@ -1,3 +1,4 @@
+
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -10,11 +11,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
+import { startOfMonth, endOfMonth } from 'date-fns';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { SuministroAguaDataFirestore, ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
-import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
+import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
+import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
@@ -146,31 +148,33 @@ export default function ReciboUsuarioPage() {
             }
         } catch (error) { console.error("Error fetching billing config:", error); setBillingConfig(null); toast({ title: "Error", description: "No se pudo cargar config. de facturación.", variant: "destructive" });
         } finally { setIsLoadingBillingConfig(false); }
-
-        const today = new Date(); const currentYear = today.getFullYear(); const currentMonthStr = (today.getMonth() + 1).toString().padStart(2, '0');
-        const currentYearMonth = `${currentYear}-${currentMonthStr}`;
-
+        
         try {
-            const suministrosPath = `condominios/${selectedCondominio.id}/Agua/${currentYearMonth}/Suministros`;
+            const suministrosPath = `condominios/${selectedCondominio.id}/Agua`;
             const qSuministros = firestoreQuery(collection(db, suministrosPath), orderBy("datosReciboAguaUpdatedAt", "desc"));
             const suministrosSnapshot = await getDocs(qSuministros);
             const fetchedSuministros: SuministroAguaDataFirestore[] = suministrosSnapshot.docs.map(docSnap => ({
                 ...(docSnap.data() as SuministroAguaDataFirestore),
-                numeroSuministroPrincipal: docSnap.id, 
+                numeroSuministroPrincipal: docSnap.id,
             }));
             setSuministrosDelMes(fetchedSuministros);
-            if (fetchedSuministros.length === 0) {
-                 toast({ title: "Advertencia", description: "No hay suministros de agua registrados para este mes. El costo del agua no se calculará.", variant: "default"});
-            }
         } catch (error) {
             console.error("Error fetching suministros de agua:", error); setSuministrosDelMes([]);
             toast({ title: "Error al Cargar Suministros", description: "No se pudieron obtener los suministros de agua.", variant: "destructive" });
         } finally { setIsLoadingSuministros(false); }
 
-        const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
-        const conceptosCollRef = collection(db, conceptosItemsPath);
-        const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc"));
         try {
+            const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
+            const conceptosCollRef = collection(db, conceptosPath);
+            const today = new Date();
+            const startOfCurrentMonth = startOfMonth(today);
+            const endOfCurrentMonth = endOfMonth(today);
+
+            const qConceptos = firestoreQuery(conceptosCollRef,
+              where("fechaCreacion", ">=", startOfCurrentMonth),
+              where("fechaCreacion", "<=", endOfCurrentMonth),
+              orderBy("fechaCreacion", "desc")
+            );
             const conceptosSnap = await getDocs(qConceptos);
             const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
             setConceptosDelMes(fetchedConceptos);
@@ -231,7 +235,7 @@ export default function ReciboUsuarioPage() {
           }
           allDepts.sort((a,b) => {
             const etapaComp = (a.etapaNombre || '').localeCompare(b.etapaNombre || ''); if (etapaComp !== 0) return etapaComp;
-            const torreComp = (a.torreNombre || '').localeCompare(b.torreNombre || ''); if (torreComp !== 0) return torreComp;
+            const torreComp = (a.torreNombre || '').localeCompare(b.etapaNombre || ''); if (torreComp !== 0) return torreComp;
             return (a.numeroDepto || '').localeCompare(b.numeroDepto || '');
           });
           setRegisteredDepartamentos(allDepts);
