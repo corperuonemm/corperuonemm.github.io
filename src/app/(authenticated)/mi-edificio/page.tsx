@@ -282,6 +282,8 @@ export default function MiCondominioPage() {
     }
 
     const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
         let dt = new Date(year, month, day);
@@ -291,49 +293,34 @@ export default function MiCondominioPage() {
         return dt;
     };
 
-    let nextEmisionDate = calculateSafeDate(today.getFullYear(), today.getMonth(), billingConfig.diaEmision);
-    if (isPast(nextEmisionDate) && dfnsGetDate(today) >= billingConfig.diaEmision) {
-      nextEmisionDate = calculateSafeDate(today.getFullYear(), today.getMonth() + 1, billingConfig.diaEmision);
-    }
+    const emisionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
 
-    let nextVencimientoDateMonth = nextEmisionDate.getMonth();
-    let nextVencimientoDateYear = nextEmisionDate.getFullYear();
+    let vencimientoMonth = currentMonth;
+    let vencimientoYear = currentYear;
     if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
-        const tempDate = addMonths(new Date(nextVencimientoDateYear, nextVencimientoDateMonth, 1), 1);
-        nextVencimientoDateMonth = tempDate.getMonth();
-        nextVencimientoDateYear = tempDate.getFullYear();
+        const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
+        vencimientoMonth = nextMonthDate.getMonth();
+        vencimientoYear = nextMonthDate.getFullYear();
     }
-    let nextVencimientoDate = calculateSafeDate(nextVencimientoDateYear, nextVencimientoDateMonth, billingConfig.diaVencimiento);
+    const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, billingConfig.diaVencimiento);
 
-    let nextMorosidadDateMonth = nextEmisionDate.getMonth();
-    let nextMorosidadDateYear = nextEmisionDate.getFullYear();
-     if (billingConfig.diaInicioMorosidad < billingConfig.diaEmision) { 
-        const tempDate = addMonths(new Date(nextMorosidadDateYear, nextMorosidadDateMonth, 1), 1);
-        nextMorosidadDateMonth = tempDate.getMonth();
-        nextMorosidadDateYear = tempDate.getFullYear();
+    let morosidadMonth = vencimientoDate.getMonth();
+    let morosidadYear = vencimientoDate.getFullYear();
+    if (billingConfig.diaInicioMorosidad <= billingConfig.diaVencimiento) {
+        const nextMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
+        morosidadMonth = nextMonthDate.getMonth();
+        morosidadYear = nextMonthDate.getFullYear();
     }
-    let nextMorosidadDate = calculateSafeDate(nextMorosidadDateYear, nextMorosidadDateMonth, billingConfig.diaInicioMorosidad);
+    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, billingConfig.diaInicioMorosidad);
     
-    if (nextMorosidadDate < nextVencimientoDate) {
-        if (billingConfig.diaInicioMorosidad < billingConfig.diaVencimiento) {
-            nextMorosidadDate = calculateSafeDate(nextVencimientoDate.getFullYear(), nextVencimientoDate.getMonth(), billingConfig.diaInicioMorosidad);
-            if (nextMorosidadDate <= nextVencimientoDate) {
-                 const morosidadBase = addMonths(nextVencimientoDate,1);
-                 nextMorosidadDate = calculateSafeDate(morosidadBase.getFullYear(), morosidadBase.getMonth(), billingConfig.diaInicioMorosidad);
-            }
-        } else { 
-             nextMorosidadDate = calculateSafeDate(nextVencimientoDate.getFullYear(), nextVencimientoDate.getMonth(), billingConfig.diaInicioMorosidad);
-        }
-    }
-
-    const nextCorteDate = addDays(nextVencimientoDate, billingConfig.plazoCorteServicio);
+    const corteDate = addDays(vencimientoDate, billingConfig.plazoCorteServicio);
     const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
 
     return {
-      emision: formatDateFns(nextEmisionDate),
-      vencimiento: formatDateFns(nextVencimientoDate),
-      morosidad: formatDateFns(nextMorosidadDate),
-      corte: formatDateFns(nextCorteDate),
+      emision: formatDateFns(emisionDate),
+      vencimiento: formatDateFns(vencimientoDate),
+      morosidad: formatDateFns(morosidadDate),
+      corte: formatDateFns(corteDate),
     };
   }, [billingConfig]);
 
@@ -481,7 +468,7 @@ export default function MiCondominioPage() {
             {hasEstablishedDates && !isEditingDates && nextCycleDates && (
               <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Resumen de Configuración y Próximo Ciclo</CardTitle>
+                  <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Ciclo de Facturación Actual (Estimado)</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -495,12 +482,12 @@ export default function MiCondominioPage() {
                     </ul>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Próximo Ciclo de Facturación (Estimado):</h4>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo Actual (Estimado):</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
-                      <li>Próxima Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
-                      <li>Próximo Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
-                      <li>Próximo Inicio de Morosidad: <span className="font-medium text-orange-600">{nextCycleDates.morosidad}</span></li>
-                      <li>Próximo Corte de Servicio (Estimado): <span className="font-medium text-red-700">{nextCycleDates.corte}</span></li>
+                      <li>Fecha de Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
+                      <li>Fecha de Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
+                      <li>Inicio de Morosidad: <span className="font-medium text-orange-600">{nextCycleDates.morosidad}</span></li>
+                      <li>Corte de Servicio (Estimado): <span className="font-medium text-red-700">{nextCycleDates.corte}</span></li>
                     </ul>
                   </div>
                 </CardContent>
