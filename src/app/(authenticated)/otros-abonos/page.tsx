@@ -34,6 +34,7 @@ import type {
 } from '@/app/(authenticated)/recibo-usuario/page';
 
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
+import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF; 
@@ -154,8 +155,8 @@ export default function EmisionRecibosGeneralesPage() {
               id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
               nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
               unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-              etapaNombre: etapaData.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
-              torreNombre: torreData.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
+              etapaNombre: etapaData.nombre || 'N/A',
+              torreNombre: torreData.nombre || 'N/A',
               correo: data.correo, celular: data.celular,
               url_foto_lectura_actual: data.url_foto_lectura_actual || null, url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
               participacion: selectedCondominio.porcentaje ? String(Number(participacionDepto.toFixed(4))) : "0.00",
@@ -418,5 +419,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
-    

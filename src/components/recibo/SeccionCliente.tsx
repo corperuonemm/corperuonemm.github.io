@@ -28,10 +28,10 @@ const SeccionCliente: React.FC<SeccionClienteProps> = ({ departamento }) => {
   const ubicacionParts: string[] = [];
 
   if (departamento?.etapaNombre && departamento.etapaNombre !== 'N/A') {
-    ubicacionParts.push(`Etapa - ${departamento.etapaNombre}`);
+    ubicacionParts.push(departamento.etapaNombre);
   }
   if (departamento?.torreNombre && departamento.torreNombre !== 'N/A') {
-    ubicacionParts.push(`Torre - ${departamento.torreNombre}`);
+    ubicacionParts.push(departamento.torreNombre);
   }
   
   const ubicacionString = ubicacionParts.join(' / ');

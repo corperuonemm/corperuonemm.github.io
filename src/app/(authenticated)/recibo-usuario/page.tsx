@@ -1,3 +1,4 @@
+
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -218,8 +219,8 @@ export default function ReciboUsuarioPage() {
                   id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
                   nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
                   unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-                  etapaNombre: etapaDataFirestore.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
-                  torreNombre: torreDataFirestore.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
+                  etapaNombre: etapaDataFirestore.nombre || 'N/A',
+                  torreNombre: torreDataFirestore.nombre || 'N/A',
                   correo: data.correo, celular: data.celular,
                   url_foto_lectura_actual: data.url_foto_lectura_actual || null, 
                   url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
@@ -541,7 +542,7 @@ export default function ReciboUsuarioPage() {
                         const uniqueId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
                         return (
                           <SelectItem key={uniqueId} value={uniqueId} className="text-sm">
-                            {`Etapa ${depto.etapaNombre || 'N/A'} - Torre ${depto.torreNombre || 'N/A'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`}
+                            {`${depto.etapaNombre || 'Sin Etapa'} - ${depto.torreNombre || 'Sin Torre'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`}
                           </SelectItem>
                         );
                       })}

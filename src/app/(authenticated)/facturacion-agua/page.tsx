@@ -116,12 +116,14 @@ export default function RegistroContometroPage() {
             const deptosSnapshot = await getDocs(deptosCollectionRef);
             deptosSnapshot.forEach((deptoDocSnap) => {
               const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-              const etapaDisplay = etapaData.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A';
-              const torreDisplay = torreData.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A';
+              const etapaNombreCompleto = etapaData.nombre || 'N/A';
+              const torreNombreCompleto = torreData.nombre || 'N/A';
               allDepts.push({
-                id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, etapaNombre: etapaDisplay, torreNombre: torreDisplay,
+                id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
+                etapaNombre: etapaNombreCompleto, 
+                torreNombre: torreNombreCompleto,
                 numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
-                nombreCompleto: `Etapa ${etapaDisplay} - Torre ${torreDisplay} - Depto ${data.numero} (${data.propietarioNombre})`,
+                nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
                 lectura_actual_contometro: data.lectura_actual_contometro,
                 lectura_anterior_contometro: data.lectura_anterior_contometro,
                 fecha_lectura_actual: data.fecha_lectura_actual,
