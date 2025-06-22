@@ -111,13 +111,13 @@ export async function generateReciboPDF({
         console.error("PDF: Error adding logo image:", imgError);
         doc.setTextColor(...themeColors.primaryForeground);
         doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
-        doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
+        doc.text("Corperu", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
         doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
       }
     } else {
       doc.setTextColor(...themeColors.primaryForeground);
       doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
-      doc.text("Peru", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
+      doc.text("Corperu", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
       doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
     }
 
@@ -290,6 +290,30 @@ export async function generateReciboPDF({
 
     // --- LUGARES DE PAGO Y DATOS PARA PAGO ---
     const paymentInfoStartY = currentY;
+
+    // Determine correct payment details
+    let datosPagoFinales = {
+        nombreTitularCuenta: condominio.nombreTitularCuenta,
+        bancoRecaudacion: condominio.bancoRecaudacion,
+        cuentaRecaudacion: condominio.cuentaRecaudacion,
+        cci: condominio.cci,
+    };
+    if (condominio.cobros === 'etapa') {
+        datosPagoFinales = {
+            nombreTitularCuenta: departamento.etapaNombreTitularCuenta,
+            bancoRecaudacion: departamento.etapaBancoRecaudacion,
+            cuentaRecaudacion: departamento.etapaCuentaRecaudacion,
+            cci: departamento.etapaCci,
+        };
+    } else if (condominio.cobros === 'torre') {
+        datosPagoFinales = {
+            nombreTitularCuenta: departamento.torreNombreTitularCuenta,
+            bancoRecaudacion: departamento.torreBancoRecaudacion,
+            cuentaRecaudacion: departamento.torreCuentaRecaudacion,
+            cci: departamento.torreCci,
+        };
+    }
+
     doc.setFillColor(...themeColors.accent);
     doc.rect(margin, currentY, mainColumnWidth, 18, 'F');
     doc.setTextColor(...themeColors.accentForeground);
@@ -303,19 +327,19 @@ export async function generateReciboPDF({
     const paymentPlacesEndY = currentY;
     currentY = paymentInfoStartY;
 
-    doc.setFillColor(...themeColors.mutedRgb);
     const datosPagoBoxX = margin + mainColumnWidth + columnGap;
     const datosPagoBoxY = currentY;
     const datosPagoBoxHeight = 70;
+    doc.setFillColor(...themeColors.mutedRgb);
     doc.rect(datosPagoBoxX, datosPagoBoxY, mainColumnWidth, datosPagoBoxHeight, 'F');
     doc.setTextColor(...themeColors.mutedForeground);
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DATOS PARA PAGO", datosPagoBoxX + 5, datosPagoBoxY + 14);
     currentY = datosPagoBoxY + 14 + 7;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal');
-    doc.text(`Titular: ${condominio.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
-    doc.text(`Banco: ${condominio.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
-    doc.text(`Cuenta: ${condominio.cuentaRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
-    doc.text(`CCI: ${condominio.cci || "N/A"}`, datosPagoBoxX + 5, currentY);
+    doc.text(`Titular: ${datosPagoFinales.nombreTitularCuenta || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
+    doc.text(`Banco: ${datosPagoFinales.bancoRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
+    doc.text(`Cuenta: ${datosPagoFinales.cuentaRecaudacion || "N/A"}`, datosPagoBoxX + 5, currentY); currentY += 10;
+    doc.text(`CCI: ${datosPagoFinales.cci || "N/A"}`, datosPagoBoxX + 5, currentY);
     currentY = Math.max(paymentPlacesEndY, datosPagoBoxY + datosPagoBoxHeight) + 25;
 
     // --- FOOTER ---

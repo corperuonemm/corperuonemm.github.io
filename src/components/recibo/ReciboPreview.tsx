@@ -14,66 +14,14 @@ import BarraTotal from './BarraTotal';
 import SeccionPagos from './SeccionPagos';
 import FooterRecibo from './FooterRecibo';
 
-// Interfaces de props para los datos que vienen de la página principal
-interface UnidadInmobiliariaPDF {
-  tipo: string;
-  numero: string;
-  area: number;
-}
+import type {
+  DepartamentoInfoPDF,
+  CondominioInfoPDF,
+  CalculatedReceiptDates,
+  ConsumoData,
+  CargoItem
+} from '@/app/(authenticated)/recibo-usuario/page';
 
-export interface DepartamentoInfoPDF {
-  id: string;
-  nombreCliente: string;
-  numeroDepto: string;
-  unidades: UnidadInmobiliariaPDF[];
-  etapaId?: string;
-  torreId?: string;
-  etapaNombre?: string;
-  torreNombre?: string;
-  correo?: string;
-  celular?: string;
-  participacion?: string;
-  url_foto_lectura_actual?: string | null;
-  url_foto_lectura_anterior?: string | null;
-  lectura_actual_contometro?: number | null;
-  lectura_anterior_contometro?: number | null;
-  // Campos para datos bancarios de etapa/torre
-  etapaNombreTitularCuenta?: string | null;
-  etapaBancoRecaudacion?: string | null;
-  etapaCuentaRecaudacion?: string | null;
-  etapaCci?: string | null;
-  torreNombreTitularCuenta?: string | null;
-  torreBancoRecaudacion?: string | null;
-  torreCuentaRecaudacion?: string | null;
-  torreCci?: string | null;
-}
-
-export interface CondominioInfoPDF {
-  nombre: string;
-  nombreTitularCuenta?: string | null;
-  bancoRecaudacion?: string | null;
-  cuentaRecaudacion?: string | null;
-  cci?: string | null;
-  direccion?: string | null;
-  logoReciboUrl?: string | null;
-  cobros?: 'condominio' | 'etapa' | 'torre';
-}
-
-export interface CalculatedReceiptDates {
-  currentMonthEmissionDate?: string;
-  currentMonthDueDate?: string;
-}
-
-export interface ConsumoData {
-  anterior: string;
-  actual: string;
-  total: string;
-}
-
-export interface CargoItem {
-  concepto: string;
-  monto: string;
-}
 
 export interface ReciboPreviewProps {
   id?: string;
