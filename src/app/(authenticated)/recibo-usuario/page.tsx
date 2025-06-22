@@ -1,4 +1,3 @@
-
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -14,7 +13,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { SuministroAguaDataFirestore, ConceptoGastoData as ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page'; // Renamed import
+import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page'; // Renamed import
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -94,6 +93,14 @@ export interface CargoItem {
   monto: string;
 }
 
+interface SuministroAguaDataFirestore {
+  numeroSuministroPrincipal?: string | null;
+  precioAguaM3Calculado?: number | null;
+  lecturasEtapas?: { etapaId?: string }[];
+  lecturasAreasComunes?: { etapaId?: string }[];
+  lecturasGaritas?: { etapaId?: string }[];
+}
+
 export default function ReciboUsuarioPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
@@ -112,7 +119,7 @@ export default function ReciboUsuarioPage() {
   const [isLoadingSuministros, setIsLoadingSuministros] = React.useState(true);
   const [precioAguaM3DelDeptoActual, setPrecioAguaM3DelDeptoActual] = React.useState<number | null>(null);
 
-  const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoHistorialItem[]>([]);
+  const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoGastoData[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = React.useState(true);
 
 
@@ -176,7 +183,7 @@ export default function ReciboUsuarioPage() {
               orderBy("fechaCreacion", "desc")
             );
             const conceptosSnap = await getDocs(qConceptos);
-            const fetchedConceptos: ConceptoHistorialItem[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoHistorialItem));
+            const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
             setConceptosDelMes(fetchedConceptos);
         } catch (error) {
             console.error("Error fetching conceptos del mes:", error);
@@ -361,11 +368,6 @@ export default function ReciboUsuarioPage() {
         let nombreConceptoDisplay = concepto.conceptoGeneral;
         if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
              nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
-        } else if (concepto.tipoConcepto === 'suministro_agua' && Array.isArray(concepto.suministrosParaConcepto)) {
-            const numerosSuministro = concepto.suministrosParaConcepto.map(s => s.numeroSuministro).filter(Boolean).join(', ');
-            if (numerosSuministro) {
-                 nombreConceptoDisplay += ` (Suministros: ${numerosSuministro})`;
-            }
         }
         
         if (montoCalculadoConcepto > 0.001) { // Avoid adding zero or near-zero amounts
