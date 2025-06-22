@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -12,14 +13,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -43,7 +36,7 @@ import type {
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
 interface CalculoReciboItem {
-  deptoInfo: DepartamentoInfoPDF; // Now using the richer type
+  deptoInfo: DepartamentoInfoPDF; 
   consumoAguaM3: number;
   costoAguaSoles: number;
   totalOtrosConceptosSoles: number;
@@ -71,14 +64,9 @@ export default function EmisionRecibosGeneralesPage() {
   const [precioAguaMesActual, setPrecioAguaMesActual] = useState<number | null>(null);
   const [conceptosGastoMesActual, setConceptosGastoMesActual] = useState<ConceptoGastoData[]>([]);
 
-  // States for PDF generation
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
-
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
-
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -112,12 +100,10 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      // 0. Fetch Billing Config
       const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
       const configSnap = await getDoc(configDocRef);
       if (configSnap.exists()) setBillingConfig(configSnap.data() as BillingConfig);
 
-      // 1. Fetch Water Price
       let precioM3: number | null = null;
       const suministrosAguaQuery = firestoreQuery(
         collection(db, `condominios/${selectedCondominio.id}/Agua`),
@@ -132,7 +118,6 @@ export default function EmisionRecibosGeneralesPage() {
       }
       setPrecioAguaMesActual(precioM3);
 
-      // 2. Fetch Expense Concepts
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const today = new Date();
       const startOfCurrentMonth = startOfMonth(today);
@@ -147,7 +132,6 @@ export default function EmisionRecibosGeneralesPage() {
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
       setConceptosGastoMesActual(fetchedConceptos);
 
-      // 3. Fetch all Departments with full data
       const allDeptsData: DepartamentoInfoPDF[] = [];
       const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
       const etapasSnapshot = await getDocs(etapasCollectionRef);
@@ -183,7 +167,6 @@ export default function EmisionRecibosGeneralesPage() {
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
       setFullDepartmentsData(allDeptsData);
 
-      // 4. Calculate receipt data for the table
       const calculosRecibos: CalculoReciboItem[] = allDeptsData.map(depto => {
         let consumoAguaM3 = 0;
         if (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') {
@@ -297,10 +280,15 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfBlob = pdfDoc.output('blob');
       const date = new Date();
-      const yearMonth = format(date, 'yyyy-MM');
       const fullDate = format(date, 'yyyy-MM-dd');
-      const fileName = `${deptoInfo.id}_${fullDate}.pdf`;
-      const filePath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/${fileName}`;
+      
+      const condoName = selectedCondominio.nombre;
+      const etapaName = deptoInfo.etapaNombre || 'sin-etapa';
+      const torreName = deptoInfo.torreNombre || 'sin-torre';
+      const deptoId = deptoInfo.id;
+      const fileName = `recibo_${deptoId}_${fullDate}.pdf`;
+
+      const filePath = `recibos/${fullDate}/${condoName}/${etapaName}/${torreName}/departamentos/${fileName}`;
       const fileRef = storageFirebaseRef(storage, filePath);
 
       const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
@@ -316,11 +304,14 @@ export default function EmisionRecibosGeneralesPage() {
           setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
         },
         async () => {
-          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
           toast({ title: "Creado con Éxito", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado.` });
-          setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
-          setPdfUrl(downloadURL);
-          setIsPdfViewerOpen(true);
+          setTimeout(() => {
+            setUploadProgress(prev => {
+              const newState = { ...prev };
+              delete newState[compositeId];
+              return newState;
+            });
+          }, 2000);
         }
       );
 
@@ -424,14 +415,8 @@ export default function EmisionRecibosGeneralesPage() {
           </>
         )}
       </div>
-
-      <Dialog open={isPdfViewerOpen} onOpenChange={setIsPdfViewerOpen}>
-        <DialogContent className="sm:max-w-2xl h-[90vh]">
-          <DialogHeader><DialogTitle>Recibo Generado</DialogTitle></DialogHeader>
-          {pdfUrl ? (<iframe src={pdfUrl} className="w-full h-full border-0" title="Recibo PDF" />) : (<div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Cargando PDF...</p></div>)}
-          <DialogFooter><DialogClose asChild><Button type="button" variant="outline" className="mt-4">Cerrar</Button></DialogClose></DialogFooter>
-        </DialogContent>
-      </Dialog>
     </ProtectedRouteClient>
   );
 }
+
+    
