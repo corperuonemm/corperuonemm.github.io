@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -68,6 +69,8 @@ export default function EmisionRecibosGeneralesPage() {
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
+  const [isNotifying, setIsNotifying] = useState(false);
+  const [notificationProgress, setNotificationProgress] = useState(0);
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -238,7 +241,7 @@ export default function EmisionRecibosGeneralesPage() {
   const handleGenerateAndStorePdf = async (item: CalculoReciboItem) => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
     if (!selectedCondominio || !deptoInfo || !calculatedReceiptDates) {
-      toast({ title: "Datos insuficientes", description: "No se puede generar el PDF sin todos los datos.", variant: "destructive" });
+      toast({ title: "Datos insuficientes", description: "No se puede generar el PDF.", variant: "destructive" });
       return;
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
@@ -282,16 +285,9 @@ export default function EmisionRecibosGeneralesPage() {
       const pdfBlob = pdfDoc.output('blob');
       const date = new Date();
       const yearMonthDay = format(date, 'yyyy-MM-dd');
-      
-      const condoName = selectedCondominio.nombre;
-      const etapaName = deptoInfo.etapaNombre || 'sin-etapa';
-      const torreName = deptoInfo.torreNombre || 'sin-torre';
-      const deptoId = deptoInfo.id;
-      const fileName = `recibo_${deptoId}_${yearMonthDay}.pdf`;
-
-      const filePath = `recibos/${yearMonthDay}/${condoName}/${etapaName}/${torreName}/departamentos/${fileName}`;
+      const fileName = `recibo_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const filePath = `recibos/${yearMonthDay}/${selectedCondominio.nombre}/${deptoInfo.etapaNombre}/${deptoInfo.torreNombre}/departamentos/${fileName}`;
       const fileRef = storageFirebaseRef(storage, filePath);
-
       const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
 
       uploadTask.on('state_changed',
@@ -304,14 +300,10 @@ export default function EmisionRecibosGeneralesPage() {
           toast({ title: "Error al Subir PDF", description: "No se pudo guardar el recibo en Storage.", variant: "destructive" });
           setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
         },
-        async () => {
+        () => {
           toast({ title: "Creado con Éxito", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado.` });
           setTimeout(() => {
-            setUploadProgress(prev => {
-              const newState = { ...prev };
-              delete newState[compositeId];
-              return newState;
-            });
+            setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; });
           }, 2000);
         }
       );
@@ -323,6 +315,63 @@ export default function EmisionRecibosGeneralesPage() {
     }
   };
 
+  const handleNotifyAllByEmail = async () => {
+    if (!cierreMesData || cierreMesData.length === 0) {
+      toast({ title: "Sin Datos", description: "No hay recibos para notificar.", variant: "default" });
+      return;
+    }
+
+    const totalEmailsToSend = cierreMesData.filter(item => !!item.deptoInfo.correo).length;
+    if (totalEmailsToSend === 0) {
+      toast({ title: "Sin Correos", description: "Ningún departamento en la lista tiene un correo electrónico registrado.", variant: "default" });
+      return;
+    }
+
+    setIsNotifying(true);
+    setNotificationProgress(0);
+    toast({ title: "Iniciando envío de correos...", description: `Se notificarán ${totalEmailsToSend} recibos.`, variant: "default" });
+
+    let successCount = 0;
+    let failureCount = 0;
+    let progressCounter = 0;
+
+    for (const item of cierreMesData) {
+      if (!item.deptoInfo.correo) continue;
+
+      const asunto = `Notificación de Recibo - Condominio ${selectedCondominio?.nombre} - Depto. ${item.deptoInfo.numeroDepto}`;
+      const cuerpoHtml = `
+        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${asunto}</title><style>body{font-family:sans-serif;color:#333;}.container{max-width:600px;margin:auto;padding:20px;border:1px solid #ddd;border-radius:8px;}.header{background-color:#f2f2f2;padding:10px;text-align:center;border-bottom:1px solid #ddd;}.content{padding:20px;}.footer{font-size:12px;text-align:center;color:#888;margin-top:20px;}</style></head><body><div class="container"><div class="header"><h2>Condominio ${selectedCondominio?.nombre}</h2></div><div class="content"><h3>Hola, ${item.deptoInfo.nombreCliente},</h3><p>Te informamos que tu recibo de mantenimiento para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>El monto total a pagar es de: <strong>S/. ${item.montoTotalReciboSoles.toFixed(2)}</strong></p><p>La fecha de vencimiento es el: <strong>${calculatedReceiptDates?.currentMonthDueDate || 'N/A'}</strong></p><p>Puedes ver el detalle y realizar el pago desde el portal del condominio.</p><br><p>Atentamente,</p><p>La Administración</p></div><div class="footer">Este es un correo generado automáticamente. Por favor, no respondas a este mensaje.</div></div></body></html>`;
+
+      try {
+        const response = await fetch('/api/send-aws-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emailDestino: item.deptoInfo.correo, asunto, cuerpoHtml }),
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Respuesta de API no exitosa');
+        }
+        successCount++;
+      } catch (error: any) {
+        console.error(`Fallo al enviar a ${item.deptoInfo.correo}: ${error.message}`);
+        failureCount++;
+      }
+      progressCounter++;
+      setNotificationProgress(progressCounter);
+    }
+    
+    toast({
+      title: "Envío de Correos Completado",
+      description: `Enviados: ${successCount}. Fallidos: ${failureCount}.`,
+      variant: failureCount > 0 ? "destructive" : "default",
+      duration: 7000
+    });
+
+    setIsNotifying(false);
+  };
+
 
   if (isLoadingCtxCondominio) {
     return (
@@ -332,6 +381,9 @@ export default function EmisionRecibosGeneralesPage() {
       </div>
     );
   }
+
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
+
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
@@ -362,8 +414,8 @@ export default function EmisionRecibosGeneralesPage() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="min-w-[250px]">Departamento (Propietario)</TableHead>
-                          <TableHead className="text-right">Otros Conceptos (S/.)</TableHead>
+                          <TableHead className="min-w-[250px]">Propietario / Depto.</TableHead>
+                          <TableHead className="text-right">Total Otros Conceptos (S/.)</TableHead>
                           <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
                           <TableHead className="text-center">Estado Emisión</TableHead>
                           <TableHead className="text-center">Acciones</TableHead>
@@ -390,16 +442,8 @@ export default function EmisionRecibosGeneralesPage() {
                                         <span className="text-xs text-muted-foreground">{Math.round(uploadProgress[compositeId])}%</span>
                                     </div>
                                 ) : (
-                                    <Button 
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-8 text-xs"
-                                      onClick={() => handleGenerateAndStorePdf(item)} 
-                                      disabled={Object.values(uploadProgress).some(p => typeof p === 'number')} 
-                                      title="Generar y guardar PDF del recibo en Storage"
-                                    >
-                                      <FileDown className="mr-1.5 h-4 w-4" />
-                                      Generar jspdf
+                                    <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleGenerateAndStorePdf(item)} disabled={Object.values(uploadProgress).some(p => typeof p === 'number')} title="Generar y guardar PDF del recibo en Storage">
+                                      <FileDown className="mr-1.5 h-4 w-4" />Generar jspdf
                                     </Button>
                                 )}
                               </TableCell>
@@ -412,20 +456,12 @@ export default function EmisionRecibosGeneralesPage() {
                 )}
               </CardContent>
               <CardFooter className="border-t pt-6 flex flex-col sm:flex-row justify-end gap-3">
-                <Button 
-                  className="w-full sm:w-auto" 
-                  disabled={isLoadingCierre || cierreMesData.length === 0} 
-                  onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}
-                >
+                <Button className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}>
                     <Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos
                 </Button>
-                <Button 
-                    variant="outline"
-                    className="w-full sm:w-auto" 
-                    disabled={isLoadingCierre || cierreMesData.length === 0} 
-                    onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La notificación masiva por correo se implementará pronto."})}
-                >
-                    <Mail className="mr-2 h-4 w-4"/>Notificar con correo a propietario
+                <Button variant="outline" className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0 || isNotifying} onClick={handleNotifyAllByEmail}>
+                    {isNotifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
+                    {isNotifying ? `Enviando... (${notificationProgress}/${totalEmailsToNotify})` : "Notificar con correo a propietario"}
                 </Button>
               </CardFooter>
             </Card>
