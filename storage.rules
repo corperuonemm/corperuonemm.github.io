@@ -1,27 +1,22 @@
-
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Rules for meter reading images
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{fileName} {
-      allow write: if request.auth != null;
-      allow read: if request.auth != null;
+
+    // Allow authenticated users to write meter reading images
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{allPaths=**} {
+      allow read, write: if request.auth != null;
     }
 
-    // Rules for condominio logos for receipts
+    // Allow authenticated users to write logos, and allow public reads
     match /condominios/{condominioId}/logos/{fileName} {
-      // Allow authenticated users (presumably managers or admins) to upload/update logos.
+      allow read: if true;
       allow write: if request.auth != null;
-
-      // Allow authenticated users to read the logos.
-      allow read: if request.auth != null;
     }
 
-    // Rules for generated PDF receipts
+    // Allow authenticated users to write and read PDF receipts
     match /condominios/{condominioId}/recibos/{yearMonth}/{fileName} {
-      allow write: if request.auth != null;
-      allow read: if request.auth != null; // Allows users to view their own receipts
+      allow read, write: if request.auth != null;
     }
   }
 }
