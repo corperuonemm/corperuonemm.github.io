@@ -14,7 +14,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
 import { startOfMonth, endOfMonth } from 'date-fns';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { SuministroAguaDataFirestore, ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
+import type { SuministroAguaDataFirestore, ConceptoGastoData as ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page'; // Renamed import
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -112,7 +112,7 @@ export default function ReciboUsuarioPage() {
   const [isLoadingSuministros, setIsLoadingSuministros] = React.useState(true);
   const [precioAguaM3DelDeptoActual, setPrecioAguaM3DelDeptoActual] = React.useState<number | null>(null);
 
-  const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoGastoData[]>([]);
+  const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoHistorialItem[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = React.useState(true);
 
 
@@ -176,7 +176,7 @@ export default function ReciboUsuarioPage() {
               orderBy("fechaCreacion", "desc")
             );
             const conceptosSnap = await getDocs(qConceptos);
-            const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
+            const fetchedConceptos: ConceptoHistorialItem[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoHistorialItem));
             setConceptosDelMes(fetchedConceptos);
         } catch (error) {
             console.error("Error fetching conceptos del mes:", error);
@@ -346,47 +346,28 @@ export default function ReciboUsuarioPage() {
 
       if (aplica) {
         let montoCalculadoConcepto = 0;
-
-        if (concepto.tipoConcepto === 'suministro_agua' && Array.isArray(concepto.suministrosParaConcepto)) {
-            (concepto.suministrosParaConcepto).forEach(suministroConcepto => {
-                const precioSuministroDelConcepto = suministroConcepto.precioAguaM3CalculadoDelSuministro;
-                if (Array.isArray(suministroConcepto.lecturasDetalladasParaEsteConcepto)) {
-                    suministroConcepto.lecturasDetalladasParaEsteConcepto.forEach(lecturaDetallada => {
-                        let aplicaLecturaDetalladaADepto = false;
-                        
-                        if (lecturaDetallada.unidadId) {
-                           const [tipoUnidadKey, idEtapaDeLectura, nombreEspecificoUnidad] = lecturaDetallada.unidadId.split(':');
-                           if (idEtapaDeLectura === currentDepartamento.etapaId) {
-                               aplicaLecturaDetalladaADepto = true;
-                           }
-                        }
-
-                        if (aplicaLecturaDetalladaADepto) {
-                           if (typeof lecturaDetallada.monto === 'number' && !isNaN(lecturaDetallada.monto)) {
-                               montoCalculadoConcepto += lecturaDetallada.monto;
-                           } else if (typeof lecturaDetallada.consumoM3 === 'number' && !isNaN(lecturaDetallada.consumoM3) && typeof precioSuministroDelConcepto === 'number' && precioSuministroDelConcepto > 0) {
-                               montoCalculadoConcepto += (lecturaDetallada.consumoM3 * precioSuministroDelConcepto);
-                           }
-                        }
-                    });
-                }
-            });
+        
+        if (concepto.tipoCalculoMonto === 'division') {
+          montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado))
+            ? concepto.montoPorDepartamentoCalculado
+            : 0;
         } else if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) {
           const participacionNum = parseFloat(currentDepartamento.participacion || "0");
           if (!isNaN(participacionNum) && participacionNum > 0) {
             montoCalculadoConcepto = (participacionNum / 100) * concepto.montoGasto;
           }
-        } else if (concepto.tipoCalculoMonto === 'division') {
-           montoCalculadoConcepto = (typeof concepto.montoPorDepartamentoCalculado === 'number' && !isNaN(concepto.montoPorDepartamentoCalculado))
-             ? concepto.montoPorDepartamentoCalculado
-             : 0;
         }
 
         let nombreConceptoDisplay = concepto.conceptoGeneral;
         if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
              nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
+        } else if (concepto.tipoConcepto === 'suministro_agua' && Array.isArray(concepto.suministrosParaConcepto)) {
+            const numerosSuministro = concepto.suministrosParaConcepto.map(s => s.numeroSuministro).filter(Boolean).join(', ');
+            if (numerosSuministro) {
+                 nombreConceptoDisplay += ` (Suministros: ${numerosSuministro})`;
+            }
         }
-
+        
         if (montoCalculadoConcepto > 0.001) { // Avoid adding zero or near-zero amounts
           cargos.push({ concepto: nombreConceptoDisplay, monto: montoCalculadoConcepto.toFixed(2) });
         }
@@ -517,13 +498,34 @@ export default function ReciboUsuarioPage() {
     <ProtectedRouteClient>
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-lg shadow-md print:hidden">
-          <div className="flex items-center gap-3"> <ScrollText className="h-7 w-7 text-primary" /> <h1 className="text-2xl font-bold text-foreground">Recibo Usuario</h1> </div>
+          <div className="flex items-center gap-3">
+            <ScrollText className="h-7 w-7 text-primary" />
+            <h1 className="text-2xl font-bold text-foreground">Recibo Usuario</h1>
+          </div>
         </div>
         <Card className="mx-auto w-full shadow-lg max-w-4xl print:shadow-none print:border-none print:max-w-full">
-          <CardHeader className="print:hidden"> <CardTitle>Visualización y Descarga de Recibo</CardTitle> <CardDescription> Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF. </CardDescription> </CardHeader>
+          <CardHeader className="print:hidden">
+            <CardTitle>Visualización y Descarga de Recibo</CardTitle>
+            <CardDescription>
+              Selecciona un departamento para ver sus detalles y luego generar el recibo en formato PDF.
+            </CardDescription>
+          </CardHeader>
           <CardContent className="pt-6">
-            {isLoadingCondominioContext ? ( <div className="flex flex-col items-center justify-center h-40 print:hidden"> <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" /> <p className="text-muted-foreground">Cargando datos del condominio...</p> </div>
-            ) : !selectedCondominio ? ( <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden"> <AlertTriangle className="h-12 w-12 text-amber-500" /> <p className="text-lg font-semibold">No has seleccionado un condominio</p> {role === 'gerente' && ( <Link href="/condominio" passHref> <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button> </Link> )} </div>
+            {isLoadingCondominioContext ? (
+              <div className="flex flex-col items-center justify-center h-40 print:hidden">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-muted-foreground">Cargando datos del condominio...</p>
+              </div>
+            ) : !selectedCondominio ? (
+              <div className="flex flex-col items-center text-center gap-4 py-8 print:hidden">
+                <AlertTriangle className="h-12 w-12 text-amber-500" />
+                <p className="text-lg font-semibold">No has seleccionado un condominio</p>
+                {role === 'gerente' && (
+                  <Link href="/condominio" passHref>
+                    <Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button>
+                  </Link>
+                )}
+              </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 items-center gap-2 mb-6 print:hidden">
