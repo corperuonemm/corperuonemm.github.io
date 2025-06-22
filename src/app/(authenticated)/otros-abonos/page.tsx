@@ -69,7 +69,9 @@ export default function EmisionRecibosGeneralesPage() {
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
-  const [isNotifying, setIsNotifying] = useState(false);
+  
+  const [isNotifyingAll, setIsNotifyingAll] = useState(false);
+  const [isNotifyingSingle, setIsNotifyingSingle] = useState<Record<string, boolean>>({});
   const [notificationProgress, setNotificationProgress] = useState(0);
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
@@ -244,7 +246,7 @@ export default function EmisionRecibosGeneralesPage() {
       toast({ title: "Datos insuficientes", description: "No se puede generar el PDF.", variant: "destructive" });
       return;
     }
-    const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+    const compositeId = `${deptoInfo.etapaNombre}-${deptoInfo.torreNombre}-${deptoInfo.id}`;
     setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
 
     try {
@@ -285,8 +287,19 @@ export default function EmisionRecibosGeneralesPage() {
       const pdfBlob = pdfDoc.output('blob');
       const date = new Date();
       const yearMonthDay = format(date, 'yyyy-MM-dd');
-      const fileName = `recibo_${deptoInfo.id}_${yearMonthDay}.pdf`;
-      const filePath = `recibos/${yearMonthDay}/${selectedCondominio.nombre}/${deptoInfo.etapaNombre}/${deptoInfo.torreNombre}/departamentos/${fileName}`;
+      
+      const pathSegments = [
+        "recibos",
+        yearMonthDay,
+        selectedCondominio.nombre,
+        deptoInfo.etapaNombre,
+        deptoInfo.torreNombre,
+        "departamentos",
+        `recibo_${deptoInfo.id}_${yearMonthDay}.pdf`
+      ].filter(segment => segment && segment !== 'N/A').map(segment => segment.replace(/\//g, '_')); // Sanitize segment names
+
+      const filePath = pathSegments.join('/');
+
       const fileRef = storageFirebaseRef(storage, filePath);
       const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
 
@@ -315,6 +328,45 @@ export default function EmisionRecibosGeneralesPage() {
     }
   };
 
+  const handleNotifySingleByEmail = async (item: CalculoReciboItem) => {
+    if (!item.deptoInfo.correo) {
+      toast({ title: "Sin Correo", description: "Este departamento no tiene un correo electrónico registrado.", variant: "destructive" });
+      return;
+    }
+    const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
+    setIsNotifyingSingle(prev => ({ ...prev, [compositeId]: true }));
+    
+    toast({ title: "Enviando correo...", description: `Notificando a ${item.deptoInfo.nombreCliente}...`, variant: "default" });
+
+    const asunto = `Notificación de Recibo - Condominio ${selectedCondominio?.nombre} - Depto. ${item.deptoInfo.numeroDepto}`;
+    const cuerpoHtml = `
+        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${asunto}</title><style>body{font-family:sans-serif;color:#333;}.container{max-width:600px;margin:auto;padding:20px;border:1px solid #ddd;border-radius:8px;}.header{background-color:#f2f2f2;padding:10px;text-align:center;border-bottom:1px solid #ddd;}.content{padding:20px;}.footer{font-size:12px;text-align:center;color:#888;margin-top:20px;}</style></head><body><div class="container"><div class="header"><h2>Condominio ${selectedCondominio?.nombre}</h2></div><div class="content"><h3>Hola, ${item.deptoInfo.nombreCliente},</h3><p>Te informamos que tu recibo de mantenimiento para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>El monto total a pagar es de: <strong>S/. ${item.montoTotalReciboSoles.toFixed(2)}</strong></p><p>La fecha de vencimiento es el: <strong>${calculatedReceiptDates?.currentMonthDueDate || 'N/A'}</strong></p><p>Puedes ver el detalle y realizar el pago desde el portal del condominio.</p><br><p>Atentamente,</p><p>La Administración</p></div><div class="footer">Este es un correo generado automáticamente. Por favor, no respondas a este mensaje.</div></div></body></html>`;
+
+    try {
+      const response = await fetch('/api/send-aws-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emailDestino: item.deptoInfo.correo, asunto, cuerpoHtml }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Respuesta de API no exitosa');
+      }
+      toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
+    } catch (error: any) {
+      console.error(`Fallo al enviar a ${item.deptoInfo.correo}: ${error.message}`);
+      toast({ title: "Error de Envío", description: `No se pudo enviar el correo a ${item.deptoInfo.correo}.`, variant: "destructive" });
+    } finally {
+      setIsNotifyingSingle(prev => {
+        const newState = { ...prev };
+        delete newState[compositeId];
+        return newState;
+      });
+    }
+  };
+
+
   const handleNotifyAllByEmail = async () => {
     if (!cierreMesData || cierreMesData.length === 0) {
       toast({ title: "Sin Datos", description: "No hay recibos para notificar.", variant: "default" });
@@ -327,9 +379,9 @@ export default function EmisionRecibosGeneralesPage() {
       return;
     }
 
-    setIsNotifying(true);
+    setIsNotifyingAll(true);
     setNotificationProgress(0);
-    toast({ title: "Iniciando envío de correos...", description: `Se notificarán ${totalEmailsToSend} recibos.`, variant: "default" });
+    toast({ title: "Iniciando envío masivo...", description: `Se notificarán ${totalEmailsToSend} recibos.`, variant: "default" });
 
     let successCount = 0;
     let failureCount = 0;
@@ -369,7 +421,7 @@ export default function EmisionRecibosGeneralesPage() {
       duration: 7000
     });
 
-    setIsNotifying(false);
+    setIsNotifyingAll(false);
   };
 
 
@@ -419,12 +471,11 @@ export default function EmisionRecibosGeneralesPage() {
                           <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
                           <TableHead className="text-center">Estado Emisión</TableHead>
                           <TableHead className="text-center">Acciones</TableHead>
-                          <TableHead className="text-center">Generar</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {cierreMesData.map((item) => {
-                          const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
+                          const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
                           return (
                             <TableRow key={compositeId}>
                               <TableCell>
@@ -434,18 +485,32 @@ export default function EmisionRecibosGeneralesPage() {
                               <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
                               <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
                               <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
-                              <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
                               <TableCell className="text-center">
-                                {typeof uploadProgress[compositeId] === 'number' ? (
-                                    <div className="flex flex-col items-center gap-1 w-24 mx-auto">
-                                        <Progress value={uploadProgress[compositeId]} className="w-full h-2" />
-                                        <span className="text-xs text-muted-foreground">{Math.round(uploadProgress[compositeId])}%</span>
-                                    </div>
-                                ) : (
-                                    <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => handleGenerateAndStorePdf(item)} disabled={Object.values(uploadProgress).some(p => typeof p === 'number')} title="Generar y guardar PDF del recibo en Storage">
-                                      <FileDown className="mr-1.5 h-4 w-4" />Generar jspdf
-                                    </Button>
-                                )}
+                                <div className="flex items-center justify-center gap-2">
+                                  <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref>
+                                    <Button variant="outline" size="icon" className="h-8 w-8" title="Ver detalle del recibo"><Eye className="h-4 w-4" /></Button>
+                                  </Link>
+                                  {typeof uploadProgress[compositeId] === 'number' ? (
+                                      <div className="flex flex-col items-center gap-1 w-20">
+                                          <Progress value={uploadProgress[compositeId]} className="w-full h-2" />
+                                          <span className="text-xs text-muted-foreground">{Math.round(uploadProgress[compositeId])}%</span>
+                                      </div>
+                                  ) : (
+                                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndStorePdf(item)} disabled={Object.values(uploadProgress).some(p => typeof p === 'number')} title="Generar jspdf">
+                                        <FileDown className="h-4 w-4" />
+                                      </Button>
+                                  )}
+                                   <Button
+                                      variant="outline"
+                                      size="icon"
+                                      className="h-8 w-8"
+                                      onClick={() => handleNotifySingleByEmail(item)}
+                                      disabled={!item.deptoInfo.correo || !!isNotifyingSingle[compositeId] || isNotifyingAll}
+                                      title={item.deptoInfo.correo ? `Notificar a ${item.deptoInfo.correo}` : "Correo no disponible"}
+                                  >
+                                      {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
+                                  </Button>
+                                </div>
                               </TableCell>
                             </TableRow>
                           );
@@ -459,9 +524,9 @@ export default function EmisionRecibosGeneralesPage() {
                 <Button className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}>
                     <Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos
                 </Button>
-                <Button variant="outline" className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0 || isNotifying} onClick={handleNotifyAllByEmail}>
-                    {isNotifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
-                    {isNotifying ? `Enviando... (${notificationProgress}/${totalEmailsToNotify})` : "Notificar con correo a propietario"}
+                <Button variant="outline" className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0 || isNotifyingAll} onClick={handleNotifyAllByEmail}>
+                    {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
+                    {isNotifyingAll ? `Enviando... (${notificationProgress}/${totalEmailsToNotify})` : "Notificar con correo a propietario"}
                 </Button>
               </CardFooter>
             </Card>
