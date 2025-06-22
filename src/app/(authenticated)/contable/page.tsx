@@ -18,7 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, Timestamp, orderBy, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query, Timestamp, orderBy, doc, getDoc, where } from 'firebase/firestore';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic';
@@ -77,16 +77,19 @@ export default function ContablePage() {
     setIsLoadingEtapasParaDeuda(true);
 
     const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
     setCurrentMonthDisplay(format(today, "MMMM yyyy", { locale: es }));
 
     try {
       // Fetch Conceptos de Gasto
-      const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+      const startOfCurrentMonth = startOfMonth(today);
+      const endOfCurrentMonth = endOfMonth(today);
+      const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
       const conceptosCollectionRef = collection(db, conceptosPath);
-      const qConceptos = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+      const qConceptos = query(conceptosCollectionRef, 
+        where("fechaCreacion", ">=", startOfCurrentMonth),
+        where("fechaCreacion", "<=", endOfCurrentMonth),
+        orderBy("fechaCreacion", "desc")
+      );
       const conceptosSnapshot = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoHistorialItem[] = conceptosSnapshot.docs.map(docSnap => ({
         id: docSnap.id,
@@ -402,4 +405,5 @@ export default function ContablePage() {
     </ProtectedRouteClient>
   );
 }
+
 

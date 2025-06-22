@@ -8,8 +8,8 @@ import * as z from "zod";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
-import { format, addMonths, isPast, getDate as dfnsGetDate, endOfMonth, setDate as fnsSetDate } from 'date-fns';
+import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc, where } from 'firebase/firestore';
+import { format, addMonths, isPast, getDate as dfnsGetDate, endOfMonth, setDate as fnsSetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 // Import types from page.tsx
@@ -325,15 +325,19 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       return;
     }
     setIsLoadingConceptos(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
+    const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
     
     try {
       const conceptosCollectionRef = collection(db, conceptosPath);
-      const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
+      const today = new Date();
+      const startOfCurrentMonth = startOfMonth(today);
+      const endOfCurrentMonth = endOfMonth(today);
+
+      const q = query(conceptosCollectionRef, 
+        where("fechaCreacion", ">=", startOfCurrentMonth),
+        where("fechaCreacion", "<=", endOfCurrentMonth),
+        orderBy("fechaCreacion", "desc")
+      );
       const querySnapshot = await getDocs(q);
       const fetchedConceptos: ConceptoHistorialItem[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -431,13 +435,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
     
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
-
-    const conceptosCollectionRef = collection(db, conceptosItemsPath);
+    const conceptosCollectionRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
 
     try {
       await addDoc(conceptosCollectionRef, conceptoFinalParaGuardar);
@@ -533,11 +531,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
     };
     
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoToEdit.id}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoToEdit.id}`;
 
     try {
         await updateDoc(doc(db, conceptoDocPath), conceptoActualizado);
@@ -563,11 +557,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     }
 
     setIsDeleting(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items/${conceptoAEliminar.id}`;
+    const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoAEliminar.id}`;
 
     try {
       await deleteDoc(doc(db, conceptoDocPath));
