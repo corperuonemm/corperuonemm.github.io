@@ -17,8 +17,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
-import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate } from 'date-fns';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
+import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
@@ -109,35 +109,43 @@ export default function EmisionRecibosGeneralesPage() {
     }
     setIsLoadingCierre(true);
 
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-
     try {
       // 0. Fetch Billing Config
       const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
       const configSnap = await getDoc(configDocRef);
       if (configSnap.exists()) setBillingConfig(configSnap.data() as BillingConfig);
 
-      // 1. Obtener Precio del Agua
-      const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
-      const precioDocSnap = await getDoc(doc(db, precioDocPath));
-      let precioM3 = null;
-      if (precioDocSnap.exists()) {
-        const data = precioDocSnap.data() as DocumentoMesConceptos;
-        precioM3 = (data.precioAguaM3 !== undefined && data.precioAguaM3 !== null && !isNaN(data.precioAguaM3)) ? data.precioAguaM3 : null;
+      // 1. Fetch Water Price
+      let precioM3: number | null = null;
+      const suministrosAguaQuery = firestoreQuery(
+        collection(db, `condominios/${selectedCondominio.id}/Agua`),
+        orderBy("datosReciboAguaUpdatedAt", "desc")
+      );
+      const suministrosSnapshot = await getDocs(suministrosAguaQuery);
+      if (!suministrosSnapshot.empty) {
+        const ultimoSuministro = suministrosSnapshot.docs[0].data();
+        if (ultimoSuministro.precioAguaM3Calculado) {
+          precioM3 = ultimoSuministro.precioAguaM3Calculado;
+        }
       }
       setPrecioAguaMesActual(precioM3);
 
-      // 2. Obtener Conceptos de Gasto del Mes
+      // 2. Fetch Expense Concepts
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc"));
+      const today = new Date();
+      const startOfCurrentMonth = startOfMonth(today);
+      const endOfCurrentMonth = endOfMonth(today);
+
+      const qConceptos = firestoreQuery(conceptosCollRef, 
+        where("fechaCreacion", ">=", startOfCurrentMonth),
+        where("fechaCreacion", "<=", endOfCurrentMonth),
+        orderBy("fechaCreacion", "desc")
+      );
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
       setConceptosGastoMesActual(fetchedConceptos);
 
-      // 3. Obtener todos los Departamentos con datos completos
+      // 3. Fetch all Departments with full data
       const allDeptsData: DepartamentoInfoPDF[] = [];
       const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
       const etapasSnapshot = await getDocs(etapasCollectionRef);
@@ -173,7 +181,7 @@ export default function EmisionRecibosGeneralesPage() {
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
       setFullDepartmentsData(allDeptsData);
 
-      // 4. Calcular datos para la tabla de cierre
+      // 4. Calculate receipt data for the table
       const calculosRecibos: CalculoReciboItem[] = allDeptsData.map(depto => {
         let consumoAguaM3 = 0;
         if (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') {
@@ -187,6 +195,7 @@ export default function EmisionRecibosGeneralesPage() {
           if (concepto.aplicableA === 'condominio') aplica = true;
           else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId || '')) aplica = true;
           else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === depto.etapaId && concepto.torresSeleccionadasIds?.includes(depto.torreId || '')) aplica = true;
+          
           if (aplica) {
             let montoConceptoParaDepto = 0;
             if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
@@ -195,7 +204,13 @@ export default function EmisionRecibosGeneralesPage() {
             } else if (concepto.tipoCalculoMonto === 'division' && concepto.montoPorDepartamentoCalculado) {
               montoConceptoParaDepto = concepto.montoPorDepartamentoCalculado;
             }
-            conceptosAplicadosAlDepto.push({ nombre: concepto.conceptoGeneral, monto: montoConceptoParaDepto});
+            
+            let nombreConceptoDisplay = concepto.conceptoGeneral;
+            if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
+                nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
+            }
+
+            conceptosAplicadosAlDepto.push({ nombre: nombreConceptoDisplay, monto: montoConceptoParaDepto });
             totalOtrosConceptosSoles += montoConceptoParaDepto;
           }
         });
@@ -240,7 +255,8 @@ export default function EmisionRecibosGeneralesPage() {
       toast({ title: "Datos insuficientes", description: "No se puede generar el PDF sin todos los datos.", variant: "destructive" });
       return;
     }
-    setGeneratingPdfForDepto(deptoInfo.id);
+    const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+    setGeneratingPdfForDepto(compositeId);
 
     try {
       const computedStyle = getComputedStyle(document.documentElement);
@@ -347,35 +363,38 @@ export default function EmisionRecibosGeneralesPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {cierreMesData.map((item) => (
-                          <TableRow key={`${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`}>
-                            <TableCell>
-                              <div className="font-medium">{item.deptoInfo.nombreCliente}</div>
-                              <div className="text-xs text-muted-foreground">{item.deptoInfo.numeroDepto}</div>
-                            </TableCell>
-                            <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
-                            <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
-                            <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
-                            <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
-                            <TableCell className="text-center">
-                               <Button 
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 text-xs"
-                                  onClick={() => handleGenerateAndStorePdf(item)} 
-                                  disabled={!!generatingPdfForDepto} 
-                                  title="Generar y guardar PDF del recibo en Storage"
-                                >
-                                  {generatingPdfForDepto === item.deptoInfo.id ? (
-                                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                                  ) : (
-                                      <FileDown className="mr-1.5 h-4 w-4" />
-                                  )}
-                                  Generar jspdf
-                                </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                        {cierreMesData.map((item) => {
+                          const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
+                          return (
+                            <TableRow key={compositeId}>
+                              <TableCell>
+                                <div className="font-medium">{item.deptoInfo.nombreCliente}</div>
+                                <div className="text-xs text-muted-foreground">{item.deptoInfo.numeroDepto}</div>
+                              </TableCell>
+                              <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
+                              <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
+                              <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
+                              <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
+                              <TableCell className="text-center">
+                                 <Button 
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 text-xs"
+                                    onClick={() => handleGenerateAndStorePdf(item)} 
+                                    disabled={!!generatingPdfForDepto} 
+                                    title="Generar y guardar PDF del recibo en Storage"
+                                  >
+                                    {generatingPdfForDepto === compositeId ? (
+                                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <FileDown className="mr-1.5 h-4 w-4" />
+                                    )}
+                                    Generar jspdf
+                                  </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
