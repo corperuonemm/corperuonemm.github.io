@@ -28,6 +28,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
   DialogClose
 } from "@/components/ui/dialog";
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
@@ -348,7 +349,10 @@ export default function EmisionRecibosGeneralesPage() {
                       <TableBody>
                         {cierreMesData.map((item) => (
                           <TableRow key={`${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`}>
-                            <TableCell><div className="font-medium">{item.deptoInfo.nombreCliente}</div><div className="text-xs text-muted-foreground">{item.deptoInfo.numeroDepto}</div></TableCell>
+                            <TableCell>
+                              <div className="font-medium">{item.deptoInfo.nombreCliente}</div>
+                              <div className="text-xs text-muted-foreground">{item.deptoInfo.numeroDepto}</div>
+                            </TableCell>
                             <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
@@ -380,5 +384,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
