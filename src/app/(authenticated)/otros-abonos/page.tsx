@@ -280,7 +280,7 @@ export default function EmisionRecibosGeneralesPage() {
       const pdfBlob = pdfDoc.output('blob');
       const today = new Date();
       const folderPath = `condominios/${selectedCondominio.id}/recibos/${format(today, 'yyyy-MM')}`;
-      const filePath = `${folderPath}/${deptoInfo.id}.pdf`;
+      const filePath = `${folderPath}/${deptoInfo.id}_${format(today, 'yyyy-MM-dd')}.pdf`;
       const fileRef = storageFirebaseRef(storage, filePath);
 
       await uploadBytes(fileRef, pdfBlob);
@@ -358,9 +358,21 @@ export default function EmisionRecibosGeneralesPage() {
                             <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
                             <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
                             <TableCell className="text-center">
-                               <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndStorePdf(item)} disabled={!!generatingPdfForDepto} title="Generar y guardar PDF del recibo">
-                                  {generatingPdfForDepto === item.deptoInfo.id ? (<Loader2 className="h-4 w-4 animate-spin" />) : (<FileDown className="h-4 w-4" />)}
-                               </Button>
+                               <Button 
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs"
+                                  onClick={() => handleGenerateAndStorePdf(item)} 
+                                  disabled={!!generatingPdfForDepto} 
+                                  title="Generar y guardar PDF del recibo en Storage"
+                                >
+                                  {generatingPdfForDepto === item.deptoInfo.id ? (
+                                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                  ) : (
+                                      <FileDown className="mr-1.5 h-4 w-4" />
+                                  )}
+                                  Generar jspdf
+                                </Button>
                             </TableCell>
                           </TableRow>
                         ))}
