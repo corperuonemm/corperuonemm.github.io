@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart } from "lucide-react";
+import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import {
@@ -16,26 +16,33 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
-import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore'; // Imported orderBy
+import { db, storage } from '@/lib/firebase';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate } from 'date-fns';
+import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
-import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import { ref as storageFirebaseRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogClose
+} from "@/components/ui/dialog";
+import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
+import type {
+  DepartamentoInfoPDF,
+  CondominioInfoPDF,
+  CalculatedReceiptDates,
+  ConsumoData,
+  CargoItem,
+} from '@/app/(authenticated)/recibo-usuario/page';
+
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 
-interface DepartamentoCierre {
-  id: string;
-  nombreCompleto: string;
-  propietario: string;
-  etapaId: string;
-  torreId: string;
-  participacion?: number; // Porcentaje, ej: 1.23 para 1.23%
-  lecturaActualAgua?: number | null;
-  lecturaAnteriorAgua?: number | null;
-}
-
 interface CalculoReciboItem {
-  deptoInfo: DepartamentoCierre;
+  deptoInfo: DepartamentoInfoPDF; // Now using the richer type
   consumoAguaM3: number;
   costoAguaSoles: number;
   totalOtrosConceptosSoles: number;
@@ -46,8 +53,12 @@ interface CalculoReciboItem {
 
 interface DocumentoMesConceptos {
   precioAguaM3?: number | null;
-  // ... otros campos si los hubiera ...
 }
+interface BillingConfig {
+  diaEmision?: number;
+  diaVencimiento?: number;
+}
+
 
 export default function EmisionRecibosGeneralesPage() {
   const { role } = useAuth();
@@ -59,11 +70,40 @@ export default function EmisionRecibosGeneralesPage() {
   const [precioAguaMesActual, setPrecioAguaMesActual] = useState<number | null>(null);
   const [conceptosGastoMesActual, setConceptosGastoMesActual] = useState<ConceptoGastoData[]>([]);
 
+  // States for PDF generation
+  const [generatingPdfForDepto, setGeneratingPdfForDepto] = useState<string | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
+  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
+  const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
+
+  const calculateSafeDate = (year: number, month: number, day: number): Date => {
+    const date = new Date(year, month, day);
+    if (date.getMonth() !== month) { 
+        return new Date(year, month + 1, 0); 
+    }
+    return date;
+  };
+
+  const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
+    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
+    const today = new Date(); const currentYear = today.getFullYear(); const currentMonth = today.getMonth();
+    const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
+    const dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+    const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
+    return {
+        currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
+        currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(dueDate),
+    };
+  }, [billingConfig]);
+
   const fetchDatosParaCierre = useCallback(async () => {
     if (!selectedCondominio?.id) {
       setCierreMesData([]);
       setPrecioAguaMesActual(null);
       setConceptosGastoMesActual([]);
+      setBillingConfig(null);
+      setFullDepartmentsData([]);
       return;
     }
     setIsLoadingCierre(true);
@@ -74,6 +114,11 @@ export default function EmisionRecibosGeneralesPage() {
     const currentYearMonth = `${year}-${month}`;
 
     try {
+      // 0. Fetch Billing Config
+      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+      const configSnap = await getDoc(configDocRef);
+      if (configSnap.exists()) setBillingConfig(configSnap.data() as BillingConfig);
+
       // 1. Obtener Precio del Agua
       const precioDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}`;
       const precioDocSnap = await getDoc(doc(db, precioDocPath));
@@ -86,74 +131,66 @@ export default function EmisionRecibosGeneralesPage() {
 
       // 2. Obtener Conceptos de Gasto del Mes
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc")); // Corrected query
+      const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc"));
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
       setConceptosGastoMesActual(fetchedConceptos);
 
-      // 3. Obtener todos los Departamentos
-      const allDeptsData: DepartamentoCierre[] = [];
+      // 3. Obtener todos los Departamentos con datos completos
+      const allDeptsData: DepartamentoInfoPDF[] = [];
       const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
       const etapasSnapshot = await getDocs(etapasCollectionRef);
-
       for (const etapaDoc of etapasSnapshot.docs) {
         const etapaData = etapaDoc.data();
         const torresCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres");
         const torresSnapshot = await getDocs(torresCollectionRef);
-
         for (const torreDoc of torresSnapshot.docs) {
           const torreData = torreDoc.data();
           const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
           const deptosSnapshot = await getDocs(deptosCollectionRef);
-
           deptosSnapshot.forEach((deptoDocSnap) => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
             let participacionDepto = 0;
             if (selectedCondominio.porcentaje && selectedCondominio.metrajeCondominio && selectedCondominio.metrajeCondominio > 0 && data.unidadesAdicionales) {
                 const totalMetrosDepto = data.unidadesAdicionales.reduce((sum, u) => sum + (Number(u.metrosCuadrados) || 0), 0);
-                if (totalMetrosDepto > 0) {
-                    participacionDepto = (totalMetrosDepto / selectedCondominio.metrajeCondominio) * 100;
-                }
+                if (totalMetrosDepto > 0) participacionDepto = (totalMetrosDepto / selectedCondominio.metrajeCondominio) * 100;
             }
             allDeptsData.push({
-              id: deptoDocSnap.id,
-              nombreCompleto: `Etapa ${etapaData.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A'} - Torre ${torreData.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A'} - Depto ${data.numero}`,
-              propietario: data.propietarioNombre,
-              etapaId: etapaDoc.id,
-              torreId: torreDoc.id,
-              participacion: selectedCondominio.porcentaje ? participacionDepto : undefined,
-              lecturaActualAgua: data.lectura_actual_contometro,
-              lecturaAnteriorAgua: data.lectura_anterior_contometro,
+              id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
+              nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
+              unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
+              etapaNombre: etapaData.nombre?.replace(/^Etapa\s+/i, '').trim() || 'N/A',
+              torreNombre: torreData.nombre?.replace(/^Torre\s+/i, '').trim() || 'N/A',
+              correo: data.correo, celular: data.celular,
+              url_foto_lectura_actual: data.url_foto_lectura_actual || null, url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
+              participacion: selectedCondominio.porcentaje ? String(Number(participacionDepto.toFixed(4))) : "0.00",
+              lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
             });
           });
         }
       }
-      allDeptsData.sort((a,b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
-
+      allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
+      setFullDepartmentsData(allDeptsData);
 
       // 4. Calcular datos para la tabla de cierre
       const calculosRecibos: CalculoReciboItem[] = allDeptsData.map(depto => {
         let consumoAguaM3 = 0;
-        if (typeof depto.lecturaActualAgua === 'number' && typeof depto.lecturaAnteriorAgua === 'number') {
-          consumoAguaM3 = Math.max(0, depto.lecturaActualAgua - depto.lecturaAnteriorAgua);
+        if (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') {
+          consumoAguaM3 = Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro);
         }
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
-
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
         let totalOtrosConceptosSoles = 0;
-
         fetchedConceptos.forEach(concepto => {
           let aplica = false;
           if (concepto.aplicableA === 'condominio') aplica = true;
-          // Check for etapasMultiplesIds in concepto for 'etapa' applicability
-          else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId)) aplica = true;
-          // Check for torresMultiplesIds and etapaUnicaFiltroTorresId for 'torre' applicability
-          else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === depto.etapaId && concepto.torresSeleccionadasIds?.includes(depto.torreId)) aplica = true;
-
+          else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId || '')) aplica = true;
+          else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === depto.etapaId && concepto.torresSeleccionadasIds?.includes(depto.torreId || '')) aplica = true;
           if (aplica) {
             let montoConceptoParaDepto = 0;
             if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
-              montoConceptoParaDepto = (depto.participacion / 100) * concepto.montoGasto;
+              const participacionNum = parseFloat(depto.participacion);
+              if (!isNaN(participacionNum)) montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
             } else if (concepto.tipoCalculoMonto === 'division' && concepto.montoPorDepartamentoCalculado) {
               montoConceptoParaDepto = concepto.montoPorDepartamentoCalculado;
             }
@@ -161,25 +198,14 @@ export default function EmisionRecibosGeneralesPage() {
             totalOtrosConceptosSoles += montoConceptoParaDepto;
           }
         });
-        
         const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles;
-
-        return {
-          deptoInfo: depto,
-          consumoAguaM3,
-          costoAguaSoles: parseFloat(costoAguaSoles.toFixed(2)),
-          totalOtrosConceptosSoles: parseFloat(totalOtrosConceptosSoles.toFixed(2)),
-          montoTotalReciboSoles: parseFloat(montoTotalReciboSoles.toFixed(2)),
-          estadoEmision: 'Pendiente',
-          conceptosAplicados: conceptosAplicadosAlDepto,
-        };
+        return { deptoInfo: depto, consumoAguaM3, costoAguaSoles, totalOtrosConceptosSoles, montoTotalReciboSoles, estadoEmision: 'Pendiente', conceptosAplicados: conceptosAplicadosAlDepto };
       });
       setCierreMesData(calculosRecibos);
 
     } catch (error) {
       console.error("Error procesando datos para cierre de mes:", error);
-      toast({ title: "Error al Procesar Cierre", description: "No se pudieron calcular los datos para el cierre de mes.", variant: "destructive" });
-      setCierreMesData([]);
+      toast({ title: "Error al Procesar Cierre", variant: "destructive" });
     } finally {
       setIsLoadingCierre(false);
     }
@@ -192,11 +218,85 @@ export default function EmisionRecibosGeneralesPage() {
   const resumenGeneral = useMemo(() => {
     const numeroRecibos = cierreMesData.length;
     const totalFacturado = cierreMesData.reduce((sum, item) => sum + item.montoTotalReciboSoles, 0);
-    return {
-      numeroRecibos,
-      totalFacturado: totalFacturado.toFixed(2),
-    };
+    return { numeroRecibos, totalFacturado: totalFacturado.toFixed(2) };
   }, [cierreMesData]);
+
+  const hslToRgb = (hslStr: string): [number, number, number] => {
+    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
+    const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
+    if (!parts || parts.length < 3) return [0, 0, 0];
+    const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
+    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
+    let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+    if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+    r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
+    return [r, g, b];
+  };
+
+  const handleGenerateAndStorePdf = async (item: CalculoReciboItem) => {
+    const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
+    if (!selectedCondominio || !deptoInfo || !calculatedReceiptDates) {
+      toast({ title: "Datos insuficientes", description: "No se puede generar el PDF sin todos los datos.", variant: "destructive" });
+      return;
+    }
+    setGeneratingPdfForDepto(deptoInfo.id);
+
+    try {
+      const computedStyle = getComputedStyle(document.documentElement);
+      const themeColors: ThemeColorsPDF = {
+        primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()), primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
+        secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()), secondaryForeground: hslToRgb(computedStyle.getPropertyValue('--secondary-foreground').trim()),
+        mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()), mutedForeground: hslToRgb(computedStyle.getPropertyValue('--muted-foreground').trim()),
+        accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()), accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
+        foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()), borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
+      };
+
+      const condominioDataForPDF: CondominioInfoPDF = { ...selectedCondominio };
+      const consumoDataForPDF: ConsumoData = {
+          anterior: `${deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+          actual: `${deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+          total: `${consumoAguaM3.toFixed(3)} m³`,
+          totalNumerico: consumoAguaM3
+      };
+      
+      const cargosDataForPDF: CargoItem[] = [];
+      if (costoAguaSoles > 0) {
+        cargosDataForPDF.push({ concepto: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioAguaMesActual?.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
+      }
+      cargosDataForPDF.push(...conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })));
+      
+      const totalAPagarDataForPDF = montoTotalReciboSoles.toFixed(2);
+      
+      const pdfDoc = await generateReciboPDF({
+        condominio: condominioDataForPDF, departamento: deptoInfo,
+        receiptDates: calculatedReceiptDates, totalArea: deptoInfo.unidades.reduce((s, u) => s + u.area, 0),
+        consumo: consumoDataForPDF, cargos: cargosDataForPDF,
+        totalAPagar: totalAPagarDataForPDF, themeColors,
+      });
+
+      if (!pdfDoc) throw new Error("La generación de PDF falló.");
+      
+      const pdfBlob = pdfDoc.output('blob');
+      const today = new Date();
+      const folderPath = `condominios/${selectedCondominio.id}/recibos/${format(today, 'yyyy-MM')}`;
+      const filePath = `${folderPath}/${deptoInfo.id}.pdf`;
+      const fileRef = storageFirebaseRef(storage, filePath);
+
+      await uploadBytes(fileRef, pdfBlob);
+      const downloadURL = await getDownloadURL(fileRef);
+
+      setPdfUrl(downloadURL);
+      setIsPdfDialogOpen(true);
+
+      toast({ title: "PDF Generado y Guardado", description: `Recibo para ${deptoInfo.id} guardado en Storage.` });
+
+    } catch (error: any) {
+      console.error("Error en handleGenerateAndStorePdf:", error);
+      toast({ title: "Error al Generar PDF", description: error.message, variant: "destructive" });
+    } finally {
+      setGeneratingPdfForDepto(null);
+    }
+  };
 
 
   if (isLoadingCtxCondominio) {
@@ -212,77 +312,24 @@ export default function EmisionRecibosGeneralesPage() {
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-2xl shadow-md">
-          <div className="flex items-center gap-3">
-            <Printer className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold text-foreground">
-              Emisión de Recibos Generales (Cierre de Mes)
-            </h1>
-          </div>
+          <div className="flex items-center gap-3"><Printer className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Emisión de Recibos Generales (Cierre de Mes)</h1></div>
         </div>
-
         {!selectedCondominio ? (
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardContent className="pt-6">
-              <div className="flex flex-col items-center text-center gap-4 py-8">
-                <AlertTriangle className="h-12 w-12 text-amber-500" />
-                <p className="text-lg font-semibold">No has seleccionado un condominio</p>
-                <p className="text-muted-foreground text-justify px-4 sm:px-8">
-                  Para ver la información de esta sección, primero debes seleccionar un condominio activo.
-                  {role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}
-                </p>
-                {role === 'gerente' && (
-                  <Link href="/condominio" passHref>
-                    <Button variant="outline">
-                      <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground text-justify px-4 sm:px-8">Para ver la información de esta sección, primero debes seleccionar un condominio activo.{role === 'gerente' && " Puedes crear uno nuevo si aún no existe."}</p>{role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button></Link>)}</div></CardContent></Card>
         ) : (
           <>
             <Card className="shadow-lg rounded-2xl">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="h-6 w-6 text-primary"/>
-                    Resumen del Cierre Mensual - {selectedCondominio.nombre}
-                </CardTitle>
-                <CardDescription>
-                    Un vistazo general de los montos calculados para la facturación de este mes.
-                </CardDescription>
-              </CardHeader>
+              <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-6 w-6 text-primary"/>Resumen del Cierre Mensual - {selectedCondominio.nombre}</CardTitle><CardDescription>Un vistazo general de los montos calculados para la facturación de este mes.</CardDescription></CardHeader>
               <CardContent className="grid md:grid-cols-2 gap-4 text-sm">
-                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
-                      <Users className="h-7 w-7 text-primary"/>
-                      <div>
-                          <p className="text-muted-foreground">N° de Recibos a Emitir:</p>
-                          <p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p>
-                      </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border">
-                      <FilePieChart className="h-7 w-7 text-primary"/>
-                      <div>
-                          <p className="text-muted-foreground">Monto Total a Facturar (Estimado):</p>
-                          <p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p>
-                      </div>
-                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><Users className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">N° de Recibos a Emitir:</p><p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p></div></div>
+                  <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><FilePieChart className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">Monto Total a Facturar (Estimado):</p><p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p></div></div>
               </CardContent>
             </Card>
-
             <Card className="shadow-lg rounded-2xl">
-              <CardHeader>
-                <CardTitle>Tabla de Cierre de Mes</CardTitle>
-                <CardDescription>
-                  Detalle de los montos calculados para cada departamento. El estado de emisión se actualizará al procesar.
-                </CardDescription>
-              </CardHeader>
+              <CardHeader><CardTitle>Tabla de Cierre de Mes</CardTitle><CardDescription>Detalle de los montos calculados para cada departamento. El estado de emisión se actualizará al procesar.</CardDescription></CardHeader>
               <CardContent>
                 {isLoadingCierre ? (
-                  <div className="flex justify-center items-center py-10">
-                    <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                    <p className="ml-4 text-muted-foreground">Calculando datos para el cierre de mes...</p>
-                  </div>
+                  <div className="flex justify-center items-center py-10"><Loader2 className="h-10 w-10 animate-spin text-primary" /><p className="ml-4 text-muted-foreground">Calculando datos para el cierre de mes...</p></div>
                 ) : cierreMesData.length === 0 ? (
                    <p className="text-muted-foreground text-center py-6">No hay departamentos o datos para procesar el cierre de mes.</p>
                 ) : (
@@ -295,33 +342,21 @@ export default function EmisionRecibosGeneralesPage() {
                           <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
                           <TableHead className="text-center">Estado Emisión</TableHead>
                           <TableHead className="text-center">Acciones</TableHead>
+                          <TableHead className="text-center">Generar</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {cierreMesData.map((item) => (
                           <TableRow key={`${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`}>
-                            <TableCell>
-                              <div className="font-medium">{item.deptoInfo.nombreCompleto}</div>
-                              <div className="text-xs text-muted-foreground">{item.deptoInfo.propietario}</div>
-                            </TableCell>
+                            <TableCell><div className="font-medium">{item.deptoInfo.nombreCliente}</div><div className="text-xs text-muted-foreground">{item.deptoInfo.numeroDepto}</div></TableCell>
                             <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
+                            <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
+                            <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
                             <TableCell className="text-center">
-                              <span className={`px-2 py-0.5 text-xs rounded-full ${
-                                item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : 
-                                item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' :
-                                'bg-red-100 text-red-700'
-                              }`}>
-                                {item.estadoEmision}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-center">
-                               <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref>
-                                  <Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo">
-                                    <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle
-                                  </Button>
-                                </Link>
-                              {/* Futuro: Botón para emitir recibo individual si es necesario */}
+                               <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndStorePdf(item)} disabled={!!generatingPdfForDepto} title="Generar y guardar PDF del recibo">
+                                  {generatingPdfForDepto === item.deptoInfo.id ? (<Loader2 className="h-4 w-4 animate-spin" />) : (<FileDown className="h-4 w-4" />)}
+                               </Button>
                             </TableCell>
                           </TableRow>
                         ))}
@@ -330,20 +365,20 @@ export default function EmisionRecibosGeneralesPage() {
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t pt-6">
-                  <Button 
-                      className="w-full sm:w-auto" 
-                      disabled={isLoadingCierre || cierreMesData.length === 0}
-                      onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}
-                  >
-                      <Send className="mr-2 h-4 w-4"/>
-                      Generar y Enviar Todos los Recibos
-                  </Button>
-              </CardFooter>
+              <CardFooter className="border-t pt-6"><Button className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}><Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos</Button></CardFooter>
             </Card>
           </>
         )}
       </div>
+      <Dialog open={isPdfDialogOpen} onOpenChange={setIsPdfDialogOpen}>
+        <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogHeader><DialogTitle>Recibo Generado</DialogTitle></DialogHeader>
+          {pdfUrl ? (<iframe src={pdfUrl} className="w-full h-full border-0" title="Recibo PDF" />) : (<div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Cargando PDF...</p></div>)}
+          <DialogFooter><DialogClose asChild><Button type="button" variant="outline" className="mt-4">Cerrar</Button></DialogClose></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </ProtectedRouteClient>
   );
 }
+
+    
