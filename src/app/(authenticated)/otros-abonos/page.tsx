@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown } from "lucide-react";
+import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import {
@@ -281,15 +281,15 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfBlob = pdfDoc.output('blob');
       const date = new Date();
-      const fullDate = format(date, 'yyyy-MM-dd');
+      const yearMonthDay = format(date, 'yyyy-MM-dd');
       
       const condoName = selectedCondominio.nombre;
       const etapaName = deptoInfo.etapaNombre || 'sin-etapa';
       const torreName = deptoInfo.torreNombre || 'sin-torre';
       const deptoId = deptoInfo.id;
-      const fileName = `recibo_${deptoId}_${fullDate}.pdf`;
+      const fileName = `recibo_${deptoId}_${yearMonthDay}.pdf`;
 
-      const filePath = `recibos/${fullDate}/${condoName}/${etapaName}/${torreName}/departamentos/${fileName}`;
+      const filePath = `recibos/${yearMonthDay}/${condoName}/${etapaName}/${torreName}/departamentos/${fileName}`;
       const fileRef = storageFirebaseRef(storage, filePath);
 
       const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
@@ -411,7 +411,23 @@ export default function EmisionRecibosGeneralesPage() {
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t pt-6"><Button className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}><Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos</Button></CardFooter>
+              <CardFooter className="border-t pt-6 flex flex-col sm:flex-row justify-end gap-3">
+                <Button 
+                  className="w-full sm:w-auto" 
+                  disabled={isLoadingCierre || cierreMesData.length === 0} 
+                  onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}
+                >
+                    <Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos
+                </Button>
+                <Button 
+                    variant="outline"
+                    className="w-full sm:w-auto" 
+                    disabled={isLoadingCierre || cierreMesData.length === 0} 
+                    onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La notificación masiva por correo se implementará pronto."})}
+                >
+                    <Mail className="mr-2 h-4 w-4"/>Notificar con correo a propietario
+                </Button>
+              </CardFooter>
             </Card>
           </>
         )}
