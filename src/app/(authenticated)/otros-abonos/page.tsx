@@ -85,8 +85,7 @@ export default function EmisionRecibosGeneralesPage() {
       setPrecioAguaMesActual(precioM3);
 
       // 2. Obtener Conceptos de Gasto del Mes
-      const conceptosItemsPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${currentYearMonth}/items`;
-      const conceptosCollRef = collection(db, conceptosItemsPath);
+      const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "asc")); // Corrected query
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
@@ -302,7 +301,7 @@ export default function EmisionRecibosGeneralesPage() {
                       </TableHeader>
                       <TableBody>
                         {cierreMesData.map((item) => (
-                          <TableRow key={item.deptoInfo.id}>
+                          <TableRow key={`${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`}>
                             <TableCell>
                               <div className="font-medium">{item.deptoInfo.nombreCompleto}</div>
                               <div className="text-xs text-muted-foreground">{item.deptoInfo.propietario}</div>
@@ -352,4 +351,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
