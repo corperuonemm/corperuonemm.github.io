@@ -215,7 +215,7 @@ export default function ReciboUsuarioPage() {
                   participacion: participacionString,
                   lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
                   
-                  etapaNombreTitularCuenta: etapaDataFirestore.nombreTitularCuentaEtapa || null,
+                  etapaNombreTitularCuenta: etapaDataFirestore.nombreAreaComun || null, // Changed as per request
                   etapaBancoRecaudacion: etapaDataFirestore.bancoRecaudacionEtapa || null,
                   etapaCuentaRecaudacion: etapaDataFirestore.cuentaRecaudacionEtapa || null,
                   etapaCci: etapaDataFirestore.cciEtapa || null,
