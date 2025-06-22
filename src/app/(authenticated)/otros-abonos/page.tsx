@@ -291,8 +291,6 @@ export default function EmisionRecibosGeneralesPage() {
                       <TableHeader>
                         <TableRow>
                           <TableHead className="min-w-[250px]">Departamento (Propietario)</TableHead>
-                          <TableHead className="text-right">Consumo Agua (m³)</TableHead>
-                          <TableHead className="text-right">Costo Agua (S/.)</TableHead>
                           <TableHead className="text-right">Otros Conceptos (S/.)</TableHead>
                           <TableHead className="text-right font-semibold">Total Recibo (S/.)</TableHead>
                           <TableHead className="text-center">Estado Emisión</TableHead>
@@ -306,8 +304,6 @@ export default function EmisionRecibosGeneralesPage() {
                               <div className="font-medium">{item.deptoInfo.nombreCompleto}</div>
                               <div className="text-xs text-muted-foreground">{item.deptoInfo.propietario}</div>
                             </TableCell>
-                            <TableCell className="text-right">{item.consumoAguaM3.toFixed(3)}</TableCell>
-                            <TableCell className="text-right">{item.costoAguaSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-right">{item.totalOtrosConceptosSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
                             <TableCell className="text-center">
