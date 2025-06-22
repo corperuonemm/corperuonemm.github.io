@@ -38,8 +38,10 @@ export async function POST(request: NextRequest) {
 
   } catch (error: any) {
     console.error("Error al enviar correo con AWS SES:", error);
+    const errorMessage = error.message || "Error desconocido al enviar el correo con SES.";
+    // Propagate a more specific error message from the AWS SDK
     return NextResponse.json(
-      { success: false, error: "Error interno del servidor al enviar el correo." },
+      { success: false, error: `Error de AWS SES: ${errorMessage}` },
       { status: 500 }
     );
   }
