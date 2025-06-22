@@ -72,6 +72,8 @@ export default function EmisionRecibosGeneralesPage() {
   
   const [isNotifyingAll, setIsNotifyingAll] = useState(false);
   const [isNotifyingSingle, setIsNotifyingSingle] = useState<Record<string, boolean>>({});
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
   const [notificationProgress, setNotificationProgress] = useState(0);
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
@@ -286,8 +288,9 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfBlob = pdfDoc.output('blob');
       const date = new Date();
+      const yearMonth = format(date, 'yyyy-MM');
       const yearMonthDay = format(date, 'yyyy-MM-dd');
-      
+
       const pathSegments = [
         "recibos",
         yearMonthDay,
@@ -296,7 +299,7 @@ export default function EmisionRecibosGeneralesPage() {
         deptoInfo.torreNombre,
         "departamentos",
         `recibo_${deptoInfo.id}_${yearMonthDay}.pdf`
-      ].filter(segment => segment && segment !== 'N/A').map(segment => segment.replace(/\//g, '_')); // Sanitize segment names
+      ].filter(segment => segment && segment !== 'N/A').map(segment => segment.replace(/\//g, '_'));
 
       const filePath = pathSegments.join('/');
 
@@ -423,7 +426,8 @@ export default function EmisionRecibosGeneralesPage() {
 
     setIsNotifyingAll(false);
   };
-
+  
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
 
   if (isLoadingCtxCondominio) {
     return (
@@ -433,8 +437,6 @@ export default function EmisionRecibosGeneralesPage() {
       </div>
     );
   }
-
-  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
 
 
   return (
@@ -533,6 +535,14 @@ export default function EmisionRecibosGeneralesPage() {
           </>
         )}
       </div>
+      <Dialog open={isPdfDialogOpen} onOpenChange={setIsPdfDialogOpen}>
+        <DialogContent className="max-w-3xl h-[90vh]">
+          <DialogHeader><DialogTitle>Recibo Generado</DialogTitle></DialogHeader>
+          {pdfUrl ? (<iframe src={pdfUrl} className="w-full h-full border-0" title="Recibo PDF" />) : (<div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Cargando PDF...</p></div>)}
+          <DialogFooter><DialogClose asChild><Button type="button" variant="outline" className="mt-4">Cerrar</Button></DialogClose></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </ProtectedRouteClient>
   );
 }
+
