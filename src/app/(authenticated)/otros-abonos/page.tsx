@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -13,6 +12,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -22,15 +29,8 @@ import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate,
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
-import { ref as storageFirebaseRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose
-} from "@/components/ui/dialog";
+import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { Progress } from '@/components/ui/progress';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 import type {
   DepartamentoInfoPDF,
@@ -72,11 +72,13 @@ export default function EmisionRecibosGeneralesPage() {
   const [conceptosGastoMesActual, setConceptosGastoMesActual] = useState<ConceptoGastoData[]>([]);
 
   // States for PDF generation
-  const [generatingPdfForDepto, setGeneratingPdfForDepto] = useState<string | null>(null);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
+
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [isPdfViewerOpen, setIsPdfViewerOpen] = useState(false);
+
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -256,7 +258,7 @@ export default function EmisionRecibosGeneralesPage() {
       return;
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
-    setGeneratingPdfForDepto(compositeId);
+    setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
 
     try {
       const computedStyle = getComputedStyle(document.documentElement);
@@ -294,24 +296,38 @@ export default function EmisionRecibosGeneralesPage() {
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
       const pdfBlob = pdfDoc.output('blob');
-      const today = new Date();
-      const folderPath = `condominios/${selectedCondominio.id}/recibos/${format(today, 'yyyy-MM')}`;
-      const filePath = `${folderPath}/${deptoInfo.id}_${format(today, 'yyyy-MM-dd')}.pdf`;
+      const date = new Date();
+      const yearMonth = format(date, 'yyyy-MM');
+      const fullDate = format(date, 'yyyy-MM-dd');
+      const fileName = `${deptoInfo.id}_${fullDate}.pdf`;
+      const filePath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/${fileName}`;
       const fileRef = storageFirebaseRef(storage, filePath);
 
-      await uploadBytes(fileRef, pdfBlob);
-      const downloadURL = await getDownloadURL(fileRef);
+      const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
 
-      setPdfUrl(downloadURL);
-      setIsPdfDialogOpen(true);
-
-      toast({ title: "PDF Generado y Guardado", description: `Recibo para ${deptoInfo.id} guardado en Storage.` });
+      uploadTask.on('state_changed',
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          setUploadProgress(prev => ({ ...prev, [compositeId]: progress }));
+        },
+        (error) => {
+          console.error("Error al subir PDF:", error);
+          toast({ title: "Error al Subir PDF", description: "No se pudo guardar el recibo en Storage.", variant: "destructive" });
+          setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+        },
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          toast({ title: "Creado con Éxito", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado.` });
+          setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+          setPdfUrl(downloadURL);
+          setIsPdfViewerOpen(true);
+        }
+      );
 
     } catch (error: any) {
       console.error("Error en handleGenerateAndStorePdf:", error);
       toast({ title: "Error al Generar PDF", description: error.message, variant: "destructive" });
-    } finally {
-      setGeneratingPdfForDepto(null);
+      setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
     }
   };
 
@@ -376,21 +392,24 @@ export default function EmisionRecibosGeneralesPage() {
                               <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Emitido' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
                               <TableCell className="text-center"><Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}`} passHref><Button variant="outline" size="sm" className="h-8 text-xs" title="Ver detalle del recibo"><Eye className="mr-1.5 h-3.5 w-3.5" /> Ver Detalle</Button></Link></TableCell>
                               <TableCell className="text-center">
-                                 <Button 
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 text-xs"
-                                    onClick={() => handleGenerateAndStorePdf(item)} 
-                                    disabled={!!generatingPdfForDepto} 
-                                    title="Generar y guardar PDF del recibo en Storage"
-                                  >
-                                    {generatingPdfForDepto === compositeId ? (
-                                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <FileDown className="mr-1.5 h-4 w-4" />
-                                    )}
-                                    Generar jspdf
-                                  </Button>
+                                {typeof uploadProgress[compositeId] === 'number' ? (
+                                    <div className="flex flex-col items-center gap-1 w-24 mx-auto">
+                                        <Progress value={uploadProgress[compositeId]} className="w-full h-2" />
+                                        <span className="text-xs text-muted-foreground">{Math.round(uploadProgress[compositeId])}%</span>
+                                    </div>
+                                ) : (
+                                    <Button 
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 text-xs"
+                                      onClick={() => handleGenerateAndStorePdf(item)} 
+                                      disabled={Object.values(uploadProgress).some(p => typeof p === 'number')} 
+                                      title="Generar y guardar PDF del recibo en Storage"
+                                    >
+                                      <FileDown className="mr-1.5 h-4 w-4" />
+                                      Generar jspdf
+                                    </Button>
+                                )}
                               </TableCell>
                             </TableRow>
                           );
@@ -405,8 +424,9 @@ export default function EmisionRecibosGeneralesPage() {
           </>
         )}
       </div>
-      <Dialog open={isPdfDialogOpen} onOpenChange={setIsPdfDialogOpen}>
-        <DialogContent className="max-w-4xl h-[90vh]">
+
+      <Dialog open={isPdfViewerOpen} onOpenChange={setIsPdfViewerOpen}>
+        <DialogContent className="sm:max-w-2xl h-[90vh]">
           <DialogHeader><DialogTitle>Recibo Generado</DialogTitle></DialogHeader>
           {pdfUrl ? (<iframe src={pdfUrl} className="w-full h-full border-0" title="Recibo PDF" />) : (<div className="flex items-center justify-center h-full"><Loader2 className="h-8 w-8 animate-spin" /><p className="ml-2">Cargando PDF...</p></div>)}
           <DialogFooter><DialogClose asChild><Button type="button" variant="outline" className="mt-4">Cerrar</Button></DialogClose></DialogFooter>
