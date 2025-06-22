@@ -236,7 +236,7 @@ export default function ReciboUsuarioPage() {
             return (a.numeroDepto || '').localeCompare(b.numeroDepto || '');
           });
           setRegisteredDepartamentos(allDepts);
-          if (allDepts.length > 0 && !allDepts.find(d => d.id === selectedDepartamentoId)) { /* setSelectedDepartamentoId(allDepts[0].id); */ }
+          if (allDepts.length > 0 && !allDepts.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId)) { /* Keep selection if valid */ }
           else if (allDepts.length === 0) { setSelectedDepartamentoId(undefined); }
         } catch (error) { console.error("Error fetching departamentos:", error); toast({ title: "Error al Cargar Departamentos", variant: "destructive" }); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
         } finally { setIsLoadingDepartamentos(false); }
@@ -259,7 +259,7 @@ export default function ReciboUsuarioPage() {
 
 
   const currentDepartamento = React.useMemo(() =>
-    registeredDepartamentos.find(d => d.id === selectedDepartamentoId),
+    registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId),
     [selectedDepartamentoId, registeredDepartamentos]
   );
 
@@ -530,7 +530,14 @@ export default function ReciboUsuarioPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {registeredDepartamentos.length === 0 && !isLoadingDepartamentos && ( <div className="p-2 text-sm text-muted-foreground text-center">No hay departamentos para este condominio.</div> )}
-                      {registeredDepartamentos.map((depto) => ( <SelectItem key={depto.id} value={depto.id} className="text-sm"> {`Etapa ${depto.etapaNombre || 'N/A'} - Torre ${depto.torreNombre || 'N/A'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`} </SelectItem> ))}
+                      {registeredDepartamentos.map((depto) => {
+                        const uniqueId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
+                        return (
+                          <SelectItem key={uniqueId} value={uniqueId} className="text-sm">
+                            {`Etapa ${depto.etapaNombre || 'N/A'} - Torre ${depto.torreNombre || 'N/A'} - Depto ${depto.numeroDepto} (${depto.nombreCliente})`}
+                          </SelectItem>
+                        );
+                      })}
                     </SelectContent>
                   </Select>
                 </div>
