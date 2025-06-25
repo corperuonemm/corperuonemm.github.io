@@ -60,20 +60,20 @@ function generateDetailedHtmlBody(data: EmailData): string {
 
 
 export async function POST(request: NextRequest) {
-  const brevoApiKey = process.env.NEXT_PUBLIC_BREVO_API_KEY;
-  const senderName = process.env.NEXT_PUBLIC_BREVO_SENDER_NAME;
-  const senderEmail = process.env.NEXT_PUBLIC_BREVO_SENDER_EMAIL;
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const senderName = process.env.BREVO_SENDER_NAME;
+  const senderEmail = process.env.BREVO_SENDER_EMAIL;
 
   if (!brevoApiKey || !senderName || !senderEmail) {
     const missingKeys = [
-        !brevoApiKey && "NEXT_PUBLIC_BREVO_API_KEY",
-        !senderName && "NEXT_PUBLIC_BREVO_SENDER_NAME",
-        !senderEmail && "NEXT_PUBLIC_BREVO_SENDER_EMAIL"
+        !brevoApiKey && "BREVO_API_KEY",
+        !senderName && "BREVO_SENDER_NAME",
+        !senderEmail && "BREVO_SENDER_EMAIL"
     ].filter(Boolean).join(', ');
 
-    console.error(`Brevo configuration is incomplete. Missing environment variables: ${missingKeys}`);
+    console.error(`Brevo configuration is incomplete. Missing server-side environment variables: ${missingKeys}`);
     return NextResponse.json(
-      { success: false, message: `El servicio de correo no está configurado. Revisa tus variables de entorno, deben tener el prefijo NEXT_PUBLIC_ (Faltan: ${missingKeys})` },
+      { success: false, message: `El servicio de correo no está configurado. Revisa las variables de entorno del servidor (Faltan: ${missingKeys})` },
       { status: 500 }
     );
   }
@@ -94,7 +94,6 @@ export async function POST(request: NextRequest) {
       );
     }
     
-    // Generate the HTML body from the structured data
     const cuerpoHtml = generateDetailedHtmlBody(emailData as EmailData);
     const asunto = `Tu recibo del condominio ${emailData.nombreCondominio} está listo`;
 
@@ -112,7 +111,6 @@ export async function POST(request: NextRequest) {
       name: nombreDestino || emailDestino 
     }];
 
-    // Only attach PDF if a URL is provided
     if (pdfUrl && nombreArchivo) {
       sendSmtpEmail.attachment = [{
         url: pdfUrl,
