@@ -1,20 +1,36 @@
+
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // This function checks if the user making the request has a management role.
-    // It works because firestore.rules now allows this 'get' operation.
     function isManagement() {
       return request.auth != null &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
-    // This path is for condominio-specific assets like logos and receipt PDFs.
-    match /condominios/{condominioId}/{allPaths=**} {
-      // Allow users with management roles to read and write files.
-      allow read, write: if isManagement();
+    function isActiveUser() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas', 'propietario'];
+    }
+
+    // Logos for receipts
+    match /condominios/{condominioId}/logos/{fileName} {
+      allow read: if true; // Logos are public for anyone to see on receipts if needed
+      allow write: if isManagement();
+    }
+    
+    // Water meter readings
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
+       allow read, write: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
+    }
+
+    // New, structured path for receipts
+    match /Recibos/{condominioId}/{etapaId}/{torreId}/{deptoId}/{fileName} {
+      allow read: if isActiveUser(); // Any active user can read. App logic filters who sees what.
+      allow write: if isManagement(); // Only management can generate and upload receipts.
     }
   }
 }
