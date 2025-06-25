@@ -1,24 +1,21 @@
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
-    // Rules for meter reading images
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{fileName} {
-      allow write: if request.auth != null;
-      allow read: if request.auth != null;
-    }
 
-    // Rules for condominio logos for receipts
-    match /condominios/{condominioId}/logos/{fileName} {
-      allow write: if request.auth != null;
-      allow read: if request.auth != null;
+    function getUserRole() {
+      // It is a good practice to check for the existence of the document
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
-
-    // Corrected rule for generated receipts with a recursive wildcard
-    // This allows any authenticated user to write to any file inside the 'recibos' folder.
-    match /recibos/{allPaths=**} {
-      allow write: if request.auth != null;
-      allow read: if request.auth != null; // Also allow reading the generated receipts
+    
+    // Allow authorized roles to read/write any files within a condominio folder.
+    match /condominios/{condominioId}/{allPaths=**} {
+      allow read, write: if request.auth != null && 
+                          getUserRole() in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
+    }
+    
+    // Explicitly deny access to all other paths for security.
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

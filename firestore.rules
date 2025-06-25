@@ -1,133 +1,40 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    function isAuthenticated() {
-      return request.auth != null;
+    // Function to check if the user has an allowed role.
+    function isAllowed(allowedRoles) {
+      return request.auth.uid != null &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in allowedRoles;
     }
 
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-
-    function isGerente() {
-      return isAuthenticated() && getUserRole() == 'gerente';
-    }
-
-    function isSupervisor() {
-      return isAuthenticated() && getUserRole() == 'supervisor';
-    }
-
-    function isAdministrador() {
-      return isAuthenticated() && getUserRole() == 'administrador';
-    }
-
-    function isAgenteLecturas() {
-      return isAuthenticated() && getUserRole() == 'agente_lecturas';
-    }
-
-    function isActiveUser() {
-      return isAuthenticated() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             getUserRole() != 'pending_approval' &&
-             getUserRole() != 'rejected' &&
-             getUserRole() != null;
-    }
-
-    // Function to check if user is any of the staff roles (excluding propietario)
-    function isStaffUser() {
-      let role = getUserRole();
-      return isAuthenticated() &&
-             (role == 'gerente' || role == 'supervisor' || role == 'administrador' || role == 'agente_lecturas');
-    }
-
-    // --- Collection Rules ---
-
-    // Rules for user documents in the 'users' collection
+    // Users can read/write their own user document.
+    // New users can create their document.
     match /users/{userId} {
-      allow read: if isAuthenticated() && (request.auth.uid == userId || isGerente() || isSupervisor());
-      allow create: if isAuthenticated() && request.auth.uid == userId; // User creates their own document
-      allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente()); // User updates own, Gerente can update any (e.g., role)
-      allow delete: if isGerente();
+      allow read, update, delete: if request.auth.uid == userId;
+      allow create: if request.auth.uid != null;
     }
 
-    // Rules for 'condominios' collection and its subcollections
+    // Rules for the 'condominios' collection.
     match /condominios/{condominioId} {
-      allow read: if isActiveUser(); // All active users (including staff and propietarios) can read condominio basic info. App filters further.
-      allow create, update, delete: if isGerente(); // Only gerentes can manage condominios
+      // Gerentes can do anything to a condominio document.
+      allow read, write: if isAllowed(['gerente']);
+      // Supervisors and Admins can only read the main condominio document.
+      allow get, list: if isAllowed(['supervisor', 'administrador']);
 
-      // Rules for 'configuracion' subcollection (e.g., facturacion settings)
-      match /configuracion/{configDocId} {
-        allow read: if isActiveUser();
-        allow write: if isGerente(); // Only gerentes can change global condo config
-      }
-
-      // Rules for 'etapas' subcollection
-      match /etapas/{etapaId} {
-        allow read: if isActiveUser();
-        allow write: if isGerente(); // Create, update, delete etapas
-
-        // Rules for 'torres' subcollection within an etapa
-        match /torres/{torreId} {
-          allow read: if isActiveUser();
-          allow write: if isGerente(); // Create, update, delete torres
-
-          // Rules for 'departamentos' subcollection within a torre
-          match /departamentos/{deptoId} {
-            allow read: if isActiveUser();
-            allow create, delete: if isGerente();
-            // Gerente, Administrador can update all fields. Agente de Lecturas can update meter reading fields.
-            allow update: if isGerente() || isAdministrador() || isAgenteLecturas();
-            // Note: For AgenteLecturas, app logic should restrict which fields they can actually modify.
-            // More granular field-level security can be added here if needed (e.g., using request.resource.data.diff())
-          }
-        }
+      // Rules for all subcollections within a condominio document.
+      match /{subcollection}/{document=**} {
+        // Gerentes, supervisores, and admins have full read/write access to all subcollections.
+        allow read, write: if isAllowed(['gerente', 'supervisor', 'administrador']);
         
-        // Rules for 'garitas' subcollection within an etapa
-        match /garitas/{garitaId} {
-          allow read: if isActiveUser();
-          allow write: if isGerente(); // Gerentes can create, update, delete garitas
-        }
-
-        // Rules for 'areas_comunes' subcollection within an etapa
-        match /areas_comunes/{areaComunId} {
-          allow read: if isActiveUser();
-          allow write: if isGerente(); // Gerentes can create, update, delete areas comunes
-        }
+        // Agentes de lecturas have specific update permissions on departamento documents.
+        allow update: if isAllowed(['agente_lecturas']) &&
+                         request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly([
+                             'lectura_actual_contometro', 'fecha_lectura_actual', 'url_foto_lectura_actual', 'fecha_foto_lectura_actual',
+                             'lectura_anterior_contometro', 'fecha_lectura_anterior', 'url_foto_lectura_anterior', 'fecha_foto_lectura_anterior'
+                           ]);
       }
-
-      // Rules for 'conceptos_gasto' subcollection (and its nested documents/collections)
-      match /conceptos_gasto/{yearMonth}/items/{itemId} {
-        allow read: if isGerente() || isSupervisor() || isAdministrador();
-        allow write: if isGerente() || isAdministrador();
-      }
-       match /conceptos_gasto/{yearMonth} {
-        allow read: if isGerente() || isSupervisor() || isAdministrador();
-        allow write: if isGerente() || isAdministrador();
-      }
-      
-      // Rules for the 'Agua' subcollection (and its nested documents/collections)
-      match /Agua/{yearMonth}/Suministros/{suministroId} {
-        allow read: if isGerente() || isSupervisor() || isAdministrador();
-        allow write: if isGerente() || isAdministrador();
-      }
-       match /Agua/{yearMonth} {
-        allow read: if isGerente() || isSupervisor() || isAdministrador();
-        allow write: if isGerente() || isAdministrador();
-      }
-      
-      // Rules for 'alquileres_sum' subcollection
-      match /alquileres_sum/{alquilerId} {
-        allow read: if isActiveUser(); 
-        allow create, update, delete: if isGerente() || isAdministrador();
-      }
-
-      // Potentially other subcollections like 'recibos_emitidos', etc. would go here.
     }
-    // Add other top-level collection rules here if needed
   }
 }
-    

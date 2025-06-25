@@ -72,6 +72,8 @@ export default function EmisionRecibosGeneralesPage() {
     }
     return date;
   };
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
+
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
     if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
@@ -91,7 +93,6 @@ export default function EmisionRecibosGeneralesPage() {
     return { numeroRecibos, totalFacturado: totalFacturado.toFixed(2) };
   }, [cierreMesData]);
   
-  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
 
 
   const fetchDatosParaCierre = useCallback(async () => {
@@ -240,7 +241,7 @@ export default function EmisionRecibosGeneralesPage() {
 
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
-    if (!selectedCondominio || !deptoInfo || !calculatedReceiptDates) return null;
+    if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates) return null;
     const compositeId = `${deptoInfo.etapaNombre}-${deptoInfo.torreNombre}-${deptoInfo.id}`;
     setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
 
@@ -276,7 +277,7 @@ export default function EmisionRecibosGeneralesPage() {
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
       const pdfBlob = pdfDoc.output('blob'); const date = new Date(); const yearMonthDay = format(date, 'yyyy-MM-dd');
-      const filePath = `recibos/${yearMonthDay}/${condominio.nombre}/${deptoInfo.etapaNombre}/${deptoInfo.torreNombre}/departamentos/recibo_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const filePath = `condominios/${selectedCondominio.id}/recibos/${yearMonthDay}/${deptoInfo.etapaId}/${deptoInfo.torreId}/${deptoInfo.id}/recibo_${deptoInfo.id}_${yearMonthDay}.pdf`;
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
@@ -475,5 +476,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
