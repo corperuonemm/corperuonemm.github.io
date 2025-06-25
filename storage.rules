@@ -2,53 +2,46 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // --- Helper Functions ---
-    function isAuth() {
+  
+    function isUserAuthenticated() {
       return request.auth != null;
     }
+
+    function getUserRole(uid) {
+      let role = get(/databases/(default)/documents/users/$(uid)).data.role;
+      return role;
+    }
     
-    function userDocExists() {
-      return isAuth() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    function isManagerOrAdmin(uid) {
+      if (!exists(/databases/(default)/documents/users/$(uid))) {
+        return false;
+      }
+      let role = getUserRole(uid);
+      return role == 'gerente' || role == 'administrador' || role == 'supervisor';
     }
 
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-    
-    function isManagerialRole() {
-      return userDocExists() && (
-        getUserRole() == 'gerente' ||
-        getUserRole() == 'supervisor' ||
-        getUserRole() == 'administrador'
-      );
-    }
-    
-    function isAgent() {
-      return userDocExists() && getUserRole() == 'agente_lecturas';
+    function isAgenteLecturas(uid) {
+       if (!exists(/databases/(default)/documents/users/$(uid))) {
+        return false;
+      }
+      return getUserRole(uid) == 'agente_lecturas';
     }
 
-    // Default deny all
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-    
-    // Condo Logos
+    // Rule for condominio logos
     match /condominios/{condominioId}/logos/{fileName} {
-      allow read: if isAuth(); // Any authenticated user can see logos
-      allow write: if isGerente(); // Only Gerentes can manage logos
+      allow read: if true; // Publicly readable
+      allow write: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
     }
     
-    // Receipt PDFs
-    match /condominios/{condominioId}/recibos/{path=**} {
-      allow read: if isAuth(); // Any authenticated user can read (for their own receipts)
-      allow write: if isManagerialRole(); // Only managerial roles can create/update receipts
+    // Rule for water meter readings photos
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
+      allow read: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
+      allow write: if isUserAuthenticated() && (isManagerOrAdmin(request.auth.uid) || isAgenteLecturas(request.auth.uid));
     }
-
-    // Water Meter Photos
-    match /condominios/{condominioId}/lecturas_agua/{path=**} {
-      allow read: if isManagerialRole() || isAgent();
-      allow write: if isManagerialRole() || isAgent();
+    
+    // Rule for generated PDF receipts
+    match /condominios/{condominioId}/recibos/{yearMonth}/{fileName} {
+      allow read, write: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
     }
   }
 }
