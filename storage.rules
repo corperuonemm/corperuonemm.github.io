@@ -2,50 +2,36 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // --- Helper Functions ---
+
+    // Helper functions must be self-contained in storage rules.
     function isSignedIn() {
       return request.auth != null;
     }
     
-    function getUserRole() {
-      // Note: We need to specify the default database for security rules in storage.
-      return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
-    }
-    
-    function isManagerLevel() {
-      if (!isSignedIn()) { return false; }
-      let userRole = getUserRole();
-      return userRole == 'gerente' || userRole == 'supervisor' || userRole == 'administrador';
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
     }
 
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
+    function isManagement() {
+      return isSignedIn() && userExists(request.auth.uid) && (
+        getUserRole(request.auth.uid) == 'gerente' ||
+        getUserRole(request.auth.uid) == 'supervisor' ||
+        getUserRole(request.auth.uid) == 'administrador'
+      );
+    }
+    
     function isAgent() {
-       if (!isSignedIn()) { return false; }
-       return getUserRole() == 'agente_lecturas';
+       return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
     }
 
-    // --- Rules ---
-
-    // Allows authenticated users to read public-facing files like logos.
-    // Restricts writing (uploading/deleting) to manager-level roles.
-    match /condominios/{condominioId}/logos/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if isManagerLevel();
+    // Allow management and agents to read/write files (logos, receipts, photos) 
+    // within any condominio's folder.
+    match /condominios/{condominioId}/{allPaths=**} {
+      allow read, write: if isManagement() || isAgent();
     }
-    
-    // Allows authenticated users (like propietarios) to read their own receipts if the URL is known.
-    // Restricts writing to manager-level roles.
-    match /condominios/{condominioId}/recibos/{yearMonth}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if isManagerLevel();
-    }
-    
-    // Allows agents and managers to write meter reading photos.
-    // Authenticated users (owners) can read them.
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      allow read: if isSignedIn();
-      allow write: if isManagerLevel() || isAgent();
-    }
-    
   }
 }
