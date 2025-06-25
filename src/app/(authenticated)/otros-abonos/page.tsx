@@ -358,7 +358,8 @@ export default function EmisionRecibosGeneralesPage() {
       
       const yearMonth = format(new Date(), 'yyyy-MM');
       const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
-      await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
+      // Use setDoc with merge: true to create or update the document
+      await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
       
       setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
       toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
@@ -372,7 +373,6 @@ export default function EmisionRecibosGeneralesPage() {
 
   const handleNotifyAllByEmail = async () => {
     const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo);
-    const itemsWithoutPdfOrEmail = cierreMesData.filter(item => item.estadoEmision === 'Pendiente' || !item.deptoInfo.correo).length;
     
     if (itemsToNotify.length === 0) {
       toast({ title: "Nada que hacer", description: "No hay departamentos con correos para notificar.", variant: "default" });
@@ -403,7 +403,7 @@ export default function EmisionRecibosGeneralesPage() {
           body: JSON.stringify({ 
             emailDestino: item.deptoInfo.correo, 
             nombreDestino: item.deptoInfo.nombreCliente, 
-            pdfUrl, // Can be undefined, API handles it
+            pdfUrl,
             nombreArchivo,
             emailData: emailBodyData
           }),
@@ -412,12 +412,13 @@ export default function EmisionRecibosGeneralesPage() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido');
         
-        if (pdfUrl) { // Only update Firestore status if a PDF was actually sent
-          const yearMonth = format(new Date(), 'yyyy-MM');
-          const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
-          await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
-          setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
-        }
+        const yearMonth = format(new Date(), 'yyyy-MM');
+        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
+        // Use setDoc with merge: true to create or update the document
+        await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
+
+        setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
+        
         successCount++;
       } catch (error: any) {
         console.error(`Fallo al notificar (masivo) a ${item.deptoInfo.correo}: ${error.message}`);
