@@ -73,7 +73,7 @@ export default function EmisionRecibosGeneralesPage() {
     return date;
   };
   
-  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo && item.estadoEmision === 'Generado').length, [cierreMesData]);
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
 
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
@@ -323,10 +323,6 @@ export default function EmisionRecibosGeneralesPage() {
     const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
     const pdfUrl = generatedPdfUrls[compositeId];
 
-    if (!pdfUrl) {
-      toast({ title: "Acción Requerida", description: "Primero debes generar el PDF para este recibo.", variant: "default" });
-      return;
-    }
     if (!item.deptoInfo.correo) {
       toast({ title: "Correo no disponible", variant: "destructive" });
       return;
@@ -375,11 +371,11 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleNotifyAllByEmail = async () => {
-    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo && item.estadoEmision === 'Generado');
+    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo);
     const itemsWithoutPdfOrEmail = cierreMesData.filter(item => item.estadoEmision === 'Pendiente' || !item.deptoInfo.correo).length;
     
     if (itemsToNotify.length === 0) {
-      toast({ title: "Nada que hacer", description: "No hay departamentos con PDFs generados y correos para notificar.", variant: "default" });
+      toast({ title: "Nada que hacer", description: "No hay departamentos con correos para notificar.", variant: "default" });
       return;
     }
     
@@ -391,8 +387,6 @@ export default function EmisionRecibosGeneralesPage() {
       const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
       const pdfUrl = generatedPdfUrls[compositeId];
       try {
-        if (!pdfUrl) throw new Error("URL de PDF no encontrada para este item.");
-
         const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
         const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonthDay}.pdf`;
 
@@ -409,7 +403,7 @@ export default function EmisionRecibosGeneralesPage() {
           body: JSON.stringify({ 
             emailDestino: item.deptoInfo.correo, 
             nombreDestino: item.deptoInfo.nombreCliente, 
-            pdfUrl, 
+            pdfUrl, // Can be undefined, API handles it
             nombreArchivo,
             emailData: emailBodyData
           }),
@@ -418,11 +412,12 @@ export default function EmisionRecibosGeneralesPage() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido');
         
-        const yearMonth = format(new Date(), 'yyyy-MM');
-        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
-        await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
-
-        setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
+        if (pdfUrl) { // Only update Firestore status if a PDF was actually sent
+          const yearMonth = format(new Date(), 'yyyy-MM');
+          const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
+          await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
+          setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
+        }
         successCount++;
       } catch (error: any) {
         console.error(`Fallo al notificar (masivo) a ${item.deptoInfo.correo}: ${error.message}`);
@@ -434,7 +429,7 @@ export default function EmisionRecibosGeneralesPage() {
     setIsNotifyingAll(false);
     toast({
       title: "Proceso de Notificación Terminado",
-      description: `Se enviaron ${successCount} correos. Fallaron ${failCount}. Se omitieron ${itemsWithoutPdfOrEmail} (sin PDF o sin correo).`,
+      description: `Se enviaron ${successCount} correos. Fallaron ${failCount}.`,
       variant: failCount > 0 ? "destructive" : "default", duration: 7000,
     });
   };
@@ -476,10 +471,10 @@ export default function EmisionRecibosGeneralesPage() {
                                 <div className="flex items-center justify-center gap-2">
                                   <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}&etapaId=${encodeURIComponent(item.deptoInfo.etapaId || '')}&torreId=${encodeURIComponent(item.deptoInfo.torreId || '')}`} passHref><Button variant="outline" size="icon" className="h-8 w-8" title="Ver detalle del recibo"><Eye className="h-4 w-4" /></Button></Link>
                                   {isBeingGenerated ? (<div className="flex flex-col items-center gap-1 w-20"><Progress value={uploadProgress[compositeId]} className="w-full h-2" /><span className="text-xs text-muted-foreground">{Math.round(uploadProgress[compositeId])}%</span></div>)
-                                  : (<Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndUploadPdf(item)} disabled={isBeingGenerated || item.estadoEmision !== 'Pendiente'} title="Generar PDF">
+                                  : (<Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndUploadPdf(item)} disabled={isBeingGenerated || item.estadoEmision === 'Enviado'} title="Generar PDF">
                                       {item.estadoEmision === 'Pendiente' ? <FileDown className="h-4 w-4" /> : <CheckCircle className="h-4 w-4 text-green-600"/>}
                                     </Button>)}
-                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title="Notificar por correo" disabled={item.estadoEmision === 'Pendiente' || isNotifyingSingle[compositeId] || isNotifyingAll}>
+                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}>
                                     {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
                                   </Button>
                                 </div>
