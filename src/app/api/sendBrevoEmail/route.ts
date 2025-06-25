@@ -60,6 +60,15 @@ function generateDetailedHtmlBody(data: EmailData): string {
 
 
 export async function POST(request: NextRequest) {
+  // --- DEBUGGING CONSOLE LOGS ---
+  // These logs will appear in your server console (the terminal where you run `npm run dev`)
+  console.log("\n--- [DEBUG] Brevo Email API Route Triggered ---");
+  // Mask the API key for security in logs
+  console.log(`[DEBUG] BREVO_API_KEY loaded: ${process.env.BREVO_API_KEY ? `******${process.env.BREVO_API_KEY.slice(-4)}` : 'NOT FOUND or EMPTY'}`);
+  console.log(`[DEBUG] BREVO_SENDER_NAME loaded: ${process.env.BREVO_SENDER_NAME || 'NOT FOUND or EMPTY'}`);
+  console.log(`[DEBUG] BREVO_SENDER_EMAIL loaded: ${process.env.BREVO_SENDER_EMAIL || 'NOT FOUND or EMPTY'}`);
+  // --- END DEBUGGING ---
+
   const brevoApiKey = process.env.BREVO_API_KEY;
   const senderName = process.env.BREVO_SENDER_NAME;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
@@ -70,7 +79,7 @@ export async function POST(request: NextRequest) {
   if (!senderEmail || senderEmail.trim() === '') missingKeys.push("BREVO_SENDER_EMAIL");
 
   if (missingKeys.length > 0) {
-    const errorMsg = `El servicio de correo no está configurado. Las siguientes variables de entorno faltan o están vacías en tu archivo .env.local: ${missingKeys.join(', ')}. Asegúrate de que el archivo esté en la raíz del proyecto y reinicia el servidor.`;
+    const errorMsg = `El servicio de correo no está configurado. Las siguientes variables de entorno faltan o están vacías: ${missingKeys.join(', ')}. Asegúrate de que estén en tu archivo .env.local y reinicia el servidor.`;
     console.error(errorMsg);
     return NextResponse.json(
       { success: false, message: errorMsg },
@@ -86,6 +95,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const { emailDestino, nombreDestino, pdfUrl, nombreArchivo, emailData } = await request.json();
+
+    // --- DEBUGGING CONSOLE LOGS ---
+    console.log('[DEBUG] Request body received:', { emailDestino, nombreDestino, pdfUrlExists: !!pdfUrl, nombreArchivo, emailDataExists: !!emailData });
+    // --- END DEBUGGING ---
 
     if (!emailDestino || !emailData) {
       return NextResponse.json(
@@ -123,6 +136,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: 'Correo enviado con éxito.' });
 
   } catch (error: any) {
+    console.error('--- [ERROR] Brevo API ---');
     console.error('Error al enviar correo con Brevo:', error.response?.body || error.message);
     const errorMessage = error.response?.body?.message || 'Error interno del servidor al enviar correo.';
     return NextResponse.json({ success: false, message: errorMessage }, { status: 500 });
