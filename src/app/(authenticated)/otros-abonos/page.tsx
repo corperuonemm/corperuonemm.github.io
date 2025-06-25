@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -69,6 +70,11 @@ export default function EmisionRecibosGeneralesPage() {
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
   
+  const [isNotifyingSingle, setIsNotifyingSingle] = useState<Record<string, boolean>>({});
+  const [isNotifyingAll, setIsNotifyingAll] = useState(false);
+  const [notificationProgress, setNotificationProgress] = useState(0);
+  const [notificationTotal, setNotificationTotal] = useState(0);
+
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -236,11 +242,11 @@ export default function EmisionRecibosGeneralesPage() {
     return [r, g, b];
   };
 
-  const handleGenerateAndStorePdf = async (item: CalculoReciboItem) => {
+  const handleGenerateAndStorePdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
     if (!selectedCondominio || !deptoInfo || !calculatedReceiptDates) {
       toast({ title: "Datos insuficientes", description: "No se puede generar el PDF.", variant: "destructive" });
-      return;
+      return null;
     }
     const compositeId = `${deptoInfo.etapaNombre}-${deptoInfo.torreNombre}-${deptoInfo.id}`;
     setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
@@ -297,33 +303,162 @@ export default function EmisionRecibosGeneralesPage() {
       const filePath = pathSegments.join('/');
 
       const fileRef = storageFirebaseRef(storage, filePath);
-      const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
-
-      uploadTask.on('state_changed',
-        (snapshot) => {
-          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          setUploadProgress(prev => ({ ...prev, [compositeId]: progress }));
-        },
-        (error) => {
-          console.error("Error al subir PDF:", error);
-          toast({ title: "Error al Subir PDF", description: "No se pudo guardar el recibo en Storage.", variant: "destructive" });
-          setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
-        },
-        () => {
-          toast({ title: "Creado con Éxito", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado.` });
-          setTimeout(() => {
-            setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; });
-          }, 2000);
-        }
-      );
-
+      
+      return new Promise((resolve) => {
+        const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
+        uploadTask.on('state_changed',
+          (snapshot) => {
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            setUploadProgress(prev => ({ ...prev, [compositeId]: progress }));
+          },
+          (error) => {
+            console.error("Error al subir PDF:", error);
+            toast({ title: "Error al Subir PDF", description: "No se pudo guardar el recibo en Storage.", variant: "destructive" });
+            setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+            resolve(null);
+          },
+          async () => {
+            try {
+              const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+              toast({ title: "Creado con Éxito", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado.` });
+              setTimeout(() => {
+                setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; });
+              }, 2000);
+              resolve(downloadURL);
+            } catch (getUrlError) {
+              console.error("Error getting download URL:", getUrlError);
+              toast({ title: "Error al obtener URL", variant: "destructive" });
+              resolve(null);
+            }
+          }
+        );
+      });
     } catch (error: any) {
       console.error("Error en handleGenerateAndStorePdf:", error);
       toast({ title: "Error al Generar PDF", description: error.message, variant: "destructive" });
       setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+      return null;
     }
   };
 
+  const handleNotifySingleByEmail = async (item: CalculoReciboItem) => {
+    const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
+    if (!item.deptoInfo.correo) {
+      toast({ title: "Correo no disponible", description: "Este departamento no tiene un correo electrónico registrado.", variant: "destructive" });
+      return;
+    }
+
+    setIsNotifyingSingle(prev => ({ ...prev, [compositeId]: true }));
+    try {
+      const pdfUrl = await handleGenerateAndStorePdf(item);
+
+      if (!pdfUrl) {
+        throw new Error("No se pudo generar o subir el PDF. No se puede enviar el correo.");
+      }
+      
+      const nombreArchivo = `recibo_${item.deptoInfo.id}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
+      const cuerpoHtml = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+          <p>Estimado(a) ${item.deptoInfo.nombreCliente},</p>
+          <p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p>
+          <p>Puedes descargarlo desde el archivo adjunto.</p>
+          <br>
+          <p>Saludos cordiales,</p>
+          <p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p>
+        </div>
+      `;
+
+      const response = await fetch('/api/sendBrevoEmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emailDestino: item.deptoInfo.correo,
+          nombreDestino: item.deptoInfo.nombreCliente,
+          asunto,
+          cuerpoHtml,
+          pdfUrl,
+          nombreArchivo,
+        }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Error desconocido al enviar el correo.');
+      }
+      
+      toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
+    } catch (error: any) {
+      console.error(`Fallo al notificar a ${item.deptoInfo.correo}: ${error.message}`);
+      toast({ title: "Error de Notificación", description: `No se pudo enviar el correo a ${item.deptoInfo.correo}. Detalles: ${error.message}`, variant: "destructive" });
+    } finally {
+      setIsNotifyingSingle(prev => {
+        const newState = { ...prev };
+        delete newState[compositeId];
+        return newState;
+      });
+    }
+  };
+
+  const handleNotifyAllByEmail = async () => {
+    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo);
+    if (itemsToNotify.length === 0) {
+      toast({ title: "Nada que hacer", description: "No hay departamentos con correos electrónicos para notificar.", variant: "default" });
+      return;
+    }
+    
+    setIsNotifyingAll(true);
+    setNotificationProgress(0);
+    setNotificationTotal(itemsToNotify.length);
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < itemsToNotify.length; i++) {
+      const item = itemsToNotify[i];
+      try {
+        const pdfUrl = await handleGenerateAndStorePdf(item);
+        if (!pdfUrl) {
+          throw new Error("Fallo en la generación/subida del PDF.");
+        }
+        
+        const nombreArchivo = `recibo_${item.deptoInfo.id}_${new Date().toISOString().split('T')[0]}.pdf`;
+        const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
+        const cuerpoHtml = `<div style="font-family: Arial, sans-serif; line-height: 1.6;"><p>Estimado(a) ${item.deptoInfo.nombreCliente},</p><p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>Puedes descargarlo desde el archivo adjunto.</p><br><p>Saludos cordiales,</p><p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p></div>`;
+
+        const response = await fetch('/api/sendBrevoEmail', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            emailDestino: item.deptoInfo.correo,
+            nombreDestino: item.deptoInfo.nombreCliente,
+            asunto,
+            cuerpoHtml,
+            pdfUrl,
+            nombreArchivo,
+          }),
+        });
+
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Error desconocido');
+        }
+        successCount++;
+      } catch (error: any) {
+        console.error(`Fallo al notificar (masivo) a ${item.deptoInfo.correo}: ${error.message}`);
+        failCount++;
+      }
+      setNotificationProgress(i + 1);
+    }
+    
+    setIsNotifyingAll(false);
+    toast({
+      title: "Proceso de Notificación Terminado",
+      description: `Se enviaron ${successCount} correos con éxito. Fallaron ${failCount}.`,
+      variant: failCount > 0 ? "destructive" : "default",
+      duration: 7000,
+    });
+  };
 
   if (isLoadingCtxCondominio) {
     return (
@@ -333,6 +468,8 @@ export default function EmisionRecibosGeneralesPage() {
       </div>
     );
   }
+
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
 
 
   return (
@@ -399,14 +536,12 @@ export default function EmisionRecibosGeneralesPage() {
                                       </Button>
                                   )}
                                    <Button
-                                      variant="outline"
-                                      size="icon"
-                                      className="h-8 w-8"
-                                      onClick={() => toast({title: "Funcionalidad en Desarrollo"})}
+                                      variant="outline" size="icon" className="h-8 w-8"
+                                      onClick={() => handleNotifySingleByEmail(item)}
                                       title="Notificar por correo"
-                                      disabled={!item.deptoInfo.correo}
+                                      disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}
                                   >
-                                    <Mail className="h-4 w-4"/>
+                                    {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
                                   </Button>
                                 </div>
                               </TableCell>
@@ -419,12 +554,12 @@ export default function EmisionRecibosGeneralesPage() {
                 )}
               </CardContent>
               <CardFooter className="border-t pt-6 flex flex-col sm:flex-row justify-end gap-3">
+                <Button className="w-full sm:w-auto" disabled={isNotifyingAll || isLoadingCierre || cierreMesData.length === 0} onClick={handleNotifyAllByEmail}>
+                    {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
+                    {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar a Todos (${totalEmailsToNotify})`}
+                </Button>
                 <Button className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "La emisión masiva de recibos se implementará pronto."})}>
                     <Send className="mr-2 h-4 w-4"/>Generar y Enviar Todos los Recibos
-                </Button>
-                <Button variant="outline" className="w-full sm:w-auto" disabled={isLoadingCierre || cierreMesData.length === 0} onClick={() => toast({title: "Funcionalidad en Desarrollo", description: "El envío masivo de correos se implementará pronto."})}>
-                    <Mail className="mr-2 h-4 w-4"/>
-                    Notificar con correo a propietario
                 </Button>
               </CardFooter>
             </Card>
