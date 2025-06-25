@@ -1,43 +1,22 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // This function checks if the user making the request has one of the specified management roles.
-    // It is crucial that the rules for the /users collection allow this 'get' operation to succeed.
-    function isManagerOrSupervisorOrAdmin() {
-      return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
-    }
-    
-    function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-    }
-
-    // Rules for the 'users' collection
+    // This rule is critical for Storage security rules to work.
+    // It allows any authenticated request (including from Firebase services like Storage)
+    // to read any user's profile to check their role.
     match /users/{userId} {
-      // Allow any authenticated user to read any user profile.
-      // This is necessary for cross-service security rules (like Storage reading a user's role) to function.
-      // You can tighten this later to only allow reading specific fields if needed.
       allow read: if request.auth != null;
-
-      // A user can create and update their own document.
-      allow create, update: if isOwner(userId);
-      
-      // Only a 'gerente' can delete user profiles.
-      allow delete: if request.auth != null &&
-                     exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'gerente';
+      // Only the user can update their own profile. This can be expanded later if needed.
+      allow write: if request.auth.uid == userId;
     }
 
-    // Rules for all documents and subcollections under 'condominios'
+    // This rule recursively protects all condominios and their sub-collections
+    // (etapas, torres, departamentos, recibos, etc.).
     match /condominios/{condominioId}/{allPaths=**} {
-      // Allow read and write access to all condominio data for management roles.
-      // The 'agente_lecturas' role is also included to allow them to update department readings.
+      // Allow read and write access only to authenticated users with a management or agent role.
       allow read, write: if request.auth != null &&
-                           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
+                         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
     }
   }
 }
