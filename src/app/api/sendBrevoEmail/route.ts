@@ -60,10 +60,28 @@ function generateDetailedHtmlBody(data: EmailData): string {
 
 
 export async function POST(request: NextRequest) {
+  const brevoApiKey = process.env.BREVO_API_KEY;
+  const senderName = process.env.BREVO_SENDER_NAME;
+  const senderEmail = process.env.BREVO_SENDER_EMAIL;
+
+  if (!brevoApiKey || !senderName || !senderEmail) {
+    const missingKeys = [
+        !brevoApiKey && "BREVO_API_KEY",
+        !senderName && "BREVO_SENDER_NAME",
+        !senderEmail && "BREVO_SENDER_EMAIL"
+    ].filter(Boolean).join(', ');
+
+    console.error(`Brevo configuration is incomplete. Missing environment variables: ${missingKeys}`);
+    return NextResponse.json(
+      { success: false, message: `El servicio de correo no está configurado correctamente. Faltan las siguientes variables de entorno: ${missingKeys}` },
+      { status: 500 }
+    );
+  }
+
   const apiInstance = new brevo.TransactionalEmailsApi();
   apiInstance.setApiKey(
     brevo.TransactionalEmailsApiApiKeys.apiKey,
-    process.env.BREVO_API_KEY!
+    brevoApiKey
   );
 
   try {
@@ -86,14 +104,15 @@ export async function POST(request: NextRequest) {
     sendSmtpEmail.subject = asunto;
     sendSmtpEmail.htmlContent = cuerpoHtml;
     sendSmtpEmail.sender = { 
-      name: process.env.BREVO_SENDER_NAME!, 
-      email: process.env.BREVO_SENDER_EMAIL! 
+      name: senderName, 
+      email: senderEmail 
     };
     sendSmtpEmail.to = [{ 
       email: emailDestino, 
       name: nombreDestino || emailDestino 
     }];
 
+    // Only attach PDF if a URL is provided
     if (pdfUrl && nombreArchivo) {
       sendSmtpEmail.attachment = [{
         url: pdfUrl,
