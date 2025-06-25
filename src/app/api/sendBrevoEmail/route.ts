@@ -47,7 +47,7 @@ function generateDetailedHtmlBody(data: EmailData): string {
           </tfoot>
         </table>
         
-        <p>Para su conveniencia, hemos adjuntado el recibo completo en formato PDF.</p>
+        <p>Para su conveniencia, hemos adjuntado el recibo completo en formato PDF (si fue generado).</p>
         <p>Saludos cordiales,</p>
         <p><strong>La Administración del Condominio ${data.nombreCondominio}</strong></p>
       </div>
@@ -64,16 +64,16 @@ export async function POST(request: NextRequest) {
   const senderName = process.env.BREVO_SENDER_NAME;
   const senderEmail = process.env.BREVO_SENDER_EMAIL;
 
-  if (!brevoApiKey || !senderName || !senderEmail) {
-    const missingKeys = [
-        !brevoApiKey && "BREVO_API_KEY",
-        !senderName && "BREVO_SENDER_NAME",
-        !senderEmail && "BREVO_SENDER_EMAIL"
-    ].filter(Boolean).join(', ');
+  const missingKeys = [];
+  if (!brevoApiKey || brevoApiKey.trim() === '') missingKeys.push("BREVO_API_KEY");
+  if (!senderName || senderName.trim() === '') missingKeys.push("BREVO_SENDER_NAME");
+  if (!senderEmail || senderEmail.trim() === '') missingKeys.push("BREVO_SENDER_EMAIL");
 
-    console.error(`Brevo configuration is incomplete. Missing server-side environment variables: ${missingKeys}`);
+  if (missingKeys.length > 0) {
+    const errorMsg = `El servicio de correo no está configurado. Las siguientes variables de entorno faltan o están vacías en tu archivo .env.local: ${missingKeys.join(', ')}. Asegúrate de que el archivo esté en la raíz del proyecto y reinicia el servidor.`;
+    console.error(errorMsg);
     return NextResponse.json(
-      { success: false, message: `El servicio de correo no está configurado. Revisa las variables de entorno del servidor (Faltan: ${missingKeys})` },
+      { success: false, message: errorMsg },
       { status: 500 }
     );
   }
