@@ -72,7 +72,8 @@ export default function EmisionRecibosGeneralesPage() {
     }
     return date;
   };
-  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
+  
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo && item.estadoEmision === 'Generado').length, [cierreMesData]);
 
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
@@ -205,7 +206,7 @@ export default function EmisionRecibosGeneralesPage() {
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
         
         if (reciboGuardado?.pdfUrl) {
-          const compositeId = `${depto.etapaNombre}-${depto.torreNombre}-${depto.id}`;
+          const compositeId = depto.id;
           initialPdfUrls[compositeId] = reciboGuardado.pdfUrl;
         }
 
@@ -242,7 +243,7 @@ export default function EmisionRecibosGeneralesPage() {
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates) return null;
-    const compositeId = `${deptoInfo.etapaNombre}-${deptoInfo.torreNombre}-${deptoInfo.id}`;
+    const compositeId = deptoInfo.id;
     setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
 
     try {
@@ -276,8 +277,10 @@ export default function EmisionRecibosGeneralesPage() {
       });
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
-      const pdfBlob = pdfDoc.output('blob'); const date = new Date(); const yearMonthDay = format(date, 'yyyy-MM-dd');
-      const filePath = `condominios/${selectedCondominio.id}/recibos/${yearMonthDay}/${deptoInfo.etapaId}/${deptoInfo.torreId}/${deptoInfo.id}/recibo_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const pdfBlob = pdfDoc.output('blob'); 
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      const fileName = `recibo_${deptoInfo.id}_${yearMonth}.pdf`;
+      const filePath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/${fileName}`;
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
@@ -292,7 +295,6 @@ export default function EmisionRecibosGeneralesPage() {
           async () => {
             const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
             
-            const yearMonth = format(new Date(), 'yyyy-MM');
             const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`, deptoInfo.id);
             const reciboData = {
               pdfUrl: downloadURL, estadoNotificacion: 'Generado', generatedAt: Timestamp.now(), notifiedAt: null,
@@ -317,7 +319,7 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleNotifySingleByEmail = async (item: CalculoReciboItem) => {
-    const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
+    const compositeId = item.deptoInfo.id;
     const pdfUrl = generatedPdfUrls[compositeId];
 
     if (!pdfUrl) {
@@ -331,7 +333,8 @@ export default function EmisionRecibosGeneralesPage() {
 
     setIsNotifyingSingle(prev => ({ ...prev, [compositeId]: true }));
     try {
-      const nombreArchivo = `recibo_${item.deptoInfo.id}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonth}.pdf`;
       const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
       const cuerpoHtml = `<div style="font-family: Arial, sans-serif; line-height: 1.6;"><p>Estimado(a) ${item.deptoInfo.nombreCliente},</p><p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>Puedes descargarlo desde el archivo adjunto.</p><br><p>Saludos cordiales,</p><p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p></div>`;
 
@@ -343,7 +346,6 @@ export default function EmisionRecibosGeneralesPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido al enviar el correo.');
       
-      const yearMonth = format(new Date(), 'yyyy-MM');
       const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, item.deptoInfo.id);
       await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
       
@@ -371,12 +373,13 @@ export default function EmisionRecibosGeneralesPage() {
 
     for (let i = 0; i < itemsToNotify.length; i++) {
       const item = itemsToNotify[i];
-      const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
+      const compositeId = item.deptoInfo.id;
       const pdfUrl = generatedPdfUrls[compositeId];
       try {
         if (!pdfUrl) throw new Error("URL de PDF no encontrada para este item.");
 
-        const nombreArchivo = `recibo_${item.deptoInfo.id}_${new Date().toISOString().split('T')[0]}.pdf`;
+        const yearMonth = format(new Date(), 'yyyy-MM');
+        const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonth}.pdf`;
         const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
         const cuerpoHtml = `<div style="font-family: Arial, sans-serif; line-height: 1.6;"><p>Estimado(a) ${item.deptoInfo.nombreCliente},</p><p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>Puedes descargarlo desde el archivo adjunto.</p><br><p>Saludos cordiales,</p><p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p></div>`;
 
@@ -388,7 +391,6 @@ export default function EmisionRecibosGeneralesPage() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido');
         
-        const yearMonth = format(new Date(), 'yyyy-MM');
         const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, item.deptoInfo.id);
         await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
 
@@ -435,7 +437,7 @@ export default function EmisionRecibosGeneralesPage() {
                     <Table><TableHeader><TableRow><TableHead className="min-w-[250px]">Propietario / Depto.</TableHead><TableHead className="text-right">Total Recibo (S/.)</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                       <TableBody>
                         {cierreMesData.map((item) => {
-                          const compositeId = `${item.deptoInfo.etapaNombre}-${item.deptoInfo.torreNombre}-${item.deptoInfo.id}`;
+                          const compositeId = item.deptoInfo.id;
                           const isBeingGenerated = typeof uploadProgress[compositeId] === 'number';
                           return (
                             <TableRow key={compositeId}>
@@ -463,7 +465,7 @@ export default function EmisionRecibosGeneralesPage() {
                 )}
               </CardContent>
               <CardFooter className="border-t pt-6 flex flex-col sm:flex-row justify-end gap-3">
-                <Button className="w-full sm:w-auto" disabled={isNotifyingAll || isLoadingCierre || cierreMesData.length === 0} onClick={handleNotifyAllByEmail}>
+                <Button className="w-full sm:w-auto" disabled={isNotifyingAll || isLoadingCierre || totalEmailsToNotify === 0} onClick={handleNotifyAllByEmail}>
                     {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
                     {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar a Todos (${totalEmailsToNotify})`}
                 </Button>

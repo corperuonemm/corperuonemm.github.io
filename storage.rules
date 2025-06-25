@@ -2,34 +2,53 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-  
-    // Helper function to get user role from Firestore
-    function getUserRole(userId) {
-      return get(/databases/(default)/documents/users/$(userId)).data.role;
+    
+    // --- Helper Functions ---
+    function isAuth() {
+      return request.auth != null;
     }
     
-    // Helper function to get condo admin email from Firestore
-    function getCondoAdminEmail(condoId) {
-      return get(/databases/(default)/documents/condominios/$(condoId)).data.adminEmail;
+    function userDocExists() {
+      return isAuth() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // Match any file path under the 'condominios' folder
-    match /condominios/{condoId}/{allPaths=**} {
-      // Allow read access to anyone (e.g., for logos, receipt URLs).
-      // This makes receipts public if the URL is known.
-      allow read;
-      
-      // Allow write (create, update, delete) for authorized users
-      allow write: if request.auth != null && (
-        // Gerentes can write to any condominio folder
-        getUserRole(request.auth.uid) == 'gerente' ||
-        
-        // Administradores can write to their assigned condominio folder
-        (getUserRole(request.auth.uid) == 'administrador' && getCondoAdminEmail(condoId) == request.auth.email) ||
-        
-        // Agentes can write to their assigned condominio folder
-        (getUserRole(request.auth.uid) == 'agente_lecturas' && getCondoAdminEmail(condoId) == request.auth.email)
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    function isManagerialRole() {
+      return userDocExists() && (
+        getUserRole() == 'gerente' ||
+        getUserRole() == 'supervisor' ||
+        getUserRole() == 'administrador'
       );
+    }
+    
+    function isAgent() {
+      return userDocExists() && getUserRole() == 'agente_lecturas';
+    }
+
+    // Default deny all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+    
+    // Condo Logos
+    match /condominios/{condominioId}/logos/{fileName} {
+      allow read: if isAuth(); // Any authenticated user can see logos
+      allow write: if isGerente(); // Only Gerentes can manage logos
+    }
+    
+    // Receipt PDFs
+    match /condominios/{condominioId}/recibos/{path=**} {
+      allow read: if isAuth(); // Any authenticated user can read (for their own receipts)
+      allow write: if isManagerialRole(); // Only managerial roles can create/update receipts
+    }
+
+    // Water Meter Photos
+    match /condominios/{condominioId}/lecturas_agua/{path=**} {
+      allow read: if isManagerialRole() || isAgent();
+      allow write: if isManagerialRole() || isAgent();
     }
   }
 }
