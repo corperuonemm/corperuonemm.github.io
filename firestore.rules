@@ -4,14 +4,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // --- Helper Functions ---
-    function isSignedIn() {
+    function isAuthenticated() {
       return request.auth != null;
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-    
     // Safely checks if a user document exists before trying to access its data.
     function userExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
@@ -22,45 +18,72 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    function isManager() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    function isGerente() {
+      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
     }
 
     function isSupervisor() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'supervisor';
+      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'supervisor';
     }
 
-    function isAdmin() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'administrador';
+    function isAdministrador() {
+      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'administrador';
     }
     
-    function isAgent() {
-       return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
+    function isAgenteLecturas() {
+       return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
+    }
+
+    function isActiveUser() {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             getUserRole(request.auth.uid) != 'pending_approval' &&
+             getUserRole(request.auth.uid) != 'rejected' &&
+             getUserRole(request.auth.uid) != null;
+    }
+
+    // Function to check if user is any of the staff roles (excluding propietario)
+    function isStaffUser() {
+      let role = getUserRole(request.auth.uid);
+      return isAuthenticated() &&
+             (role == 'gerente' || role == 'supervisor' || role == 'administrador' || role == 'agente_lecturas');
     }
 
     // Combined role for easier management of most resources.
     function isManagement() {
-      return isManager() || isSupervisor() || isAdmin();
+      return isGerente() || isSupervisor() || isAdministrador();
     }
 
 
     // --- Collection Rules ---
 
-    // Any authenticated user/service can read user profiles to check roles.
-    // This is necessary for Storage rules to function correctly.
-    // Users can only create their own profile, and update their own. Only managers can delete.
+    // Rules for user documents in the 'users' collection
     match /users/{userId} {
-      allow get: if isSignedIn();
-      allow list: if false; // Disallow listing all users
-      allow create: if isSignedIn();
-      allow update: if isOwner(userId) || isManager();
-      allow delete: if isManager();
+      // **THE FIX**: Allow any authenticated service (like Storage) to GET a user doc by its ID
+      // to check roles. This is secure because it doesn't allow listing all users.
+      // A user can also read their own document via this rule.
+      allow get: if isAuthenticated();
+
+      // Only a manager can list all user documents.
+      allow list: if isGerente();
+      
+      // User creates their own document
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      
+      // User updates own, Gerente can update any (e.g., role)
+      allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente());
+      
+      // Only managers can delete users
+      allow delete: if isGerente();
     }
 
-    // Allow management to read/write all condominio data and sub-collections recursively.
-    // Allow agents to read/write as well, so they can update water meter readings.
+    // Rules for 'condominios' collection and all its subcollections recursively
     match /condominios/{condominioId}/{document=**} {
-       allow read, write: if isManagement() || isAgent();
+       allow read, write: if isManagement() || isAgenteLecturas();
     }
   }
 }
