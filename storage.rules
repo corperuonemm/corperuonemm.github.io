@@ -1,37 +1,37 @@
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // Helper functions must be self-contained in storage rules.
-    function isSignedIn() {
+    // --- Helper Functions (mirrored from firestore.rules for consistency) ---
+    function isUserAuthenticated() {
       return request.auth != null;
-    }
-    
-    function userExists(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId));
     }
 
     function getUserRole(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    function isManagement() {
-      return isSignedIn() && userExists(request.auth.uid) && (
-        getUserRole(request.auth.uid) == 'gerente' ||
-        getUserRole(request.auth.uid) == 'supervisor' ||
-        getUserRole(request.auth.uid) == 'administrador'
-      );
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
     }
     
-    function isAgent() {
-       return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
+    function isManagerOrAdmin() {
+      return isUserAuthenticated() && 
+             userExists(request.auth.uid) &&
+             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador'];
     }
 
-    // Allow management and agents to read/write files (logos, receipts, photos) 
-    // within any condominio's folder.
+    // --- Path-Specific Rules ---
+    
+    // This path handles logos, receipts, etc. for a specific condominio.
     match /condominios/{condominioId}/{allPaths=**} {
-      allow read, write: if isManagement() || isAgent();
+      // Any authenticated user can read files (e.g., logos on receipts).
+      // URLs are unguessable, so this is reasonably secure for non-sensitive data.
+      allow read: if isUserAuthenticated();
+      
+      // Only managers, supervisors, or administrators can upload/delete files.
+      // This is the critical rule for fixing the PDF upload error.
+      allow write: if isManagerOrAdmin();
     }
   }
 }

@@ -1,64 +1,68 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // --- Helper Functions ---
-    function isSignedIn() {
+    function isUserAuthenticated() {
       return request.auth != null;
     }
 
-    // Safely checks if a user document exists before trying to access its data.
     function userExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
-    // Safely gets a user's role.
+    // It's crucial this is only called after userExists() check.
     function getUserRole(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
+    
+    function isGerente() {
+      return isUserAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
     }
 
-    function isManager() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
-    }
-
-    function isSupervisor() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'supervisor';
-    }
-
-    function isAdmin() {
-      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'administrador';
+    function isManagerOrAdmin() {
+      return isUserAuthenticated() && userExists(request.auth.uid) && 
+             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador'];
     }
     
-    function isAgent() {
-       return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
+    function isAgentOrHigher() {
+      return isUserAuthenticated() && userExists(request.auth.uid) && 
+             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
     }
 
-    // Combined role for easier management of most resources.
-    function isManagement() {
-      return isManager() || isSupervisor() || isAdmin();
-    }
+    // --- Path-Specific Rules ---
 
-
-    // --- Collection Rules ---
-
-    // Users can create their own profile upon signup.
-    // They can read/update their own profile. Only managers can delete users or read all profiles.
+    // Users can read their own profile, managers/admins can read any.
+    // Users can only create their own profile. Managers can update roles.
     match /users/{userId} {
-      allow read: if isOwner(userId) || isManager();
-      allow create: if isSignedIn();
-      allow update: if isOwner(userId) || isManager();
-      allow delete: if isManager();
+      allow read: if request.auth.uid == userId || isManagerOrAdmin();
+      allow create: if request.auth.uid == userId;
+      allow update: if request.auth.uid == userId || isGerente(); // Only Gerente can change roles.
+      allow delete: if isGerente(); // Only Gerente can delete users.
     }
 
-    // Allow management to read/write all condominio data and sub-collections recursively.
-    // Allow agents to read/write as well, so they can update water meter readings.
-    match /condominios/{condominioId}/{document=**} {
-       allow read, write: if isManagement() || isAgent();
+    // Condominio root document rules
+    match /condominios/{condominioId} {
+      allow read: if isAgentOrHigher(); // Any staff can read condominio details
+      allow create, update, delete: if isGerente(); // Only Gerente can create/update/delete a condominio document itself
+    }
+    
+    // Rules for subcollections of a condominio
+    match /condominios/{condominioId}/{subcollection}/{docId} {
+      // General read access for staff
+      allow read: if isAgentOrHigher();
+      // General write access for managers/admins
+      allow write: if isManagerOrAdmin();
+    }
+    
+    // More specific rule for departments for agents
+    match /condominios/{condominioId}/etapas/{etapaId}/torres/{torreId}/departamentos/{deptoId} {
+       allow read, write: if isAgentOrHigher();
+    }
+
+    // More specific rule for receipts, allowing managers/admins to write generated PDFs info
+    match /condominios/{condominioId}/recibos/{yearMonth}/departamentos/{deptoReciboId} {
+      allow read, write: if isManagerOrAdmin();
     }
   }
 }
