@@ -336,12 +336,25 @@ export default function EmisionRecibosGeneralesPage() {
     try {
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
       const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonthDay}.pdf`;
-      const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
-      const cuerpoHtml = `<div style="font-family: Arial, sans-serif; line-height: 1.6;"><p>Estimado(a) ${item.deptoInfo.nombreCliente},</p><p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>Puedes descargarlo desde el archivo adjunto.</p><br><p>Saludos cordiales,</p><p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p></div>`;
+
+      // New data structure for the email body
+      const emailBodyData = {
+          nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
+          nombreCliente: item.deptoInfo.nombreCliente,
+          numeroDepto: item.deptoInfo.numeroDepto,
+          montoTotal: item.montoTotalReciboSoles,
+          conceptos: item.conceptosAplicados, // Array of { nombre: string, monto: number }
+      };
 
       const response = await fetch('/api/sendBrevoEmail', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ emailDestino: item.deptoInfo.correo, nombreDestino: item.deptoInfo.nombreCliente, asunto, cuerpoHtml, pdfUrl, nombreArchivo }),
+        body: JSON.stringify({ 
+            emailDestino: item.deptoInfo.correo, 
+            nombreDestino: item.deptoInfo.nombreCliente, 
+            pdfUrl, 
+            nombreArchivo,
+            emailData: emailBodyData // Pass the structured data
+        }),
       });
 
       const result = await response.json();
@@ -382,12 +395,24 @@ export default function EmisionRecibosGeneralesPage() {
 
         const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
         const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonthDay}.pdf`;
-        const asunto = `Tu recibo del condominio ${selectedCondominio?.nombre} está listo`;
-        const cuerpoHtml = `<div style="font-family: Arial, sans-serif; line-height: 1.6;"><p>Estimado(a) ${item.deptoInfo.nombreCliente},</p><p>Tu recibo para el departamento <strong>${item.deptoInfo.numeroDepto}</strong> ya está disponible.</p><p>Puedes descargarlo desde el archivo adjunto.</p><br><p>Saludos cordiales,</p><p><strong>La Administración del Condominio ${selectedCondominio?.nombre}</strong></p></div>`;
+
+        const emailBodyData = {
+          nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
+          nombreCliente: item.deptoInfo.nombreCliente,
+          numeroDepto: item.deptoInfo.numeroDepto,
+          montoTotal: item.montoTotalReciboSoles,
+          conceptos: item.conceptosAplicados,
+        };
 
         const response = await fetch('/api/sendBrevoEmail', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ emailDestino: item.deptoInfo.correo, nombreDestino: item.deptoInfo.nombreCliente, asunto, cuerpoHtml, pdfUrl, nombreArchivo }),
+          body: JSON.stringify({ 
+            emailDestino: item.deptoInfo.correo, 
+            nombreDestino: item.deptoInfo.nombreCliente, 
+            pdfUrl, 
+            nombreArchivo,
+            emailData: emailBodyData
+          }),
         });
 
         const result = await response.json();
@@ -481,4 +506,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
