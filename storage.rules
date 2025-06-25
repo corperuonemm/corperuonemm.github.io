@@ -1,37 +1,21 @@
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // --- Helper Functions (mirrored from firestore.rules for consistency) ---
-    function isUserAuthenticated() {
-      return request.auth != null;
+    // This function checks if the user making the request has a management role by reading their profile from Firestore.
+    // This requires the Firestore rules to permit this 'get' operation.
+    function isManagerOrSupervisorOrAdmin() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
-    function getUserRole(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
-    }
-
-    function userExists(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId));
-    }
-    
-    function isManagerOrAdmin() {
-      return isUserAuthenticated() && 
-             userExists(request.auth.uid) &&
-             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador'];
-    }
-
-    // --- Path-Specific Rules ---
-    
-    // This path handles logos, receipts, etc. for a specific condominio.
+    // Match all files under the 'condominios' folder.
+    // This path is used for receipt PDFs and other condominio-specific assets.
     match /condominios/{condominioId}/{allPaths=**} {
-      // Any authenticated user can read files (e.g., logos on receipts).
-      // URLs are unguessable, so this is reasonably secure for non-sensitive data.
-      allow read: if isUserAuthenticated();
-      
-      // Only managers, supervisors, or administrators can upload/delete files.
-      // This is the critical rule for fixing the PDF upload error.
-      allow write: if isManagerOrAdmin();
+      // Allow users with management roles to read and write files.
+      allow read, write: if isManagerOrSupervisorOrAdmin();
     }
   }
 }

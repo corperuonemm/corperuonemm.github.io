@@ -1,68 +1,43 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    function isUserAuthenticated() {
-      return request.auth != null;
-    }
-
-    function userExists(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId));
-    }
-
-    // It's crucial this is only called after userExists() check.
-    function getUserRole(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    // This function checks if the user making the request has one of the specified management roles.
+    // It is crucial that the rules for the /users collection allow this 'get' operation to succeed.
+    function isManagerOrSupervisorOrAdmin() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
     
-    function isGerente() {
-      return isUserAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
+    function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
     }
 
-    function isManagerOrAdmin() {
-      return isUserAuthenticated() && userExists(request.auth.uid) && 
-             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador'];
-    }
-    
-    function isAgentOrHigher() {
-      return isUserAuthenticated() && userExists(request.auth.uid) && 
-             getUserRole(request.auth.uid) in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
-    }
-
-    // --- Path-Specific Rules ---
-
-    // Users can read their own profile, managers/admins can read any.
-    // Users can only create their own profile. Managers can update roles.
+    // Rules for the 'users' collection
     match /users/{userId} {
-      allow read: if request.auth.uid == userId || isManagerOrAdmin();
-      allow create: if request.auth.uid == userId;
-      allow update: if request.auth.uid == userId || isGerente(); // Only Gerente can change roles.
-      allow delete: if isGerente(); // Only Gerente can delete users.
+      // Allow any authenticated user to read any user profile.
+      // This is necessary for cross-service security rules (like Storage reading a user's role) to function.
+      // You can tighten this later to only allow reading specific fields if needed.
+      allow read: if request.auth != null;
+
+      // A user can create and update their own document.
+      allow create, update: if isOwner(userId);
+      
+      // Only a 'gerente' can delete user profiles.
+      allow delete: if request.auth != null &&
+                     exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'gerente';
     }
 
-    // Condominio root document rules
-    match /condominios/{condominioId} {
-      allow read: if isAgentOrHigher(); // Any staff can read condominio details
-      allow create, update, delete: if isGerente(); // Only Gerente can create/update/delete a condominio document itself
-    }
-    
-    // Rules for subcollections of a condominio
-    match /condominios/{condominioId}/{subcollection}/{docId} {
-      // General read access for staff
-      allow read: if isAgentOrHigher();
-      // General write access for managers/admins
-      allow write: if isManagerOrAdmin();
-    }
-    
-    // More specific rule for departments for agents
-    match /condominios/{condominioId}/etapas/{etapaId}/torres/{torreId}/departamentos/{deptoId} {
-       allow read, write: if isAgentOrHigher();
-    }
-
-    // More specific rule for receipts, allowing managers/admins to write generated PDFs info
-    match /condominios/{condominioId}/recibos/{yearMonth}/departamentos/{deptoReciboId} {
-      allow read, write: if isManagerOrAdmin();
+    // Rules for all documents and subcollections under 'condominios'
+    match /condominios/{condominioId}/{allPaths=**} {
+      // Allow read and write access to all condominio data for management roles.
+      // The 'agente_lecturas' role is also included to allow them to update department readings.
+      allow read, write: if request.auth != null &&
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
     }
   }
 }
