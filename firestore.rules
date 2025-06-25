@@ -2,93 +2,110 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- HELPER FUNCTIONS ---
-    function isUserAuthenticated() {
+    
+    // --- Helper Functions ---
+    function isSignedIn() {
       return request.auth != null;
     }
-
-    function userExists(uid) {
-      return exists(/databases/$(database)/documents/users/$(uid));
-    }
-
-    function getUserRole(uid) {
-      return get(/databases/$(database)/documents/users/$(uid)).data.role;
+    
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
     }
     
-    function isGerente(uid) {
-      return userExists(uid) && getUserRole(uid) == 'gerente';
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    function isSupervisor(uid) {
-      return userExists(uid) && getUserRole(uid) == 'supervisor';
-    }
-    
-    function isAdministrador(uid) {
-      return userExists(uid) && getUserRole(uid) == 'administrador';
+    function isGerente() {
+      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
     }
 
-    function isAgenteLecturas(uid) {
-      return userExists(uid) && getUserRole(uid) == 'agente_lecturas';
+    function isManagerLevel() {
+      if (!isSignedIn() || !userExists(request.auth.uid)) {
+        return false;
+      }
+      let userRole = getUserRole(request.auth.uid);
+      return userRole == 'gerente' || userRole == 'supervisor' || userRole == 'administrador';
     }
     
-    function isPropietario(uid) {
-      return userExists(uid) && getUserRole(uid) == 'propietario';
+    function isAgent() {
+      return isSignedIn() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
     }
 
-    function isManagerOrAdmin(uid) {
-      return isGerente(uid) || isSupervisor(uid) || isAdministrador(uid);
+    function isAssignedAdmin(condominioId) {
+      if (!isSignedIn() || !userExists(request.auth.uid) || getUserRole(request.auth.uid) != 'administrador') {
+        return false;
+      }
+      return get(/databases/$(database)/documents/condominios/$(condominioId)).data.adminEmail == request.auth.token.email;
     }
     
-    // --- RULES ---
+    // --- Rules for Collections ---
 
     match /users/{userId} {
-      allow read, update: if isUserAuthenticated() && (request.auth.uid == userId || isGerente(request.auth.uid));
-      allow create: if true;
-      allow delete: if isUserAuthenticated() && isGerente(request.auth.uid);
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      // Allow creation for new sign-ups. Allow update by owner (but not role change), or full update by gerente.
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isGerente() || (
+        request.auth.uid == userId && 
+        request.resource.data.role == resource.data.role // Prevent self-role-escalation
+      );
+      allow delete: if isGerente();
     }
-
+    
     match /condominios/{condominioId} {
-      // Gerentes can write to the condominio document.
-      allow write: if isUserAuthenticated() && isGerente(request.auth.uid);
-      // Gerentes, Supervisors, Admins, and Agents can read the condominio document.
-      allow read: if isUserAuthenticated() && (isManagerOrAdmin(request.auth.uid) || isAgenteLecturas(request.auth.uid));
+      // Any authenticated user with a valid role can read the list of condos
+      allow read: if isSignedIn() && userExists(request.auth.uid);
+      allow create, delete: if isGerente();
+      allow update: if isGerente() || isAssignedAdmin(condominioId);
 
-      // Sub-collections with shared management access
-      match /(configuracion|Agua|conceptos_gasto)/{docId} {
-        allow read, write: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
+      // --- Subcollection Rules ---
+      
+      match /configuracion/{configId} {
+        allow read: if isManagerLevel();
+        allow write: if isGerente() || isAssignedAdmin(condominioId);
       }
       
-      // Receipts subcollection rule.
-      match /recibos/{yearMonth} {
-        // This rule allows the client to list the 'departamentos' subcollection.
-        allow read: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
+      match /conceptos_gasto/{gastoId} {
+        allow read, write: if isManagerLevel();
+      }
 
-        match /departamentos/{deptoId} {
-             allow read, write: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
+      match /Agua/{aguaId} {
+        allow read, write: if isManagerLevel();
+      }
+      
+      match /alquileres_sum/{alquilerId} {
+        allow read, write: if isManagerLevel();
+      }
+
+      match /etapas/{etapaId} {
+        allow read: if isManagerLevel() || isAgent();
+        allow write: if isGerente();
+
+        match /garitas/{garitaId} { 
+          allow read, write: if isGerente(); 
+        }
+        match /areas_comunes/{areaId} { 
+          allow read, write: if isGerente(); 
+        }
+
+        match /torres/{torreId} {
+          allow read: if isManagerLevel() || isAgent();
+          allow write: if isGerente();
+
+          match /departamentos/{deptoId} {
+            allow read: if isManagerLevel() || isAgent();
+            allow create, delete: if isGerente();
+            allow update: if isManagerLevel() || isAgent();
+          }
         }
       }
 
-      // Estructura: Etapas -> Torres -> Departamentos
-      match /etapas/{etapaId} {
-        allow read: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
-        allow write: if isUserAuthenticated() && isGerente(request.auth.uid);
+      // This path is needed for the Cierre de Mes table to check for existing PDFs
+      match /recibos/{yearMonth} {
+        allow read, write: if isManagerLevel();
         
-        match /torres/{torreId} {
-          allow read: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
-          allow write: if isUserAuthenticated() && isGerente(request.auth.uid);
-
-          match /departamentos/{deptoId} {
-            // Managers and Admins can write to departments.
-            allow write: if isUserAuthenticated() && isManagerOrAdmin(request.auth.uid);
-            // Agents can also read departments (to select them) and update them (to post readings).
-            allow read: if isUserAuthenticated() && (isManagerOrAdmin(request.auth.uid) || isAgenteLecturas(request.auth.uid));
-            allow update: if isUserAuthenticated() && isAgenteLecturas(request.auth.uid);
-          }
-        }
-        
-        match /(garitas|areas_comunes)/{docId} {
-            allow read, write: if isUserAuthenticated() && isGerente(request.auth.uid);
+        match /departamentos/{deptoId} {
+           allow read, write: if isManagerLevel();
         }
       }
     }
