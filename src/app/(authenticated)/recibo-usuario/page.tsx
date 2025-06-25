@@ -4,6 +4,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { ScrollText, AlertTriangle, Building, Loader2, Download, Mail } from "lucide-react";
+import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -106,6 +107,7 @@ export default function ReciboUsuarioPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
 
   const [registeredDepartamentos, setRegisteredDepartamentos] = React.useState<DepartamentoInfoPDF[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = React.useState(true);
@@ -247,13 +249,26 @@ export default function ReciboUsuarioPage() {
             return (a.numeroDepto || '').localeCompare(b.numeroDepto || '');
           });
           setRegisteredDepartamentos(allDepts);
-          if (allDepts.length > 0 && !allDepts.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId)) { /* Keep selection if valid */ }
-          else if (allDepts.length === 0) { setSelectedDepartamentoId(undefined); }
+
+          // Logic to pre-select department based on URL parameters
+          const deptoIdFromUrl = searchParams.get('deptoId');
+          const etapaIdFromUrl = searchParams.get('etapaId');
+          const torreIdFromUrl = searchParams.get('torreId');
+
+          if (deptoIdFromUrl && etapaIdFromUrl && torreIdFromUrl) {
+            const uniqueIdFromUrl = `${etapaIdFromUrl}-${torreIdFromUrl}-${deptoIdFromUrl}`;
+            if (allDepts.some(d => `${d.etapaId}-${d.torreId}-${d.id}` === uniqueIdFromUrl)) {
+              setSelectedDepartamentoId(uniqueIdFromUrl);
+            }
+          } else if (allDepts.length === 0) {
+            setSelectedDepartamentoId(undefined);
+          }
+
         } catch (error) { console.error("Error fetching departamentos:", error); toast({ title: "Error al Cargar Departamentos", variant: "destructive" }); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, selectedDepartamentoId]);
+  }, [selectedCondominio, toast, searchParams]); // Added searchParams as dependency
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
