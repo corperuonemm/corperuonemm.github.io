@@ -3,19 +3,18 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    // This function checks if the user making the request has a management role by reading their profile from Firestore.
-    // This requires the Firestore rules to permit this 'get' operation.
-    function isManagerOrSupervisorOrAdmin() {
+    // This function checks if the user making the request has a management role.
+    // It works because firestore.rules now allows this 'get' operation.
+    function isManagement() {
       return request.auth != null &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
-    // Match all files under the 'condominios' folder.
-    // This path is used for receipt PDFs and other condominio-specific assets.
+    // This path is for condominio-specific assets like logos and receipt PDFs.
     match /condominios/{condominioId}/{allPaths=**} {
       // Allow users with management roles to read and write files.
-      allow read, write: if isManagerOrSupervisorOrAdmin();
+      allow read, write: if isManagement();
     }
   }
 }

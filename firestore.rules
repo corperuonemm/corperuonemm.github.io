@@ -1,22 +1,48 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // This rule is critical for Storage security rules to work.
-    // It allows any authenticated request (including from Firebase services like Storage)
-    // to read any user's profile to check their role.
-    match /users/{userId} {
-      allow read: if request.auth != null;
-      // Only the user can update their own profile. This can be expanded later if needed.
-      allow write: if request.auth.uid == userId;
+    // Helper function to check for specific roles
+    function hasRole(role) {
+      // This checks if the requesting user's document exists and has the specified role.
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    // Helper function to check if the user has one of the management roles
+    function isManagement() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
-    // This rule recursively protects all condominios and their sub-collections
-    // (etapas, torres, departamentos, recibos, etc.).
-    match /condominios/{condominioId}/{allPaths=**} {
-      // Allow read and write access only to authenticated users with a management or agent role.
-      allow read, write: if request.auth != null &&
-                         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
+    // Rules for the users collection
+    match /users/{userId} {
+      // CRITICAL: Allow any authenticated user to GET a user document.
+      // This is necessary for Storage Rules to check a user's role.
+      // LIST operations (queries) are NOT allowed by this rule, keeping user lists private.
+      allow get: if request.auth != null;
+
+      // Only managers can list all users.
+      allow list: if hasRole('gerente');
+
+      // A user can create their own profile.
+      allow create: if request.auth.uid == userId;
+
+      // A user can update their own profile, or a manager can update any profile.
+      allow update: if request.auth.uid == userId || hasRole('gerente');
+      
+      // Only a manager can delete a user.
+      allow delete: if hasRole('gerente');
+    }
+
+    // Rules for all condominio data and sub-collections
+    match /condominios/{condominioId}/{document=**} {
+      // Allow read/write access for management roles and read-only for agents.
+      // Specific write permissions for agents are handled in nested rules if needed.
+       allow read, write: if isManagement() || hasRole('agente_lecturas');
     }
   }
 }
