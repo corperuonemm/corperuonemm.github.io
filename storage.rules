@@ -1,21 +1,35 @@
 rules_version = '2';
+
 service firebase.storage {
   match /b/{bucket}/o {
+  
+    // Helper function to get user role from Firestore
+    function getUserRole(userId) {
+      return get(/databases/(default)/documents/users/$(userId)).data.role;
+    }
+    
+    // Helper function to get condo admin email from Firestore
+    function getCondoAdminEmail(condoId) {
+      return get(/databases/(default)/documents/condominios/$(condoId)).data.adminEmail;
+    }
 
-    function getUserRole() {
-      // It is a good practice to check for the existence of the document
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
-    }
-    
-    // Allow authorized roles to read/write any files within a condominio folder.
-    match /condominios/{condominioId}/{allPaths=**} {
-      allow read, write: if request.auth != null && 
-                          getUserRole() in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
-    }
-    
-    // Explicitly deny access to all other paths for security.
-    match /{allPaths=**} {
-      allow read, write: if false;
+    // Match any file path under the 'condominios' folder
+    match /condominios/{condoId}/{allPaths=**} {
+      // Allow read access to anyone (e.g., for logos, receipt URLs).
+      // This makes receipts public if the URL is known.
+      allow read;
+      
+      // Allow write (create, update, delete) for authorized users
+      allow write: if request.auth != null && (
+        // Gerentes can write to any condominio folder
+        getUserRole(request.auth.uid) == 'gerente' ||
+        
+        // Administradores can write to their assigned condominio folder
+        (getUserRole(request.auth.uid) == 'administrador' && getCondoAdminEmail(condoId) == request.auth.email) ||
+        
+        // Agentes can write to their assigned condominio folder
+        (getUserRole(request.auth.uid) == 'agente_lecturas' && getCondoAdminEmail(condoId) == request.auth.email)
+      );
     }
   }
 }

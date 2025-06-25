@@ -1,39 +1,63 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Function to check if the user has an allowed role.
-    function isAllowed(allowedRoles) {
-      return request.auth.uid != null &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in allowedRoles;
+    
+    // Helper function to get the user's role from the 'users' collection
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
-    // Users can read/write their own user document.
-    // New users can create their document.
+    // Allow users to read/update their own user document
     match /users/{userId} {
-      allow read, update, delete: if request.auth.uid == userId;
-      allow create: if request.auth.uid != null;
+      allow read, update: if request.auth.uid == userId;
+      // Allow managers to read any user profile to assign roles etc.
+      allow list, get: if getUserRole(request.auth.uid) == 'gerente';
+      // Allow user creation for anyone (signup)
+      allow create: if request.auth.uid == userId;
     }
 
-    // Rules for the 'condominios' collection.
-    match /condominios/{condominioId} {
-      // Gerentes can do anything to a condominio document.
-      allow read, write: if isAllowed(['gerente']);
-      // Supervisors and Admins can only read the main condominio document.
-      allow get, list: if isAllowed(['supervisor', 'administrador']);
+    // Rules for the condominios collection
+    match /condominios/{condoId} {
+      // Gerentes can do anything with condominios
+      allow read, write, delete: if getUserRole(request.auth.uid) == 'gerente';
+      
+      // Supervisors can read anything
+      allow read: if getUserRole(request.auth.uid) == 'supervisor';
 
-      // Rules for all subcollections within a condominio document.
-      match /{subcollection}/{document=**} {
-        // Gerentes, supervisores, and admins have full read/write access to all subcollections.
-        allow read, write: if isAllowed(['gerente', 'supervisor', 'administrador']);
+      // Administradores can read and write to the condominio they are assigned to
+      allow read, write: if getUserRole(request.auth.uid) == 'administrador'
+                         && get(/databases/$(database)/documents/condominios/$(condoId)).data.adminEmail == request.auth.email;
+
+      // Recursive match for all subcollections under a condominio
+      match /{document=**} {
+        // Inherit permissions from parent condominio document
+        // Gerentes can do anything
+        allow read, write, delete: if getUserRole(request.auth.uid) == 'gerente';
         
-        // Agentes de lecturas have specific update permissions on departamento documents.
-        allow update: if isAllowed(['agente_lecturas']) &&
-                         request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly([
-                             'lectura_actual_contometro', 'fecha_lectura_actual', 'url_foto_lectura_actual', 'fecha_foto_lectura_actual',
-                             'lectura_anterior_contometro', 'fecha_lectura_anterior', 'url_foto_lectura_anterior', 'fecha_foto_lectura_anterior'
+        // Supervisors can read anything
+        allow read: if getUserRole(request.auth.uid) == 'supervisor';
+        
+        // Administradores can read and write to their assigned condominio's subcollections
+        allow read, write: if getUserRole(request.auth.uid) == 'administrador'
+                           && get(/databases/$(database)/documents/condominios/$(condoId)).data.adminEmail == request.auth.email;
+                           
+        // Agente de lecturas can read department info and update specific fields for readings
+        allow get: if getUserRole(request.auth.uid) == 'agente_lecturas'
+                      && get(/databases/$(database)/documents/condominios/$(condoId)).data.adminEmail == request.auth.email;
+        // Allow list for collections that agents need to list (etapas, torres, departamentos)
+        allow list: if getUserRole(request.auth.uid) == 'agente_lecturas'
+                        && get(/databases/$(database)/documents/condominios/$(condoId)).data.adminEmail == request.auth.email;
+                        
+        // Specific update rule for agentes_lecturas on 'departamentos' documents
+        match /etapas/{etapaId}/torres/{torreId}/departamentos/{deptoId} {
+           allow update: if getUserRole(request.auth.uid) == 'agente_lecturas'
+                           && get(/databases/$(database)/documents/condominios/$(condoId)).data.adminEmail == request.auth.email
+                           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                               'lectura_actual_contometro', 'fecha_lectura_actual', 'url_foto_lectura_actual', 'fecha_foto_lectura_actual',
+                               'lectura_anterior_contometro', 'fecha_lectura_anterior', 'url_foto_lectura_anterior', 'fecha_foto_lectura_anterior'
                            ]);
+        }
       }
     }
   }
