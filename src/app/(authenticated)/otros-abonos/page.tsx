@@ -230,6 +230,8 @@ export default function EmisionRecibosGeneralesPage() {
     return { numeroRecibos, totalFacturado: totalFacturado.toFixed(2) };
   }, [cierreMesData]);
 
+  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
+
   const hslToRgb = (hslStr: string): [number, number, number] => {
     if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
     const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
@@ -389,7 +391,7 @@ export default function EmisionRecibosGeneralesPage() {
       
       toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
     } catch (error: any) {
-      console.error(`Fallo al notificar a ${item.deptoInfo.correo}: ${error.message}`);
+      console.error(`Fallo al enviar a ${item.deptoInfo.correo}: ${error.message}`);
       toast({ title: "Error de Notificación", description: `No se pudo enviar el correo a ${item.deptoInfo.correo}. Detalles: ${error.message}`, variant: "destructive" });
     } finally {
       setIsNotifyingSingle(prev => {
@@ -468,9 +470,6 @@ export default function EmisionRecibosGeneralesPage() {
       </div>
     );
   }
-
-  const totalEmailsToNotify = useMemo(() => cierreMesData.filter(item => !!item.deptoInfo.correo).length, [cierreMesData]);
-
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
