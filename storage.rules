@@ -15,22 +15,21 @@ service firebase.storage {
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas', 'propietario'];
     }
 
-    // Logos for receipts
+    // Logos are public
     match /condominios/{condominioId}/logos/{fileName} {
-      allow read: if true; // Logos are public for anyone to see on receipts if needed
+      allow read: if true;
       allow create, update, delete: if isManagement();
     }
     
     // Water meter readings
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-       allow create, update, delete: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
-       allow read: if isActiveUser();
+       allow read, create, update, delete: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
     }
 
-    // New, structured path for receipts
+    // Receipts
     match /condominios/{condominioId}/Recibos/{fileName} {
-      allow read: if isActiveUser(); // Any active user can read. App logic filters who sees what.
-      allow create, update, delete: if isManagement(); // Only management can generate and upload receipts.
+      allow create, update, delete: if isManagement();
+      allow read: if isActiveUser();
     }
   }
 }

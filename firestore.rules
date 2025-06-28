@@ -1,89 +1,20 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // --- Helper Functions ---
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Safely checks if a user document exists before trying to access its data.
-    function userExists(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId));
-    }
-
-    // Safely gets a user's role.
-    function getUserRole(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isGerente() {
-      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'gerente';
-    }
-
-    function isSupervisor() {
-      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'supervisor';
-    }
-
-    function isAdministrador() {
-      return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'administrador';
-    }
-    
-    function isAgenteLecturas() {
-       return isAuthenticated() && userExists(request.auth.uid) && getUserRole(request.auth.uid) == 'agente_lecturas';
-    }
-
-    function isActiveUser() {
-      return isAuthenticated() &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             getUserRole(request.auth.uid) != 'pending_approval' &&
-             getUserRole(request.auth.uid) != 'rejected' &&
-             getUserRole(request.auth.uid) != null;
-    }
-
-    // Function to check if user is any of the staff roles (excluding propietario)
-    function isStaffUser() {
-      let role = getUserRole(request.auth.uid);
-      return isAuthenticated() &&
-             (role == 'gerente' || role == 'supervisor' || role == 'administrador' || role == 'agente_lecturas');
-    }
-
-    // Combined role for easier management of most resources.
-    function isManagement() {
-      return isGerente() || isSupervisor() || isAdministrador();
-    }
-
-
-    // --- Collection Rules ---
-
-    // Rules for user documents in the 'users' collection
+    // This rule is the key. It allows any authenticated service (like Storage)
+    // to read a single user's document to check their role. It does NOT allow
+    // listing all users, which keeps your user list private.
     match /users/{userId} {
-      // **THE FIX**: Allow any authenticated service (like Storage) to GET a user doc by its ID
-      // to check roles. This is secure because it doesn't allow listing all users.
-      // A user can also read their own document via this rule.
-      allow get: if isAuthenticated();
-
-      // Only a manager can list all user documents.
-      allow list: if isGerente();
-      
-      // User creates their own document
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      
-      // User updates own, Gerente can update any (e.g., role)
-      allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente());
-      
-      // Only managers can delete users
-      allow delete: if isGerente();
+      allow get: if request.auth != null;
+      allow list: if false; // Explicitly deny anyone from listing all users
+      allow create, delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'gerente';
+      allow update: if request.auth.uid == userId;
     }
 
-    // Rules for 'condominios' collection and all its subcollections recursively
+    // Rules for all documents within any condominio
     match /condominios/{condominioId}/{document=**} {
-       allow read, write: if isManagement() || isAgenteLecturas();
+      allow read, write: if request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
   }
 }
