@@ -280,43 +280,45 @@ export default function EmisionRecibosGeneralesPage() {
       const pdfBlob = pdfDoc.output('blob');
       
       const cleanPart = (str: string) => str.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const yearMonthForStorage = format(new Date(), 'yyyy-MM');
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
       const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
-      const filePath = `condominios/${selectedCondominio.id}/Recibos/${fileName}`;
+      const filePath = `condominios/${selectedCondominio.id}/Recibos/${yearMonthForStorage}/${fileName}`;
       
       console.log("[PDF DEBUG] Final file path for upload:", filePath);
+      if (!auth.user) { console.error("[PDF DEBUG] User not authenticated!"); return false; }
+      console.log("[PDF DEBUG] User UID:", auth.user.uid);
+
 
       const fileRef = storageRefFirebase(storage, filePath);
       
-      return new Promise((resolve) => {
-        const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
-        uploadTask.on('state_changed',
-          (snapshot) => { const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100; setUploadProgress(prev => ({ ...prev, [compositeId]: progress })); },
-          (error) => {
-            console.error("[PDF DEBUG] Upload failed. Error object:", error);
-            toast({ title: "Error al Subir PDF", description: `Revisa la consola para ver los detalles. (${error.code})`, variant: "destructive" });
-            setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; }); resolve(false);
-          },
-          async () => {
-            const yearMonth = format(new Date(), 'yyyy-MM');
-            const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`, compositeId);
-            const reciboData = {
-              pdfStoragePath: filePath, 
-              estadoNotificacion: 'Generado', 
-              generatedAt: Timestamp.now(),
-              notifiedAt: null,
-              deptoInfo: { id: deptoInfo.id, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, nombre: deptoInfo.nombreCliente, correo: deptoInfo.correo },
-              montoTotal: montoTotalReciboSoles,
-            };
-            await setDoc(reciboDocRef, reciboData, { merge: true });
+      const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
+      uploadTask.on('state_changed',
+        (snapshot) => { const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100; setUploadProgress(prev => ({ ...prev, [compositeId]: progress })); },
+        (error) => {
+          console.error("[PDF DEBUG] Upload failed. Error object:", error);
+          toast({ title: "Error al Subir PDF", description: `Revisa la consola para ver los detalles. (${error.code})`, variant: "destructive" });
+          setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+        },
+        async () => {
+          const yearMonth = format(new Date(), 'yyyy-MM');
+          const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`, compositeId);
+          const reciboData = {
+            pdfStoragePath: filePath, 
+            estadoNotificacion: 'Generado', 
+            generatedAt: Timestamp.now(),
+            notifiedAt: null,
+            deptoInfo: { id: deptoInfo.id, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, nombre: deptoInfo.nombreCliente, correo: deptoInfo.correo },
+            montoTotal: montoTotalReciboSoles,
+          };
+          await setDoc(reciboDocRef, reciboData, { merge: true });
 
-            setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Generado' } : d));
-            toast({ title: "PDF Subido a Storage", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado en Storage.` });
-            setTimeout(() => { setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; }); }, 2000);
-            resolve(true);
-          }
-        );
-      });
+          setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Generado' } : d));
+          toast({ title: "PDF Subido a Storage", description: `Recibo para Depto. ${deptoInfo.numeroDepto} guardado en Storage.` });
+          setTimeout(() => { setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; }); }, 2000);
+        }
+      );
+      return true;
     } catch (error: any) {
       console.error("[PDF DEBUG] Error in handleGenerateAndUploadPdf:", error); 
       toast({ title: "Error al Generar PDF", description: `Revisa la consola para ver detalles. (${error.message})`, variant: "destructive" });

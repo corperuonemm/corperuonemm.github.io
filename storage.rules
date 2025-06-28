@@ -4,35 +4,40 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
+    // --- Helper Functions ---
     function isManagement() {
       // Check if user is gerente, supervisor, or administrador
-      return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
+      let role = get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+      return role in ['gerente', 'supervisor', 'administrador'];
     }
 
     function isAgent() {
         // Check if user is agente_lecturas or administrador
-        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['agente_lecturas', 'administrador'];
+        let role = get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
+        return role in ['agente_lecturas', 'administrador'];
     }
+
+    // --- Collection Rules ---
 
     // Rule for Condominio Logos
     match /condominios/{condominioId}/logos/{logoFileName} {
       allow create, update: if request.auth != null && isManagement();
-      allow read: if true;
+      allow read: if true; 
     }
     
     // Rule for Water Meter Readings
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      allow create, update, delete: if request.auth != null;
+      allow create, update, delete: if request.auth != null && (isManagement() || isAgent());
       allow read: if request.auth != null;
     }
 
     // Rule for Recibos
-    match /condominios/{condominioId}/Recibos/{fileName} {
-        // Only management can create/update/delete receipts
+    // NEW: Added {yearMonth} wildcard to match folder structure like /Recibos/2024-06/
+    match /condominios/{condominioId}/Recibos/{yearMonth}/{fileName} {
         allow create, update, delete: if request.auth != null && isManagement();
-        
-        // PDFs need to be publicly readable for Brevo to attach them via URL.
-        allow read; 
+        // Allow public read for email attachments, but require auth to know the URL (security by obscurity).
+        // For higher security, Cloud Functions with signed URLs would be needed.
+        allow read: if true;
     }
   }
 }
