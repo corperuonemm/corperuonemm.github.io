@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -286,8 +286,8 @@ export default function EmisionRecibosGeneralesPage() {
       const filePath = `condominios/${selectedCondominio.id}/Recibos/${yearMonthForStorage}/${fileName}`;
       
       console.log("[PDF DEBUG] Final file path for upload:", filePath);
-      if (!auth.user) { console.error("[PDF DEBUG] User not authenticated!"); return false; }
-      console.log("[PDF DEBUG] User UID:", auth.user.uid);
+      if (!user) { console.error("[PDF DEBUG] User not authenticated!"); return false; }
+      console.log("[PDF DEBUG] User UID:", user.uid);
 
 
       const fileRef = storageRefFirebase(storage, filePath);
@@ -382,7 +382,7 @@ export default function EmisionRecibosGeneralesPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido al enviar el correo.');
       
-      await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
+      await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
       
       setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
       toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
@@ -451,7 +451,7 @@ export default function EmisionRecibosGeneralesPage() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido');
         
-        await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
+        await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
 
         setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
         
