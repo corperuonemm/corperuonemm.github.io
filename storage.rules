@@ -3,43 +3,34 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // --- Helper Functions - CORRECTED ---
+    // --- Helper Functions ---
     function isManagement() {
-      // Check if user is gerente, supervisor, or administrador
+      // Check if user is gerente or supervisor
       return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
     function isAgent() {
-        // Kept separate for clarity, covers reading agents
-        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas';
+        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['agente_lecturas', 'administrador'];
     }
 
-    // --- Rules for different parts of the storage ---
+    // --- Collection Rules ---
 
     // Rule for Condominio Logos
     match /condominios/{condominioId}/logos/{logoFileName} {
-      // Only management can create/update logos
-      allow create, update: if request.auth != null && isManagement();
-      // Anyone can read logos (they are public on the receipt)
-      allow read: if true;
+      allow create, update, delete: if request.auth != null && isManagement();
+      allow read: if true; // Logos are public
     }
     
-    // Rule for Water Meter Readings - RESTORED
+    // Rule for Water Meter Readings (Simplified rule for debugging)
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      // Management and reading agents can upload photos
-      allow create, update, delete: if request.auth != null && (isManagement() || isAgent());
-      // Authenticated users can read (for displaying in the app)
+      allow create, update, delete: if request.auth != null;
       allow read: if request.auth != null;
     }
 
-    // Rule for Recibos - CORRECTED PATH and PERMISSIONS
+    // Rule for Receipts (Simplified rule for debugging with new path)
     match /condominios/{condominioId}/Recibos/{yearMonth}/{fileName} {
-        // Management can create/update/delete receipt PDFs
-        allow create, update, delete: if request.auth != null && isManagement(); 
-        
-        // Public read access is required for the email service (Brevo) to fetch the PDF attachment.
-        // The filenames are sufficiently random to prevent enumeration.
-        allow read: if true; 
+        allow create, update, delete: if request.auth != null; 
+        allow read: if request.auth != null; 
     }
   }
 }
