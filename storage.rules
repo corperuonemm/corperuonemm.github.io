@@ -8,12 +8,6 @@ service firebase.storage {
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
-    
-    function isAgenteLecturas() {
-       return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas';
-    }
 
     function isActiveUser() {
       return request.auth != null &&
@@ -29,7 +23,8 @@ service firebase.storage {
     
     // Water meter readings
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-       allow read, create, update, delete: if isManagement() || isAgenteLecturas();
+       allow create, update, delete: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
+       allow read: if isActiveUser();
     }
 
     // New, structured path for receipts

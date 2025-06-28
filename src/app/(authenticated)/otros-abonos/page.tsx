@@ -243,14 +243,12 @@ export default function EmisionRecibosGeneralesPage() {
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
     
-    // --- [DEBUG] START ---
     console.log("[PDF DEBUG] Starting PDF generation for:", deptoInfo.id);
     console.log("[PDF DEBUG] Authenticated User UID:", user?.uid || 'Not Logged In');
     console.log("[PDF DEBUG] Condominio ID:", selectedCondominio?.id);
     console.log("[PDF DEBUG] Etapa ID:", deptoInfo.etapaId);
     console.log("[PDF DEBUG] Torre ID:", deptoInfo.torreId);
     console.log("[PDF DEBUG] Depto ID:", deptoInfo.id);
-    // --- [DEBUG] END ---
 
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
         toast({ title: "Error de Datos", description: "Faltan IDs esenciales de condominio, etapa, torre o depto para generar la ruta.", variant: "destructive"});
@@ -295,11 +293,9 @@ export default function EmisionRecibosGeneralesPage() {
       const cleanPart = (str: string) => str.replace(/[^a-zA-Z0-9_-]/g, '_');
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
       const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
-      const filePath = `${selectedCondominio.id}/Recibos/${fileName}`;
+      const filePath = `condominios/${selectedCondominio.id}/Recibos/${fileName}`;
       
-      // --- [DEBUG] START ---
       console.log("[PDF DEBUG] Final file path for upload:", filePath);
-      // --- [DEBUG] END ---
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
@@ -496,7 +492,7 @@ export default function EmisionRecibosGeneralesPage() {
                                   : (<Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndUploadPdf(item)} disabled={isBeingGenerated || item.estadoEmision === 'Enviado'} title="Generar PDF">
                                       {item.estadoEmision === 'Pendiente' ? <FileDown className="h-4 w-4" /> : <CheckCircle className="h-4 w-4 text-green-600"/>}
                                     </Button>)}
-                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll || !generatedPdfUrls[compositeId]}>
+                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}>
                                     {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
                                   </Button>
                                 </div>
@@ -523,4 +519,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
