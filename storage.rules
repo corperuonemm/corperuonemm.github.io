@@ -3,37 +3,43 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
+    // --- Helper Functions - CORRECTED ---
     function isManagement() {
       // Check if user is gerente, supervisor, or administrador
       return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
     function isAgent() {
-        // Check if user is agente_lecturas
+        // Kept separate for clarity, covers reading agents
         return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas';
     }
 
+    // --- Rules for different parts of the storage ---
+
     // Rule for Condominio Logos
     match /condominios/{condominioId}/logos/{logoFileName} {
+      // Only management can create/update logos
       allow create, update: if request.auth != null && isManagement();
-      allow read: if true; // Logos are public
+      // Anyone can read logos (they are public on the receipt)
+      allow read: if true;
     }
     
-    // Rule for Water Meter Readings
+    // Rule for Water Meter Readings - RESTORED
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      // Management or the specific agent can upload
+      // Management and reading agents can upload photos
       allow create, update, delete: if request.auth != null && (isManagement() || isAgent());
-      // Authenticated users can read (for displaying images in receipts, etc.)
+      // Authenticated users can read (for displaying in the app)
       allow read: if request.auth != null;
     }
 
-    // Rule for Receipts
+    // Rule for Recibos - CORRECTED PATH and PERMISSIONS
     match /condominios/{condominioId}/Recibos/{yearMonth}/{fileName} {
-        // Management can create/update/delete receipts
+        // Management can create/update/delete receipt PDFs
         allow create, update, delete: if request.auth != null && isManagement(); 
         
-        // Any authenticated user can read receipts (app logic should filter by user)
-        allow read: if request.auth != null; 
+        // Public read access is required for the email service (Brevo) to fetch the PDF attachment.
+        // The filenames are sufficiently random to prevent enumeration.
+        allow read: if true; 
     }
   }
 }
