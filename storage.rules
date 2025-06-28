@@ -1,43 +1,39 @@
-
 rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // --- Helper Functions ---
     function isManagement() {
       // Check if user is gerente, supervisor, or administrador
-      let role = get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
-      return role in ['gerente', 'supervisor', 'administrador'];
+      return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
 
     function isAgent() {
-        // Check if user is agente_lecturas or administrador
-        let role = get(/databases/(default)/documents/users/$(request.auth.uid)).data.role;
-        return role in ['agente_lecturas', 'administrador'];
+        // Check if user is agente_lecturas
+        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas';
     }
-
-    // --- Collection Rules ---
 
     // Rule for Condominio Logos
     match /condominios/{condominioId}/logos/{logoFileName} {
       allow create, update: if request.auth != null && isManagement();
-      allow read: if true; 
+      allow read: if true; // Logos are public
     }
     
     // Rule for Water Meter Readings
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
+      // Management or the specific agent can upload
       allow create, update, delete: if request.auth != null && (isManagement() || isAgent());
+      // Authenticated users can read (for displaying images in receipts, etc.)
       allow read: if request.auth != null;
     }
 
-    // Rule for Recibos
-    // NEW: Added {yearMonth} wildcard to match folder structure like /Recibos/2024-06/
+    // Rule for Receipts
     match /condominios/{condominioId}/Recibos/{yearMonth}/{fileName} {
-        allow create, update, delete: if request.auth != null && isManagement();
-        // Allow public read for email attachments, but require auth to know the URL (security by obscurity).
-        // For higher security, Cloud Functions with signed URLs would be needed.
-        allow read: if true;
+        // Management can create/update/delete receipts
+        allow create, update, delete: if request.auth != null && isManagement(); 
+        
+        // Any authenticated user can read receipts (app logic should filter by user)
+        allow read: if request.auth != null; 
     }
   }
 }
