@@ -3,6 +3,7 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
+    // --- Tus funciones de ayuda se mantienen igual ---
     function isManagement() {
       // Check if user is gerente or supervisor
       return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor'];
@@ -12,24 +13,31 @@ service firebase.storage {
         return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['agente_lecturas', 'administrador'];
     }
 
+    // --- Tus otras reglas se mantienen igual ---
+
     // Rule for Condominio Logos
     match /condominios/{condominioId}/logos/{logoFileName} {
       allow create, update: if request.auth != null && isManagement();
       allow read: if true;
     }
+    
+    // Rule for Water Meter Readings (la dejamos como está para comparar)
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
+      allow create, update, delete: if request.auth != null;
+      allow read: if request.auth != null;
+    }
+
+
+    // --- SECCIÓN MODIFICADA SOLO PARA DEPURAR ---
 
     // Rule for Recibos
     match /condominios/{condominioId}/Recibos/{fileName} {
-        allow create, update, delete: if request.auth != null && isManagement();
+        // TEMPORALMENTE, permitimos la creación solo si el usuario está autenticado,
+        // sin verificar su rol.
+        allow create, update, delete: if request.auth != null; 
+        
+        // La regla de lectura se queda igual.
         allow read: if request.auth != null; 
-    }
-
-    // Rule for Water Meter Readings
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      // TEMPORARY DEBUGGING RULE: Allow any authenticated user to upload to this path.
-      // This helps isolate if the problem is with the path matching or the role-checking functions.
-      allow create, update, delete: if request.auth != null;
-      allow read: if request.auth != null;
     }
   }
 }
