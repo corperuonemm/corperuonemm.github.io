@@ -15,7 +15,7 @@ import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate,
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
-import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
+import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 import type {
   DepartamentoInfoPDF,
@@ -286,7 +286,7 @@ export default function EmisionRecibosGeneralesPage() {
       
       console.log("[PDF DEBUG] Final file path for upload:", filePath);
 
-      const fileRef = storageFirebaseRef(storage, filePath);
+      const fileRef = storageRefFirebase(storage, filePath);
       
       return new Promise((resolve) => {
         const uploadTask = uploadBytesResumable(fileRef, pdfBlob);
@@ -298,12 +298,11 @@ export default function EmisionRecibosGeneralesPage() {
             setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; }); resolve(false);
           },
           async () => {
-            // Upload successful, but we are not getting the URL as per user's request
             const yearMonth = format(new Date(), 'yyyy-MM');
             const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`, compositeId);
             const reciboData = {
-              pdfStoragePath: filePath, // Store the path instead of the URL
-              estadoNotificacion: 'Generado', // PDF is generated and stored
+              pdfStoragePath: filePath, 
+              estadoNotificacion: 'Generado', 
               generatedAt: Timestamp.now(),
               notifiedAt: null,
               deptoInfo: { id: deptoInfo.id, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, nombre: deptoInfo.nombreCliente, correo: deptoInfo.correo },
@@ -321,7 +320,7 @@ export default function EmisionRecibosGeneralesPage() {
     } catch (error: any) {
       console.error("[PDF DEBUG] Error in handleGenerateAndUploadPdf:", error); 
       toast({ title: "Error al Generar PDF", description: `Revisa la consola para ver detalles. (${error.message})`, variant: "destructive" });
-      setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
+      setUploadProgress(prev => { const newState = { ...prev }; delete newState[compositeId]; return newState; });
       return false;
     }
   };
@@ -329,6 +328,10 @@ export default function EmisionRecibosGeneralesPage() {
   const handleNotifySingleByEmail = async (item: CalculoReciboItem) => {
     const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
 
+    if (item.estadoEmision === 'Pendiente') {
+        toast({ title: "Acción requerida", description: "Primero debes generar el PDF para este recibo antes de poder enviarlo.", variant: "default" });
+        return;
+    }
     if (!item.deptoInfo.correo) {
       toast({ title: "Correo no disponible", variant: "destructive" });
       return;
@@ -336,8 +339,24 @@ export default function EmisionRecibosGeneralesPage() {
 
     setIsNotifyingSingle(prev => ({ ...prev, [compositeId]: true }));
     try {
-      const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
-      const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonthDay}.pdf`;
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
+      const reciboSnap = await getDoc(reciboDocRef);
+
+      let pdfDownloadUrl: string | null = null;
+      let pdfStoragePath: string | null = null;
+
+      if (reciboSnap.exists() && reciboSnap.data().pdfStoragePath) {
+        pdfStoragePath = reciboSnap.data().pdfStoragePath;
+        const fileRef = storageRefFirebase(storage, pdfStoragePath);
+        pdfDownloadUrl = await getDownloadURL(fileRef);
+      } else {
+        toast({ title: "PDF no encontrado", description: "No se encontró la ruta del PDF en la base de datos. Por favor, genéralo de nuevo.", variant: "destructive" });
+        setIsNotifyingSingle(prev => ({ ...prev, [compositeId]: false }));
+        return;
+      }
+      
+      const nombreArchivo = pdfStoragePath ? pdfStoragePath.split('/').pop() : `recibo_${item.deptoInfo.id}.pdf`;
 
       const emailBodyData = {
           nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
@@ -352,7 +371,7 @@ export default function EmisionRecibosGeneralesPage() {
         body: JSON.stringify({ 
             emailDestino: item.deptoInfo.correo, 
             nombreDestino: item.deptoInfo.nombreCliente, 
-            pdfUrl: null, // Send email without attachment for now
+            pdfUrl: pdfDownloadUrl,
             nombreArchivo,
             emailData: emailBodyData
         }),
@@ -361,9 +380,7 @@ export default function EmisionRecibosGeneralesPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido al enviar el correo.');
       
-      const yearMonth = format(new Date(), 'yyyy-MM');
-      const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
-      await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
+      await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
       
       setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
       toast({ title: "Correo Enviado", description: `Notificación enviada a ${item.deptoInfo.correo} con éxito.`, variant: "default" });
@@ -376,10 +393,10 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleNotifyAllByEmail = async () => {
-    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo);
+    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo && item.estadoEmision !== 'Pendiente');
     
     if (itemsToNotify.length === 0) {
-      toast({ title: "Nada que hacer", description: "No hay departamentos con correos para notificar.", variant: "default" });
+      toast({ title: "Nada que hacer", description: "No hay recibos generados con correos válidos para notificar.", variant: "default" });
       return;
     }
     
@@ -390,8 +407,25 @@ export default function EmisionRecibosGeneralesPage() {
       const item = itemsToNotify[i];
       const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
       try {
-        const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
-        const nombreArchivo = `recibo_${item.deptoInfo.id}_${yearMonthDay}.pdf`;
+        const yearMonth = format(new Date(), 'yyyy-MM');
+        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
+        const reciboSnap = await getDoc(reciboDocRef);
+
+        let pdfDownloadUrl: string | null = null;
+        let pdfStoragePath: string | null = null;
+        
+        if (reciboSnap.exists() && reciboSnap.data().pdfStoragePath) {
+            pdfStoragePath = reciboSnap.data().pdfStoragePath;
+            const fileRef = storageRefFirebase(storage, pdfStoragePath);
+            pdfDownloadUrl = await getDownloadURL(fileRef);
+        } else {
+          console.error(`PDF no encontrado para ${item.deptoInfo.correo}, saltando notificación masiva.`);
+          failCount++;
+          setNotificationProgress(i + 1);
+          continue; 
+        }
+
+        const nombreArchivo = pdfStoragePath ? pdfStoragePath.split('/').pop() : `recibo_${item.deptoInfo.id}.pdf`;
 
         const emailBodyData = {
           nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
@@ -406,7 +440,7 @@ export default function EmisionRecibosGeneralesPage() {
           body: JSON.stringify({ 
             emailDestino: item.deptoInfo.correo, 
             nombreDestino: item.deptoInfo.nombreCliente, 
-            pdfUrl: null, // Send without attachment
+            pdfUrl: pdfDownloadUrl,
             nombreArchivo,
             emailData: emailBodyData
           }),
@@ -415,9 +449,7 @@ export default function EmisionRecibosGeneralesPage() {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Error desconocido');
         
-        const yearMonth = format(new Date(), 'yyyy-MM');
-        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
-        await setDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() }, { merge: true });
+        await updateDoc(reciboDocRef, { estadoNotificacion: 'Enviado', notifiedAt: Timestamp.now() });
 
         setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Enviado' } : d));
         
@@ -477,7 +509,7 @@ export default function EmisionRecibosGeneralesPage() {
                                   : (<Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndUploadPdf(item)} disabled={isBeingGenerated || item.estadoEmision === 'Enviado'} title="Generar PDF">
                                       {item.estadoEmision === 'Pendiente' ? <FileDown className="h-4 w-4" /> : <CheckCircle className="h-4 w-4 text-green-600"/>}
                                     </Button>)}
-                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}>
+                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={item.estadoEmision === 'Pendiente' ? "Genera el PDF primero" : !item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={item.estadoEmision === 'Pendiente' || !item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}>
                                     {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
                                   </Button>
                                 </div>
