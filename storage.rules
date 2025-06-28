@@ -2,34 +2,34 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-
-    function isManagement() {
-      return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
-    }
-
-    function isActiveUser() {
-      return request.auth != null &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas', 'propietario'];
-    }
-
-    // Logos are public
-    match /condominios/{condominioId}/logos/{fileName} {
-      allow read: if true;
-      allow create, update, delete: if isManagement();
-    }
     
-    // Water meter readings
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-       allow read, create, update, delete: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
+    function isManagement() {
+      // Check if user is gerente or supervisor
+      return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor'];
     }
 
-    // Receipts
+    function isAgent() {
+        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['agente_lecturas', 'administrador'];
+    }
+
+    // Rule for Condominio Logos
+    match /condominios/{condominioId}/logos/{logoFileName} {
+      allow create, update: if request.auth != null && isManagement();
+      allow read: if true;
+    }
+
+    // Rule for Recibos
     match /condominios/{condominioId}/Recibos/{fileName} {
-      allow create, update, delete: if isManagement();
-      allow read: if isActiveUser();
+        allow create, update, delete: if request.auth != null && isManagement();
+        allow read: if request.auth != null; 
+    }
+
+    // Rule for Water Meter Readings
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
+      // TEMPORARY DEBUGGING RULE: Allow any authenticated user to upload to this path.
+      // This helps isolate if the problem is with the path matching or the role-checking functions.
+      allow create, update, delete: if request.auth != null;
+      allow read: if request.auth != null;
     }
   }
 }
