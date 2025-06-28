@@ -281,11 +281,11 @@ export default function EmisionRecibosGeneralesPage() {
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
       const pdfBlob = pdfDoc.output('blob');
-      const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
       
       const cleanPart = (str: string) => str.replace(/\s+/g, '_');
-      const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
-      const filePath = `Recibos/${selectedCondominio.id}/${fileName}`;
+      const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
+      const fileName = `${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const filePath = `${selectedCondominio.id}/Recibos/${fileName}`;
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
