@@ -242,7 +242,10 @@ export default function EmisionRecibosGeneralesPage() {
 
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
-    if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates) return null;
+    if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
+        toast({ title: "Error de Datos", description: "Faltan IDs esenciales de condominio, etapa, torre o depto para generar la ruta.", variant: "destructive"});
+        return null;
+    }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
     setUploadProgress(prev => ({ ...prev, [compositeId]: 0 }));
 
@@ -279,6 +282,7 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfBlob = pdfDoc.output('blob'); 
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
+      // Corrected filename and path
       const fileName = `recibo_${yearMonthDay}.pdf`;
       const filePath = `Recibos/${selectedCondominio.id}/${deptoInfo.etapaId}/${deptoInfo.torreId}/${deptoInfo.id}/${fileName}`;
 
@@ -372,10 +376,10 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleNotifyAllByEmail = async () => {
-    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo);
+    const itemsToNotify = cierreMesData.filter(item => !!item.deptoInfo.correo && !!generatedPdfUrls[`${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`]);
     
     if (itemsToNotify.length === 0) {
-      toast({ title: "Nada que hacer", description: "No hay departamentos con correos para notificar.", variant: "default" });
+      toast({ title: "Nada que hacer", description: "No hay departamentos con correos y PDFs generados para notificar.", variant: "default" });
       return;
     }
     
@@ -475,7 +479,7 @@ export default function EmisionRecibosGeneralesPage() {
                                   : (<Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleGenerateAndUploadPdf(item)} disabled={isBeingGenerated || item.estadoEmision === 'Enviado'} title="Generar PDF">
                                       {item.estadoEmision === 'Pendiente' ? <FileDown className="h-4 w-4" /> : <CheckCircle className="h-4 w-4 text-green-600"/>}
                                     </Button>)}
-                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll}>
+                                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleNotifySingleByEmail(item)} title={!item.deptoInfo.correo ? "Este departamento no tiene correo registrado" : "Notificar por correo"} disabled={!item.deptoInfo.correo || isNotifyingSingle[compositeId] || isNotifyingAll || !generatedPdfUrls[compositeId]}>
                                     {isNotifyingSingle[compositeId] ? <Loader2 className="h-4 w-4 animate-spin"/> : <Mail className="h-4 w-4"/>}
                                   </Button>
                                 </div>
@@ -502,3 +506,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
