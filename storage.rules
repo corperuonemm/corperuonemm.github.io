@@ -9,6 +9,12 @@ service firebase.storage {
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
     }
     
+    function isAgenteLecturas() {
+       return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas';
+    }
+
     function isActiveUser() {
       return request.auth != null &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -17,20 +23,19 @@ service firebase.storage {
 
     // Logos for receipts
     match /condominios/{condominioId}/logos/{fileName} {
-      allow read: if true; 
-      allow write: if isManagement();
+      allow read: if true; // Logos are public for anyone to see on receipts if needed
+      allow create, update, delete: if isManagement();
     }
     
     // Water meter readings
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-       allow read, write: if isManagement() || (request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'agente_lecturas');
+       allow read, create, update, delete: if isManagement() || isAgenteLecturas();
     }
 
     // New, structured path for receipts
-    // This matches: {condominioId}/Recibos/{fileName}.pdf
-    match /{condominioId}/Recibos/{fileName} {
+    match /condominios/{condominioId}/Recibos/{fileName} {
       allow read: if isActiveUser(); // Any active user can read. App logic filters who sees what.
-      allow write: if isManagement(); // Only management can generate and upload receipts.
+      allow create, update, delete: if isManagement(); // Only management can generate and upload receipts.
     }
   }
 }
