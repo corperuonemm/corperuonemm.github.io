@@ -28,7 +28,8 @@ service firebase.storage {
     }
 
     // New, structured path for receipts
-    match /Recibos/{condominioId}/{etapaId}/{torreId}/{deptoId}/{fileName} {
+    // The path is now /Recibos/{condominioId}/{fileName} where fileName includes all details
+    match /Recibos/{condominioId}/{fileName} {
       allow read: if isActiveUser(); // Any active user can read. App logic filters who sees what.
       allow write: if isManagement(); // Only management can generate and upload receipts.
     }

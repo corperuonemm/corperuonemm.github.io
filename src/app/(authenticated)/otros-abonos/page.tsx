@@ -280,11 +280,12 @@ export default function EmisionRecibosGeneralesPage() {
       });
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
-      const pdfBlob = pdfDoc.output('blob'); 
+      const pdfBlob = pdfDoc.output('blob');
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
-      // Corrected filename and path
-      const fileName = `recibo_${yearMonthDay}.pdf`;
-      const filePath = `Recibos/${selectedCondominio.id}/${deptoInfo.etapaId}/${deptoInfo.torreId}/${deptoInfo.id}/${fileName}`;
+      
+      const cleanPart = (str: string) => str.replace(/\s+/g, '_');
+      const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const filePath = `Recibos/${selectedCondominio.id}/${fileName}`;
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
@@ -506,4 +507,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
