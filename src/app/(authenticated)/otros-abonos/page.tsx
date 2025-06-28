@@ -15,7 +15,7 @@ import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate,
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 
-import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 import type {
   DepartamentoInfoPDF,
@@ -46,7 +46,7 @@ interface BillingConfig {
 
 
 export default function EmisionRecibosGeneralesPage() {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio();
   const { toast } = useToast();
 
@@ -242,6 +242,16 @@ export default function EmisionRecibosGeneralesPage() {
 
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<string | null> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
+    
+    // --- [DEBUG] START ---
+    console.log("[PDF DEBUG] Starting PDF generation for:", deptoInfo.id);
+    console.log("[PDF DEBUG] Authenticated User UID:", user?.uid || 'Not Logged In');
+    console.log("[PDF DEBUG] Condominio ID:", selectedCondominio?.id);
+    console.log("[PDF DEBUG] Etapa ID:", deptoInfo.etapaId);
+    console.log("[PDF DEBUG] Torre ID:", deptoInfo.torreId);
+    console.log("[PDF DEBUG] Depto ID:", deptoInfo.id);
+    // --- [DEBUG] END ---
+
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
         toast({ title: "Error de Datos", description: "Faltan IDs esenciales de condominio, etapa, torre o depto para generar la ruta.", variant: "destructive"});
         return null;
@@ -282,10 +292,14 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfBlob = pdfDoc.output('blob');
       
-      const cleanPart = (str: string) => str.replace(/\s+/g, '_');
+      const cleanPart = (str: string) => str.replace(/[^a-zA-Z0-9_-]/g, '_');
       const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
-      const fileName = `${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
+      const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
       const filePath = `${selectedCondominio.id}/Recibos/${fileName}`;
+      
+      // --- [DEBUG] START ---
+      console.log("[PDF DEBUG] Final file path for upload:", filePath);
+      // --- [DEBUG] END ---
 
       const fileRef = storageFirebaseRef(storage, filePath);
       
@@ -294,7 +308,8 @@ export default function EmisionRecibosGeneralesPage() {
         uploadTask.on('state_changed',
           (snapshot) => { const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100; setUploadProgress(prev => ({ ...prev, [compositeId]: progress })); },
           (error) => {
-            console.error("Error al subir PDF:", error); toast({ title: "Error al Subir PDF", variant: "destructive" });
+            console.error("[PDF DEBUG] Upload failed. Error object:", error);
+            toast({ title: "Error al Subir PDF", description: `Revisa la consola para ver los detalles. (${error.code})`, variant: "destructive" });
             setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; }); resolve(null);
           },
           async () => {
@@ -318,7 +333,8 @@ export default function EmisionRecibosGeneralesPage() {
         );
       });
     } catch (error: any) {
-      console.error("Error en handleGenerateAndUploadPdf:", error); toast({ title: "Error al Generar PDF", variant: "destructive" });
+      console.error("[PDF DEBUG] Error in handleGenerateAndUploadPdf:", error); 
+      toast({ title: "Error al Generar PDF", description: `Revisa la consola para ver detalles. (${error.message})`, variant: "destructive" });
       setUploadProgress(prev => { const newState = {...prev}; delete newState[compositeId]; return newState; });
       return null;
     }
@@ -507,3 +523,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
