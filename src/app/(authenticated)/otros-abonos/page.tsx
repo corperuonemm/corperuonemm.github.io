@@ -20,7 +20,7 @@ import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 
 // Type Imports
-import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
+import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
@@ -499,42 +499,53 @@ export default function EmisionRecibosGeneralesPage() {
       const batches: any[] = [writeBatch(db)];
       let currentBatchIndex = 0;
       let operationsInCurrentBatch = 0;
-      const MAX_OPS_PER_BATCH = 490;
   
       const nextBatch = () => {
-        if (operationsInCurrentBatch >= MAX_OPS_PER_BATCH) {
+        if (operationsInCurrentBatch >= 490) {
           currentBatchIndex++;
           batches.push(writeBatch(db));
           operationsInCurrentBatch = 0;
         }
       };
 
-      const yearMonth = format(new Date(), 'yyyy-MM');
-      const closeDate = endOfMonth(new Date());
-      const yearMonthDay = format(closeDate, 'yyyy-MM-dd');
+      // ** NUEVO PASO 1: Archivar recibos en la estructura de cada departamento **
+      const year = format(new Date(), 'yyyy');
+      const monthId = format(new Date(), 'MM'); // e.g., "06" for June
+      
+      for (const item of cierreMesData) {
+        const { deptoInfo, ...receiptDetails } = item;
+        if (!deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) continue;
 
-      const sourceRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
-      const recibosSnapshot = await getDocs(collection(db, sourceRecibosPath));
-
-      if (!recibosSnapshot.empty) {
-        const destinationParentDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos`, yearMonthDay);
+        nextBatch();
         
-        batches[currentBatchIndex].set(destinationParentDocRef, {
-          cerradoEn: Timestamp.now(),
-          cerradoPor: user.email,
-          resumen: {
-            totalRecibos: recibosSnapshot.size,
-            montoTotalFacturado: parseFloat(resumenGeneral.totalFacturado),
-          }
-        }, { merge: true });
+        // Path: .../departamentos/{deptoId}/{yearCollection}/{monthDocument}
+        const historicalReceiptRef = doc(db, 
+            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/${year}`, monthId
+        );
+        
+        const dataToSave = {
+            fechaGeneracion: Timestamp.now(),
+            cerradoPor: user?.email,
+            montoTotal: receiptDetails.montoTotalReciboSoles,
+            consumoAguaM3: receiptDetails.consumoAguaM3,
+            costoAguaSoles: receiptDetails.costoAguaSoles,
+            conceptosAplicados: receiptDetails.conceptosAplicados,
+            deptoInfoSnapshot: deptoInfo,
+            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion }
+        };
+        
+        batches[currentBatchIndex].set(historicalReceiptRef, dataToSave);
         operationsInCurrentBatch++;
+      }
 
-        for (const reciboDoc of recibosSnapshot.docs) {
+      // ** NUEVO PASO 2: Limpiar la colección temporal de recibos del mes **
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      const temporaryRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
+      const tempRecibosSnapshot = await getDocs(collection(db, temporaryRecibosPath));
+      for (const docToDelete of tempRecibosSnapshot.docs) {
           nextBatch();
-          const destinationReciboDocRef = doc(destinationParentDocRef, "departamentos", reciboDoc.id);
-          batches[currentBatchIndex].set(destinationReciboDocRef, reciboDoc.data());
+          batches[currentBatchIndex].delete(docToDelete.ref);
           operationsInCurrentBatch++;
-        }
       }
       
       const allDeptsForUpdate: { ref: DocumentReference, data: FirestoreDepartamentoData }[] = [];
