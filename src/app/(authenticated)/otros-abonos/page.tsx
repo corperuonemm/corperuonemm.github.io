@@ -78,9 +78,9 @@ export default function EmisionRecibosGeneralesPage() {
       const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
       try {
         const cierreDocSnap = await getDoc(cierreDocRef);
-        if (cierreDocSnap.exists()) {
+        const data = cierreDocSnap.data();
+        if (cierreDocSnap.exists() && data?.cerrado === true) {
           setIsMonthClosed(true);
-          const data = cierreDocSnap.data();
           if (data.cerradoEn instanceof Timestamp) {
             setMonthClosedAt(format(data.cerradoEn.toDate(), 'PPP p', { locale: es }));
           }
