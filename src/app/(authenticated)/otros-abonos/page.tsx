@@ -27,7 +27,7 @@ import type {
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 
 interface CalculoReciboItem {
@@ -520,6 +520,12 @@ export default function EmisionRecibosGeneralesPage() {
       {reciboParaVisualizar && (
         <Dialog open={isVerReciboDialogOpen} onOpenChange={setIsVerReciboDialogOpen}>
           <DialogContent className="max-w-4xl p-0">
+            <DialogHeader className="sr-only">
+              <DialogTitle>Vista Previa del Recibo: {reciboParaVisualizar.deptoInfo.nombreCliente}</DialogTitle>
+              <DialogDescription>
+                Este es el detalle del recibo de servicios para el departamento {reciboParaVisualizar.deptoInfo.numeroDepto} en {selectedCondominio?.nombre}.
+              </DialogDescription>
+            </DialogHeader>
              <ReciboPreview
                 id="recibo-preview-dialog"
                 selectedCondominio={condominioParaPreview}
