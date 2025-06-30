@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
-import { format, endOfMonth as dfnsEndOfMonth } from 'date-fns';
+import { format, endOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface Resumen {
@@ -44,7 +44,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   confirmCierreMes, isClosingMonth, yearMonth
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
-  const [isForceCierreDialogOpen, setIsForceCierreDialogOpen] = useState(false); // New state for the force close dialog
+  const [isForceCierreDialogOpen, setIsForceCierreDialogOpen] = useState(false);
 
   const displayMonth = useMemo(() => {
     if (!yearMonth) return "";
@@ -106,7 +106,6 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                     Cierre realizado el: {monthClosedAt}
                   </p>
                 )}
-                 {/* Temporary Button for testing */}
                 <Button 
                     variant="secondary" 
                     size="sm" 
@@ -122,7 +121,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                   Al cerrar el mes, se finalizarán los registros actuales y se preparará el sistema para el siguiente ciclo. Esta acción no se puede deshacer.
                 </p>
                 <div className="mt-4 p-3 bg-background/50 rounded-md border space-y-2">
-                  <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(dfnsEndOfMonth(new Date()), "PPP", { locale: es })}</span></p>
+                  <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(endOfMonth(new Date()), "PPP", { locale: es })}</span></p>
                   <Separator />
                   <h4 className="font-medium text-sm pt-1">Resumen de Acciones:</h4>
                   <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-2">
@@ -163,7 +162,6 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* New Dialog for forcing the month close */}
       <AlertDialog open={isForceCierreDialogOpen} onOpenChange={setIsForceCierreDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -176,7 +174,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                 <p>Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Por favor, revisa las acciones que se realizarán:</p>
                 <ul className="list-decimal list-inside space-y-2 text-muted-foreground text-xs">
                   <li>
-                    <strong>Archivado Histórico:</strong> Todos los recibos del mes actual se guardarán permanentemente en la estructura de cada departamento (`.../departamentos/{'{ID}'}/{'{Año}'}/{'{Mes}'}`).
+                    <strong>Archivado Permanente:</strong> Se creará un registro histórico inmutable de la facturación de este mes para cada departamento. Este registro se guardará dentro de la ruta de cada departamento, organizado por año y mes (ej: .../departamentos/A-101/2024/06).
                   </li>
                   <li>
                     <strong>Limpieza de Datos Temporales:</strong> La colección de recibos de trabajo de este mes será eliminada.
@@ -202,8 +200,8 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
             <AlertDialogCancel disabled={isClosingMonth} onClick={() => setIsForceCierreDialogOpen(false)}>Cancelar</AlertDialogCancel>
             <AlertDialogAction 
               onClick={() => {
-                setIsForceCierreDialogOpen(false); // Close this dialog
-                confirmCierreMes(); // Execute the action
+                setIsForceCierreDialogOpen(false);
+                confirmCierreMes();
               }} 
               disabled={isClosingMonth}
               className="bg-destructive hover:bg-destructive/90"
