@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -6,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
-import { format, endOfMonth } from 'date-fns';
+import { format, endOfMonth as dfnsEndOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface Resumen {
@@ -43,6 +44,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   confirmCierreMes, isClosingMonth, yearMonth
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
+  const [isForceCierreDialogOpen, setIsForceCierreDialogOpen] = useState(false); // New state for the force close dialog
 
   const displayMonth = useMemo(() => {
     if (!yearMonth) return "";
@@ -104,6 +106,15 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                     Cierre realizado el: {monthClosedAt}
                   </p>
                 )}
+                 {/* Temporary Button for testing */}
+                <Button 
+                    variant="secondary" 
+                    size="sm" 
+                    className="mt-4" 
+                    onClick={() => setIsForceCierreDialogOpen(true)}
+                    disabled={isClosingMonth}>
+                    Forzar Cierre de Mes (Prueba)
+                </Button>
               </div>
             ) : (
               <>
@@ -111,7 +122,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                   Al cerrar el mes, se finalizarán los registros actuales y se preparará el sistema para el siguiente ciclo. Esta acción no se puede deshacer.
                 </p>
                 <div className="mt-4 p-3 bg-background/50 rounded-md border space-y-2">
-                  <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(endOfMonth(new Date()), "PPP", { locale: es })}</span></p>
+                  <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(dfnsEndOfMonth(new Date()), "PPP", { locale: es })}</span></p>
                   <Separator />
                   <h4 className="font-medium text-sm pt-1">Resumen de Acciones:</h4>
                   <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-2">
@@ -147,6 +158,35 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
             <AlertDialogAction onClick={confirmCierreMes} disabled={isClosingMonth}>
               {isClosingMonth && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sí, Cerrar Mes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* New Dialog for forcing the month close */}
+      <AlertDialog open={isForceCierreDialogOpen} onOpenChange={setIsForceCierreDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-destructive" />
+              ¿Forzar Cierre de Mes (Prueba)?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Úsalo solo si necesitas corregir datos y entiendes las consecuencias.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isClosingMonth} onClick={() => setIsForceCierreDialogOpen(false)}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                setIsForceCierreDialogOpen(false); // Close this dialog
+                confirmCierreMes(); // Execute the action
+              }} 
+              disabled={isClosingMonth}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              {isClosingMonth && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Sí, Forzar Cierre
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
