@@ -1,7 +1,5 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import Link from 'next/link';
 import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -14,6 +12,7 @@ import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, o
 import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import Link from 'next/link';
 
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
@@ -28,6 +27,8 @@ import type {
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import ReciboPreview from '@/components/recibo/ReciboPreview';
 
 interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
@@ -56,6 +57,9 @@ export default function EmisionRecibosGeneralesPage() {
   const [conceptosGastoMesActual, setConceptosGastoMesActual] = useState<ConceptoGastoData[]>([]);
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
+  
+  const [reciboParaVisualizar, setReciboParaVisualizar] = useState<CalculoReciboItem | null>(null);
+  const [isVerReciboDialogOpen, setIsVerReciboDialogOpen] = useState(false);
 
   // State for global actions
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
@@ -415,6 +419,22 @@ export default function EmisionRecibosGeneralesPage() {
     });
   };
 
+  const handleOpenVerReciboDialog = (item: CalculoReciboItem) => {
+    setReciboParaVisualizar(item);
+    setIsVerReciboDialogOpen(true);
+  };
+  
+  const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
+      nombre: selectedCondominio.nombre,
+      direccion: selectedCondominio.direccion,
+      nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
+      bancoRecaudacion: selectedCondominio.bancoRecaudacion,
+      cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
+      cci: selectedCondominio.cci,
+      logoReciboUrl: selectedCondominio.logoReciboUrl,
+      cobros: selectedCondominio.cobros,
+   } : null;
+
   if (isLoadingCtxCondominio) {
     return (
       <div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>
@@ -480,11 +500,9 @@ export default function EmisionRecibosGeneralesPage() {
                               <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
                               <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Generado' ? 'bg-blue-100 text-blue-700' : item.estadoEmision === 'Enviado' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
                               <TableCell className="text-center">
-                                <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(item.deptoInfo.id)}&etapaId=${encodeURIComponent(item.deptoInfo.etapaId || '')}&torreId=${encodeURIComponent(item.deptoInfo.torreId || '')}`} passHref>
-                                    <Button variant="outline" size="icon" className="h-8 w-8" title="Ver detalle del recibo">
-                                        <Eye className="h-4 w-4" />
-                                    </Button>
-                                </Link>
+                                <Button variant="outline" size="icon" className="h-8 w-8" title="Ver detalle del recibo" onClick={() => handleOpenVerReciboDialog(item)}>
+                                  <Eye className="h-4 w-4" />
+                                </Button>
                               </TableCell>
                             </TableRow>
                           );
@@ -498,6 +516,33 @@ export default function EmisionRecibosGeneralesPage() {
           </>
         )}
       </div>
+
+      {reciboParaVisualizar && (
+        <Dialog open={isVerReciboDialogOpen} onOpenChange={setIsVerReciboDialogOpen}>
+          <DialogContent className="max-w-4xl p-0">
+             <ReciboPreview
+                id="recibo-preview-dialog"
+                selectedCondominio={condominioParaPreview}
+                currentDepartamento={reciboParaVisualizar.deptoInfo}
+                calculatedReceiptDates={calculatedReceiptDates}
+                isLoadingBillingConfig={isLoadingCierre}
+                totalAreaPropiedadesCliente={reciboParaVisualizar.deptoInfo.unidades.reduce((s, u) => s + u.area, 0)}
+                consumoData={{
+                    anterior: `${reciboParaVisualizar.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                    actual: `${reciboParaVisualizar.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                    total: `${reciboParaVisualizar.consumoAguaM3.toFixed(3)} m³`,
+                    totalNumerico: reciboParaVisualizar.consumoAguaM3,
+                }}
+                cargosData={reciboParaVisualizar.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) }))}
+                totalAPagarData={reciboParaVisualizar.montoTotalReciboSoles.toFixed(2)}
+                verificacionImagenUrl={reciboParaVisualizar.deptoInfo.url_foto_lectura_actual}
+                verificacionImagenUrlAnterior={reciboParaVisualizar.deptoInfo.url_foto_lectura_anterior}
+                precioAguaM3={precioAguaMesActual}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
     </ProtectedRouteClient>
   );
 }
