@@ -29,6 +29,8 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 
 interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
@@ -138,9 +140,10 @@ export default function EmisionRecibosGeneralesPage() {
       const allDeptsData: DepartamentoInfoPDF[] = [];
       const etapasSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas"));
       for (const etapaDoc of etapasSnapshot.docs) {
-        const etapaData = etapaDoc.data();
+        const etapaData = etapaDoc.data() as FirestoreEtapaData;
         const torresSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres"));
         for (const torreDoc of torresSnapshot.docs) {
+          const torreData = torreDoc.data() as FirestoreTorreData;
           const deptosSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos"));
           deptosSnapshot.forEach((deptoDocSnap) => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
@@ -158,6 +161,14 @@ export default function EmisionRecibosGeneralesPage() {
               url_foto_lectura_actual: data.url_foto_lectura_actual || null, url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
               participacion: selectedCondominio.porcentaje ? String(Number(participacionDepto.toFixed(4))) : "0.00",
               lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
+              etapaNombreTitularCuenta: etapaData.nombreTitularCuentaEtapa || null,
+              etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa || null,
+              etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa || null,
+              etapaCci: etapaData.cciEtapa || null,
+              torreNombreTitularCuenta: torreData.nombreTitularCuentaTorre || null,
+              torreBancoRecaudacion: torreData.bancoRecaudacionTorre || null,
+              torreCuentaRecaudacion: torreData.cuentaRecaudacionTorre || null,
+              torreCci: torreData.cciTorre || null,
             });
           });
         }
