@@ -1,6 +1,5 @@
-
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { Receipt, AlertTriangle, Building, Loader2, CreditCard, CheckCircle, XCircle, Eye, Banknote, CalendarClock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -29,6 +28,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { db } from '@/lib/firebase';
+import { doc, getDoc, type Timestamp } from 'firebase/firestore';
+import { format, addMonths, setDate, isPast, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface ReciboPago {
   id: string;
@@ -39,6 +42,24 @@ interface ReciboPago {
   fechaVencimiento: string;
   monto: number;
   estado: 'Pendiente' | 'Pagado' | 'Vencido';
+}
+
+// --- Nuevas Interfaces ---
+interface BillingConfig {
+  diaEmision?: number;
+  diaVencimiento?: number;
+  diaInicioMorosidad?: number;
+  plazoCorteServicio?: number;
+}
+
+interface FirestoreBillingConfig extends BillingConfig {
+  updatedAt: Timestamp;
+}
+
+interface NextCycleDates {
+  vencimiento?: string;
+  morosidad?: string;
+  corte?: string;
 }
 
 // Datos de ejemplo
@@ -61,17 +82,104 @@ export default function MisRecibosPage() {
   const [referenciaPago, setReferenciaPago] = useState("");
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
+  // --- Nuevo State y Lógica ---
+  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
+  const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
+  const [nextCycleDates, setNextCycleDates] = useState<NextCycleDates | null>(null);
+
+  const fetchBillingConfig = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+      setIsLoadingBillingConfig(false);
+      setBillingConfig(null);
+      return;
+    }
+    setIsLoadingBillingConfig(true);
+    try {
+      const path = `condominios/${selectedCondominio.id}/configuracion/facturacion`;
+      const docRef = doc(db, path);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        setBillingConfig(docSnap.data() as BillingConfig);
+      } else {
+        setBillingConfig(null);
+      }
+    } catch (error) {
+      console.error("Error fetching billing config:", error);
+      setBillingConfig(null);
+    } finally {
+      setIsLoadingBillingConfig(false);
+    }
+  }, [selectedCondominio?.id]);
+
+  useEffect(() => {
+    if (selectedCondominio) {
+      fetchBillingConfig();
+    }
+  }, [selectedCondominio, fetchBillingConfig]);
+  
+  const calculateSafeDate = (year: number, month: number, day: number): Date => {
+    const date = new Date(year, month, day);
+    if (date.getMonth() !== month) {
+        return new Date(year, month + 1, 0);
+    }
+    return date;
+  };
+
+  useEffect(() => {
+    if (!billingConfig) {
+      setNextCycleDates(null);
+      return;
+    }
+    const { diaEmision, diaVencimiento, diaInicioMorosidad, plazoCorteServicio } = billingConfig;
+
+    if (!diaEmision || !diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined) {
+      setNextCycleDates(null);
+      return;
+    }
+
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    
+    let vencimientoMonth = currentMonth;
+    let vencimientoYear = currentYear;
+    if (diaVencimiento < diaEmision) {
+      const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
+      vencimientoMonth = nextMonthDate.getMonth();
+      vencimientoYear = nextMonthDate.getFullYear();
+    }
+    const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, diaVencimiento);
+
+    let morosidadMonth = vencimientoDate.getMonth();
+    let morosidadYear = vencimientoDate.getFullYear();
+    if (diaInicioMorosidad <= diaVencimiento) {
+      const nextMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
+      morosidadMonth = nextMonthDate.getMonth();
+      morosidadYear = nextMonthDate.getFullYear();
+    }
+    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, diaInicioMorosidad);
+    
+    const corteDate = addDays(vencimientoDate, plazoCorteServicio);
+
+    const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
+
+    setNextCycleDates({
+      vencimiento: formatDateFns(vencimientoDate),
+      morosidad: formatDateFns(morosidadDate),
+      corte: formatDateFns(corteDate),
+    });
+  }, [billingConfig]);
+
+  // --- Fin Nuevo State y Lógica ---
+
   useEffect(() => {
     if (selectedCondominio) {
       setIsLoadingRecibos(true);
       // Simular carga de datos
       setTimeout(() => {
-        // Filtrar recibos por el rol del usuario (ejemplo simplificado)
-        // En una app real, esto vendría del backend basado en el usuario logueado.
-        if (role === 'manager' || role === 'admin') {
-          setRecibos(MOCK_RECIBOS); // El manager/admin ve todos los recibos
+        if (role === 'gerente' || role === 'administrador' || role === 'supervisor') {
+          setRecibos(MOCK_RECIBOS);
         } else {
-          // Simular que el usuario es "Familia Pérez" del Depto. A-101
           setRecibos(MOCK_RECIBOS.filter(r => r.departamentoId === 'A-101'));
         }
         setIsLoadingRecibos(false);
@@ -93,7 +201,6 @@ export default function MisRecibosPage() {
   const handleConfirmarPago = () => {
     if (!reciboAPagar) return;
     setIsProcessingPayment(true);
-    // Simular proceso de pago
     setTimeout(() => {
       setRecibos(prevRecibos =>
         prevRecibos.map(r =>
@@ -121,18 +228,12 @@ export default function MisRecibosPage() {
   };
   
   const recibosFiltrados = useMemo(() => {
-    if (role === 'manager' || role === 'admin') {
+    if (role === 'gerente' || role === 'administrador' || role === 'supervisor') {
       return recibos;
     }
-    // Asumimos que un usuario no-manager/admin solo ve sus propios recibos.
-    // Esta lógica necesitará ajustarse cuando haya una identificación real del departamento del usuario.
-    // Por ahora, si no es manager/admin, se muestra un ejemplo filtrado si no, todos.
-    // Esta es una simplificación para la UI.
-    const userIdDeptoSimulado = "A-101"; // Simular que este es el depto del usuario actual
+    const userIdDeptoSimulado = "A-101";
     return recibos.filter(r => r.departamentoId === userIdDeptoSimulado);
-
   }, [recibos, role]);
-
 
   if (isLoadingCondominio) {
     return (
@@ -162,9 +263,9 @@ export default function MisRecibosPage() {
               <p className="text-lg font-semibold">No has seleccionado un condominio</p>
               <p className="text-muted-foreground text-justify px-4 sm:px-8">
                 Para ver los recibos, primero debes seleccionar un condominio activo.
-                {role === 'manager' && " Puedes crear uno nuevo si aún no existe."}
+                {(role === 'gerente' || role === 'supervisor') && " Puedes crear uno nuevo si aún no existe."}
               </p>
-              {role === 'manager' && (
+              {(role === 'gerente' || role === 'supervisor') && (
                 <Link href="/condominio" passHref>
                   <Button variant="outline" className="rounded-xl">
                     <Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios
@@ -175,78 +276,118 @@ export default function MisRecibosPage() {
           </CardContent>
         </Card>
       ) : (
-        <Card className="shadow-lg rounded-2xl w-full">
-          <CardHeader>
-            <CardTitle>Mis Recibos Pendientes y Pagados</CardTitle>
-            <CardDescription>
-              Aquí puedes ver el historial de tus recibos de condominio para {selectedCondominio.nombre} y realizar los pagos pendientes.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoadingRecibos ? (
-              <div className="flex justify-center items-center py-10">
-                <Loader2 className="h-10 w-10 animate-spin text-primary" />
-                <p className="ml-4 text-muted-foreground">Cargando recibos...</p>
-              </div>
-            ) : recibosFiltrados.length === 0 ? (
-              <p className="text-muted-foreground text-center py-6">
-                No tienes recibos registrados para {role === 'manager' || role === 'admin' ? `el condominio ${selectedCondominio.nombre}` : 'tu departamento en este condominio'}.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-[200px]">Departamento</TableHead>
-                      <TableHead>Periodo</TableHead>
-                      <TableHead className="text-center">Vencimiento</TableHead>
-                      <TableHead className="text-right">Monto (S/.)</TableHead>
-                      <TableHead className="text-center">Estado</TableHead>
-                      <TableHead className="text-center">Acciones</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recibosFiltrados.map((recibo) => (
-                      <TableRow key={recibo.id} className={cn(recibo.estado === 'Vencido' && 'bg-red-50 dark:bg-red-900/20')}>
-                        <TableCell className="font-medium">{recibo.departamentoNombre}</TableCell>
-                        <TableCell>{recibo.periodo}</TableCell>
-                        <TableCell className="text-center">{recibo.fechaVencimiento}</TableCell>
-                        <TableCell className="text-right font-mono">{recibo.monto.toFixed(2)}</TableCell>
-                        <TableCell className="text-center">
-                          <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${getEstadoClass(recibo.estado)}`}>
-                            {recibo.estado}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <div className="flex items-center justify-center gap-2">
-                            {(recibo.estado === 'Pendiente' || recibo.estado === 'Vencido') && (
-                              <Button
-                                variant="default"
-                                size="sm"
-                                onClick={() => handleOpenPagoDialog(recibo)}
-                                className="h-8 text-xs rounded-lg bg-primary hover:bg-primary/90"
-                              >
-                                <CreditCard className="mr-1.5 h-3.5 w-3.5" /> Pagar
-                              </Button>
-                            )}
-                            {recibo.estado === 'Pagado' && (
-                               <CheckCircle className="h-5 w-5 text-green-600" />
-                            )}
-                             <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(recibo.departamentoId)}&reciboId=${recibo.id}`} passHref>
-                                <Button variant="outline" size="sm" className="h-8 text-xs rounded-lg">
-                                  <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver
-                                </Button>
-                              </Link>
-                          </div>
-                        </TableCell>
+        <>
+          <Card className="shadow-lg rounded-2xl w-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                  <CalendarClock className="h-5 w-5 text-primary" />
+                  Fechas del Ciclo de Facturación Actual
+              </CardTitle>
+              <CardDescription>
+                  Las siguientes fechas son estimadas para el ciclo actual y se basan en la configuración del condominio.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+                {isLoadingBillingConfig ? (
+                    <div className="flex justify-center items-center py-4">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                    </div>
+                ) : nextCycleDates ? (
+                    <ul className="space-y-2 text-sm">
+                        <li className="flex justify-between items-center">
+                            <span className="text-muted-foreground">Vencimiento del Recibo:</span>
+                            <span className="font-semibold text-destructive">{nextCycleDates.vencimiento}</span>
+                        </li>
+                        <li className="flex justify-between items-center">
+                            <span className="text-muted-foreground">Inicio de Morosidad:</span>
+                            <span className="font-semibold text-orange-600">{nextCycleDates.morosidad}</span>
+                        </li>
+                        <li className="flex justify-between items-center">
+                            <span className="text-muted-foreground">Fecha de Corte de Servicio (aprox.):</span>
+                            <span className="font-semibold text-red-700">{nextCycleDates.corte}</span>
+                        </li>
+                    </ul>
+                ) : (
+                    <p className="text-muted-foreground text-center text-sm py-4">
+                        Las fechas de facturación no están configuradas para este condominio.
+                    </p>
+                )}
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-lg rounded-2xl w-full">
+            <CardHeader>
+              <CardTitle>Mis Recibos Pendientes y Pagados</CardTitle>
+              <CardDescription>
+                Aquí puedes ver el historial de tus recibos de condominio para {selectedCondominio.nombre} y realizar los pagos pendientes.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoadingRecibos ? (
+                <div className="flex justify-center items-center py-10">
+                  <Loader2 className="h-10 w-10 animate-spin text-primary" />
+                  <p className="ml-4 text-muted-foreground">Cargando recibos...</p>
+                </div>
+              ) : recibosFiltrados.length === 0 ? (
+                <p className="text-muted-foreground text-center py-6">
+                  No tienes recibos registrados para {(role === 'gerente' || role === 'administrador' || role === 'supervisor') ? `el condominio ${selectedCondominio.nombre}` : 'tu departamento en este condominio'}.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="min-w-[200px]">Departamento</TableHead>
+                        <TableHead>Periodo</TableHead>
+                        <TableHead className="text-center">Vencimiento</TableHead>
+                        <TableHead className="text-right">Monto (S/.)</TableHead>
+                        <TableHead className="text-center">Estado</TableHead>
+                        <TableHead className="text-center">Acciones</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    </TableHeader>
+                    <TableBody>
+                      {recibosFiltrados.map((recibo) => (
+                        <TableRow key={recibo.id} className={cn(recibo.estado === 'Vencido' && 'bg-red-50 dark:bg-red-900/20')}>
+                          <TableCell className="font-medium">{recibo.departamentoNombre}</TableCell>
+                          <TableCell>{recibo.periodo}</TableCell>
+                          <TableCell className="text-center">{recibo.fechaVencimiento}</TableCell>
+                          <TableCell className="text-right font-mono">{recibo.monto.toFixed(2)}</TableCell>
+                          <TableCell className="text-center">
+                            <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${getEstadoClass(recibo.estado)}`}>
+                              {recibo.estado}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <div className="flex items-center justify-center gap-2">
+                              {(recibo.estado === 'Pendiente' || recibo.estado === 'Vencido') && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  onClick={() => handleOpenPagoDialog(recibo)}
+                                  className="h-8 text-xs rounded-lg bg-primary hover:bg-primary/90"
+                                >
+                                  <CreditCard className="mr-1.5 h-3.5 w-3.5" /> Pagar
+                                </Button>
+                              )}
+                              {recibo.estado === 'Pagado' && (
+                                 <CheckCircle className="h-5 w-5 text-green-600" />
+                              )}
+                               <Link href={`/recibo-usuario?deptoId=${encodeURIComponent(recibo.departamentoId)}&reciboId=${recibo.id}`} passHref>
+                                  <Button variant="outline" size="sm" className="h-8 text-xs rounded-lg">
+                                    <Eye className="mr-1.5 h-3.5 w-3.5" /> Ver
+                                  </Button>
+                                </Link>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
       )}
 
       {reciboAPagar && (
@@ -294,4 +435,3 @@ export default function MisRecibosPage() {
     </div>
   );
 }
-
