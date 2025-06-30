@@ -253,7 +253,7 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<{success: boolean, filePath?: string}> => {
-    const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
+    const { deptoInfo, consumoAguaM3, conceptosAplicados, montoTotalReciboSoles } = item;
     
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
         toast({ title: "Error de Datos", description: "Faltan IDs para generar la ruta.", variant: "destructive"});
@@ -449,6 +449,7 @@ export default function EmisionRecibosGeneralesPage() {
       cci: selectedCondominio.cci,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
       cobros: selectedCondominio.cobros,
+      mancomunado: selectedCondominio.mancomunado,
    } : null;
 
   if (isLoadingCtxCondominio) {

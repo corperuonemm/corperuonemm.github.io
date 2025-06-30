@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -118,11 +117,13 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
           {/* Columna Izquierda: Consumo y Unidades */}
           <div className="flex flex-col gap-4">
             <SeccionConsumoAgua consumo={consumoData} precioAguaM3={precioAguaM3} />
-            <SeccionUnidades
-              unidades={currentDepartamento?.unidades}
-              totalArea={totalAreaPropiedadesCliente}
-              participacion={currentDepartamento?.participacion}
-            />
+            {!selectedCondominio?.mancomunado && (
+              <SeccionUnidades
+                unidades={currentDepartamento?.unidades}
+                totalArea={totalAreaPropiedadesCliente}
+                participacion={currentDepartamento?.participacion}
+              />
+            )}
           </div>
 
           {/* Columna Derecha: Cargos */}
