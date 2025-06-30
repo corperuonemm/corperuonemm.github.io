@@ -132,7 +132,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                     <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
                   </ul>
                 </div>
-                <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isGeneratingAll || isNotifyingAll}>
+                <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0}>
                   {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
                 </Button>
@@ -171,8 +171,31 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
               <ShieldAlert className="h-5 w-5 text-destructive" />
               ¿Forzar Cierre de Mes (Prueba)?
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Úsalo solo si necesitas corregir datos y entiendes las consecuencias.
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm max-h-[50vh] overflow-y-auto pr-4">
+                <p>Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Por favor, revisa las acciones que se realizarán:</p>
+                <ul className="list-decimal list-inside space-y-2 text-muted-foreground text-xs">
+                  <li>
+                    <strong>Archivado Histórico:</strong> Todos los recibos del mes actual se guardarán permanentemente en la estructura de cada departamento (`.../departamentos/{'{ID}'}/{'{Año}'}/{'{Mes}'}`).
+                  </li>
+                  <li>
+                    <strong>Limpieza de Datos Temporales:</strong> La colección de recibos de trabajo de este mes será eliminada.
+                  </li>
+                  <li>
+                    <strong>Rotación de Lecturas (Deptos):</strong> Para cada departamento, la lectura y foto 'actual' del contómetro se moverán a 'anterior', y los campos 'actual' se vaciarán. La foto anterior antigua será eliminada.
+                  </li>
+                  <li>
+                    <strong>Rotación de Suministros:</strong> Para los suministros de agua del condominio, la lectura 'actual' pasará a ser la 'anterior' y los datos del mes (monto, consumo, etc.) se reiniciarán.
+                  </li>
+                  <li>
+                    <strong>Limpieza de Conceptos:</strong> Los conceptos de gasto configurados como "Eliminar al facturar" serán borrados.
+                  </li>
+                  <li>
+                    <strong>Bloqueo del Mes:</strong> Se creará (o sobrescribirá) el registro que marca este mes como "cerrado".
+                  </li>
+                </ul>
+                <p className="font-semibold text-destructive mt-2">¿Estás seguro de que quieres continuar?</p>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
