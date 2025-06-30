@@ -182,7 +182,16 @@ export default function EmisionRecibosGeneralesPage() {
           consumoAguaM3 = Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro);
         }
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
+        
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
+        
+        if (costoAguaSoles > 0 && precioM3 !== null) {
+          conceptosAplicadosAlDepto.push({
+            nombre: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`,
+            monto: costoAguaSoles,
+          });
+        }
+        
         let totalOtrosConceptosSoles = 0;
         fetchedConceptos.forEach(concepto => {
           let aplica = false;
@@ -243,12 +252,12 @@ export default function EmisionRecibosGeneralesPage() {
     return [r, g, b];
   };
 
-  const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<boolean> => {
+  const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<{success: boolean, filePath?: string}> => {
     const { deptoInfo, consumoAguaM3, costoAguaSoles, conceptosAplicados, montoTotalReciboSoles } = item;
     
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
         toast({ title: "Error de Datos", description: "Faltan IDs para generar la ruta.", variant: "destructive"});
-        return false;
+        return {success: false};
     }
 
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
@@ -269,11 +278,7 @@ export default function EmisionRecibosGeneralesPage() {
           total: `${consumoAguaM3.toFixed(3)} m³`, totalNumerico: consumoAguaM3
       };
       
-      const cargosDataForPDF: CargoItem[] = [];
-      if (costoAguaSoles > 0) {
-        cargosDataForPDF.push({ concepto: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioAguaMesActual?.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
-      }
-      cargosDataForPDF.push(...conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })));
+      const cargosDataForPDF: CargoItem[] = conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) }));
       const totalAPagarDataForPDF = montoTotalReciboSoles.toFixed(2);
       
       const pdfDoc = await generateReciboPDF({
@@ -292,7 +297,7 @@ export default function EmisionRecibosGeneralesPage() {
       const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
       const filePath = `condominios/${selectedCondominio.id}/Recibos/${yearMonthForStorage}/${fileName}`;
       
-      if (!user) { console.error("[PDF DEBUG] User not authenticated!"); return false; }
+      if (!user) { console.error("[PDF DEBUG] User not authenticated!"); return {success: false}; }
 
       const fileRef = storageRefFirebase(storage, filePath);
       
@@ -312,11 +317,11 @@ export default function EmisionRecibosGeneralesPage() {
       
       setCierreMesData(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, estadoEmision: 'Generado' } : d));
       
-      return true;
+      return {success: true, filePath: filePath};
     } catch (error: any) {
       console.error(`[PDF DEBUG] Error in handleGenerateAndUploadPdf for ${item.deptoInfo.id}:`, error); 
       toast({ title: `Error al Generar PDF para ${item.deptoInfo.id}`, description: `Revisa la consola para ver detalles.`, variant: "destructive" });
-      return false;
+      return {success: false};
     }
   };
 
@@ -336,8 +341,8 @@ export default function EmisionRecibosGeneralesPage() {
     for (let i = 0; i < itemsToGenerate.length; i++) {
         const item = itemsToGenerate[i];
         setGenerationProgress(i + 1);
-        const success = await handleGenerateAndUploadPdf(item);
-        if (success) {
+        const result = await handleGenerateAndUploadPdf(item);
+        if (result.success) {
             successCount++;
         } else {
             failCount++;
@@ -457,7 +462,7 @@ export default function EmisionRecibosGeneralesPage() {
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-2xl shadow-md"><div className="flex items-center gap-3"><Printer className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Emisión de Recibos Generales</h1></div></div>
         {!selectedCondominio ? (
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado condominio</p><p className="text-muted-foreground px-4 sm:px-8">Selecciona un condominio para ver esta sección.</p>{role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Selecciona un condominio para ver esta sección.</p>{role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
         ) : (
           <>
             <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-6 w-6 text-primary"/>Resumen del Cierre - {selectedCondominio.nombre}</CardTitle><CardDescription>Vistazo general de la facturación de este mes.</CardDescription></CardHeader><CardContent className="grid md:grid-cols-2 gap-4 text-sm"><div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><Users className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">N° de Recibos a Emitir:</p><p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p></div></div><div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><FilePieChart className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">Monto Total a Facturar:</p><p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p></div></div></CardContent></Card>
