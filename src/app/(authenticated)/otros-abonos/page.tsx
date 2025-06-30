@@ -1,48 +1,31 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
 import Link from 'next/link';
-import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle, ShieldAlert } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
-import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
+import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
-import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import { Separator } from "@/components/ui/separator"; 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
-import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
-import type {
-  DepartamentoInfoPDF,
-  CondominioInfoPDF,
-  CalculatedReceiptDates,
-  ConsumoData,
-  CargoItem,
-} from '@/app/(authenticated)/recibo-usuario/page';
 
+// Component Imports
+import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import ResumenCierre from '@/components/otros-abonos/ResumenCierre';
+import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
+import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
+import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
+
+// Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import ReciboPreview from '@/components/recibo/ReciboPreview';
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
+import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
+import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
 interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
@@ -59,7 +42,6 @@ interface BillingConfig {
   diaVencimiento?: number;
 }
 
-
 export default function EmisionRecibosGeneralesPage() {
   const { role, user } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio();
@@ -68,23 +50,19 @@ export default function EmisionRecibosGeneralesPage() {
   const [cierreMesData, setCierreMesData] = useState<CalculoReciboItem[]>([]);
   const [isLoadingCierre, setIsLoadingCierre] = useState(false);
   const [precioAguaMesActual, setPrecioAguaMesActual] = useState<number | null>(null);
-  const [conceptosGastoMesActual, setConceptosGastoMesActual] = useState<ConceptoGastoData[]>([]);
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
-  const [fullDepartmentsData, setFullDepartmentsData] = useState<DepartamentoInfoPDF[]>([]);
   
   const [reciboParaVisualizar, setReciboParaVisualizar] = useState<CalculoReciboItem | null>(null);
   const [isVerReciboDialogOpen, setIsVerReciboDialogOpen] = useState(false);
 
-  // State for global actions
   const [isGeneratingAll, setIsGeneratingAll] = useState(false);
   const [generationProgress, setGenerationProgress] = useState(0);
   const [generationTotal, setGenerationTotal] = useState(0);
+  
   const [isNotifyingAll, setIsNotifyingAll] = useState(false);
   const [notificationProgress, setNotificationProgress] = useState(0);
   const [notificationTotal, setNotificationTotal] = useState(0);
 
-  // State for Cierre Mes
-  const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
   const [isClosingMonth, setIsClosingMonth] = useState(false);
   const [isMonthClosed, setIsMonthClosed] = useState(false);
   const [monthClosedAt, setMonthClosedAt] = useState<string | null>(null);
@@ -118,7 +96,6 @@ export default function EmisionRecibosGeneralesPage() {
     };
     checkCierre();
   }, [selectedCondominio, yearMonth]);
-
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -160,8 +137,8 @@ export default function EmisionRecibosGeneralesPage() {
   
   const fetchDatosParaCierre = useCallback(async () => {
     if (!selectedCondominio?.id) {
-      setCierreMesData([]); setPrecioAguaMesActual(null); setConceptosGastoMesActual([]);
-      setBillingConfig(null); setFullDepartmentsData([]); return;
+      setCierreMesData([]); setPrecioAguaMesActual(null); 
+      setBillingConfig(null); return;
     }
     setIsLoadingCierre(true);
 
@@ -184,7 +161,6 @@ export default function EmisionRecibosGeneralesPage() {
       const qConceptos = firestoreQuery(conceptosCollRef, where("fechaCreacion", ">=", startOfCurrentMonth), where("fechaCreacion", "<=", endOfCurrentMonth), orderBy("fechaCreacion", "desc"));
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
-      setConceptosGastoMesActual(fetchedConceptos);
 
       const yearMonth = format(new Date(), 'yyyy-MM');
       const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
@@ -232,8 +208,7 @@ export default function EmisionRecibosGeneralesPage() {
         }
       }
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
-      setFullDepartmentsData(allDeptsData);
-
+      
       const calculosRecibos: CalculoReciboItem[] = allDeptsData.map(depto => {
         let consumoAguaM3 = 0;
         if (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') {
@@ -295,8 +270,10 @@ export default function EmisionRecibosGeneralesPage() {
   }, [selectedCondominio, toast]);
 
   useEffect(() => {
-    fetchDatosParaCierre();
-  }, [fetchDatosParaCierre]);
+    if (selectedCondominio && !isLoadingCtxCondominio) {
+      fetchDatosParaCierre();
+    }
+  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio]);
 
   const hslToRgb = (hslStr: string): [number, number, number] => {
     if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
@@ -510,7 +487,7 @@ export default function EmisionRecibosGeneralesPage() {
       mancomunado: selectedCondominio.mancomunado,
    } : null;
 
-   const confirmCerrarMes = async () => {
+  const confirmCierreMes = async () => {
     if (!selectedCondominio?.id || !user?.email) {
       toast({ title: "Error", description: "Faltan datos de condominio o usuario.", variant: "destructive" });
       return;
@@ -536,7 +513,6 @@ export default function EmisionRecibosGeneralesPage() {
       const closeDate = endOfMonth(new Date());
       const yearMonthDay = format(closeDate, 'yyyy-MM-dd');
 
-      // NEW STEP 1: Archive generated receipts to a dated document
       const sourceRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
       const recibosSnapshot = await getDocs(collection(db, sourceRecibosPath));
 
@@ -561,7 +537,6 @@ export default function EmisionRecibosGeneralesPage() {
         }
       }
       
-      // Step 2 & 3: Shift Water Meter Readings
       const allDeptsForUpdate: { ref: DocumentReference, data: FirestoreDepartamentoData }[] = [];
       const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
       for (const etapaDoc of etapasSnapshot.docs) {
@@ -601,7 +576,6 @@ export default function EmisionRecibosGeneralesPage() {
         operationsInCurrentBatch++;
       }
   
-      // Step 4: Handle recurring expenses & water supply
       const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
       const qConceptos = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
       const conceptosSnapshot = await getDocs(qConceptos);
@@ -649,10 +623,8 @@ export default function EmisionRecibosGeneralesPage() {
       toast({ title: "Error Crítico al Cerrar el Mes", description: error.message || "No se pudo completar el proceso. Revise la consola.", variant: "destructive" });
     } finally {
       setIsClosingMonth(false);
-      setIsCierreDialogOpen(false);
     }
   };
-
 
   if (isLoadingCtxCondominio) {
     return (
@@ -665,165 +637,43 @@ export default function EmisionRecibosGeneralesPage() {
       <div className="flex flex-col gap-6">
         <div className="bg-secondary p-4 rounded-2xl shadow-md"><div className="flex items-center gap-3"><Printer className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Emisión de Recibos Generales</h1></div></div>
         {!selectedCondominio ? (
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Selecciona un condominio para ver esta sección.</p>{role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div></CardContent></Card>
+          <div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Selecciona un condominio para ver esta sección.</p>{role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}</div>
         ) : (
           <>
-            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-6 w-6 text-primary"/>Resumen del Cierre - {selectedCondominio.nombre}</CardTitle><CardDescription>Vistazo general de la facturación de este mes.</CardDescription></CardHeader><CardContent className="grid md:grid-cols-2 gap-4 text-sm"><div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><Users className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">N° de Recibos a Emitir:</p><p className="font-semibold text-lg">{isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.numeroRecibos}</p></div></div><div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg border"><FilePieChart className="h-7 w-7 text-primary"/><div><p className="text-muted-foreground">Monto Total a Facturar:</p><p className="font-semibold text-lg">S/. {isLoadingCierre ? <Loader2 className="h-5 w-5 animate-spin"/> : resumenGeneral.totalFacturado}</p></div></div></CardContent></Card>
-            
-            <Card className="shadow-lg rounded-2xl">
-              <CardHeader><CardTitle>Proceso de Facturación</CardTitle><CardDescription>Ejecuta los pasos de facturación para todos los departamentos de forma masiva.</CardDescription></CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 border rounded-lg flex flex-col">
-                      <h3 className="font-semibold mb-2">Paso 1: Generar PDFs</h3>
-                      <p className="text-sm text-muted-foreground mb-3 flex-grow">
-                          Crea todos los archivos PDF para los recibos que están en estado "Pendiente". ({resumenGeneral.recibosPendientes} pendientes)
-                      </p>
-                      <Button onClick={handleGenerateAllPdfs} disabled={isClosingMonth || isMonthClosed || isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.recibosPendientes === 0} className="mt-auto">
-                          {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4"/>}
-                          {isGeneratingAll ? `Generando... (${generationProgress}/${generationTotal})` : `Generar PDFs Pendientes`}
-                      </Button>
-                      {isGeneratingAll && <Progress value={(generationProgress / generationTotal) * 100} className="mt-2" />}
-                    </div>
-
-                    <div className="p-4 border rounded-lg flex flex-col">
-                      <h3 className="font-semibold mb-2">Paso 2: Notificar por Correo</h3>
-                      <p className="text-sm text-muted-foreground mb-3 flex-grow">
-                          Envía un correo a cada residente que tenga un recibo "Generado" y un email registrado. ({resumenGeneral.emailsParaEnviar} listos para enviar)
-                      </p>
-                      <Button onClick={handleNotifyAllByEmail} disabled={isClosingMonth || isMonthClosed || isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.emailsParaEnviar === 0} className="mt-auto">
-                          {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
-                          {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar Recibos Generados`}
-                      </Button>
-                      {isNotifyingAll && <Progress value={(notificationProgress / notificationTotal) * 100} className="mt-2" />}
-                    </div>
-                </div>
-
-                <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">
-                  <h3 className="font-semibold text-destructive flex items-center gap-2">
-                      <ShieldAlert className="h-5 w-5"/>
-                      Paso 3: Confirmar Cierre del Mes (Acción Irreversible)
-                  </h3>
-                   {isMonthClosed ? (
-                      <div className="mt-2 text-center p-3 bg-green-100 dark:bg-green-900/40 rounded-md border border-green-500">
-                          <p className="font-semibold text-green-800 dark:text-green-300">Este mes ya ha sido cerrado.</p>
-                          <p className="text-xs text-green-700 dark:text-green-400">Cerrado el: {monthClosedAt || "Fecha no disponible"}</p>
-                      </div>
-                  ) : (
-                    <>
-                      <p className="text-xs text-muted-foreground mt-2">
-                          Al cerrar el mes, se finalizarán los registros actuales y se preparará el sistema para el siguiente ciclo. Esta acción no se puede deshacer.
-                      </p>
-                      <div className="mt-4 p-3 bg-background/50 rounded-md border space-y-2">
-                          <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(endOfMonth(new Date()), "PPP", { locale: es })}</span></p>
-                          <Separator />
-                          <h4 className="font-medium text-sm pt-1">Resumen de Acciones:</h4>
-                          <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-2">
-                              <li>Recibos Generados (PDF): <span className="font-semibold text-foreground">{resumenGeneral.recibosGenerados + resumenGeneral.correosEnviados} / {resumenGeneral.numeroRecibos}</span></li>
-                              <li>Correos Enviados: <span className="font-semibold text-foreground">{resumenGeneral.correosEnviados}</span></li>
-                              <li>Monto Total Facturado: <span className="font-semibold text-foreground">S/. {resumenGeneral.totalFacturado}</span></li>
-                              <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
-                          </ul>
-                      </div>
-                      <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isMonthClosed || isGeneratingAll || isNotifyingAll}>
-                          {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                          {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Tabla de Cierre de Mes</CardTitle><CardDescription>Detalle de los montos calculados por departamento. Para generar o enviar, usa los botones globales de arriba.</CardDescription></CardHeader>
-              <CardContent>
-                {isLoadingCierre ? (
-                  <div className="flex justify-center items-center py-10"><Loader2 className="h-10 w-10 animate-spin text-primary" /><p className="ml-4 text-muted-foreground">Calculando cierre...</p></div>
-                ) : cierreMesData.length === 0 ? (
-                   <p className="text-muted-foreground text-center py-6">No hay datos para procesar el cierre.</p>
-                ) : (
-                  <div className="overflow-auto max-h-[490px] rounded-lg border">
-                    <Table><TableHeader><TableRow><TableHead className="min-w-[250px]">Propietario / Depto.</TableHead><TableHead className="text-right">Total Recibo (S/.)</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
-                      <TableBody>
-                        {cierreMesData.map((item) => {
-                          const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
-                          return (
-                            <TableRow key={compositeId}>
-                              <TableCell><div className="font-medium">{item.deptoInfo.nombreCliente}</div><div className="text-xs text-muted-foreground">{item.deptoInfo.etapaNombre} - {item.deptoInfo.torreNombre} - {item.deptoInfo.numeroDepto}</div></TableCell>
-                              <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
-                              <TableCell className="text-center"><span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Generado' ? 'bg-blue-100 text-blue-700' : item.estadoEmision === 'Enviado' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>{item.estadoEmision}</span></TableCell>
-                              <TableCell className="text-center">
-                                <Button variant="outline" size="icon" className="h-8 w-8" title="Ver detalle del recibo" onClick={() => handleOpenVerReciboDialog(item)}>
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <ResumenCierre resumen={resumenGeneral} isLoading={isLoadingCierre} condominioNombre={selectedCondominio.nombre} />
+            <ProcesoFacturacion
+              resumen={resumenGeneral}
+              isMonthClosed={isMonthClosed}
+              monthClosedAt={monthClosedAt}
+              isLoading={isLoadingCierre}
+              isGeneratingAll={isGeneratingAll}
+              generationProgress={generationProgress}
+              generationTotal={generationTotal}
+              isNotifyingAll={isNotifyingAll}
+              notificationProgress={notificationProgress}
+              notificationTotal={notificationTotal}
+              handleGenerateAllPdfs={handleGenerateAllPdfs}
+              handleNotifyAllByEmail={handleNotifyAllByEmail}
+              confirmCierreMes={confirmCierreMes}
+              isClosingMonth={isClosingMonth}
+            />
+            <TablaCierreMes
+              cierreMesData={cierreMesData}
+              isLoading={isLoadingCierre}
+              onVerRecibo={handleOpenVerReciboDialog}
+            />
           </>
         )}
       </div>
-
-       <AlertDialog open={isCierreDialogOpen} onOpenChange={setIsCierreDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5 text-destructive"/>
-              ¿Confirmar Cierre de Mes?
-            </DialogTitle>
-            <DialogDescription>
-              Esta acción es <strong>IRREVERSIBLE</strong>. Se archivarán los datos actuales, se rotarán las lecturas de agua y se limpiarán los conceptos temporales para preparar el siguiente ciclo de facturación. ¿Estás seguro de que deseas continuar?
-            </DialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isClosingMonth}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmCerrarMes} disabled={isClosingMonth}>
-              {isClosingMonth && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-              Sí, Cerrar Mes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {reciboParaVisualizar && (
-        <Dialog open={isVerReciboDialogOpen} onOpenChange={setIsVerReciboDialogOpen}>
-          <DialogContent className="max-w-4xl p-0">
-            <DialogHeader className="p-4 border-b">
-              <DialogTitle>Vista Previa del Recibo: {reciboParaVisualizar.deptoInfo.nombreCliente}</DialogTitle>
-              <DialogDescription className="sr-only">
-                Este es el detalle del recibo de servicios para el departamento {reciboParaVisualizar.deptoInfo.numeroDepto} en {selectedCondominio?.nombre}.
-              </DialogDescription>
-            </DialogHeader>
-             <ReciboPreview
-                id="recibo-preview-dialog"
-                selectedCondominio={condominioParaPreview}
-                currentDepartamento={reciboParaVisualizar.deptoInfo}
-                calculatedReceiptDates={calculatedReceiptDates}
-                isLoadingBillingConfig={isLoadingCierre}
-                totalAreaPropiedadesCliente={reciboParaVisualizar.deptoInfo.unidades.reduce((s, u) => s + u.area, 0)}
-                consumoData={{
-                    anterior: `${reciboParaVisualizar.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                    actual: `${reciboParaVisualizar.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                    total: `${reciboParaVisualizar.consumoAguaM3.toFixed(3)} m³`,
-                    totalNumerico: reciboParaVisualizar.consumoAguaM3,
-                }}
-                cargosData={reciboParaVisualizar.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) }))}
-                totalAPagarData={reciboParaVisualizar.montoTotalReciboSoles.toFixed(2)}
-                verificacionImagenUrl={reciboParaVisualizar.deptoInfo.url_foto_lectura_actual}
-                verificacionImagenUrlAnterior={reciboParaVisualizar.deptoInfo.url_foto_lectura_anterior}
-                precioAguaM3={precioAguaMesActual}
-            />
-          </DialogContent>
-        </Dialog>
-      )}
-
+      <DialogoVerRecibo
+        isOpen={isVerReciboDialogOpen}
+        onOpenChange={setIsVerReciboDialogOpen}
+        recibo={reciboParaVisualizar}
+        condominio={condominioParaPreview}
+        calculatedReceiptDates={calculatedReceiptDates}
+        isLoading={isLoadingCierre}
+        precioAguaM3={precioAguaMesActual}
+      />
     </ProtectedRouteClient>
   );
 }
-
