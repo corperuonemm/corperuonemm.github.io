@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -180,7 +179,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                 <p>Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Por favor, revisa las acciones que se realizarán:</p>
                 <ul className="list-decimal list-inside space-y-2 text-muted-foreground text-xs">
                   <li>
-                     <strong>Archivado Histórico:</strong> Todos los recibos del mes actual se guardarán permanentemente en la estructura de cada departamento (`.../departamentos/{ID}/{Año}/{Mes}`).
+                     <strong>Archivado Histórico:</strong> Todos los recibos del mes actual se guardarán permanentemente en la estructura de cada departamento (`.../departamentos/[ID]/[Año]/[Mes]`).
                   </li>
                   <li>
                     <strong>Limpieza de Datos Temporales:</strong> La colección de recibos de trabajo de este mes será eliminada.
