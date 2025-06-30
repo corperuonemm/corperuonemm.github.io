@@ -307,8 +307,7 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    // Always calculate for the NEXT month in "Mi Edificio"
-    const referenceDate = addMonths(new Date(), 1);
+    const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
     
@@ -349,7 +348,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -497,7 +496,7 @@ export default function MiCondominioPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CalendarDays className="h-6 w-6 text-primary"/>
-                    Fechas para el Siguiente Ciclo de Facturación (Estimado)
+                    Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -512,7 +511,7 @@ export default function MiCondominioPage() {
                     </ul>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo Siguiente (Estimado):</h4>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas Estimadas:</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
                       <li>Fecha de Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
                       <li>Fecha de Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>

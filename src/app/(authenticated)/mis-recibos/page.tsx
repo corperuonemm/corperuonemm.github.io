@@ -156,8 +156,7 @@ export default function MisRecibosPage() {
       return null;
     }
 
-    // Always calculate for the CURRENT month in "Mis Recibos"
-    const referenceDate = new Date();
+    const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
@@ -188,7 +187,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
   // --- Fin Nuevo State y Lógica ---
 
