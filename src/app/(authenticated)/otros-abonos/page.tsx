@@ -37,7 +37,6 @@ import type {
 
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/hooks/useFacturacionIndividualLogic';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
@@ -572,7 +571,7 @@ export default function EmisionRecibosGeneralesPage() {
   
       // Step 4: Handle recurring expenses & water supply
       const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
-      const qConceptos = query(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
+      const qConceptos = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
       const conceptosSnapshot = await getDocs(qConceptos);
       conceptosSnapshot.forEach(docSnap => {
           nextBatch();
@@ -794,4 +793,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
