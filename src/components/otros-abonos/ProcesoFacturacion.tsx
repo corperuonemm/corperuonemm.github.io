@@ -104,7 +104,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                     <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
                   </ul>
                 </div>
-                <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isMonthClosed || isGeneratingAll || isNotifyingAll}>
+                <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isGeneratingAll || isNotifyingAll}>
                   {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
                 </Button>
