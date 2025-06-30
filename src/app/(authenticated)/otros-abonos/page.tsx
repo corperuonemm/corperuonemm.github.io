@@ -1,5 +1,7 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
@@ -12,7 +14,6 @@ import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, o
 import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-import Link from 'next/link';
 
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
@@ -506,7 +507,7 @@ export default function EmisionRecibosGeneralesPage() {
                 ) : cierreMesData.length === 0 ? (
                    <p className="text-muted-foreground text-center py-6">No hay datos para procesar el cierre.</p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="overflow-auto max-h-[490px] rounded-lg border">
                     <Table><TableHeader><TableRow><TableHead className="min-w-[250px]">Propietario / Depto.</TableHead><TableHead className="text-right">Total Recibo (S/.)</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                       <TableBody>
                         {cierreMesData.map((item) => {
@@ -537,9 +538,9 @@ export default function EmisionRecibosGeneralesPage() {
       {reciboParaVisualizar && (
         <Dialog open={isVerReciboDialogOpen} onOpenChange={setIsVerReciboDialogOpen}>
           <DialogContent className="max-w-4xl p-0">
-            <DialogHeader className="sr-only">
+            <DialogHeader className="p-4 border-b">
               <DialogTitle>Vista Previa del Recibo: {reciboParaVisualizar.deptoInfo.nombreCliente}</DialogTitle>
-              <DialogDescription>
+              <DialogDescription className="sr-only">
                 Este es el detalle del recibo de servicios para el departamento {reciboParaVisualizar.deptoInfo.numeroDepto} en {selectedCondominio?.nombre}.
               </DialogDescription>
             </DialogHeader>
