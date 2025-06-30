@@ -308,11 +308,8 @@ export default function MisRecibosPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                   <CalendarClock className="h-5 w-5 text-primary" />
-                  Fechas del Ciclo de Facturación {isMonthClosed ? "Siguiente" : "Actual"}
+                  Cronograma de Control de Recibos
               </CardTitle>
-              <CardDescription>
-                  Las siguientes fechas son estimadas y se basan en la configuración del condominio.
-              </CardDescription>
             </CardHeader>
             <CardContent>
                 {isLoadingBillingConfig ? (
@@ -336,7 +333,7 @@ export default function MisRecibosPage() {
                     </ul>
                 ) : (
                     <p className="text-muted-foreground text-center text-sm py-4">
-                        Las fechas de facturación no están configuradas para este condominio.
+                        El cronograma de control no está configurado para este condominio.
                     </p>
                 )}
             </CardContent>
