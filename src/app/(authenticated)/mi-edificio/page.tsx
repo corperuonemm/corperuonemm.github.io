@@ -307,7 +307,7 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    const baseDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+    const baseDate = new Date();
     const currentYear = baseDate.getFullYear();
     const currentMonth = baseDate.getMonth();
     
@@ -348,7 +348,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig, isMonthClosed]);
+  }, [billingConfig]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -496,7 +496,7 @@ export default function MiCondominioPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CalendarDays className="h-6 w-6 text-primary"/>
-                    Ciclo de Facturación {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
+                    Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
