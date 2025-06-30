@@ -508,9 +508,9 @@ export default function EmisionRecibosGeneralesPage() {
         }
       };
 
-      // ** NUEVO PASO 1: Archivar recibos en la estructura de cada departamento **
+      // ** PASO 1: Archivar recibos en la estructura de cada departamento **
       const year = format(new Date(), 'yyyy');
-      const monthId = format(new Date(), 'MM'); // e.g., "06" for June
+      const month = format(new Date(), 'MM'); // e.g., "06" for June
       
       for (const item of cierreMesData) {
         const { deptoInfo, ...receiptDetails } = item;
@@ -518,9 +518,8 @@ export default function EmisionRecibosGeneralesPage() {
 
         nextBatch();
         
-        // Path: .../departamentos/{deptoId}/{yearCollection}/{monthDocument}
         const historicalReceiptRef = doc(db, 
-            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/${year}`, monthId
+            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/${year}`, month
         );
         
         const dataToSave = {
@@ -538,7 +537,7 @@ export default function EmisionRecibosGeneralesPage() {
         operationsInCurrentBatch++;
       }
 
-      // ** NUEVO PASO 2: Limpiar la colección temporal de recibos del mes **
+      // ** PASO 2: Limpiar la colección temporal de recibos del mes **
       const yearMonth = format(new Date(), 'yyyy-MM');
       const temporaryRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
       const tempRecibosSnapshot = await getDocs(collection(db, temporaryRecibosPath));
@@ -667,6 +666,7 @@ export default function EmisionRecibosGeneralesPage() {
               handleNotifyAllByEmail={handleNotifyAllByEmail}
               confirmCierreMes={confirmCierreMes}
               isClosingMonth={isClosingMonth}
+              yearMonth={yearMonth}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}

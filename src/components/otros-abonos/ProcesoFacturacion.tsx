@@ -1,13 +1,13 @@
 
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
-import { format, endOfMonth } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface Resumen {
@@ -34,15 +34,24 @@ interface ProcesoFacturacionProps {
   handleNotifyAllByEmail: () => void;
   confirmCierreMes: () => void;
   isClosingMonth: boolean;
+  yearMonth: string;
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   resumen, isMonthClosed, monthClosedAt, isLoading,
   isGeneratingAll, generationProgress, generationTotal, handleGenerateAllPdfs,
   isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
-  confirmCierreMes, isClosingMonth
+  confirmCierreMes, isClosingMonth, yearMonth
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
+
+  const displayMonth = useMemo(() => {
+    if (!yearMonth) return "";
+    const [year, month] = yearMonth.split('-');
+    const date = new Date(Number(year), Number(month) - 1, 1);
+    const formatted = format(date, "MMMM yyyy", { locale: es });
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  }, [yearMonth]);
 
   return (
     <>
@@ -84,9 +93,18 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
               Paso 3: Confirmar Cierre del Mes (Acción Irreversible)
             </h3>
             {isMonthClosed ? (
-              <div className="mt-2 text-center p-3 bg-green-100 dark:bg-green-900/40 rounded-md border border-green-500">
-                <p className="font-semibold text-green-800 dark:text-green-300">Este mes ya ha sido cerrado.</p>
-                <p className="text-xs text-green-700 dark:text-green-400">Cerrado el: {monthClosedAt || "Fecha no disponible"}</p>
+               <div className="mt-2 text-center p-3 bg-green-100 dark:bg-green-900/40 rounded-md border border-green-500">
+                <p className="font-semibold text-green-800 dark:text-green-300 capitalize">
+                  El mes de {displayMonth} ya ha sido cerrado.
+                </p>
+                <p className="text-xs text-green-700 dark:text-green-400">
+                  El proceso se habilitará de nuevo para el siguiente ciclo.
+                </p>
+                {monthClosedAt && (
+                  <p className="text-xs text-green-700 dark:text-green-400 mt-1">
+                    Cierre realizado el: {monthClosedAt}
+                  </p>
+                )}
               </div>
             ) : (
               <>
