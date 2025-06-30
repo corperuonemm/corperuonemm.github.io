@@ -66,10 +66,36 @@ export default function MiCondominioPage() {
   const [isCustomPlazoActive, setIsCustomPlazoActive] = useState(false);
   const [customPlazoValue, setCustomPlazoValue] = useState<string>("");
 
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
+  const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
+
   const configDocPath = useCallback(() => {
     if (!selectedCondominio?.id) return null;
     return `condominios/${selectedCondominio.id}/configuracion/facturacion`;
   }, [selectedCondominio?.id]);
+
+  useEffect(() => {
+    if (!selectedCondominio?.id) {
+      setIsMonthClosed(false);
+      return;
+    }
+    const checkCierre = async () => {
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      try {
+        const cierreDocSnap = await getDoc(cierreDocRef);
+        const data = cierreDocSnap.data();
+        if (cierreDocSnap.exists() && data?.cerrado === true) {
+          setIsMonthClosed(true);
+        } else {
+          setIsMonthClosed(false);
+        }
+      } catch (error) {
+        console.error("Error checking for month closure:", error);
+        setIsMonthClosed(false);
+      }
+    };
+    checkCierre();
+  }, [selectedCondominio, yearMonth]);
 
   const fetchBillingConfig = useCallback(async () => {
     const path = configDocPath();
@@ -280,10 +306,10 @@ export default function MiCondominioPage() {
     if (!billingConfig.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) {
       return null;
     }
-
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
+    
+    const baseDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+    const currentYear = baseDate.getFullYear();
+    const currentMonth = baseDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
         let dt = new Date(year, month, day);
@@ -322,7 +348,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -468,7 +494,10 @@ export default function MiCondominioPage() {
             {hasEstablishedDates && !isEditingDates && nextCycleDates && (
               <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Ciclo de Facturación Actual (Estimado)</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <CalendarDays className="h-6 w-6 text-primary"/>
+                    Ciclo de Facturación {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div>
@@ -482,7 +511,7 @@ export default function MiCondominioPage() {
                     </ul>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo Actual (Estimado):</h4>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado):</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
                       <li>Fecha de Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
                       <li>Fecha de Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>

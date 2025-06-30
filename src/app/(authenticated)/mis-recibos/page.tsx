@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -86,6 +87,32 @@ export default function MisRecibosPage() {
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
   const [nextCycleDates, setNextCycleDates] = useState<NextCycleDates | null>(null);
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
+  const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
+
+  useEffect(() => {
+    if (!selectedCondominio?.id) {
+      setIsMonthClosed(false);
+      return;
+    }
+    const checkCierre = async () => {
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      try {
+        const cierreDocSnap = await getDoc(cierreDocRef);
+        const data = cierreDocSnap.data();
+        if (cierreDocSnap.exists() && data?.cerrado === true) {
+          setIsMonthClosed(true);
+        } else {
+          setIsMonthClosed(false);
+        }
+      } catch (error) {
+        console.error("Error checking for month closure:", error);
+        setIsMonthClosed(false);
+      }
+    };
+    checkCierre();
+  }, [selectedCondominio, yearMonth]);
+
 
   const fetchBillingConfig = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -137,9 +164,9 @@ export default function MisRecibosPage() {
       return;
     }
 
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
+    const baseDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+    const currentYear = baseDate.getFullYear();
+    const currentMonth = baseDate.getMonth();
     
     let vencimientoMonth = currentMonth;
     let vencimientoYear = currentYear;
@@ -168,7 +195,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     });
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
   // --- Fin Nuevo State y Lógica ---
 
@@ -281,10 +308,10 @@ export default function MisRecibosPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                   <CalendarClock className="h-5 w-5 text-primary" />
-                  Fechas del Ciclo de Facturación Actual
+                  Fechas del Ciclo de Facturación {isMonthClosed ? "Siguiente" : "Actual"}
               </CardTitle>
               <CardDescription>
-                  Las siguientes fechas son estimadas para el ciclo actual y se basan en la configuración del condominio.
+                  Las siguientes fechas son estimadas y se basan en la configuración del condominio.
               </CardDescription>
             </CardHeader>
             <CardContent>
