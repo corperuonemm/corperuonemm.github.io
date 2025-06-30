@@ -1,8 +1,7 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle } from "lucide-react";
+import { Printer, AlertTriangle, Building, Loader2, Eye, Send, TrendingUp, Users, FilePieChart, FileDown, Mail, CheckCircle, ShieldAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -14,6 +13,7 @@ import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, o
 import { format, addMonths, setDate, isPast, endOfMonth, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import { Separator } from "@/components/ui/separator"; 
 
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
@@ -97,8 +97,17 @@ export default function EmisionRecibosGeneralesPage() {
     const totalFacturado = cierreMesData.reduce((sum, item) => sum + item.montoTotalReciboSoles, 0);
     const recibosPendientes = cierreMesData.filter(item => item.estadoEmision === 'Pendiente').length;
     const recibosGenerados = cierreMesData.filter(item => item.estadoEmision === 'Generado').length;
+    const correosEnviados = cierreMesData.filter(item => item.estadoEmision === 'Enviado').length;
     const emailsParaEnviar = cierreMesData.filter(item => item.estadoEmision === 'Generado' && !!item.deptoInfo.correo).length;
-    return { numeroRecibos, totalFacturado: totalFacturado.toFixed(2), recibosPendientes, recibosGenerados, emailsParaEnviar };
+    
+    return { 
+      numeroRecibos, 
+      totalFacturado: totalFacturado.toFixed(2), 
+      recibosPendientes, 
+      recibosGenerados,
+      correosEnviados,
+      emailsParaEnviar
+    };
   }, [cierreMesData]);
   
   const fetchDatosParaCierre = useCallback(async () => {
@@ -471,31 +480,55 @@ export default function EmisionRecibosGeneralesPage() {
             
             <Card className="shadow-lg rounded-2xl">
               <CardHeader><CardTitle>Proceso de Facturación</CardTitle><CardDescription>Ejecuta los pasos de facturación para todos los departamentos de forma masiva.</CardDescription></CardHeader>
-              <CardContent className="space-y-4">
-                <div className="p-4 border rounded-lg">
-                  <h3 className="font-semibold mb-2">Paso 1: Generar PDFs</h3>
-                  <p className="text-sm text-muted-foreground mb-3">
-                    Crea todos los archivos PDF para los recibos que están en estado "Pendiente". Esto los subirá a Firebase Storage.
-                    ({resumenGeneral.recibosPendientes} recibos pendientes de generar)
-                  </p>
-                  <Button onClick={handleGenerateAllPdfs} disabled={isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.recibosPendientes === 0}>
-                      {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4"/>}
-                      {isGeneratingAll ? `Generando... (${generationProgress}/${generationTotal})` : `Generar Todos los PDFs Pendientes`}
-                  </Button>
-                  {isGeneratingAll && <Progress value={(generationProgress / generationTotal) * 100} className="mt-2" />}
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 border rounded-lg flex flex-col">
+                      <h3 className="font-semibold mb-2">Paso 1: Generar PDFs</h3>
+                      <p className="text-sm text-muted-foreground mb-3 flex-grow">
+                          Crea todos los archivos PDF para los recibos que están en estado "Pendiente". ({resumenGeneral.recibosPendientes} pendientes)
+                      </p>
+                      <Button onClick={handleGenerateAllPdfs} disabled={isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.recibosPendientes === 0} className="mt-auto">
+                          {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4"/>}
+                          {isGeneratingAll ? `Generando... (${generationProgress}/${generationTotal})` : `Generar PDFs Pendientes`}
+                      </Button>
+                      {isGeneratingAll && <Progress value={(generationProgress / generationTotal) * 100} className="mt-2" />}
+                    </div>
+
+                    <div className="p-4 border rounded-lg flex flex-col">
+                      <h3 className="font-semibold mb-2">Paso 2: Notificar por Correo</h3>
+                      <p className="text-sm text-muted-foreground mb-3 flex-grow">
+                          Envía un correo a cada residente que tenga un recibo "Generado" y un email registrado. ({resumenGeneral.emailsParaEnviar} listos para enviar)
+                      </p>
+                      <Button onClick={handleNotifyAllByEmail} disabled={isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.emailsParaEnviar === 0} className="mt-auto">
+                          {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
+                          {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar Recibos Generados`}
+                      </Button>
+                      {isNotifyingAll && <Progress value={(notificationProgress / notificationTotal) * 100} className="mt-2" />}
+                    </div>
                 </div>
 
-                <div className="p-4 border rounded-lg">
-                  <h3 className="font-semibold mb-2">Paso 2: Notificar por Correo</h3>
-                   <p className="text-sm text-muted-foreground mb-3">
-                    Envía un correo electrónico a cada residente que tenga un recibo "Generado" y un email registrado.
-                    ({resumenGeneral.emailsParaEnviar} emails listos para enviar)
+                <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">
+                  <h3 className="font-semibold text-destructive flex items-center gap-2">
+                      <ShieldAlert className="h-5 w-5"/>
+                      Paso 3: Confirmar Cierre del Mes (Acción Irreversible)
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-2">
+                      Al cerrar el mes, se finalizarán los registros actuales y se preparará el sistema para el siguiente ciclo. Esta acción no se puede deshacer.
                   </p>
-                  <Button onClick={handleNotifyAllByEmail} disabled={isGeneratingAll || isNotifyingAll || isLoadingCierre || resumenGeneral.emailsParaEnviar === 0}>
-                      {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Mail className="mr-2 h-4 w-4"/>}
-                      {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar Recibos Generados por Correo`}
+                  <div className="mt-4 p-3 bg-background/50 rounded-md border space-y-2">
+                      <p className="text-sm">Fecha de Cierre: <span className="font-semibold">{format(endOfMonth(new Date()), "PPP", { locale: es })}</span></p>
+                      <Separator />
+                      <h4 className="font-medium text-sm pt-1">Resumen de Acciones:</h4>
+                      <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-2">
+                          <li>Recibos Generados (PDF): <span className="font-semibold text-foreground">{resumenGeneral.recibosGenerados + resumenGeneral.correosEnviados} / {resumenGeneral.numeroRecibos}</span></li>
+                          <li>Correos Enviados: <span className="font-semibold text-foreground">{resumenGeneral.correosEnviados}</span></li>
+                          <li>Monto Total Facturado: <span className="font-semibold text-foreground">S/. {resumenGeneral.totalFacturado}</span></li>
+                          <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
+                      </ul>
+                  </div>
+                  <Button className="w-full mt-4" variant="destructive" disabled={true}>
+                      Cerrar Mes y Preparar el Siguiente (Próximamente)
                   </Button>
-                  {isNotifyingAll && <Progress value={(notificationProgress / notificationTotal) * 100} className="mt-2" />}
                 </div>
               </CardContent>
             </Card>
