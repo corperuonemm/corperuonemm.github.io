@@ -152,40 +152,34 @@ export default function MisRecibosPage() {
   };
 
   const nextCycleDates = useMemo<NextCycleDates | null>(() => {
-    if (!billingConfig) {
-      return null;
-    }
-    const { diaEmision, diaVencimiento, diaInicioMorosidad, plazoCorteServicio } = billingConfig;
-
-    if (!diaEmision || !diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined) {
+    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) {
       return null;
     }
 
-    const baseDate = new Date();
-    // If month is closed, calculate for the next month, otherwise use the current month.
-    const referenceDate = baseDate;
+    // Always calculate for the CURRENT month in "Mis Recibos"
+    const referenceDate = new Date();
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
     let vencimientoMonth = currentMonth;
     let vencimientoYear = currentYear;
-    if (diaVencimiento < diaEmision) {
+    if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
       const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
       vencimientoMonth = nextMonthDate.getMonth();
       vencimientoYear = nextMonthDate.getFullYear();
     }
-    const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, diaVencimiento);
+    const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, billingConfig.diaVencimiento);
 
     let morosidadMonth = vencimientoDate.getMonth();
     let morosidadYear = vencimientoDate.getFullYear();
-    if (diaInicioMorosidad <= diaVencimiento) {
+    if (billingConfig.diaInicioMorosidad <= billingConfig.diaVencimiento) {
       const nextMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
       morosidadMonth = nextMonthDate.getMonth();
       morosidadYear = nextMonthDate.getFullYear();
     }
-    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, diaInicioMorosidad);
+    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, billingConfig.diaInicioMorosidad);
     
-    const corteDate = addDays(vencimientoDate, plazoCorteServicio);
+    const corteDate = addDays(vencimientoDate, billingConfig.plazoCorteServicio);
 
     const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
 
@@ -194,7 +188,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig, isMonthClosed]);
+  }, [billingConfig]);
 
   // --- Fin Nuevo State y Lógica ---
 
@@ -309,6 +303,9 @@ export default function MisRecibosPage() {
                   <CalendarClock className="h-5 w-5 text-primary" />
                   Cronograma de Control de Recibos
               </CardTitle>
+              <CardDescription>
+                Fechas clave para el ciclo de facturación actual.
+              </CardDescription>
             </CardHeader>
             <CardContent>
                 {isLoadingBillingConfig ? (

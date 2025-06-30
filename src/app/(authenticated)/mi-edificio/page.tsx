@@ -303,15 +303,14 @@ export default function MiCondominioPage() {
   ];
 
   const nextCycleDates = useMemo<NextCycleDates | null>(() => {
-    if (!billingConfig.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) {
+    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) {
       return null;
     }
     
-    const baseDate = new Date();
-    // If month is closed, calculate for the next month, otherwise use the current month.
-    const referenceDate = baseDate;
-    const currentYear = referenceDate.getFullYear();
-    const currentMonth = referenceDate.getMonth();
+    // Always calculate for the NEXT month in "Mi Edificio"
+    const referenceDate = addMonths(new Date(), 1);
+    const nextMonthYear = referenceDate.getFullYear();
+    const nextMonth = referenceDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
         let dt = new Date(year, month, day);
@@ -321,23 +320,23 @@ export default function MiCondominioPage() {
         return dt;
     };
 
-    const emisionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
+    const emisionDate = calculateSafeDate(nextMonthYear, nextMonth, billingConfig.diaEmision);
 
-    let vencimientoMonth = currentMonth;
-    let vencimientoYear = currentYear;
+    let vencimientoMonth = nextMonth;
+    let vencimientoYear = nextMonthYear;
     if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
-        const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
-        vencimientoMonth = nextMonthDate.getMonth();
-        vencimientoYear = nextMonthDate.getFullYear();
+        const nextVencimientoMonthDate = addMonths(new Date(nextMonthYear, nextMonth, 1), 1);
+        vencimientoMonth = nextVencimientoMonthDate.getMonth();
+        vencimientoYear = nextVencimientoMonthDate.getFullYear();
     }
     const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, billingConfig.diaVencimiento);
 
     let morosidadMonth = vencimientoDate.getMonth();
     let morosidadYear = vencimientoDate.getFullYear();
     if (billingConfig.diaInicioMorosidad <= billingConfig.diaVencimiento) {
-        const nextMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
-        morosidadMonth = nextMonthDate.getMonth();
-        morosidadYear = nextMonthDate.getFullYear();
+        const nextMorosidadMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
+        morosidadMonth = nextMorosidadMonthDate.getMonth();
+        morosidadYear = nextMorosidadMonthDate.getFullYear();
     }
     const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, billingConfig.diaInicioMorosidad);
     
@@ -350,7 +349,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig, isMonthClosed]);
+  }, [billingConfig]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -498,7 +497,7 @@ export default function MiCondominioPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CalendarDays className="h-6 w-6 text-primary"/>
-                    Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
+                    Fechas para el Siguiente Ciclo de Facturación (Estimado)
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -513,7 +512,7 @@ export default function MiCondominioPage() {
                     </ul>
                   </div>
                   <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado):</h4>
+                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas para el Ciclo Siguiente (Estimado):</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
                       <li>Fecha de Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
                       <li>Fecha de Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
