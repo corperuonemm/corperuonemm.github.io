@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
-import { format, endOfMonth } from 'date-fns';
+import { format, endOfMonth, addMonths, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface Resumen {
@@ -54,6 +54,12 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
     return formatted.charAt(0).toUpperCase() + formatted.slice(1);
   }, [yearMonth]);
 
+  const nextCycleStartDate = useMemo(() => {
+    const nextMonth = addMonths(new Date(), 1);
+    const firstDayOfNextMonth = startOfMonth(nextMonth);
+    return format(firstDayOfNextMonth, "PPP", { locale: es });
+  }, []);
+
   return (
     <>
       <Card className="shadow-lg rounded-2xl">
@@ -99,7 +105,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                   El mes de {displayMonth} ya ha sido cerrado.
                 </p>
                 <p className="text-xs text-green-700 dark:text-green-400">
-                  El proceso se habilitará de nuevo para el siguiente ciclo.
+                  El proceso se habilitará de nuevo el <span className="font-bold">{nextCycleStartDate}</span>.
                 </p>
                 {monthClosedAt && (
                   <p className="text-xs text-green-700 dark:text-green-400 mt-1">
@@ -174,7 +180,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                 <p>Esta es una acción de prueba y es <strong>IRREVERSIBLE</strong>. Se volverá a ejecutar todo el proceso de cierre para el mes actual. Por favor, revisa las acciones que se realizarán:</p>
                 <ul className="list-decimal list-inside space-y-2 text-muted-foreground text-xs">
                   <li>
-                    <strong>Archivado Permanente:</strong> Se creará un registro histórico inmutable de la facturación de este mes para cada departamento. Este registro se guardará dentro de la ruta de cada departamento, organizado por año y mes (ej: .../departamentos/A-101/2024/06).
+                     <strong>Archivado Histórico:</strong> Todos los recibos del mes actual se guardarán permanentemente en la estructura de cada departamento (`.../departamentos/{ID}/{Año}/{Mes}`).
                   </li>
                   <li>
                     <strong>Limpieza de Datos Temporales:</strong> La colección de recibos de trabajo de este mes será eliminada.
