@@ -308,8 +308,10 @@ export default function MiCondominioPage() {
     }
     
     const baseDate = new Date();
-    const currentYear = baseDate.getFullYear();
-    const currentMonth = baseDate.getMonth();
+    // If month is closed, calculate for the next month, otherwise use the current month.
+    const referenceDate = isMonthClosed ? addMonths(baseDate, 1) : baseDate;
+    const currentYear = referenceDate.getFullYear();
+    const currentMonth = referenceDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
         let dt = new Date(year, month, day);
@@ -348,7 +350,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
 
   if (isLoadingCondominio || authLoading) {

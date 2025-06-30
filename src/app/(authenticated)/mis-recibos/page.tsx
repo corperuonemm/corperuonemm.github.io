@@ -86,7 +86,6 @@ export default function MisRecibosPage() {
   // --- Nuevo State y Lógica ---
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
-  const [nextCycleDates, setNextCycleDates] = useState<NextCycleDates | null>(null);
   const [isMonthClosed, setIsMonthClosed] = useState(false);
   const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
 
@@ -152,21 +151,21 @@ export default function MisRecibosPage() {
     return date;
   };
 
-  useEffect(() => {
+  const nextCycleDates = useMemo<NextCycleDates | null>(() => {
     if (!billingConfig) {
-      setNextCycleDates(null);
-      return;
+      return null;
     }
     const { diaEmision, diaVencimiento, diaInicioMorosidad, plazoCorteServicio } = billingConfig;
 
     if (!diaEmision || !diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined) {
-      setNextCycleDates(null);
-      return;
+      return null;
     }
 
     const baseDate = new Date();
-    const currentYear = baseDate.getFullYear();
-    const currentMonth = baseDate.getMonth();
+    // If month is closed, calculate for the next month, otherwise use the current month.
+    const referenceDate = isMonthClosed ? addMonths(baseDate, 1) : baseDate;
+    const currentYear = referenceDate.getFullYear();
+    const currentMonth = referenceDate.getMonth();
     
     let vencimientoMonth = currentMonth;
     let vencimientoYear = currentYear;
@@ -190,12 +189,12 @@ export default function MisRecibosPage() {
 
     const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
 
-    setNextCycleDates({
+    return {
       vencimiento: formatDateFns(vencimientoDate),
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
-    });
-  }, [billingConfig]);
+    };
+  }, [billingConfig, isMonthClosed]);
 
   // --- Fin Nuevo State y Lógica ---
 
