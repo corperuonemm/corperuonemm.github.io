@@ -163,7 +163,7 @@ export default function MisRecibosPage() {
 
     const baseDate = new Date();
     // If month is closed, calculate for the next month, otherwise use the current month.
-    const referenceDate = isMonthClosed ? addMonths(baseDate, 1) : baseDate;
+    const referenceDate = baseDate;
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
