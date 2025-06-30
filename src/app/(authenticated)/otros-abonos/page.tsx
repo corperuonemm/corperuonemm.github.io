@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -530,8 +531,37 @@ export default function EmisionRecibosGeneralesPage() {
           operationsInCurrentBatch = 0;
         }
       };
-  
-      // Step 3: Shift Water Meter Readings
+
+      const yearMonth = format(new Date(), 'yyyy-MM');
+      const closeDate = endOfMonth(new Date());
+      const yearMonthDay = format(closeDate, 'yyyy-MM-dd');
+
+      // NEW STEP 1: Archive generated receipts to a dated document
+      const sourceRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
+      const recibosSnapshot = await getDocs(collection(db, sourceRecibosPath));
+
+      if (!recibosSnapshot.empty) {
+        const destinationParentDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos`, yearMonthDay);
+        
+        batches[currentBatchIndex].set(destinationParentDocRef, {
+          cerradoEn: Timestamp.now(),
+          cerradoPor: user.email,
+          resumen: {
+            totalRecibos: recibosSnapshot.size,
+            montoTotalFacturado: parseFloat(resumenGeneral.totalFacturado),
+          }
+        }, { merge: true });
+        operationsInCurrentBatch++;
+
+        for (const reciboDoc of recibosSnapshot.docs) {
+          nextBatch();
+          const destinationReciboDocRef = doc(destinationParentDocRef, "departamentos", reciboDoc.id);
+          batches[currentBatchIndex].set(destinationReciboDocRef, reciboDoc.data());
+          operationsInCurrentBatch++;
+        }
+      }
+      
+      // Step 2 & 3: Shift Water Meter Readings
       const allDeptsForUpdate: { ref: DocumentReference, data: FirestoreDepartamentoData }[] = [];
       const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
       for (const etapaDoc of etapasSnapshot.docs) {
@@ -549,7 +579,9 @@ export default function EmisionRecibosGeneralesPage() {
         if (data.url_foto_lectura_anterior) {
           try {
             const oldPhotoRef = storageRefFirebase(storage, data.url_foto_lectura_anterior);
-            await deleteObject(oldPhotoRef);
+            deleteObject(oldPhotoRef).catch(storageError => {
+                 if (storageError.code !== 'storage/object-not-found') console.error(`Failed to delete old photo ${data.url_foto_lectura_anterior}:`, storageError);
+            });
           } catch (storageError: any) {
             if (storageError.code !== 'storage/object-not-found') console.error(`Failed to delete old photo ${data.url_foto_lectura_anterior}:`, storageError);
           }
@@ -600,14 +632,15 @@ export default function EmisionRecibosGeneralesPage() {
           batches[currentBatchIndex].update(docSnap.ref, updatedSuministro);
           operationsInCurrentBatch++;
       });
+      
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      batches[currentBatchIndex].set(cierreDocRef, { cerrado: true, cerradoEn: Timestamp.now(), cerradoPor: user.email });
+      operationsInCurrentBatch++;
   
       for (const batch of batches) {
         await batch.commit();
       }
       
-      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
-      await setDoc(cierreDocRef, { cerrado: true, cerradoEn: Timestamp.now(), cerradoPor: user.email });
-  
       toast({ title: "¡Mes Cerrado Exitosamente!", description: "Se han procesado todos los pasos para preparar el siguiente ciclo." });
       fetchDatosParaCierre();
       setIsMonthClosed(true);
@@ -740,13 +773,13 @@ export default function EmisionRecibosGeneralesPage() {
        <AlertDialog open={isCierreDialogOpen} onOpenChange={setIsCierreDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2">
               <ShieldAlert className="h-5 w-5 text-destructive"/>
               ¿Confirmar Cierre de Mes?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
+            </DialogTitle>
+            <DialogDescription>
               Esta acción es <strong>IRREVERSIBLE</strong>. Se archivarán los datos actuales, se rotarán las lecturas de agua y se limpiarán los conceptos temporales para preparar el siguiente ciclo de facturación. ¿Estás seguro de que deseas continuar?
-            </AlertDialogDescription>
+            </DialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isClosingMonth}>Cancelar</AlertDialogCancel>
@@ -793,3 +826,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
