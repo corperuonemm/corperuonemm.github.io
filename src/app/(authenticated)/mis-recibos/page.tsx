@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy } from 'firebase/firestore';
-import { format, isPast, parseISO } from 'date-fns';
+import { format, isPast, parseISO, endOfMonth, addMonths, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -47,6 +47,14 @@ interface GroupedReceipt {
   receipts: ReceiptInfo[];
 }
 
+interface BillingConfig {
+  diaEmision?: number;
+  diaVencimiento?: number;
+  diaInicioMorosidad?: number;
+  plazoCorteServicio?: number;
+}
+
+
 export default function MisRecibosPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
@@ -56,6 +64,83 @@ export default function MisRecibosPage() {
   const [isLoadingRecibos, setIsLoadingRecibos] = useState(true);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [selectedReceipts, setSelectedReceipts] = useState<Map<string, Set<string>>>(new Map());
+
+  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
+  const [isLoadingConfig, setIsLoadingConfig] = useState(true);
+
+  useEffect(() => {
+    if (!selectedCondominio?.id) {
+      setBillingConfig(null);
+      setIsLoadingConfig(false);
+      return;
+    }
+    const fetchConfig = async () => {
+      setIsLoadingConfig(true);
+      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+      try {
+        const docSnap = await getDoc(configDocRef);
+        if (docSnap.exists()) {
+          setBillingConfig(docSnap.data() as BillingConfig);
+        } else {
+          setBillingConfig(null);
+        }
+      } catch (error) {
+        console.error("Error fetching billing config:", error);
+        setBillingConfig(null);
+      } finally {
+        setIsLoadingConfig(false);
+      }
+    };
+    fetchConfig();
+  }, [selectedCondominio]);
+
+
+  const cycleDates = useMemo(() => {
+    if (!billingConfig) {
+      return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    }
+    const { diaVencimiento, diaInicioMorosidad, plazoCorteServicio, diaEmision } = billingConfig;
+
+    if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) {
+      return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    }
+
+    const today = new Date();
+    const referenceDate = today.getDate() < diaEmision ? addMonths(today, -1) : today;
+    const currentYear = referenceDate.getFullYear();
+    const currentMonth = referenceDate.getMonth();
+
+    const calculateSafeDate = (year: number, month: number, day: number): Date => {
+      let dt = new Date(year, month, day);
+      if (dt.getMonth() !== month) {
+        dt = endOfMonth(new Date(year, month, 1));
+      }
+      return dt;
+    };
+
+    const vencimientoDate = calculateSafeDate(currentYear, currentMonth, diaVencimiento);
+
+    let morosidadMonth = currentMonth;
+    let morosidadYear = currentYear;
+    if (diaInicioMorosidad <= diaVencimiento) {
+        const nextMorosidadMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
+        morosidadMonth = nextMorosidadMonthDate.getMonth();
+        morosidadYear = nextMorosidadMonthDate.getFullYear();
+    }
+    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, diaInicioMorosidad);
+    
+    const corteDate = addDays(vencimientoDate, plazoCorteServicio);
+
+    const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
+
+    return {
+      vencimiento: formatDateFns(vencimientoDate),
+      morosidad: formatDateFns(morosidadDate),
+      corte: formatDateFns(corteDate),
+    };
+  }, [billingConfig]);
+
+
 
   const toggleRowExpansion = (deptoId: string) => {
     setExpandedRows(prev => {
@@ -197,108 +282,143 @@ export default function MisRecibosPage() {
         {!selectedCondominio && !isLoadingCondominio ? (
           <Card className="shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Para ver los recibos, primero selecciona un condominio.</p></div></CardContent></Card>
         ) : (
-          <Card className="shadow-lg rounded-2xl">
-            <CardHeader><CardTitle>Recibos de Condominio</CardTitle><CardDescription>Historial de recibos para {selectedCondominio?.nombre || 'el condominio seleccionado'}.</CardDescription></CardHeader>
-            <CardContent>
-              {isLoadingRecibos || isLoadingCondominio ? (
-                <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando recibos...</p></div>
-              ) : groupedRecibos.length === 0 ? (
-                <p className="text-center text-muted-foreground py-10">No hay recibos registrados.</p>
-              ) : (
-                <div className="overflow-x-auto"><Table>
-                  <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Periodo</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado (S/.)</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {groupedRecibos.map((group) => {
-                      const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
-                      const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal : sum, 0);
-                      const latestReceipt = group.receipts[0];
-                      const latestYear = latestReceipt?.periodo.split(' ').pop() || 'N/A';
-                      const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Vencimiento del Mes</CardTitle>
+                  <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{isLoadingConfig ? <Loader2 className="h-6 w-6 animate-spin"/> : cycleDates.vencimiento}</div>
+                  <p className="text-xs text-muted-foreground">Fecha límite de pago sin recargos.</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Inicio de Morosidad</CardTitle>
+                  <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{isLoadingConfig ? <Loader2 className="h-6 w-6 animate-spin"/> : cycleDates.morosidad}</div>
+                  <p className="text-xs text-muted-foreground">Fecha a partir de la cual se aplica mora.</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Plazo de Corte</CardTitle>
+                  <Scissors className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{isLoadingConfig ? <Loader2 className="h-6 w-6 animate-spin"/> : cycleDates.corte}</div>
+                  <p className="text-xs text-muted-foreground">Fecha estimada para corte de servicios.</p>
+                </CardContent>
+              </Card>
+            </div>
+          
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader><CardTitle>Recibos de Condominio</CardTitle><CardDescription>Historial de recibos para {selectedCondominio?.nombre || 'el condominio seleccionado'}.</CardDescription></CardHeader>
+              <CardContent>
+                {isLoadingRecibos || isLoadingCondominio ? (
+                  <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando recibos...</p></div>
+                ) : groupedRecibos.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-10">No hay recibos registrados.</p>
+                ) : (
+                  <div className="overflow-x-auto"><Table>
+                    <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Periodo</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado (S/.)</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {groupedRecibos.map((group) => {
+                        const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
+                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal : sum, 0);
+                        const latestReceipt = group.receipts[0];
+                        const latestYear = latestReceipt?.periodo.split(' ').pop() || 'N/A';
+                        const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
 
-                      
-                      let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
-                      if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
-                      else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente';
+                        
+                        let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
+                        if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
+                        else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente';
 
-                      const isExpanded = expandedRows.has(group.deptoInfo.id);
-                      const hasOlderReceipts = group.receipts.length > 0;
+                        const isExpanded = expandedRows.has(group.deptoInfo.id);
+                        const hasOlderReceipts = group.receipts.length > 0;
 
-                      return (
-                        <React.Fragment key={group.deptoInfo.id}>
-                          <TableRow className={estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-1">
-                                {hasOlderReceipts && (
-                                  <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>
-                                    {isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
-                                    <span className="sr-only">Expandir</span>
-                                  </Button>
-                                )}
-                                <span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell>{latestYear}</TableCell>
-                            <TableCell>{latestDueDate}</TableCell>
-                            <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
-                            <TableCell className="text-center">
-                              <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={(estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : ''}>
-                                {estadoGeneral}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handlePagarSeleccionados(group.deptoInfo.id, totalSeleccionado)}>Pagar Seleccionados</Button>
-                            </TableCell>
-                          </TableRow>
-                          {isExpanded && (
-                            <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3">
-                              <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4>
-                              <Table>
-                                <TableHeader>
-                                  <TableRow>
-                                    <TableHead className="h-8 w-12"><Checkbox
-                                        checked={group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').every(r => deptoSelections.has(r.id)) && group.receipts.some(r => r.estado === 'Pendiente' || r.estado === 'Vencido')}
-                                        onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}
-                                        aria-label="Seleccionar todos los pendientes"
-                                    /></TableHead>
-                                    <TableHead className="h-8 text-xs">Periodo</TableHead>
-                                    <TableHead className="h-8 text-xs">Vencimiento</TableHead>
-                                    <TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
-                                    <TableHead className="h-8 text-xs text-center">Estado</TableHead>
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {group.receipts.map(recibo => {
-                                      const isPendiente = recibo.estado === 'Pendiente' || recibo.estado === 'Vencido';
-                                      return (
-                                          <TableRow key={recibo.id}>
-                                              <TableCell className="py-1"><Checkbox
-                                                  checked={deptoSelections.has(recibo.id)}
-                                                  onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)}
-                                                  disabled={!isPendiente}
-                                              /></TableCell>
-                                              <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell>
-                                              <TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
-                                              <TableCell className="py-1 text-xs text-right font-medium">S/. {recibo.montoTotal.toFixed(2)}</TableCell>
-                                              <TableCell className="py-1 text-xs text-center">
-                                                  <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600')}>
-                                                      {recibo.estado}
-                                                  </Badge>
-                                              </TableCell>
-                                          </TableRow>
-                                      );
-                                  })}
-                                </TableBody>
-                              </Table>
-                            </div></TableCell></TableRow>
-                          )}
-                        </React.Fragment>
-                      )
-                    })}
-                  </TableBody>
-                </Table></div>
-              )}
-            </CardContent>
-          </Card>
+                        return (
+                          <React.Fragment key={group.deptoInfo.id}>
+                            <TableRow className={estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
+                              <TableCell className="font-medium">
+                                <div className="flex items-center gap-1">
+                                  {hasOlderReceipts && (
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>
+                                      {isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
+                                      <span className="sr-only">Expandir</span>
+                                    </Button>
+                                  )}
+                                  <span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell>{latestYear}</TableCell>
+                              <TableCell>{latestDueDate}</TableCell>
+                              <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
+                              <TableCell className="text-center">
+                                <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={(estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : ''}>
+                                  {estadoGeneral}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-center">
+                                <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handlePagarSeleccionados(group.deptoInfo.id, totalSeleccionado)}>Pagar Seleccionados</Button>
+                              </TableCell>
+                            </TableRow>
+                            {isExpanded && (
+                              <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3">
+                                <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4>
+                                <Table>
+                                  <TableHeader>
+                                    <TableRow>
+                                      <TableHead className="h-8 w-12"><Checkbox
+                                          checked={group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').every(r => deptoSelections.has(r.id)) && group.receipts.some(r => r.estado === 'Pendiente' || r.estado === 'Vencido')}
+                                          onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}
+                                          aria-label="Seleccionar todos los pendientes"
+                                      /></TableHead>
+                                      <TableHead className="h-8 text-xs">Periodo</TableHead>
+                                      <TableHead className="h-8 text-xs">Vencimiento</TableHead>
+                                      <TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
+                                      <TableHead className="h-8 text-xs text-center">Estado</TableHead>
+                                    </TableRow>
+                                  </TableHeader>
+                                  <TableBody>
+                                    {group.receipts.map(recibo => {
+                                        const isPendiente = recibo.estado === 'Pendiente' || recibo.estado === 'Vencido';
+                                        return (
+                                            <TableRow key={recibo.id}>
+                                                <TableCell className="py-1"><Checkbox
+                                                    checked={deptoSelections.has(recibo.id)}
+                                                    onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)}
+                                                    disabled={!isPendiente}
+                                                /></TableCell>
+                                                <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell>
+                                                <TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
+                                                <TableCell className="py-1 text-xs text-right font-medium">S/. {recibo.montoTotal.toFixed(2)}</TableCell>
+                                                <TableCell className="py-1 text-xs text-center">
+                                                    <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600')}>
+                                                        {recibo.estado}
+                                                    </Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                  </TableBody>
+                                </Table>
+                              </div></TableCell></TableRow>
+                            )}
+                          </React.Fragment>
+                        )
+                      })}
+                    </TableBody>
+                  </Table></div>
+                )}
+              </CardContent>
+            </Card>
+          </>
         )}
       </div>
     </ProtectedRouteClient>
