@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
@@ -181,15 +182,14 @@ export default function EmisionRecibosGeneralesPage() {
   const fetchDatosParaCierre = useCallback(async () => {
     if (!selectedCondominio?.id || !billingPeriod) {
       setCierreMesData([]); setPrecioAguaMesActual(null); 
-      setBillingConfig(null); return;
+      return;
     }
     setIsLoadingCierre(true);
 
     try {
-      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
-      const configSnap = await getDoc(configDocRef);
-      if (configSnap.exists()) setBillingConfig(configSnap.data() as BillingConfig);
-
+      // The redundant fetch for billingConfig is removed from here to prevent the loop.
+      // The component will use the `billingConfig` state variable which is already being managed by its own useEffect.
+      
       let precioM3: number | null = null;
       const suministrosAguaQuery = firestoreQuery( collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc") );
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
