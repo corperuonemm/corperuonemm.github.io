@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
@@ -22,8 +21,8 @@ import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
-import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -534,6 +533,7 @@ export default function EmisionRecibosGeneralesPage() {
         );
         
         const dataToSave = {
+            condominioIdAplicable: selectedCondominio.id,
             fechaGeneracion: Timestamp.now(),
             cerradoPor: user?.email,
             estado: 'Pendiente',

@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where } from 'firebase/firestore';
 import { format, isPast, addMonths, setDate, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -71,45 +71,48 @@ export default function MisRecibosPage() {
     const allReceipts: ReceiptItem[] = [];
 
     try {
-      const etapasSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas"));
-      for (const etapaDoc of etapasSnapshot.docs) {
-        const torresSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres"));
-        for (const torreDoc of torresSnapshot.docs) {
-          const deptosSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos"));
-          for (const deptoDoc of deptosSnapshot.docs) {
-            const deptoData = deptoDoc.data();
-            const recibosHistoricosSnapshot = await getDocs(collection(deptoDoc.ref, "recibos_historicos"));
-            
-            recibosHistoricosSnapshot.forEach(reciboDoc => {
-              const reciboData = reciboDoc.data();
-              const isPaid = reciboData.estado === 'Pagado';
-              const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
-              
-              allReceipts.push({
-                id: `${deptoDoc.id}-${reciboDoc.id}`,
-                deptoInfo: {
-                  id: deptoDoc.id,
-                  nombreCompleto: `${deptoData.numero} (${deptoData.propietarioNombre})`,
-                },
-                reciboInfo: {
-                  id: reciboDoc.id,
-                  periodo: reciboData.periodo || format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }),
-                  fechaVencimiento: reciboData.fechaVencimiento,
-                  montoTotal: Number(reciboData.montoTotal || 0),
-                  estado: isPaid ? 'Pagado' : isOverdue ? 'Vencido' : 'Pendiente',
-                },
-              });
-            });
-          }
+      // Use collectionGroup query for efficiency
+      const recibosQuery = firestoreQuery(
+        collectionGroup(db, 'recibos_historicos'),
+        where('condominioIdAplicable', '==', selectedCondominio.id)
+      );
+
+      const recibosSnapshot = await getDocs(recibosQuery);
+      
+      recibosSnapshot.forEach(reciboDoc => {
+        const reciboData = reciboDoc.data();
+        const deptoInfoFromSnapshot = reciboData.deptoInfoSnapshot;
+
+        if (!deptoInfoFromSnapshot) {
+          console.warn(`Receipt document ${reciboDoc.id} is missing deptoInfoSnapshot.`);
+          return; // Skip this document
         }
-      }
-      
+
+        const isPaid = reciboData.estado === 'Pagado';
+        const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
+        
+        allReceipts.push({
+          id: `${deptoInfoFromSnapshot.id}-${reciboDoc.id}`,
+          deptoInfo: {
+            id: deptoInfoFromSnapshot.id,
+            nombreCompleto: `${deptoInfoFromSnapshot.numeroDepto} (${deptoInfoFromSnapshot.nombreCliente})`,
+          },
+          reciboInfo: {
+            id: reciboDoc.id,
+            periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
+            fechaVencimiento: reciboData.fechaVencimiento,
+            montoTotal: Number(reciboData.montoTotal || 0),
+            estado: isPaid ? 'Pagado' : isOverdue ? 'Vencido' : 'Pendiente',
+          },
+        });
+      });
+
       allReceipts.sort((a, b) => b.reciboInfo.fechaVencimiento.toMillis() - a.reciboInfo.fechaVencimiento.toMillis());
-      
       setRecibos(allReceipts);
+
     } catch (error) {
-      console.error("Error fetching receipts:", error);
-      toast({ title: "Error", description: "No se pudieron cargar los recibos.", variant: "destructive" });
+      console.error("Error fetching receipts with collectionGroup:", error);
+      toast({ title: "Error al Cargar Recibos", description: "No se pudieron cargar los recibos. Es posible que se necesite crear un índice en Firestore. Revisa la consola para más detalles.", variant: "destructive", duration: 10000 });
     } finally {
       setIsLoadingRecibos(false);
     }
