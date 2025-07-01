@@ -508,9 +508,7 @@ export default function EmisionRecibosGeneralesPage() {
       };
 
       const today = new Date();
-      const year = format(today, 'yyyy');
-      const monthStr = (today.getMonth() + 1).toString().padStart(2, '0');
-      const reciboId = `${year}-${monthStr}`;
+      const reciboId = format(today, 'yyyy-MM');
       
       let emissionDate: Date | null = null;
       let dueDate: Date | null = null;

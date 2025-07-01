@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -72,11 +71,10 @@ export default function MisRecibosPage() {
     const allReceipts: ReceiptItem[] = [];
 
     try {
-      // Use collectionGroup query for efficiency and order by expiration date
       const recibosQuery = firestoreQuery(
         collectionGroup(db, 'recibos_historicos'),
         where('condominioIdAplicable', '==', selectedCondominio.id),
-        orderBy('fechaVencimiento', 'desc') // Using the index we created
+        orderBy('fechaVencimiento', 'desc')
       );
 
       const recibosSnapshot = await getDocs(recibosQuery);
@@ -87,7 +85,7 @@ export default function MisRecibosPage() {
 
         if (!deptoInfoFromSnapshot) {
           console.warn(`Receipt document ${reciboDoc.id} is missing deptoInfoSnapshot.`);
-          return; // Skip this document
+          return;
         }
 
         const isPaid = reciboData.estado === 'Pagado';
@@ -109,12 +107,11 @@ export default function MisRecibosPage() {
         });
       });
 
-      // No need to sort client-side anymore, Firestore does it for us.
       setRecibos(allReceipts);
 
     } catch (error) {
       console.error("Error fetching receipts with collectionGroup:", error);
-      toast({ title: "Error al Cargar Recibos", description: "No se pudieron cargar los recibos. Es posible que se necesite crear un índice en Firestore. Revisa la consola para más detalles.", variant: "destructive", duration: 10000 });
+      toast({ title: "Error al Cargar Recibos", description: "No se pudieron cargar los recibos. Es posible que se necesite crear un índice en Firestore.", variant: "destructive", duration: 10000 });
     } finally {
       setIsLoadingRecibos(false);
     }
