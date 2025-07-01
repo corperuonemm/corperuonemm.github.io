@@ -92,7 +92,7 @@ export default function MisRecibosPage() {
         const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
         
         allReceipts.push({
-          id: `${deptoInfoFromSnapshot.id}-${reciboDoc.id}`,
+          id: reciboDoc.ref.path, // Use the full unique path as the key
           deptoInfo: {
             id: deptoInfoFromSnapshot.id,
             nombreCompleto: `${deptoInfoFromSnapshot.numeroDepto} (${deptoInfoFromSnapshot.nombreCliente})`,
