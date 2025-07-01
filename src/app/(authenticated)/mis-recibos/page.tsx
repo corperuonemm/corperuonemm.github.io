@@ -27,13 +27,16 @@ interface ReceiptItem {
   deptoInfo: {
     id: string;
     nombreCompleto: string;
+    etapaNombre: string;
+    torreNombre: string;
+    numeroDepto: string;
   };
   reciboInfo: {
     id: string; 
     periodo: string;
     fechaVencimiento: Timestamp;
     montoTotal: number;
-    estado: 'Pendiente' | 'Pagado' | 'Vencido';
+    estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
   };
 }
 
@@ -88,24 +91,48 @@ export default function MisRecibosPage() {
           return;
         }
 
+        const montoTotal = Number(reciboData.montoTotal || 0);
         const isPaid = reciboData.estado === 'Pagado';
         const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
         
+        let estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día' = 'Pendiente';
+        if (montoTotal === 0) {
+          estado = 'Al día';
+        } else if (isPaid) {
+          estado = 'Pagado';
+        } else if (isOverdue) {
+          estado = 'Vencido';
+        }
+
         allReceipts.push({
-          id: reciboDoc.ref.path, // Use the full unique path as the key
+          id: reciboDoc.ref.path,
           deptoInfo: {
             id: deptoInfoFromSnapshot.id,
-            nombreCompleto: `${deptoInfoFromSnapshot.numeroDepto} (${deptoInfoFromSnapshot.nombreCliente})`,
+            nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`,
+            etapaNombre: deptoInfoFromSnapshot.etapaNombre || '',
+            torreNombre: deptoInfoFromSnapshot.torreNombre || '',
+            numeroDepto: deptoInfoFromSnapshot.numeroDepto || '',
           },
           reciboInfo: {
             id: reciboDoc.id,
             periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
             fechaVencimiento: reciboData.fechaVencimiento,
-            montoTotal: Number(reciboData.montoTotal || 0),
-            estado: isPaid ? 'Pagado' : isOverdue ? 'Vencido' : 'Pendiente',
+            montoTotal: montoTotal,
+            estado: estado,
           },
         });
       });
+      
+      allReceipts.sort((a, b) => {
+        const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
+        if (etapaComp !== 0) return etapaComp;
+
+        const torreComp = a.deptoInfo.torreNombre.localeCompare(b.deptoInfo.torreNombre);
+        if (torreComp !== 0) return torreComp;
+
+        return a.deptoInfo.numeroDepto.localeCompare(b.deptoInfo.numeroDepto, undefined, { numeric: true, sensitivity: 'base' });
+      });
+
 
       setRecibos(allReceipts);
 
@@ -301,12 +328,12 @@ export default function MisRecibosPage() {
                             <TableCell className="text-center">
                               <Badge
                                 variant={
-                                  reciboInfo.estado === 'Pagado' ? 'default' :
+                                  reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día' ? 'default' :
                                   reciboInfo.estado === 'Vencido' ? 'destructive' :
                                   'secondary'
                                 }
                                 className={
-                                  reciboInfo.estado === 'Pagado' ? 'bg-green-600' : ''
+                                  (reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día') ? 'bg-green-600' : ''
                                 }
                               >
                                 {reciboInfo.estado}
@@ -314,8 +341,8 @@ export default function MisRecibosPage() {
                             </TableCell>
                             <TableCell className="text-center">
                               <div className="flex justify-center items-center gap-2">
-                                {reciboInfo.estado === 'Pagado' ? (
-                                  <CheckCircle className="h-5 w-5 text-green-600" title="Pagado"/>
+                                {reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día' ? (
+                                  <CheckCircle className="h-5 w-5 text-green-600" title={reciboInfo.estado}/>
                                 ) : (
                                   <Button size="sm" className="h-8 text-xs" onClick={() => handlePagar(id)}>Pagar</Button>
                                 )}
