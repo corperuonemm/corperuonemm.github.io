@@ -65,16 +65,58 @@ export default function EmisionRecibosGeneralesPage() {
   const [isClosingMonth, setIsClosingMonth] = useState(false);
   const [isMonthClosed, setIsMonthClosed] = useState(false);
   const [monthClosedAt, setMonthClosedAt] = useState<string | null>(null);
-  const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
+
+  const [billingPeriod, setBillingPeriod] = useState<{
+    yearMonth: string;
+    displayMonth: string;
+    referenceDate: Date;
+  } | null>(null);
 
   useEffect(() => {
-    if (!selectedCondominio?.id) {
+    const fetchConfig = async () => {
+      if (!selectedCondominio?.id) {
+        setBillingConfig(null);
+        return;
+      }
+      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+      try {
+        const docSnap = await getDoc(configDocRef);
+        setBillingConfig(docSnap.exists() ? (docSnap.data() as BillingConfig) : null);
+      } catch (error) {
+        setBillingConfig(null);
+        console.error("Error fetching billing config:", error);
+      }
+    };
+    fetchConfig();
+  }, [selectedCondominio]);
+
+  useEffect(() => {
+    const today = new Date();
+    const emissionDay = billingConfig?.diaEmision || 1;
+    let refDate = today;
+
+    // If today's date is before the emission day, we're still in the previous month's billing cycle.
+    if (today.getDate() < emissionDay) {
+        refDate = addMonths(today, -1);
+    }
+    
+    const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
+
+    setBillingPeriod({
+        yearMonth: format(refDate, 'yyyy-MM'),
+        displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
+        referenceDate: refDate,
+    });
+  }, [billingConfig]);
+
+  useEffect(() => {
+    if (!selectedCondominio?.id || !billingPeriod) {
       setIsMonthClosed(false);
       setMonthClosedAt(null);
       return;
     }
     const checkCierre = async () => {
-      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${billingPeriod.yearMonth}`);
       try {
         const cierreDocSnap = await getDoc(cierreDocRef);
         const data = cierreDocSnap.data();
@@ -94,7 +136,7 @@ export default function EmisionRecibosGeneralesPage() {
       }
     };
     checkCierre();
-  }, [selectedCondominio, yearMonth]);
+  }, [selectedCondominio, billingPeriod]);
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -105,8 +147,10 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
-    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
-    const today = new Date(); const currentYear = today.getFullYear(); const currentMonth = today.getMonth();
+    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingPeriod) return null;
+    const refDate = billingPeriod.referenceDate;
+    const currentYear = refDate.getFullYear();
+    const currentMonth = refDate.getMonth();
     const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
     const dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
@@ -114,7 +158,7 @@ export default function EmisionRecibosGeneralesPage() {
         currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
         currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(dueDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, billingPeriod]);
 
   const resumenGeneral = useMemo(() => {
     const numeroRecibos = cierreMesData.length;
@@ -135,7 +179,7 @@ export default function EmisionRecibosGeneralesPage() {
   }, [cierreMesData]);
   
   const fetchDatosParaCierre = useCallback(async () => {
-    if (!selectedCondominio?.id) {
+    if (!selectedCondominio?.id || !billingPeriod) {
       setCierreMesData([]); setPrecioAguaMesActual(null); 
       setBillingConfig(null); return;
     }
@@ -156,13 +200,13 @@ export default function EmisionRecibosGeneralesPage() {
       setPrecioAguaMesActual(precioM3);
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const today = new Date(); const startOfCurrentMonth = startOfMonth(today); const endOfCurrentMonth = endOfMonth(today);
-      const qConceptos = firestoreQuery(conceptosCollRef, where("fechaCreacion", ">=", startOfCurrentMonth), where("fechaCreacion", "<=", endOfCurrentMonth), orderBy("fechaCreacion", "desc"));
+      const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
+      const endOfBillingMonth = endOfMonth(billingPeriod.referenceDate);
+      const qConceptos = firestoreQuery(conceptosCollRef, where("fechaCreacion", ">=", startOfBillingMonth), where("fechaCreacion", "<=", endOfBillingMonth), orderBy("fechaCreacion", "desc"));
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
 
-      const yearMonth = format(new Date(), 'yyyy-MM');
-      const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
+      const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
       const recibosGuardadosRef = collection(db, recibosGuardadosPath);
       const recibosGuardadosSnap = await getDocs(recibosGuardadosRef);
       const recibosGuardadosData: Record<string, { pdfStoragePath?: string; estadoNotificacion: 'Generado' | 'Enviado' }> = {};
@@ -266,13 +310,13 @@ export default function EmisionRecibosGeneralesPage() {
     } finally {
       setIsLoadingCierre(false);
     }
-  }, [selectedCondominio, toast]);
+  }, [selectedCondominio, toast, billingPeriod]);
 
   useEffect(() => {
-    if (selectedCondominio && !isLoadingCtxCondominio) {
+    if (selectedCondominio && !isLoadingCtxCondominio && billingPeriod) {
       fetchDatosParaCierre();
     }
-  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio]);
+  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio, billingPeriod]);
 
   const hslToRgb = (hslStr: string): [number, number, number] => {
     if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
@@ -289,8 +333,8 @@ export default function EmisionRecibosGeneralesPage() {
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<{success: boolean, filePath?: string}> => {
     const { deptoInfo, consumoAguaM3, conceptosAplicados, montoTotalReciboSoles } = item;
     
-    if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) {
-        toast({ title: "Error de Datos", description: "Faltan IDs para generar la ruta.", variant: "destructive"});
+    if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id || !billingPeriod) {
+        toast({ title: "Error de Datos", description: "Faltan IDs o período de facturación para generar la ruta.", variant: "destructive"});
         return {success: false};
     }
 
@@ -326,10 +370,8 @@ export default function EmisionRecibosGeneralesPage() {
       const pdfBlob = pdfDoc.output('blob');
       
       const cleanPart = (str: string) => str.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const yearMonthForStorage = format(new Date(), 'yyyy-MM');
-      const yearMonthDay = format(new Date(), 'yyyy-MM-dd');
-      const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${yearMonthDay}.pdf`;
-      const filePath = `condominios/${selectedCondominio.id}/Recibos/${yearMonthForStorage}/${fileName}`;
+      const fileName = `Recibo_${cleanPart(deptoInfo.etapaNombre || 'Etapa')}_${cleanPart(deptoInfo.torreNombre || 'Torre')}_${deptoInfo.id}_${billingPeriod.yearMonth}.pdf`;
+      const filePath = `condominios/${selectedCondominio.id}/Recibos/${billingPeriod.yearMonth}/${fileName}`;
       
       if (!user) { console.error("[PDF DEBUG] User not authenticated!"); return {success: false}; }
 
@@ -337,8 +379,7 @@ export default function EmisionRecibosGeneralesPage() {
       
       await uploadBytesResumable(fileRef, pdfBlob);
       
-      const yearMonth = format(new Date(), 'yyyy-MM');
-      const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`, compositeId);
+      const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`, compositeId);
       const reciboData = {
         pdfStoragePath: filePath, 
         estadoNotificacion: 'Generado', 
@@ -399,6 +440,10 @@ export default function EmisionRecibosGeneralesPage() {
       toast({ title: "Nada que hacer", description: "No hay recibos generados con correos válidos para notificar.", variant: "default" });
       return;
     }
+    if (!billingPeriod) {
+      toast({ title: "Error", description: "No se pudo determinar el período de facturación.", variant: "destructive" });
+      return;
+    }
     
     setIsNotifyingAll(true); setNotificationProgress(0); setNotificationTotal(itemsToNotify.length);
     let successCount = 0; let failCount = 0;
@@ -407,8 +452,7 @@ export default function EmisionRecibosGeneralesPage() {
       const item = itemsToNotify[i];
       const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
       try {
-        const yearMonth = format(new Date(), 'yyyy-MM');
-        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${yearMonth}/departamentos`, compositeId);
+        const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${billingPeriod.yearMonth}/departamentos`, compositeId);
         const reciboSnap = await getDoc(reciboDocRef);
 
         let pdfDownloadUrl: string | null = null;
@@ -487,8 +531,8 @@ export default function EmisionRecibosGeneralesPage() {
    } : null;
 
   const confirmCierreMes = async () => {
-    if (!selectedCondominio?.id || !user?.email) {
-      toast({ title: "Error", description: "Faltan datos de condominio o usuario.", variant: "destructive" });
+    if (!selectedCondominio?.id || !user?.email || !billingPeriod) {
+      toast({ title: "Error", description: "Faltan datos de condominio, usuario o período de facturación.", variant: "destructive" });
       return;
     }
     setIsClosingMonth(true);
@@ -506,16 +550,14 @@ export default function EmisionRecibosGeneralesPage() {
           operationsInCurrentBatch = 0;
         }
       };
-
-      const today = new Date();
-      const reciboId = format(today, 'yyyy-MM');
       
       let emissionDate: Date | null = null;
       let dueDate: Date | null = null;
 
-      if (billingConfig?.diaEmision && billingConfig.diaVencimiento) {
-          const currentYear = today.getFullYear();
-          const currentMonth = today.getMonth();
+      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingPeriod) {
+          const refDate = billingPeriod.referenceDate;
+          const currentYear = refDate.getFullYear();
+          const currentMonth = refDate.getMonth();
           emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
           dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
       }
@@ -527,7 +569,7 @@ export default function EmisionRecibosGeneralesPage() {
         nextBatch();
         
         const historicalReceiptRef = doc(db, 
-            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`, reciboId
+            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`, billingPeriod.yearMonth
         );
         
         const dataToSave = {
@@ -535,7 +577,7 @@ export default function EmisionRecibosGeneralesPage() {
             fechaGeneracion: Timestamp.now(),
             cerradoPor: user?.email,
             estado: 'Pendiente',
-            periodo: format(today, "MMMM yyyy", { locale: es }),
+            periodo: billingPeriod.displayMonth,
             fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             montoTotal: receiptDetails.montoTotalReciboSoles,
@@ -550,8 +592,7 @@ export default function EmisionRecibosGeneralesPage() {
         operationsInCurrentBatch++;
       }
 
-      const yearMonth = format(new Date(), 'yyyy-MM');
-      const temporaryRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
+      const temporaryRecibosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
       const tempRecibosSnapshot = await getDocs(collection(db, temporaryRecibosPath));
       for (const docToDelete of tempRecibosSnapshot.docs) {
           nextBatch();
@@ -629,7 +670,7 @@ export default function EmisionRecibosGeneralesPage() {
           operationsInCurrentBatch++;
       });
       
-      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${billingPeriod.yearMonth}`);
       batches[currentBatchIndex].set(cierreDocRef, { cerrado: true, cerradoEn: Timestamp.now(), cerradoPor: user.email });
       operationsInCurrentBatch++;
   
@@ -647,6 +688,14 @@ export default function EmisionRecibosGeneralesPage() {
       setIsClosingMonth(false);
     }
   };
+
+  const nextCycleStartDate = useMemo(() => {
+    if (!billingPeriod) return null;
+    const nextMonth = addMonths(billingPeriod.referenceDate, 1);
+    const emissionDay = billingConfig?.diaEmision || 1;
+    const firstDayOfNextCycle = calculateSafeDate(nextMonth.getFullYear(), nextMonth.getMonth(), emissionDay);
+    return format(firstDayOfNextCycle, "PPP", { locale: es });
+  }, [billingPeriod, billingConfig]);
 
   if (isLoadingCtxCondominio) {
     return (
@@ -678,7 +727,8 @@ export default function EmisionRecibosGeneralesPage() {
               handleNotifyAllByEmail={handleNotifyAllByEmail}
               confirmCierreMes={confirmCierreMes}
               isClosingMonth={isClosingMonth}
-              yearMonth={yearMonth}
+              displayMonth={billingPeriod?.displayMonth}
+              nextCycleStartDate={nextCycleStartDate}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
