@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -12,7 +13,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
 import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate } from 'date-fns';
+import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
@@ -156,15 +157,23 @@ export default function ReciboUsuarioPage() {
         else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId || '')) aplica = true;
         else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === depto.etapaId && concepto.torresSeleccionadasIds?.includes(depto.torreId || '')) aplica = true;
 
-        if (aplica && concepto.montoGasto) {
+        if (aplica && typeof concepto.montoGasto === 'number') {
           let montoConceptoParaDepto = 0;
           if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion) {
             const participacionNum = parseFloat(depto.participacion);
-            if (!isNaN(participacionNum)) montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
-          } else if (concepto.tipoCalculoMonto === 'division' && concepto.montoPorDepartamentoCalculado) {
+            if (!isNaN(participacionNum)) {
+              montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
+            }
+          } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {
             montoConceptoParaDepto = concepto.montoPorDepartamentoCalculado;
           }
-          cargos.push({ concepto: concepto.conceptoGeneral, monto: montoConceptoParaDepto.toFixed(2) });
+          
+          let nombreConceptoDisplay = concepto.conceptoGeneral;
+          if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
+              nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
+          }
+
+          cargos.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
         }
       });
       
@@ -175,7 +184,10 @@ export default function ReciboUsuarioPage() {
         cargos: cargos,
         totalAPagar: totalAPagar.toFixed(2),
       });
-    } catch (error) { toast({ title: "Error al Calcular Recibo", variant: "destructive" }); }
+    } catch (error) { 
+      console.error("Error al Calcular Recibo:", error);
+      toast({ title: "Error al Calcular Recibo", variant: "destructive" }); 
+    }
     finally { setIsLoadingCalculations(false); }
   }, [selectedCondominio, toast]);
 
