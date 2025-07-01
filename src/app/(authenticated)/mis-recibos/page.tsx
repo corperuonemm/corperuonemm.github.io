@@ -21,25 +21,13 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 // Interfaces
-interface BillingConfig {
-  diaEmision?: number;
-  diaVencimiento?: number;
-  diaInicioMorosidad?: number;
-  plazoCorteServicio?: number;
-}
-
-interface NextCycleDates {
-  vencimiento?: string;
-  morosidad?: string;
-  corte?: string;
-}
-
 interface ReciboHistorico {
   id: string; // YYYY-MM
   periodo: string;
   montoTotal: number;
   fechaVencimiento: Timestamp;
   estado: 'Pendiente' | 'Pagado' | 'Vencido';
+  fechaGeneracion: Timestamp;
 }
 
 interface DepartamentoInfo {
@@ -54,7 +42,7 @@ interface DepartamentoInfo {
 interface DepartamentoConDeuda {
   deptoInfo: DepartamentoInfo;
   deudaTotal: number;
-  recibosPendientes: ReciboHistorico[];
+  recibosHistoricos: ReciboHistorico[];
   isLoadingRecibos: boolean;
 }
 
@@ -114,7 +102,7 @@ export default function MisRecibosPage() {
     return date;
   };
 
-  const nextCycleDates = useMemo<NextCycleDates | null>(() => {
+  const nextCycleDates = useMemo(() => {
     if (!billingConfig?.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) return null;
 
     const referenceDate = new Date();
@@ -162,7 +150,7 @@ export default function MisRecibosPage() {
             const data = deptoDoc.data() as FirestoreDepartamentoData;
             allDepts.push({
               deptoInfo: { id: deptoDoc.id, etapaId: etapaDoc.id, torreId: torreDoc.id, propietarioNombre: data.propietarioNombre, numeroDepto: data.numero, nombreCompleto: `${etapaData.nombre || 'S/E'} - ${torreData.nombre || 'S/T'} - Depto ${data.numero} (${data.propietarioNombre})` },
-              deudaTotal: 0, recibosPendientes: [], isLoadingRecibos: false,
+              deudaTotal: 0, recibosHistoricos: [], isLoadingRecibos: false,
             });
           });
         }
@@ -189,18 +177,21 @@ export default function MisRecibosPage() {
     try {
         const { etapaId, torreId, id: deptoId } = deptoTarget.deptoInfo;
         const recibosPath = `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`;
-        const q = query(collection(db, recibosPath), where("estado", "==", "Pendiente"), orderBy("fechaGeneracion", "desc"));
+        const q = query(collection(db, recibosPath), orderBy("fechaGeneracion", "desc"));
         const snapshot = await getDocs(q);
         
         const recibos: ReciboHistorico[] = [];
         let totalDebt = 0;
         snapshot.forEach(docSnap => {
             const data = docSnap.data();
-            recibos.push({ id: docSnap.id, ...data } as ReciboHistorico);
-            totalDebt += Number(data.montoTotal || 0);
+            const recibo = { id: docSnap.id, ...data } as ReciboHistorico;
+            recibos.push(recibo);
+            if (recibo.estado === 'Pendiente' || recibo.estado === 'Vencido') {
+              totalDebt += Number(recibo.montoTotal || 0);
+            }
         });
 
-        setDepartamentosConDeuda(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, recibosPendientes: recibos, deudaTotal: totalDebt, isLoadingRecibos: false } : d));
+        setDepartamentosConDeuda(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, recibosHistoricos: recibos, deudaTotal: totalDebt, isLoadingRecibos: false } : d));
     } catch (error) {
         toast({ title: "Error", description: `No se pudieron cargar los recibos.`, variant: "destructive" });
         setDepartamentosConDeuda(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, isLoadingRecibos: false } : d));
@@ -234,9 +225,11 @@ export default function MisRecibosPage() {
       setDepartamentosConDeuda(prev => prev.map(d => {
         const dCompositeId = `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}`;
         if (dCompositeId === compositeId) {
-            const nuevosRecibos = d.recibosPendientes.filter(r => r.id !== recibo.id);
+            const updatedRecibos = d.recibosHistoricos.map(r => 
+              r.id === recibo.id ? { ...r, estado: 'Pagado' } : r
+            );
             const nuevaDeuda = d.deudaTotal - Number(recibo.montoTotal || 0);
-            return { ...d, recibosPendientes: nuevosRecibos, deudaTotal: nuevaDeuda };
+            return { ...d, recibosHistoricos: updatedRecibos, deudaTotal: nuevaDeuda };
         }
         return d;
       }));
@@ -277,12 +270,35 @@ export default function MisRecibosPage() {
                           <div className="flex justify-between w-full items-center"><span className="text-left font-medium">{depto.deptoInfo.nombreCompleto}</span><span className="font-semibold text-destructive text-right">Deuda: S/. {depto.deudaTotal.toFixed(2)}</span></div>
                         </AccordionTrigger>
                         <AccordionContent className="p-2 sm:p-4 bg-background border-t">
-                          {depto.isLoadingRecibos ? (<div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin" /></div>) : depto.recibosPendientes.length === 0 ? (<p className="text-sm text-muted-foreground text-center py-4">Este departamento no tiene recibos pendientes.</p>) : (
+                          {depto.isLoadingRecibos ? (<div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin" /></div>) : depto.recibosHistoricos.length === 0 ? (<p className="text-sm text-muted-foreground text-center py-4">Este departamento no tiene historial de recibos.</p>) : (
                             <Table>
-                              <TableHeader><TableRow><TableHead>Periodo</TableHead><TableHead className="text-right">Monto (S/.)</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                              <TableHeader><TableRow><TableHead>Periodo</TableHead><TableHead>Estado</TableHead><TableHead className="text-right">Monto (S/.)</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                               <TableBody>
-                                {depto.recibosPendientes.map(recibo => (
-                                  <TableRow key={recibo.id}><TableCell className="font-medium">{recibo.periodo}</TableCell><TableCell className="text-right font-mono">{recibo.montoTotal.toFixed(2)}</TableCell><TableCell>{format(recibo.fechaVencimiento.toDate(), 'PPP', {locale: es})}</TableCell><TableCell className="text-center"><Button size="sm" className="h-8 text-xs rounded-lg" onClick={() => handleOpenPagoDialog(depto, recibo)}><CreditCard className="mr-1.5 h-3.5 w-3.5"/>Pagar</Button></TableCell></TableRow>
+                                {depto.recibosHistoricos.map(recibo => (
+                                  <TableRow key={recibo.id} className={recibo.estado === 'Pagado' ? 'bg-green-50/50 dark:bg-green-900/20' : ''}>
+                                    <TableCell className="font-medium">{recibo.periodo}</TableCell>
+                                    <TableCell>
+                                      <span className={cn('px-2 py-0.5 text-xs rounded-full font-medium', 
+                                        recibo.estado === 'Pendiente' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300' : 
+                                        recibo.estado === 'Vencido' ? 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300' : 
+                                        'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300'
+                                      )}>
+                                        {recibo.estado}
+                                      </span>
+                                    </TableCell>
+                                    <TableCell className="text-right font-mono">{recibo.montoTotal.toFixed(2)}</TableCell>
+                                    <TableCell>{format(recibo.fechaVencimiento.toDate(), 'PPP', {locale: es})}</TableCell>
+                                    <TableCell className="text-center">
+                                      <Button 
+                                        size="sm" 
+                                        className="h-8 text-xs rounded-lg" 
+                                        onClick={() => handleOpenPagoDialog(depto, recibo)} 
+                                        disabled={recibo.estado === 'Pagado' || isProcessingPayment}>
+                                        <CreditCard className="mr-1.5 h-3.5 w-3.5"/>
+                                        {recibo.estado === 'Pagado' ? 'Pagado' : 'Pagar'}
+                                      </Button>
+                                    </TableCell>
+                                  </TableRow>
                                 ))}
                               </TableBody>
                             </Table>
