@@ -1,7 +1,8 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,22 @@ import { format, isPast, parseISO, endOfMonth, addMonths, addDays } from 'date-f
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
 
 // --- Interfaces de Datos ---
 
@@ -54,6 +71,22 @@ interface BillingConfig {
   plazoCorteServicio?: number;
 }
 
+const pagoSchema = z.object({
+  montoPagado: z.coerce.number().positive("El monto debe ser mayor a cero."),
+  metodoPago: z.enum(["efectivo", "banco"], { required_error: "Selecciona un método de pago." }),
+  numeroOperacion: z.string().optional(),
+}).refine(data => {
+  if (data.metodoPago === 'banco' && (!data.numeroOperacion || data.numeroOperacion.trim() === '')) {
+    return false;
+  }
+  return true;
+}, {
+  message: "El número de operación es obligatorio para pagos por banco.",
+  path: ["numeroOperacion"],
+});
+
+type PagoFormValues = z.infer<typeof pagoSchema>;
+
 
 export default function MisRecibosPage() {
   const { role } = useAuth();
@@ -67,6 +100,19 @@ export default function MisRecibosPage() {
 
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
+  
+  const [isPagoDialogOpen, setIsPagoDialogOpen] = useState(false);
+  const [pagoInfo, setPagoInfo] = useState<{ deptoId: string; totalSeleccionado: number; recibosIds: string[] } | null>(null);
+
+  const pagoForm = useForm<PagoFormValues>({
+    resolver: zodResolver(pagoSchema),
+    defaultValues: {
+      montoPagado: 0,
+      metodoPago: undefined,
+      numeroOperacion: ""
+    }
+  });
+
 
   useEffect(() => {
     if (!selectedCondominio?.id) {
@@ -139,8 +185,6 @@ export default function MisRecibosPage() {
       corte: formatDateFns(corteDate),
     };
   }, [billingConfig]);
-
-
 
   const toggleRowExpansion = (deptoId: string) => {
     setExpandedRows(prev => {
@@ -265,11 +309,33 @@ export default function MisRecibosPage() {
     if (!isLoadingCondominio) fetchReceipts();
   }, [isLoadingCondominio, selectedCondominio, fetchReceipts]);
 
-  const handlePagarSeleccionados = (deptoId: string, totalAPagar: number) => {
-    toast({ title: "Acción no implementada", description: `La lógica para pagar S/. ${totalAPagar.toFixed(2)} para el depto ${deptoId} está pendiente.` });
+  const handleOpenPagoDialog = (deptoId: string, totalAPagar: number, recibosIds: string[]) => {
+    setPagoInfo({ deptoId, totalSeleccionado: totalAPagar, recibosIds });
+    pagoForm.reset({
+      montoPagado: parseFloat(totalAPagar.toFixed(2)),
+      metodoPago: undefined,
+      numeroOperacion: "",
+    });
+    setIsPagoDialogOpen(true);
   };
-  const handleVer = (reciboId: string) => {
-    toast({ title: "Acción no implementada", description: `La lógica para ver el detalle del recibo ${reciboId} está pendiente.` });
+  
+  const handleConfirmarPago = (values: PagoFormValues) => {
+    if (!pagoInfo) return;
+  
+    // Placeholder logic - In a real app, this would trigger a Firebase Function
+    console.log("Procesando pago:", {
+      ...pagoInfo,
+      ...values
+    });
+  
+    toast({
+      title: "Pago Registrado (Simulación)",
+      description: `Se registró un pago de S/. ${values.montoPagado.toFixed(2)} para el depto. ${pagoInfo.deptoId} vía ${values.metodoPago}. N° Op: ${values.numeroOperacion || 'N/A'}.`,
+    });
+  
+    setIsPagoDialogOpen(false);
+    setPagoInfo(null);
+    // Optionally refetch or optimistically update UI here.
   };
 
   return (
@@ -325,16 +391,14 @@ export default function MisRecibosPage() {
                   <p className="text-center text-muted-foreground py-10">No hay recibos registrados.</p>
                 ) : (
                   <div className="overflow-x-auto"><Table>
-                    <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Periodo</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado (S/.)</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado (S/.)</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {groupedRecibos.map((group) => {
                         const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
                         const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal : sum, 0);
                         const latestReceipt = group.receipts[0];
-                        const latestYear = latestReceipt?.periodo.split(' ').pop() || 'N/A';
                         const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
 
-                        
                         let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
                         if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
                         else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente';
@@ -356,7 +420,6 @@ export default function MisRecibosPage() {
                                   <span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
                                 </div>
                               </TableCell>
-                              <TableCell>{latestYear}</TableCell>
                               <TableCell>{latestDueDate}</TableCell>
                               <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
                               <TableCell className="text-center">
@@ -365,7 +428,9 @@ export default function MisRecibosPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-center">
-                                <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handlePagarSeleccionados(group.deptoInfo.id, totalSeleccionado)}>Pagar Seleccionados</Button>
+                                <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handleOpenPagoDialog(group.deptoInfo.id, totalSeleccionado, Array.from(deptoSelections))}>
+                                  <CreditCard className="mr-2 h-3 w-3" /> Pagar
+                                </Button>
                               </TableCell>
                             </TableRow>
                             {isExpanded && (
@@ -421,6 +486,74 @@ export default function MisRecibosPage() {
           </>
         )}
       </div>
+
+      <Dialog open={isPagoDialogOpen} onOpenChange={setIsPagoDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Registrar Pago</DialogTitle>
+            <DialogDescription>
+              Ingresa los detalles del pago para {pagoInfo?.deptoId}. Total seleccionado: <strong>S/. {pagoInfo?.totalSeleccionado.toFixed(2)}</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...pagoForm}>
+            <form onSubmit={pagoForm.handleSubmit(handleConfirmarPago)} className="space-y-4 pt-4">
+              <FormField
+                control={pagoForm.control}
+                name="montoPagado"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Monto a Pagar (S/.)</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={pagoForm.control}
+                name="metodoPago"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Método de Pago</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Seleccionar método" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="efectivo">Efectivo</SelectItem>
+                        <SelectItem value="banco">Banco (Transferencia/Depósito)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {pagoForm.watch("metodoPago") === 'banco' && (
+                <FormField
+                  control={pagoForm.control}
+                  name="numeroOperacion"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Número de Operación</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Ej: 123456789" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+              <DialogFooter className="pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsPagoDialogOpen(false)}>Cancelar</Button>
+                <Button type="submit">Confirmar Pago</Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </ProtectedRouteClient>
   );
 }
