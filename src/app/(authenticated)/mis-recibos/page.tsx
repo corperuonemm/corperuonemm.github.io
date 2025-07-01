@@ -153,6 +153,17 @@ export default function MisRecibosPage() {
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
       });
       
+      // Ensure receipts within each group are sorted by date, newest first.
+      // This is a safeguard, as the Firestore query should already handle this.
+      for (const deptoId in receiptsByDepto) {
+        receiptsByDepto[deptoId].receipts.sort((a, b) => {
+          if (a.fechaVencimiento && b.fechaVencimiento) {
+            return b.fechaVencimiento.toMillis() - a.fechaVencimiento.toMillis();
+          }
+          return 0; // Fallback if dates are missing
+        });
+      }
+
       const groupedAndSortedReceipts = Object.values(receiptsByDepto).sort((a, b) => {
         const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
         if (etapaComp !== 0) return etapaComp;
