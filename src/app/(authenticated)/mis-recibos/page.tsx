@@ -115,14 +115,14 @@ export default function MisRecibosPage() {
   };
 
   const nextCycleDates = useMemo<NextCycleDates | null>(() => {
-    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) return null;
+    if (!billingConfig?.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) return null;
 
     const referenceDate = new Date();
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
     let vencimientoMonth = currentMonth; let vencimientoYear = currentYear;
-    if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
+    if (isMonthClosed) {
       const nextMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
       vencimientoMonth = nextMonthDate.getMonth();
       vencimientoYear = nextMonthDate.getFullYear();
@@ -197,7 +197,7 @@ export default function MisRecibosPage() {
         snapshot.forEach(docSnap => {
             const data = docSnap.data();
             recibos.push({ id: docSnap.id, ...data } as ReciboHistorico);
-            totalDebt += data.montoTotal || 0;
+            totalDebt += Number(data.montoTotal || 0);
         });
 
         setDepartamentosConDeuda(prev => prev.map(d => `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}` === compositeId ? { ...d, recibosPendientes: recibos, deudaTotal: totalDebt, isLoadingRecibos: false } : d));
@@ -235,7 +235,7 @@ export default function MisRecibosPage() {
         const dCompositeId = `${d.deptoInfo.etapaId}-${d.deptoInfo.torreId}-${d.deptoInfo.id}`;
         if (dCompositeId === compositeId) {
             const nuevosRecibos = d.recibosPendientes.filter(r => r.id !== recibo.id);
-            const nuevaDeuda = d.deudaTotal - recibo.montoTotal;
+            const nuevaDeuda = d.deudaTotal - Number(recibo.montoTotal || 0);
             return { ...d, recibosPendientes: nuevosRecibos, deudaTotal: nuevaDeuda };
         }
         return d;
