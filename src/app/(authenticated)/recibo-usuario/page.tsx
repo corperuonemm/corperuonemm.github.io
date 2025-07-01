@@ -181,7 +181,7 @@ export default function ReciboUsuarioPage() {
   }, [selectedCondominio, toast]);
 
   useEffect(() => {
-    const depto = registeredDepartamentos.find(d => d.id === selectedDepartamentoId);
+    const depto = registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
     setCurrentDepartamento(depto);
     if (depto) {
       calculateReceiptForDepartment(depto);
@@ -242,7 +242,10 @@ export default function ReciboUsuarioPage() {
                 <Select onValueChange={setSelectedDepartamentoId} value={selectedDepartamentoId} disabled={isLoadingDepartamentos || registeredDepartamentos.length === 0}>
                   <SelectTrigger className="flex-1 min-w-[200px] text-sm"><SelectValue placeholder={isLoadingDepartamentos ? "Cargando..." : (registeredDepartamentos.length === 0 ? "No hay deptos." : "Seleccionar Departamento")} /></SelectTrigger>
                   <SelectContent>
-                    {registeredDepartamentos.map((depto) => (<SelectItem key={depto.id} value={depto.id} className="text-sm">{`${depto.etapaNombre} / ${depto.torreNombre} / ${depto.numeroDepto} (${depto.nombreCliente})`}</SelectItem>))}
+                    {registeredDepartamentos.map((depto) => {
+                      const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
+                      return (<SelectItem key={compositeId} value={compositeId} className="text-sm">{`${depto.etapaNombre} / ${depto.torreNombre} / ${depto.numeroDepto} (${depto.nombreCliente})`}</SelectItem>);
+                    })}
                   </SelectContent>
                 </Select>
               </div>
