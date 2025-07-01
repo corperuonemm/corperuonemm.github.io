@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -30,6 +31,7 @@ interface ProcesoFacturacionProps {
   handleGenerateAllPdfs: () => void;
   handleNotifyAllByEmail: () => void;
   confirmCierreMes: () => void;
+  confirmCierreMesPrueba: () => void;
   isClosingMonth: boolean;
   displayMonth: string | null | undefined;
   nextCycleStartDate: string | null;
@@ -39,7 +41,9 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   resumen, isMonthClosed, monthClosedAt, isLoading,
   isGeneratingAll, generationProgress, generationTotal, handleGenerateAllPdfs,
   isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
-  confirmCierreMes, isClosingMonth, displayMonth, nextCycleStartDate,
+  confirmCierreMes,
+  confirmCierreMesPrueba,
+  isClosingMonth, displayMonth, nextCycleStartDate,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
   const [isForceCierreDialogOpen, setIsForceCierreDialogOpen] = useState(false);
@@ -191,7 +195,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
             <AlertDialogAction 
               onClick={() => {
                 setIsForceCierreDialogOpen(false);
-                confirmCierreMes();
+                confirmCierreMesPrueba();
               }} 
               disabled={isClosingMonth}
               className="bg-destructive hover:bg-destructive/90"

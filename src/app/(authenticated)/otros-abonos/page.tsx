@@ -96,7 +96,6 @@ export default function EmisionRecibosGeneralesPage() {
     const emissionDay = billingConfig?.diaEmision || 1;
     let refDate = today;
 
-    // If today's date is before the emission day, we're still in the previous month's billing cycle.
     if (today.getDate() < emissionDay) {
         refDate = addMonths(today, -1);
     }
@@ -187,9 +186,6 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      // The redundant fetch for billingConfig is removed from here to prevent the loop.
-      // The component will use the `billingConfig` state variable which is already being managed by its own useEffect.
-      
       let precioM3: number | null = null;
       const suministrosAguaQuery = firestoreQuery( collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc") );
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
@@ -316,7 +312,7 @@ export default function EmisionRecibosGeneralesPage() {
     if (selectedCondominio && !isLoadingCtxCondominio && billingPeriod) {
       fetchDatosParaCierre();
     }
-  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio, billingPeriod]);
+  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio]);
 
   const hslToRgb = (hslStr: string): [number, number, number] => {
     if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
@@ -689,6 +685,66 @@ export default function EmisionRecibosGeneralesPage() {
     }
   };
 
+  const confirmCierreMesPrueba = async () => {
+    if (!selectedCondominio?.id || !user?.email || !billingPeriod) {
+      toast({ title: "Error", description: "Datos del período de facturación no disponibles. Inténtalo de nuevo.", variant: "destructive" });
+      return;
+    }
+    if (cierreMesData.length === 0) {
+      toast({ title: "Sin Datos", description: "No hay datos de recibos calculados para generar pruebas.", variant: "default" });
+      return;
+    }
+    setIsClosingMonth(true);
+    const nextMonthRefDate = addMonths(billingPeriod.referenceDate, 1);
+    const periodoACerrar = {
+      yearMonth: format(nextMonthRefDate, 'yyyy-MM'),
+      displayMonth: (format(nextMonthRefDate, "MMMM yyyy", { locale: es })).charAt(0).toUpperCase() + (format(nextMonthRefDate, "MMMM yyyy", { locale: es })).slice(1),
+    };
+    toast({ title: `Generando Recibos de Prueba para ${periodoACerrar.displayMonth}`, description: "Este es un proceso de solo escritura, no modificará los datos actuales.", duration: 8000 });
+    try {
+      const batch = writeBatch(db);
+      let emissionDate: Date | null = null;
+      let dueDate: Date | null = null;
+      if (billingConfig?.diaEmision && billingConfig.diaVencimiento) {
+        const refDate = nextMonthRefDate;
+        const nextYear = refDate.getFullYear();
+        const nextMonth = refDate.getMonth();
+        emissionDate = calculateSafeDate(nextYear, nextMonth, billingConfig.diaEmision);
+        dueDate = calculateSafeDate(nextYear, nextMonth, billingConfig.diaVencimiento);
+      }
+      for (const item of cierreMesData) {
+        if (!item.deptoInfo.etapaId || !item.deptoInfo.torreId || !item.deptoInfo.id) continue;
+        const historicalReceiptRef = doc(db, 
+            `condominios/${selectedCondominio.id}/etapas/${item.deptoInfo.etapaId}/torres/${item.deptoInfo.torreId}/departamentos/${item.deptoInfo.id}/recibos_historicos`, 
+            periodoACerrar.yearMonth
+        );
+        const dataToSave = {
+            condominioIdAplicable: selectedCondominio.id,
+            fechaGeneracion: Timestamp.now(),
+            cerradoPor: user?.email,
+            estado: 'Pendiente',
+            periodo: periodoACerrar.displayMonth,
+            fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
+            fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
+            montoTotal: item.montoTotalReciboSoles,
+            consumoAguaM3: item.consumoAguaM3,
+            costoAguaSoles: item.costoAguaSoles,
+            conceptosAplicados: item.conceptosAplicados,
+            deptoInfoSnapshot: item.deptoInfo,
+            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion }
+        };
+        batch.set(historicalReceiptRef, dataToSave);
+      }
+      await batch.commit();
+      toast({ title: "Recibos de Prueba Generados", description: `Se crearon ${cierreMesData.length} recibos históricos para ${periodoACerrar.displayMonth}. Revisa la página de 'Pago de Recibos'.` });
+    } catch (error: any) {
+      console.error("Error generating test receipts:", error);
+      toast({ title: "Error al Generar Pruebas", description: error.message || "No se pudieron crear los recibos de prueba.", variant: "destructive" });
+    } finally {
+      setIsClosingMonth(false);
+    }
+  };
+
   const nextCycleStartDate = useMemo(() => {
     if (!billingPeriod) return null;
     const nextMonth = addMonths(billingPeriod.referenceDate, 1);
@@ -726,6 +782,7 @@ export default function EmisionRecibosGeneralesPage() {
               handleGenerateAllPdfs={handleGenerateAllPdfs}
               handleNotifyAllByEmail={handleNotifyAllByEmail}
               confirmCierreMes={confirmCierreMes}
+              confirmCierreMesPrueba={confirmCierreMesPrueba}
               isClosingMonth={isClosingMonth}
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
