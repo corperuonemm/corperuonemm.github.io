@@ -60,28 +60,33 @@ export default function MiCondominioPage() {
 
   const [billingConfig, setBillingConfig] = useState<BillingConfig>({});
   const [isEditingDates, setIsEditingDates] = useState(true);
-  const [isLoadingDates, setIsLoadingDates] = useState(false);
+  const [isLoadingConfig, setIsLoadingConfig] = useState(false);
   const [hasEstablishedDates, setHasEstablishedDates] = useState(false);
 
   const [isCustomPlazoActive, setIsCustomPlazoActive] = useState(false);
   const [customPlazoValue, setCustomPlazoValue] = useState<string>("");
+
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
+  const [isLoadingClosureStatus, setIsLoadingClosureStatus] = useState(true);
+
 
   const configDocPath = useCallback(() => {
     if (!selectedCondominio?.id) return null;
     return `condominios/${selectedCondominio.id}/configuracion/facturacion`;
   }, [selectedCondominio?.id]);
 
-  const fetchBillingConfig = useCallback(async () => {
+  const fetchPageData = useCallback(async () => {
     const path = configDocPath();
     if (!path) {
       setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
-      setIsEditingDates(true);
-      setHasEstablishedDates(false);
-      setIsCustomPlazoActive(false);
-      setCustomPlazoValue("");
+      setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
+      setIsMonthClosed(false); setIsLoadingClosureStatus(false);
       return;
     }
-    setIsLoadingDates(true);
+    
+    setIsLoadingConfig(true); setIsLoadingClosureStatus(true);
+    
+    // Fetch Billing Config
     try {
       const docRef = doc(db, path);
       const docSnap = await getDoc(docRef);
@@ -90,53 +95,46 @@ export default function MiCondominioPage() {
         const loadedPlazo = data.plazoCorteServicio;
         const isPlazoPredefined = plazoOptions.some(opt => typeof opt.value === 'number' && opt.value === loadedPlazo);
 
-        setBillingConfig({
-          diaEmision: data.diaEmision,
-          diaVencimiento: data.diaVencimiento,
-          diaInicioMorosidad: data.diaInicioMorosidad,
-          montoMoraDiaria: data.montoMoraDiaria,
-          plazoCorteServicio: loadedPlazo,
-        });
+        setBillingConfig({ diaEmision: data.diaEmision, diaVencimiento: data.diaVencimiento, diaInicioMorosidad: data.diaInicioMorosidad, montoMoraDiaria: data.montoMoraDiaria, plazoCorteServicio: loadedPlazo });
+        setIsCustomPlazoActive(!isPlazoPredefined && typeof loadedPlazo === 'number');
+        setCustomPlazoValue((!isPlazoPredefined && typeof loadedPlazo === 'number') ? loadedPlazo.toString() : "");
 
-        if (isPlazoPredefined) {
-          setIsCustomPlazoActive(false);
-          setCustomPlazoValue("");
-        } else if (typeof loadedPlazo === 'number') {
-          setIsCustomPlazoActive(true);
-          setCustomPlazoValue(loadedPlazo.toString());
-        } else {
-          setIsCustomPlazoActive(false);
-          setCustomPlazoValue("");
-        }
-
-        setIsEditingDates(false);
-        setHasEstablishedDates(true);
+        setIsEditingDates(false); setHasEstablishedDates(true);
       } else {
-        setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 }); // Default values
-        setIsEditingDates(true);
-        setHasEstablishedDates(false);
-        setIsCustomPlazoActive(false);
-        setCustomPlazoValue("");
+        setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
+        setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
       }
     } catch (error) {
       console.error("Error fetching billing config:", error);
       toast({ title: "Error", description: "No se pudo cargar la configuración de facturación.", variant: "destructive" });
     } finally {
-      setIsLoadingDates(false);
+      setIsLoadingConfig(false);
     }
-  }, [configDocPath, toast]);
+
+    // Fetch Closure Status
+    const yearMonth = format(new Date(), 'yyyy-MM');
+    const cierreDocRef = doc(db, `condominios/${selectedCondominio!.id}/cierres_mes/${yearMonth}`);
+    try {
+      const cierreDocSnap = await getDoc(cierreDocRef);
+      const data = cierreDocSnap.data();
+      setIsMonthClosed(cierreDocSnap.exists() && data?.cerrado === true);
+    } catch (error) {
+      console.error("Error checking for month closure:", error);
+      setIsMonthClosed(false);
+    } finally {
+      setIsLoadingClosureStatus(false);
+    }
+  }, [configDocPath, toast, selectedCondominio]);
 
   useEffect(() => {
     if (selectedCondominio?.id) {
-      fetchBillingConfig();
+      fetchPageData();
     } else {
       setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
-      setIsEditingDates(true);
-      setHasEstablishedDates(false);
-      setIsCustomPlazoActive(false);
-      setCustomPlazoValue("");
+      setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
+      setIsMonthClosed(false); setIsLoadingClosureStatus(true);
     }
-  }, [selectedCondominio?.id, fetchBillingConfig]);
+  }, [selectedCondominio?.id, fetchPageData]);
 
   const handleConfigChange = (field: keyof BillingConfig, value: number | undefined | string) => {
     if (field === 'plazoCorteServicio') {
@@ -195,7 +193,7 @@ export default function MiCondominioPage() {
         return;
     }
 
-    setIsLoadingDates(true);
+    setIsLoadingConfig(true);
     try {
       const dataToSave: FirestoreBillingConfig = {
         diaEmision: billingConfig.diaEmision,
@@ -214,7 +212,7 @@ export default function MiCondominioPage() {
       console.error("Error setting billing dates:", error);
       toast({ title: "Error", description: "No se pudo guardar la configuración.", variant: "destructive" });
     } finally {
-      setIsLoadingDates(false);
+      setIsLoadingConfig(false);
     }
   };
 
@@ -233,7 +231,7 @@ export default function MiCondominioPage() {
   const handleClearDates = async () => {
     const path = configDocPath();
     if (!path) return;
-    setIsLoadingDates(true);
+    setIsLoadingConfig(true);
     try {
       await deleteDoc(doc(db, path));
       setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
@@ -246,7 +244,7 @@ export default function MiCondominioPage() {
       console.error("Error clearing billing dates:", error);
       toast({ title: "Error", description: "No se pudo limpiar la configuración.", variant: "destructive" });
     } finally {
-      setIsLoadingDates(false);
+      setIsLoadingConfig(false);
     }
   };
 
@@ -282,7 +280,7 @@ export default function MiCondominioPage() {
     }
     
     // Always calculate for the next month from today
-    const referenceDate = addMonths(new Date(), 1);
+    const referenceDate = isMonthClosed ? addMonths(new Date(), 2) : addMonths(new Date(), 1);
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
     
@@ -323,7 +321,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -373,11 +371,11 @@ export default function MiCondominioPage() {
                 <CardDescription>Establece los parámetros para el ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
               </CardHeader>
               <CardContent>
-                {isLoadingDates ? (
+                {isLoadingConfig ? (
                   <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>
                 ) : (
                   <div className="space-y-6">
-                    {!hasEstablishedDates && !isLoadingDates && (
+                    {!hasEstablishedDates && !isLoadingConfig && (
                       <Alert variant="destructive" className="rounded-2xl">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>¡Atención!</AlertTitle>
@@ -397,7 +395,7 @@ export default function MiCondominioPage() {
                                   <Select
                                     value={item.isCustomActive ? "otro" : (billingConfig[item.field]?.toString() || "")}
                                     onValueChange={(value) => handleConfigChange(item.field, value)}
-                                    disabled={!isEditingDates || isLoadingDates}
+                                    disabled={!isEditingDates || isLoadingConfig}
                                   >
                                     <SelectTrigger id={item.field} className="max-w-xs rounded-xl">
                                       <SelectValue placeholder={`Seleccionar ${item.type === 'day' ? 'día' : 'plazo'}`} />
@@ -414,7 +412,7 @@ export default function MiCondominioPage() {
                                       placeholder={item.customInputPlaceholder || "Días"}
                                       value={item.customValue}
                                       onChange={item.onCustomValueChange}
-                                      disabled={!isEditingDates || isLoadingDates}
+                                      disabled={!isEditingDates || isLoadingConfig}
                                       className="mt-2 max-w-xs rounded-xl"
                                       min="0"
                                     />
@@ -430,7 +428,7 @@ export default function MiCondominioPage() {
                                       placeholder={item.customInputPlaceholder || "0.00"}
                                       value={billingConfig[item.field]?.toString() || ""}
                                       onChange={(e) => handleConfigChange(item.field, e.target.value ? parseFloat(e.target.value) : undefined)}
-                                      disabled={!isEditingDates || isLoadingDates}
+                                      disabled={!isEditingDates || isLoadingConfig}
                                       className="pl-10 rounded-xl"
                                       min="0"
                                   />
@@ -444,17 +442,17 @@ export default function MiCondominioPage() {
 
                     <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t">
                       {isEditingDates ? (
-                        <Button onClick={handleSetDates} disabled={isLoadingDates} className="w-full sm:w-auto">
-                          {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        <Button onClick={handleSetDates} disabled={isLoadingConfig} className="w-full sm:w-auto">
+                          {isLoadingConfig ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                           Establecer Parámetros
                         </Button>
                       ) : (
                         <>
-                          <Button onClick={handleClearDates} variant="outline" disabled={isLoadingDates} className="w-full sm:w-auto">
-                            {isLoadingDates ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                          <Button onClick={handleClearDates} variant="outline" disabled={isLoadingConfig} className="w-full sm:w-auto">
+                            {isLoadingConfig ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
                             Limpiar y Editar
                           </Button>
-                          <Button onClick={handleEditDates} disabled={isLoadingDates} className="w-full sm:w-auto">
+                          <Button onClick={handleEditDates} disabled={isLoadingConfig} className="w-full sm:w-auto">
                             <Edit3 className="mr-2 h-4 w-4" />
                             Editar Parámetros
                           </Button>
@@ -503,3 +501,5 @@ export default function MiCondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
+    

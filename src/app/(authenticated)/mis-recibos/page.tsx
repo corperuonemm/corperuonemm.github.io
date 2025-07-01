@@ -85,36 +85,53 @@ export default function MisRecibosPage() {
 
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
+  const [isMonthClosed, setIsMonthClosed] = useState(false);
+  const [isLoadingClosureStatus, setIsLoadingClosureStatus] = useState(true);
 
-  const fetchBillingConfig = useCallback(async () => {
+  const fetchBillingAndClosureStatus = useCallback(async () => {
     if (!selectedCondominio?.id) {
       setIsLoadingBillingConfig(false);
       setBillingConfig(null);
+      setIsMonthClosed(false);
+      setIsLoadingClosureStatus(false);
       return;
     }
     setIsLoadingBillingConfig(true);
+    setIsLoadingClosureStatus(true);
+    
+    // Fetch Billing Config
     try {
       const path = `condominios/${selectedCondominio.id}/configuracion/facturacion`;
       const docRef = doc(db, path);
       const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setBillingConfig(docSnap.data() as BillingConfig);
-      } else {
-        setBillingConfig(null);
-      }
+      setBillingConfig(docSnap.exists() ? (docSnap.data() as BillingConfig) : null);
     } catch (error) {
       console.error("Error fetching billing config:", error);
       setBillingConfig(null);
     } finally {
       setIsLoadingBillingConfig(false);
     }
+
+    // Fetch Closure Status
+    const yearMonth = format(new Date(), 'yyyy-MM');
+    const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+    try {
+      const cierreDocSnap = await getDoc(cierreDocRef);
+      const data = cierreDocSnap.data();
+      setIsMonthClosed(cierreDocSnap.exists() && data?.cerrado === true);
+    } catch (error) {
+      console.error("Error checking for month closure:", error);
+      setIsMonthClosed(false);
+    } finally {
+      setIsLoadingClosureStatus(false);
+    }
   }, [selectedCondominio?.id]);
 
   useEffect(() => {
     if (selectedCondominio) {
-      fetchBillingConfig();
+      fetchBillingAndClosureStatus();
     }
-  }, [selectedCondominio, fetchBillingConfig]);
+  }, [selectedCondominio, fetchBillingAndClosureStatus]);
   
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -129,8 +146,7 @@ export default function MisRecibosPage() {
       return null;
     }
 
-    // This page ALWAYS shows the current month's cycle
-    const referenceDate = new Date();
+    const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
@@ -161,7 +177,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
   useEffect(() => {
     if (selectedCondominio) {
@@ -279,7 +295,7 @@ export default function MisRecibosPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-                {isLoadingBillingConfig ? (
+                {isLoadingBillingConfig || isLoadingClosureStatus ? (
                     <div className="flex justify-center items-center py-4">
                         <Loader2 className="h-6 w-6 animate-spin text-primary" />
                     </div>
@@ -426,3 +442,5 @@ export default function MisRecibosPage() {
     </div>
   );
 }
+
+    
