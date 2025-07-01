@@ -83,35 +83,8 @@ export default function MisRecibosPage() {
   const [referenciaPago, setReferenciaPago] = useState("");
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
-  // --- Nuevo State y Lógica ---
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
-  const [isMonthClosed, setIsMonthClosed] = useState(false);
-  const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
-
-  useEffect(() => {
-    if (!selectedCondominio?.id) {
-      setIsMonthClosed(false);
-      return;
-    }
-    const checkCierre = async () => {
-      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
-      try {
-        const cierreDocSnap = await getDoc(cierreDocRef);
-        const data = cierreDocSnap.data();
-        if (cierreDocSnap.exists() && data?.cerrado === true) {
-          setIsMonthClosed(true);
-        } else {
-          setIsMonthClosed(false);
-        }
-      } catch (error) {
-        console.error("Error checking for month closure:", error);
-        setIsMonthClosed(false);
-      }
-    };
-    checkCierre();
-  }, [selectedCondominio, yearMonth]);
-
 
   const fetchBillingConfig = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -156,7 +129,8 @@ export default function MisRecibosPage() {
       return null;
     }
 
-    const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+    // This page ALWAYS shows the current month's cycle
+    const referenceDate = new Date();
     const currentYear = referenceDate.getFullYear();
     const currentMonth = referenceDate.getMonth();
     
@@ -187,9 +161,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig, isMonthClosed]);
-
-  // --- Fin Nuevo State y Lógica ---
+  }, [billingConfig]);
 
   useEffect(() => {
     if (selectedCondominio) {
@@ -303,7 +275,7 @@ export default function MisRecibosPage() {
                   Cronograma de Control de Recibos
               </CardTitle>
               <CardDescription>
-                Fechas clave para el ciclo de facturación actual.
+                Fechas clave para el ciclo de facturación en curso.
               </CardDescription>
             </CardHeader>
             <CardContent>

@@ -66,36 +66,10 @@ export default function MiCondominioPage() {
   const [isCustomPlazoActive, setIsCustomPlazoActive] = useState(false);
   const [customPlazoValue, setCustomPlazoValue] = useState<string>("");
 
-  const [isMonthClosed, setIsMonthClosed] = useState(false);
-  const yearMonth = useMemo(() => format(new Date(), 'yyyy-MM'), []);
-
   const configDocPath = useCallback(() => {
     if (!selectedCondominio?.id) return null;
     return `condominios/${selectedCondominio.id}/configuracion/facturacion`;
   }, [selectedCondominio?.id]);
-
-  useEffect(() => {
-    if (!selectedCondominio?.id) {
-      setIsMonthClosed(false);
-      return;
-    }
-    const checkCierre = async () => {
-      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
-      try {
-        const cierreDocSnap = await getDoc(cierreDocRef);
-        const data = cierreDocSnap.data();
-        if (cierreDocSnap.exists() && data?.cerrado === true) {
-          setIsMonthClosed(true);
-        } else {
-          setIsMonthClosed(false);
-        }
-      } catch (error) {
-        console.error("Error checking for month closure:", error);
-        setIsMonthClosed(false);
-      }
-    };
-    checkCierre();
-  }, [selectedCondominio, yearMonth]);
 
   const fetchBillingConfig = useCallback(async () => {
     const path = configDocPath();
@@ -307,7 +281,8 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+    // Always calculate for the next month from today
+    const referenceDate = addMonths(new Date(), 1);
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
     
@@ -348,7 +323,7 @@ export default function MiCondominioPage() {
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
     };
-  }, [billingConfig, isMonthClosed]);
+  }, [billingConfig]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -496,7 +471,7 @@ export default function MiCondominioPage() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CalendarDays className="h-6 w-6 text-primary"/>
-                    Fechas para el Ciclo {isMonthClosed ? "Siguiente" : "Actual"} (Estimado)
+                    Fechas para el Ciclo Siguiente (Estimado)
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
