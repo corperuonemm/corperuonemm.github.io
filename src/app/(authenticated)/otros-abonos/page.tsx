@@ -508,10 +508,21 @@ export default function EmisionRecibosGeneralesPage() {
         }
       };
 
-      // ** PASO 1: Archivar recibos en la estructura de cada departamento **
-      const year = format(new Date(), 'yyyy');
-      const month = format(new Date(), 'MM'); // e.g., "06" for June
+      const today = new Date();
+      const year = format(today, 'yyyy');
+      const monthStr = (today.getMonth() + 1).toString().padStart(2, '0');
+      const reciboId = `${year}-${monthStr}`;
       
+      let emissionDate: Date | null = null;
+      let dueDate: Date | null = null;
+
+      if (billingConfig?.diaEmision && billingConfig.diaVencimiento) {
+          const currentYear = today.getFullYear();
+          const currentMonth = today.getMonth();
+          emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
+          dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+      }
+
       for (const item of cierreMesData) {
         const { deptoInfo, ...receiptDetails } = item;
         if (!deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id) continue;
@@ -519,12 +530,16 @@ export default function EmisionRecibosGeneralesPage() {
         nextBatch();
         
         const historicalReceiptRef = doc(db, 
-            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/${year}`, month
+            `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`, reciboId
         );
         
         const dataToSave = {
             fechaGeneracion: Timestamp.now(),
             cerradoPor: user?.email,
+            estado: 'Pendiente',
+            periodo: format(today, "MMMM yyyy", { locale: es }),
+            fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
+            fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             montoTotal: receiptDetails.montoTotalReciboSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
             costoAguaSoles: receiptDetails.costoAguaSoles,
@@ -537,7 +552,6 @@ export default function EmisionRecibosGeneralesPage() {
         operationsInCurrentBatch++;
       }
 
-      // ** PASO 2: Limpiar la colección temporal de recibos del mes **
       const yearMonth = format(new Date(), 'yyyy-MM');
       const temporaryRecibosPath = `condominios/${selectedCondominio.id}/recibos/${yearMonth}/departamentos`;
       const tempRecibosSnapshot = await getDocs(collection(db, temporaryRecibosPath));
