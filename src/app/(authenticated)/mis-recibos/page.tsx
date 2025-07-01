@@ -20,7 +20,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy } from 'firebase/firestore';
-import { format, isPast, parseISO, endOfMonth, addMonths, addDays } from 'date-fns';
+import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -49,6 +49,7 @@ interface ReceiptInfo {
   fechaVencimiento: Timestamp;
   montoTotal: number;
   estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
+  morasAcumuladas?: number;
 }
 
 interface DeptoInfo {
@@ -69,6 +70,7 @@ interface BillingConfig {
   diaVencimiento?: number;
   diaInicioMorosidad?: number;
   plazoCorteServicio?: number;
+  montoMoraDiaria?: number;
 }
 
 const pagoSchema = z.object({
@@ -248,10 +250,10 @@ export default function MisRecibosPage() {
       const recibosSnapshot = await getDocs(recibosQuery);
       const receiptsByDepto: { [key: string]: GroupedReceipt } = {};
 
-      recibosSnapshot.forEach(reciboDoc => {
+      for (const reciboDoc of recibosSnapshot.docs) {
         const reciboData = reciboDoc.data();
         const deptoInfoFromSnapshot = reciboData.deptoInfoSnapshot;
-        if (!deptoInfoFromSnapshot) return;
+        if (!deptoInfoFromSnapshot) continue;
         
         const deptoCompositeId = `${deptoInfoFromSnapshot.etapaId}-${deptoInfoFromSnapshot.torreId}-${deptoInfoFromSnapshot.id}`;
         
@@ -265,12 +267,23 @@ export default function MisRecibosPage() {
         else if (isOverdue) estado = 'Vencido';
         else estado = 'Pendiente';
         
+        let morasAcumuladas = 0;
+        if (estado === 'Vencido' && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0) {
+            const fechaVencimientoDate = reciboData.fechaVencimiento.toDate();
+            const today = new Date();
+            const daysPastDue = differenceInDays(today, fechaVencimientoDate);
+            if (daysPastDue > 0) {
+                morasAcumuladas = daysPastDue * billingConfig.montoMoraDiaria;
+            }
+        }
+        
         const currentReceiptInfo: ReceiptInfo = {
           id: reciboDoc.id,
           periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
           fechaVencimiento: reciboData.fechaVencimiento,
           montoTotal: montoTotal,
           estado: estado,
+          morasAcumuladas: morasAcumuladas,
         };
         
         if (!receiptsByDepto[deptoCompositeId]) {
@@ -286,7 +299,7 @@ export default function MisRecibosPage() {
           };
         }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
-      });
+      }
       
       const groupedAndSortedReceipts = Object.values(receiptsByDepto).sort((a, b) => {
         const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
@@ -303,7 +316,7 @@ export default function MisRecibosPage() {
     } finally {
       setIsLoadingRecibos(false);
     }
-  }, [selectedCondominio, toast]);
+  }, [selectedCondominio, toast, billingConfig]);
 
   useEffect(() => {
     if (!isLoadingCondominio) fetchReceipts();
@@ -395,7 +408,7 @@ export default function MisRecibosPage() {
                     <TableBody>
                       {groupedRecibos.map((group) => {
                         const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
-                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal : sum, 0);
+                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
                         const latestReceipt = group.receipts[0];
                         const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
 
@@ -434,19 +447,20 @@ export default function MisRecibosPage() {
                               </TableCell>
                             </TableRow>
                             {isExpanded && (
-                              <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3">
+                              <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={5} className="p-0"><div className="p-3">
                                 <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4>
                                 <Table>
                                   <TableHeader>
                                     <TableRow>
                                       <TableHead className="h-8 w-12"><Checkbox
-                                          checked={group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').every(r => deptoSelections.has(r.id)) && group.receipts.some(r => r.estado === 'Pendiente' || r.estado === 'Vencido')}
+                                          checked={group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').length > 0 && group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').every(r => deptoSelections.has(r.id))}
                                           onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}
                                           aria-label="Seleccionar todos los pendientes"
                                       /></TableHead>
                                       <TableHead className="h-8 text-xs">Periodo</TableHead>
                                       <TableHead className="h-8 text-xs">Vencimiento</TableHead>
                                       <TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
+                                      <TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead>
                                       <TableHead className="h-8 text-xs text-center">Estado</TableHead>
                                     </TableRow>
                                   </TableHeader>
@@ -462,7 +476,8 @@ export default function MisRecibosPage() {
                                                 /></TableCell>
                                                 <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell>
                                                 <TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
-                                                <TableCell className="py-1 text-xs text-right font-medium">S/. {recibo.montoTotal.toFixed(2)}</TableCell>
+                                                <TableCell className="py-1 text-xs text-right font-medium">{recibo.montoTotal.toFixed(2)}</TableCell>
+                                                <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
                                                 <TableCell className="py-1 text-xs text-center">
                                                     <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600')}>
                                                         {recibo.estado}
