@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -8,12 +9,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Safely checks if a user document exists before trying to access its data.
     function userExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
-    // Safely gets a user's role.
     function getUserRole(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
@@ -46,14 +45,6 @@ service cloud.firestore {
              getUserRole(request.auth.uid) != null;
     }
 
-    // Function to check if user is any of the staff roles (excluding propietario)
-    function isStaffUser() {
-      let role = getUserRole(request.auth.uid);
-      return isAuthenticated() &&
-             (role == 'gerente' || role == 'supervisor' || role == 'administrador' || role == 'agente_lecturas');
-    }
-
-    // Combined role for easier management of most resources.
     function isManagement() {
       return isGerente() || isSupervisor() || isAdministrador();
     }
@@ -63,25 +54,25 @@ service cloud.firestore {
 
     // Rules for user documents in the 'users' collection
     match /users/{userId} {
-      // **THE FIX**: Allow any authenticated service (like Storage) to GET a user doc by its ID
-      // to check roles. This is secure because it doesn't allow listing all users.
-      // A user can also read their own document via this rule.
       allow get: if isAuthenticated();
-
-      // Only a manager can list all user documents.
       allow list: if isGerente();
-      
-      // User creates their own document
       allow create: if isAuthenticated() && request.auth.uid == userId;
-      
-      // User updates own, Gerente can update any (e.g., role)
       allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente());
-      
-      // Only managers can delete users
       allow delete: if isGerente();
     }
 
+    // NEW: Collection Group rule for querying historical receipts across all departments.
+    // This is required for the "Mis Recibos" page to function correctly for all roles.
+    // The client-side query filters by condominioId, and this rule ensures
+    // any active user (including staff and propietarios) can read the receipts.
+    match /{path=**}/recibos_historicos/{reciboId} {
+        allow read: if isActiveUser();
+        allow write, delete: if isManagement(); // Only management can manually edit historical records.
+    }
+
     // Rules for 'condominios' collection and all its subcollections recursively
+    // This allows staff broad access for management tasks.
+    // The collectionGroup rule above takes precedence for `recibos_historicos` queries.
     match /condominios/{condominioId}/{document=**} {
        allow read, write: if isManagement() || isAgenteLecturas();
     }
