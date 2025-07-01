@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -17,7 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy } from 'firebase/firestore';
 import { format, isPast, addMonths, setDate, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -71,10 +72,11 @@ export default function MisRecibosPage() {
     const allReceipts: ReceiptItem[] = [];
 
     try {
-      // Use collectionGroup query for efficiency
+      // Use collectionGroup query for efficiency and order by expiration date
       const recibosQuery = firestoreQuery(
         collectionGroup(db, 'recibos_historicos'),
-        where('condominioIdAplicable', '==', selectedCondominio.id)
+        where('condominioIdAplicable', '==', selectedCondominio.id),
+        orderBy('fechaVencimiento', 'desc') // Using the index we created
       );
 
       const recibosSnapshot = await getDocs(recibosQuery);
@@ -107,7 +109,7 @@ export default function MisRecibosPage() {
         });
       });
 
-      allReceipts.sort((a, b) => b.reciboInfo.fechaVencimiento.toMillis() - a.reciboInfo.fechaVencimiento.toMillis());
+      // No need to sort client-side anymore, Firestore does it for us.
       setRecibos(allReceipts);
 
     } catch (error) {
