@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -21,24 +21,32 @@ import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, c
 import { format, isPast, addMonths, setDate, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import { cn } from '@/lib/utils';
 
-interface ReceiptItem {
+// --- Interfaces de Datos ---
+
+interface ReceiptInfo {
   id: string; 
-  deptoInfo: {
-    id: string;
-    nombreCompleto: string;
-    etapaNombre: string;
-    torreNombre: string;
-    numeroDepto: string;
-  };
-  reciboInfo: {
-    id: string; 
-    periodo: string;
-    fechaVencimiento: Timestamp;
-    montoTotal: number;
-    estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
-  };
+  periodo: string;
+  fechaVencimiento: Timestamp;
+  montoTotal: number;
+  estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
 }
+
+interface DeptoInfo {
+  id: string; // Composite ID: etapaId-torreId-deptoId
+  nombreCompleto: string;
+  etapaNombre: string;
+  torreNombre: string;
+  numeroDepto: string;
+}
+
+// Interfaz para la data agrupada
+interface GroupedReceipt {
+  deptoInfo: DeptoInfo;
+  receipts: ReceiptInfo[]; // Ordenado del más reciente al más antiguo
+}
+
 
 interface BillingConfig {
   diaEmision?: number;
@@ -58,21 +66,33 @@ export default function MisRecibosPage() {
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const { toast } = useToast();
 
-  const [recibos, setRecibos] = useState<ReceiptItem[]>([]);
+  const [groupedRecibos, setGroupedRecibos] = useState<GroupedReceipt[]>([]);
   const [isLoadingRecibos, setIsLoadingRecibos] = useState(true);
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
 
+  const toggleRowExpansion = (deptoId: string) => {
+    setExpandedRows(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(deptoId)) {
+        newSet.delete(deptoId);
+      } else {
+        newSet.add(deptoId);
+      }
+      return newSet;
+    });
+  };
+
   const fetchReceipts = useCallback(async () => {
     if (!selectedCondominio?.id) {
-      setRecibos([]);
+      setGroupedRecibos([]);
       setIsLoadingRecibos(false);
       return;
     }
     setIsLoadingRecibos(true);
-    const allReceipts: ReceiptItem[] = [];
-
+    
     try {
       const recibosQuery = firestoreQuery(
         collectionGroup(db, 'recibos_historicos'),
@@ -82,6 +102,8 @@ export default function MisRecibosPage() {
 
       const recibosSnapshot = await getDocs(recibosQuery);
       
+      const receiptsByDepto: { [key: string]: GroupedReceipt } = {};
+
       recibosSnapshot.forEach(reciboDoc => {
         const reciboData = reciboDoc.data();
         const deptoInfoFromSnapshot = reciboData.deptoInfoSnapshot;
@@ -91,50 +113,55 @@ export default function MisRecibosPage() {
           return;
         }
 
+        const deptoCompositeId = `${deptoInfoFromSnapshot.etapaId}-${deptoInfoFromSnapshot.torreId}-${deptoInfoFromSnapshot.id}`;
+        
         const montoTotal = Number(reciboData.montoTotal || 0);
+        let estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
         const isPaid = reciboData.estado === 'Pagado';
         const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
         
-        let estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día' = 'Pendiente';
         if (montoTotal === 0) {
           estado = 'Al día';
         } else if (isPaid) {
           estado = 'Pagado';
         } else if (isOverdue) {
           estado = 'Vencido';
+        } else {
+          estado = 'Pendiente';
         }
-
-        allReceipts.push({
-          id: reciboDoc.ref.path,
-          deptoInfo: {
-            id: deptoInfoFromSnapshot.id,
-            nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`,
-            etapaNombre: deptoInfoFromSnapshot.etapaNombre || '',
-            torreNombre: deptoInfoFromSnapshot.torreNombre || '',
-            numeroDepto: deptoInfoFromSnapshot.numeroDepto || '',
-          },
-          reciboInfo: {
-            id: reciboDoc.id,
-            periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
-            fechaVencimiento: reciboData.fechaVencimiento,
-            montoTotal: montoTotal,
-            estado: estado,
-          },
-        });
+        
+        const currentReceiptInfo: ReceiptInfo = {
+          id: reciboDoc.id,
+          periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
+          fechaVencimiento: reciboData.fechaVencimiento,
+          montoTotal: montoTotal,
+          estado: estado,
+        };
+        
+        if (!receiptsByDepto[deptoCompositeId]) {
+          receiptsByDepto[deptoCompositeId] = {
+            deptoInfo: {
+              id: deptoCompositeId,
+              nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`,
+              etapaNombre: deptoInfoFromSnapshot.etapaNombre || '',
+              torreNombre: deptoInfoFromSnapshot.torreNombre || '',
+              numeroDepto: deptoInfoFromSnapshot.numeroDepto || '',
+            },
+            receipts: []
+          };
+        }
+        receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
       });
       
-      allReceipts.sort((a, b) => {
+      const groupedAndSortedReceipts = Object.values(receiptsByDepto).sort((a, b) => {
         const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
         if (etapaComp !== 0) return etapaComp;
-
         const torreComp = a.deptoInfo.torreNombre.localeCompare(b.deptoInfo.torreNombre);
         if (torreComp !== 0) return torreComp;
-
         return a.deptoInfo.numeroDepto.localeCompare(b.deptoInfo.numeroDepto, undefined, { numeric: true, sensitivity: 'base' });
       });
 
-
-      setRecibos(allReceipts);
+      setGroupedRecibos(groupedAndSortedReceipts);
 
     } catch (error) {
       console.error("Error fetching receipts with collectionGroup:", error);
@@ -221,8 +248,8 @@ export default function MisRecibosPage() {
     };
   }, [billingConfig]);
 
-  const handlePagar = (reciboId: string) => {
-    toast({ title: "Acción no implementada", description: `La lógica de pago para el recibo ${reciboId} está pendiente.` });
+  const handlePagar = (reciboPath: string) => {
+    toast({ title: "Acción no implementada", description: `La lógica de pago para el recibo ${reciboPath} está pendiente.` });
   };
   const handleVer = (reciboId: string) => {
     toast({ title: "Acción no implementada", description: `La lógica para ver el detalle del recibo ${reciboId} está pendiente.` });
@@ -294,7 +321,7 @@ export default function MisRecibosPage() {
               <CardHeader>
                 <CardTitle>Recibos de Condominio</CardTitle>
                 <CardDescription>
-                  Aquí puedes ver el historial de recibos de condominio para {selectedCondominio?.nombre || 'el condominio seleccionado'} y realizar los pagos pendientes.
+                  Historial de recibos de condominio para {selectedCondominio?.nombre || 'el condominio seleccionado'}.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -303,7 +330,7 @@ export default function MisRecibosPage() {
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     <p className="ml-3 text-muted-foreground">Cargando recibos...</p>
                   </div>
-                ) : recibos.length === 0 ? (
+                ) : groupedRecibos.length === 0 ? (
                   <p className="text-center text-muted-foreground py-10">No hay recibos registrados para este condominio.</p>
                 ) : (
                   <div className="overflow-x-auto">
@@ -319,38 +346,77 @@ export default function MisRecibosPage() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {recibos.map(({ id, deptoInfo, reciboInfo }) => (
-                          <TableRow key={id} className={reciboInfo.estado === 'Vencido' ? 'bg-destructive/10' : ''}>
-                            <TableCell className="font-medium">{deptoInfo.nombreCompleto}</TableCell>
-                            <TableCell className="capitalize">{reciboInfo.periodo}</TableCell>
-                            <TableCell>{format(reciboInfo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
-                            <TableCell className="text-right font-semibold">S/. {reciboInfo.montoTotal.toFixed(2)}</TableCell>
-                            <TableCell className="text-center">
-                              <Badge
-                                variant={
-                                  reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día' ? 'default' :
-                                  reciboInfo.estado === 'Vencido' ? 'destructive' :
-                                  'secondary'
-                                }
-                                className={
-                                  (reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día') ? 'bg-green-600' : ''
-                                }
-                              >
-                                {reciboInfo.estado}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <div className="flex justify-center items-center gap-2">
-                                {reciboInfo.estado === 'Pagado' || reciboInfo.estado === 'Al día' ? (
-                                  <CheckCircle className="h-5 w-5 text-green-600" title={reciboInfo.estado}/>
-                                ) : (
-                                  <Button size="sm" className="h-8 text-xs" onClick={() => handlePagar(id)}>Pagar</Button>
+                        {groupedRecibos.map((group) => {
+                          const latestReceipt = group.receipts[0];
+                          const olderUnpaidReceipts = group.receipts.slice(1).filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido');
+                          const hasOlderDebt = olderUnpaidReceipts.length > 0;
+                          const isExpanded = expandedRows.has(group.deptoInfo.id);
+
+                          return (
+                             <React.Fragment key={group.deptoInfo.id}>
+                                <TableRow className={latestReceipt.estado === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
+                                  <TableCell className="font-medium">
+                                    <div className="flex items-center gap-1">
+                                      {hasOlderDebt && (
+                                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>
+                                          {isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
+                                          <span className="sr-only">Expandir</span>
+                                        </Button>
+                                      )}
+                                      <span className={cn(!hasOlderDebt && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="capitalize">{latestReceipt.periodo}</TableCell>
+                                  <TableCell>{format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
+                                  <TableCell className="text-right font-semibold">S/. {latestReceipt.montoTotal.toFixed(2)}</TableCell>
+                                  <TableCell className="text-center">
+                                    <Badge variant={latestReceipt.estado === 'Pagado' || latestReceipt.estado === 'Al día' ? 'default' : latestReceipt.estado === 'Vencido' ? 'destructive' : 'secondary'} className={(latestReceipt.estado === 'Pagado' || latestReceipt.estado === 'Al día') ? 'bg-green-600' : ''}>
+                                      {latestReceipt.estado}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="text-center">
+                                    <div className="flex justify-center items-center gap-2">
+                                      {latestReceipt.estado === 'Pagado' || latestReceipt.estado === 'Al día' ? (<CheckCircle className="h-5 w-5 text-green-600" title={latestReceipt.estado}/>) : (<Button size="sm" className="h-8 text-xs" onClick={() => handlePagar(latestReceipt.id)}>Pagar</Button>)}
+                                      <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleVer(latestReceipt.id)}><Eye className="h-4 w-4"/></Button>
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                                {isExpanded && hasOlderDebt && (
+                                  <TableRow className="bg-muted/30 hover:bg-muted/40">
+                                    <TableCell colSpan={6} className="p-0">
+                                      <div className="p-3">
+                                        <h4 className="font-semibold text-xs mb-2 text-foreground">Deudas Anteriores Pendientes:</h4>
+                                        <Table>
+                                          <TableHeader>
+                                            <TableRow>
+                                              <TableHead className="h-8 text-xs">Periodo</TableHead>
+                                              <TableHead className="h-8 text-xs">Vencimiento</TableHead>
+                                              <TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
+                                              <TableHead className="h-8 text-xs text-center">Estado</TableHead>
+                                            </TableRow>
+                                          </TableHeader>
+                                          <TableBody>
+                                            {olderUnpaidReceipts.map(recibo => (
+                                              <TableRow key={recibo.id}>
+                                                <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell>
+                                                <TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
+                                                <TableCell className="py-1 text-xs text-right font-medium">S/. {recibo.montoTotal.toFixed(2)}</TableCell>
+                                                <TableCell className="py-1 text-xs text-center">
+                                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                                                    {recibo.estado}
+                                                  </Badge>
+                                                </TableCell>
+                                              </TableRow>
+                                            ))}
+                                          </TableBody>
+                                        </Table>
+                                      </div>
+                                    </TableCell>
+                                  </TableRow>
                                 )}
-                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleVer(id)}><Eye className="h-4 w-4"/></Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                              </React.Fragment>
+                          )
+                        })}
                       </TableBody>
                     </Table>
                   </div>
