@@ -1,4 +1,3 @@
-
 // src/app/(authenticated)/recibo-usuario/page.tsx
 "use client";
 import * as React from 'react';
@@ -13,7 +12,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
-import { startOfMonth, endOfMonth } from 'date-fns';
+import { startOfMonth, endOfMonth, addMonths, setDate as fnsSetDate } from 'date-fns';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page'; // Renamed import
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
@@ -65,6 +64,7 @@ export interface CondominioInfoPDF {
   direccion?: string | null;
   logoReciboUrl?: string | null;
   cobros?: 'condominio' | 'etapa' | 'torre';
+  mancomunado?: boolean;
 }
 
 interface BillingConfigFromDB {
@@ -125,6 +125,8 @@ export default function ReciboUsuarioPage() {
   const [conceptosDelMes, setConceptosDelMes] = React.useState<ConceptoGastoData[]>([]);
   const [isLoadingConceptos, setIsLoadingConceptos] = React.useState(true);
 
+  const [isMonthClosed, setIsMonthClosed] = React.useState(false);
+  const yearMonth = React.useMemo(() => format(new Date(), 'yyyy-MM'), []);
 
   const calculateSafeDate = (year: number, month: number, day: number): Date => {
     const date = new Date(year, month, day);
@@ -140,8 +142,21 @@ export default function ReciboUsuarioPage() {
       setBillingConfig(null); setCalculatedReceiptDates(null); setIsLoadingBillingConfig(false);
       setSuministrosDelMes([]); setIsLoadingSuministros(false); setPrecioAguaM3DelDeptoActual(null);
       setConceptosDelMes([]); setIsLoadingConceptos(false);
+      setIsMonthClosed(false);
       return;
     }
+    
+    const checkCierre = async () => {
+      const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+      try {
+        const cierreDocSnap = await getDoc(cierreDocRef);
+        const data = cierreDocSnap.data();
+        setIsMonthClosed(cierreDocSnap.exists() && data?.cerrado === true);
+      } catch (error) {
+        setIsMonthClosed(false);
+      }
+    };
+    checkCierre();
 
     const fetchAllData = async () => {
         setIsLoadingBillingConfig(true); setIsLoadingDepartamentos(true); setIsLoadingSuministros(true); setIsLoadingConceptos(true);
@@ -268,20 +283,29 @@ export default function ReciboUsuarioPage() {
         } finally { setIsLoadingDepartamentos(false); }
       };
       fetchAllData();
-  }, [selectedCondominio, toast, searchParams]); // Added searchParams as dependency
+  }, [selectedCondominio, toast, searchParams, yearMonth]); 
 
   React.useEffect(() => {
     if (billingConfig && billingConfig.diaEmision && billingConfig.diaVencimiento) {
-        const today = new Date(); const currentYear = today.getFullYear(); const currentMonth = today.getMonth();
+        const referenceDate = isMonthClosed ? addMonths(new Date(), 1) : new Date();
+        const currentYear = referenceDate.getFullYear();
+        const currentMonth = referenceDate.getMonth();
+
         const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
-        const dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+        let dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+
+        if (dueDate < emissionDate) {
+          const nextMonthForDueDate = addMonths(new Date(currentYear, currentMonth, 1), 1);
+          dueDate = calculateSafeDate(nextMonthForDueDate.getFullYear(), nextMonthForDueDate.getMonth(), billingConfig.diaVencimiento);
+        }
+
         const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
         setCalculatedReceiptDates({
             currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
             currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(dueDate),
         });
     } else { setCalculatedReceiptDates(null); }
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosed]);
 
 
   const currentDepartamento = React.useMemo(() =>
@@ -458,6 +482,7 @@ export default function ReciboUsuarioPage() {
       direccion: selectedCondominio.direccion,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
       cobros: selectedCondominio.cobros,
+      mancomunado: selectedCondominio.mancomunado,
     };
 
     try {
@@ -509,6 +534,7 @@ export default function ReciboUsuarioPage() {
       cci: selectedCondominio.cci,
       logoReciboUrl: selectedCondominio.logoReciboUrl,
       cobros: selectedCondominio.cobros,
+      mancomunado: selectedCondominio.mancomunado,
    } : null;
 
 
