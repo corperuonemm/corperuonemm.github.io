@@ -348,8 +348,8 @@ export default function MisRecibosPage() {
                       <TableBody>
                         {groupedRecibos.map((group) => {
                           const latestReceipt = group.receipts[0];
-                          const olderUnpaidReceipts = group.receipts.slice(1).filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido');
-                          const hasOlderDebt = olderUnpaidReceipts.length > 0;
+                          const olderReceipts = group.receipts.slice(1);
+                          const hasOlderReceipts = olderReceipts.length > 0;
                           const isExpanded = expandedRows.has(group.deptoInfo.id);
 
                           return (
@@ -357,13 +357,13 @@ export default function MisRecibosPage() {
                                 <TableRow className={latestReceipt.estado === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
                                   <TableCell className="font-medium">
                                     <div className="flex items-center gap-1">
-                                      {hasOlderDebt && (
+                                      {hasOlderReceipts && (
                                         <Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>
                                           {isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
                                           <span className="sr-only">Expandir</span>
                                         </Button>
                                       )}
-                                      <span className={cn(!hasOlderDebt && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
+                                      <span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span>
                                     </div>
                                   </TableCell>
                                   <TableCell className="capitalize">{latestReceipt.periodo}</TableCell>
@@ -381,11 +381,11 @@ export default function MisRecibosPage() {
                                     </div>
                                   </TableCell>
                                 </TableRow>
-                                {isExpanded && hasOlderDebt && (
+                                {isExpanded && hasOlderReceipts && (
                                   <TableRow className="bg-muted/30 hover:bg-muted/40">
                                     <TableCell colSpan={6} className="p-0">
                                       <div className="p-3">
-                                        <h4 className="font-semibold text-xs mb-2 text-foreground">Deudas Anteriores Pendientes:</h4>
+                                        <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos Anteriores:</h4>
                                         <Table>
                                           <TableHeader>
                                             <TableRow>
@@ -396,13 +396,13 @@ export default function MisRecibosPage() {
                                             </TableRow>
                                           </TableHeader>
                                           <TableBody>
-                                            {olderUnpaidReceipts.map(recibo => (
+                                            {olderReceipts.map(recibo => (
                                               <TableRow key={recibo.id}>
                                                 <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell>
                                                 <TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
                                                 <TableCell className="py-1 text-xs text-right font-medium">S/. {recibo.montoTotal.toFixed(2)}</TableCell>
                                                 <TableCell className="py-1 text-xs text-center">
-                                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                                                  <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600')}>
                                                     {recibo.estado}
                                                   </Badge>
                                                 </TableCell>
