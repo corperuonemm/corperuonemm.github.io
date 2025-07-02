@@ -563,7 +563,7 @@ export default function MisRecibosPage() {
                               </TableCell>
                               <TableCell>{latestDueDate}</TableCell>
                               <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
-                              <TableCell className="text-right font-bold text-destructive">{deudaAcumulada > 0 ? `S/. ${deudaAcumulada.toFixed(2)}` : 'S/. 0.00'}</TableCell>
+                              <TableCell className={cn("text-right font-bold", deudaAcumulada > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${deudaAcumulada.toFixed(2)}`}</TableCell>
                               <TableCell className="text-center">
                                 <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={(estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : ''}>
                                   {estadoGeneral}
