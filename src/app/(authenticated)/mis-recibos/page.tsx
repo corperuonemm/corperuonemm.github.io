@@ -54,6 +54,9 @@ interface ReceiptInfo {
 
 interface DeptoInfo {
   id: string; // Composite ID: etapaId-torreId-deptoId
+  etapaId: string;
+  torreId: string;
+  deptoId: string;
   nombreCompleto: string;
   etapaNombre: string;
   torreNombre: string;
@@ -104,7 +107,14 @@ export default function MisRecibosPage() {
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
   
   const [isPagoDialogOpen, setIsPagoDialogOpen] = useState(false);
-  const [pagoInfo, setPagoInfo] = useState<{ deptoId: string; totalSeleccionado: number; recibosIds: string[] } | null>(null);
+  const [pagoInfo, setPagoInfo] = useState<{ 
+    etapaId: string; 
+    torreId: string;
+    deptoId: string;
+    deptoCompositeId: string;
+    totalSeleccionado: number; 
+    recibosIds: string[] 
+  } | null>(null);
   const [isProcessingPago, setIsProcessingPago] = useState(false);
 
   const pagoForm = useForm<PagoFormValues>({
@@ -295,6 +305,9 @@ export default function MisRecibosPage() {
           receiptsByDepto[deptoCompositeId] = {
             deptoInfo: {
               id: deptoCompositeId,
+              etapaId: deptoInfoFromSnapshot.etapaId,
+              torreId: deptoInfoFromSnapshot.torreId,
+              deptoId: deptoInfoFromSnapshot.id,
               nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`,
               etapaNombre: deptoInfoFromSnapshot.etapaNombre || '',
               torreNombre: deptoInfoFromSnapshot.torreNombre || '',
@@ -327,8 +340,15 @@ export default function MisRecibosPage() {
     if (!isLoadingCondominio) fetchReceipts();
   }, [isLoadingCondominio, selectedCondominio, fetchReceipts]);
 
-  const handleOpenPagoDialog = (deptoId: string, totalAPagar: number, recibosIds: string[]) => {
-    setPagoInfo({ deptoId, totalSeleccionado: totalAPagar, recibosIds });
+  const handleOpenPagoDialog = (deptoInfo: DeptoInfo, totalAPagar: number, recibosIds: string[]) => {
+    setPagoInfo({ 
+      etapaId: deptoInfo.etapaId,
+      torreId: deptoInfo.torreId,
+      deptoId: deptoInfo.deptoId,
+      deptoCompositeId: deptoInfo.id,
+      totalSeleccionado: totalAPagar, 
+      recibosIds 
+    });
     pagoForm.reset({
       montoPagado: parseFloat(totalAPagar.toFixed(2)),
       metodoPago: undefined,
@@ -343,16 +363,12 @@ export default function MisRecibosPage() {
         return;
     }
 
-    const [etapaId, torreId, deptoId] = pagoInfo.deptoId.split('-');
-    if (!etapaId || !torreId || !deptoId) {
-        toast({ title: "Error de Datos", description: "El identificador del departamento es inválido.", variant: "destructive" });
-        return;
-    }
+    const { etapaId, torreId, deptoId } = pagoInfo;
     
     setIsProcessingPago(true);
 
     const batch = writeBatch(db);
-    const fullDeptoData = groupedRecibos.find(g => g.deptoInfo.id === pagoInfo.deptoId);
+    const fullDeptoData = groupedRecibos.find(g => g.deptoInfo.id === pagoInfo.deptoCompositeId);
     if (!fullDeptoData) {
         toast({ title: "Error", description: "No se encontraron los datos del departamento localmente.", variant: "destructive" });
         setIsProcessingPago(false);
@@ -388,7 +404,7 @@ export default function MisRecibosPage() {
         // Update local state to reflect changes instantly
         setGroupedRecibos(prevGrouped => 
             prevGrouped.map(group => {
-                if (group.deptoInfo.id === pagoInfo.deptoId) {
+                if (group.deptoInfo.id === pagoInfo.deptoCompositeId) {
                     const newReceipts = group.receipts.map(recibo => {
                         if (pagoInfo.recibosIds.includes(recibo.id)) {
                             return { ...recibo, estado: 'Pagado', morasAcumuladas: 0 }; 
@@ -403,7 +419,7 @@ export default function MisRecibosPage() {
         
         setSelectedReceipts(prevSelected => {
             const newMap = new Map(prevSelected);
-            newMap.delete(pagoInfo.deptoId);
+            newMap.delete(pagoInfo.deptoCompositeId);
             return newMap;
         });
 
@@ -522,7 +538,7 @@ export default function MisRecibosPage() {
                                 </Badge>
                               </TableCell>
                               <TableCell className="text-center">
-                                <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handleOpenPagoDialog(group.deptoInfo.id, totalSeleccionado, Array.from(deptoSelections))}>
+                                <Button size="sm" className="h-8 text-xs" disabled={totalSeleccionado <= 0} onClick={() => handleOpenPagoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}>
                                   <CreditCard className="mr-2 h-3 w-3" /> Pagar
                                 </Button>
                               </TableCell>
