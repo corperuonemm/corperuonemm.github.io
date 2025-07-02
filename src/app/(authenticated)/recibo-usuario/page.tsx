@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -191,7 +191,7 @@ export default function ReciboUsuarioPage() {
           const currentPeriodString = format(refDate, "MMMM yyyy", { locale: es });
 
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const qHistorical = query(historicalReceiptsRef, where('estado', 'in', ['Pendiente', 'Vencido']));
+          const qHistorical = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
           const historicalSnapshot = await getDocs(qHistorical);
 
           historicalSnapshot.forEach(doc => {
@@ -326,4 +326,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-
