@@ -273,7 +273,7 @@ export default function MisRecibosPage() {
         const isPaid = reciboData.estado === 'Pagado';
         const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
         
-        if (montoTotal === 0) estado = 'Al día';
+        if (montoTotal < 0.01 && reciboData.estado !== 'Pagado') estado = 'Al día';
         else if (isPaid) estado = 'Pagado';
         else if (isOverdue) estado = 'Vencido';
         else estado = 'Pendiente';
@@ -359,85 +359,115 @@ export default function MisRecibosPage() {
   
   const handleConfirmarPago = async (values: PagoFormValues) => {
     if (!pagoInfo || !selectedCondominio?.id) {
-        toast({ title: "Error", description: "No hay información de pago o condominio.", variant: "destructive" });
-        return;
+      toast({ title: "Error", description: "No hay información de pago o condominio.", variant: "destructive" });
+      return;
     }
+    setIsProcessingPago(true);
 
     const { etapaId, torreId, deptoId } = pagoInfo;
-    
-    setIsProcessingPago(true);
+    let montoAbonado = values.montoPagado;
 
     const batch = writeBatch(db);
     const fullDeptoData = groupedRecibos.find(g => g.deptoInfo.id === pagoInfo.deptoCompositeId);
+
     if (!fullDeptoData) {
-        toast({ title: "Error", description: "No se encontraron los datos del departamento localmente.", variant: "destructive" });
-        setIsProcessingPago(false);
-        return;
+      toast({ title: "Error", description: "Datos del departamento no encontrados.", variant: "destructive" });
+      setIsProcessingPago(false);
+      return;
     }
+
+    const recibosSeleccionadosOrdenados = [...fullDeptoData.receipts]
+      .filter(r => pagoInfo.recibosIds.includes(r.id))
+      .sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
+
+    const updatesForUI = new Map<string, Partial<ReceiptInfo>>();
 
     try {
-        for (const reciboId of pagoInfo.recibosIds) {
-            const receiptData = fullDeptoData.receipts.find(r => r.id === reciboId);
-            if (!receiptData) continue;
+      for (const recibo of recibosSeleccionadosOrdenados) {
+        if (montoAbonado < 0.01) break;
 
-            const docPath = `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`;
-            const docRef = doc(db, docPath);
-            
-            const moraPagada = receiptData.morasAcumuladas || 0;
-            const montoPagado = receiptData.montoTotal + moraPagada;
-            
-            batch.update(docRef, {
-                estado: "Pagado",
-                fechaPago: Timestamp.now(),
-                montoPagado: montoPagado,
-                moraPagada: moraPagada,
-            });
+        const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
+        
+        const moraOriginal = recibo.morasAcumuladas || 0;
+        const capitalOriginal = recibo.montoTotal || 0;
+
+        const pagoParaMora = Math.min(montoAbonado, moraOriginal);
+        const moraRestante = moraOriginal - pagoParaMora;
+        
+        const montoRestanteDelAbono = montoAbonado - pagoParaMora;
+        
+        const pagoParaCapital = Math.min(montoRestanteDelAbono, capitalOriginal);
+        const capitalRestante = capitalOriginal - pagoParaCapital;
+
+        montoAbonado = montoRestanteDelAbono - pagoParaCapital;
+
+        const isTotalmentePagado = capitalRestante < 0.01 && moraRestante < 0.01;
+        
+        const updateData: any = {
+          montoTotal: capitalRestante,
+          morasAcumuladas: moraRestante,
+        };
+
+        if (isTotalmentePagado) {
+          updateData.estado = "Pagado";
+          updateData.fechaPago = Timestamp.now();
+          updateData.montoPagado = (recibo.montoTotal - capitalRestante) + (moraOriginal - moraRestante);
+          updateData.moraPagada = pagoParaMora;
         }
 
-        await batch.commit();
+        batch.update(docRef, updateData);
 
-        toast({
-            title: "Pago Registrado Exitosamente",
-            description: `Se registró un pago de S/. ${values.montoPagado.toFixed(2)}.`,
+        updatesForUI.set(recibo.id, {
+          montoTotal: capitalRestante,
+          morasAcumuladas: moraRestante,
+          estado: isTotalmentePagado ? "Pagado" : recibo.estado,
         });
+      }
 
-        // Update local state to reflect changes instantly
-        setGroupedRecibos(prevGrouped => 
-            prevGrouped.map(group => {
-                if (group.deptoInfo.id === pagoInfo.deptoCompositeId) {
-                    const newReceipts = group.receipts.map(recibo => {
-                        if (pagoInfo.recibosIds.includes(recibo.id)) {
-                            return { ...recibo, estado: 'Pagado', morasAcumuladas: 0 }; 
-                        }
-                        return recibo;
-                    });
-                    return { ...group, receipts: newReceipts };
-                }
-                return group;
-            })
-        );
-        
-        setSelectedReceipts(prevSelected => {
-            const newMap = new Map(prevSelected);
-            newMap.delete(pagoInfo.deptoCompositeId);
-            return newMap;
-        });
+      await batch.commit();
+      
+      toast({
+          title: "Pago Registrado",
+          description: `Se aplicó un pago de S/. ${values.montoPagado.toFixed(2)}.`,
+      });
 
-        setIsPagoDialogOpen(false);
-        setPagoInfo(null);
-        pagoForm.reset();
+      // Update local state to reflect changes instantly
+      setGroupedRecibos(prevGrouped => 
+          prevGrouped.map(group => {
+              if (group.deptoInfo.id === pagoInfo.deptoCompositeId) {
+                  const newReceipts = group.receipts.map(recibo => {
+                      if (updatesForUI.has(recibo.id)) {
+                          return { ...recibo, ...updatesForUI.get(recibo.id) };
+                      }
+                      return recibo;
+                  });
+                  return { ...group, receipts: newReceipts };
+              }
+              return group;
+          })
+      );
+      
+      setSelectedReceipts(prevSelected => {
+          const newMap = new Map(prevSelected);
+          newMap.delete(pagoInfo.deptoCompositeId);
+          return newMap;
+      });
 
+      setIsPagoDialogOpen(false);
+      pagoForm.reset();
+      
     } catch (error: any) {
-        console.error("Error processing payment:", error);
-        toast({
-            title: "Error al Procesar el Pago",
-            description: error.message || "No se pudo actualizar el estado de los recibos en la base de datos.",
-            variant: "destructive"
-        });
+      console.error("Error processing payment:", error);
+      toast({
+          title: "Error al Procesar el Pago",
+          description: error.message || "No se pudo actualizar el estado de los recibos.",
+          variant: "destructive"
+      });
     } finally {
-        setIsProcessingPago(false);
+      setIsProcessingPago(false);
     }
   };
+
 
   return (
     <ProtectedRouteClient>
@@ -511,6 +541,8 @@ export default function MisRecibosPage() {
                         let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
                         if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
                         else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente';
+                        else if (group.receipts.every(r => r.estado === 'Pagado' || r.estado === 'Al día')) estadoGeneral = 'Al día';
+
 
                         const isExpanded = expandedRows.has(group.deptoInfo.id);
                         const hasOlderReceipts = group.receipts.length > 0;
