@@ -124,7 +124,10 @@ export default function ReciboUsuarioPage() {
   }, [billingConfig]);
 
   const calculateReceiptForDepartment = useCallback(async (depto: DepartamentoInfoPDF) => {
-    if (!selectedCondominio?.id) return;
+    if (!selectedCondominio?.id || !billingConfig) {
+      setIsLoadingCalculations(false);
+      return;
+    }
     setIsLoadingCalculations(true);
     setCalculatedReceiptData(null);
     try {
@@ -177,6 +180,33 @@ export default function ReciboUsuarioPage() {
         }
       });
       
+      let deudaAnteriorTotal = 0;
+      if (depto.etapaId && depto.torreId && depto.id) {
+          const today = new Date();
+          const emissionDay = billingConfig?.diaEmision || 1;
+          let refDate = today;
+          if (today.getDate() < emissionDay) {
+              refDate = addMonths(today, -1);
+          }
+          const currentPeriodString = format(refDate, "MMMM yyyy", { locale: es });
+
+          const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
+          const qHistorical = query(historicalReceiptsRef, where('estado', 'in', ['Pendiente', 'Vencido']));
+          const historicalSnapshot = await getDocs(qHistorical);
+
+          historicalSnapshot.forEach(doc => {
+              const reciboData = doc.data();
+              const reciboPeriodo = reciboData.periodo?.toLowerCase() || '';
+              if (reciboPeriodo && reciboPeriodo !== currentPeriodString.toLowerCase()) {
+                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+              }
+          });
+      }
+
+      if (deudaAnteriorTotal > 0) {
+        cargos.push({ concepto: 'Deuda Anterior', monto: deudaAnteriorTotal.toFixed(2) });
+      }
+
       const totalAPagar = cargos.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
 
       setCalculatedReceiptData({
@@ -189,17 +219,17 @@ export default function ReciboUsuarioPage() {
       toast({ title: "Error al Calcular Recibo", variant: "destructive" }); 
     }
     finally { setIsLoadingCalculations(false); }
-  }, [selectedCondominio, toast]);
+  }, [selectedCondominio, toast, billingConfig]);
 
   useEffect(() => {
     const depto = registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
     setCurrentDepartamento(depto);
-    if (depto) {
+    if (depto && billingConfig) {
       calculateReceiptForDepartment(depto);
     } else {
       setCalculatedReceiptData(null);
     }
-  }, [selectedDepartamentoId, registeredDepartamentos, calculateReceiptForDepartment]);
+  }, [selectedDepartamentoId, registeredDepartamentos, calculateReceiptForDepartment, billingConfig]);
   
   const handleDownloadPdf = async () => {
     setIsGeneratingPdf(true);
@@ -296,3 +326,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
