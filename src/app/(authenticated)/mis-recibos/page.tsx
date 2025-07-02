@@ -408,11 +408,19 @@ export default function MisRecibosPage() {
                   <p className="text-center text-muted-foreground py-10">No hay recibos registrados.</p>
                 ) : (
                   <div className="overflow-x-auto"><Table>
-                    <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado (S/.)</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado a Pagar</TableHead><TableHead className="text-right">Deuda acumulada</TableHead><TableHead className="text-center">Estado General</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {groupedRecibos.map((group) => {
                         const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
                         const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
+                        
+                        const deudaAcumulada = group.receipts.reduce((sum, recibo) => {
+                          if (recibo.estado === 'Pendiente' || recibo.estado === 'Vencido') {
+                            return sum + recibo.montoTotal + (recibo.morasAcumuladas || 0);
+                          }
+                          return sum;
+                        }, 0);
+
                         const latestReceipt = group.receipts[0];
                         const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
 
@@ -439,6 +447,7 @@ export default function MisRecibosPage() {
                               </TableCell>
                               <TableCell>{latestDueDate}</TableCell>
                               <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
+                              <TableCell className="text-right font-bold text-destructive">{deudaAcumulada > 0 ? `S/. ${deudaAcumulada.toFixed(2)}` : 'S/. 0.00'}</TableCell>
                               <TableCell className="text-center">
                                 <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={(estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : ''}>
                                   {estadoGeneral}
@@ -451,7 +460,7 @@ export default function MisRecibosPage() {
                               </TableCell>
                             </TableRow>
                             {isExpanded && (
-                              <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={5} className="p-0"><div className="p-3">
+                              <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3">
                                 <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4>
                                 <Table>
                                   <TableHeader>
@@ -576,3 +585,4 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
