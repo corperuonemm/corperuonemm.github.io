@@ -20,7 +20,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy } from 'firebase/firestore';
-import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays } from 'date-fns';
+import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -268,12 +268,16 @@ export default function MisRecibosPage() {
         else estado = 'Pendiente';
         
         let morasAcumuladas = 0;
-        if (estado === 'Vencido' && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0) {
-            const fechaVencimientoDate = reciboData.fechaVencimiento.toDate();
+        if (estado === 'Vencido' && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && reciboData.fechaInicioMorosidad) {
+            const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate();
             const today = new Date();
-            const daysPastDue = differenceInDays(today, fechaVencimientoDate);
-            if (daysPastDue > 0) {
-                morasAcumuladas = daysPastDue * billingConfig.montoMoraDiaria;
+
+            const startOfToday = startOfDay(today);
+            const startOfMoraDate = startOfDay(fechaInicioMoraDate);
+
+            if (startOfToday >= startOfMoraDate) {
+                const daysPastDue = differenceInDays(startOfToday, startOfMoraDate);
+                morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria;
             }
         }
         
