@@ -40,6 +40,7 @@ interface CalculoReciboItem {
 interface BillingConfig {
   diaEmision?: number;
   diaVencimiento?: number;
+  diaInicioMorosidad?: number;
 }
 
 export default function EmisionRecibosGeneralesPage() {
@@ -92,22 +93,41 @@ export default function EmisionRecibosGeneralesPage() {
   }, [selectedCondominio]);
 
   useEffect(() => {
-    const today = new Date();
-    const emissionDay = billingConfig?.diaEmision || 1;
-    let refDate = today;
+    const fetchConfigAndSetPeriod = async () => {
+      let currentBillingConfig: BillingConfig | null = null;
+      if (selectedCondominio?.id) {
+        const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+        try {
+          const docSnap = await getDoc(configDocRef);
+          if (docSnap.exists()) {
+            currentBillingConfig = docSnap.data() as BillingConfig;
+            setBillingConfig(currentBillingConfig);
+          }
+        } catch (error) { console.error("Error fetching config for period:", error); }
+      }
 
-    if (today.getDate() < emissionDay) {
-        refDate = addMonths(today, -1);
+      const today = new Date();
+      const emissionDay = currentBillingConfig?.diaEmision || 1;
+      let refDate = today;
+
+      if (today.getDate() < emissionDay) {
+          refDate = addMonths(today, -1);
+      }
+      
+      const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
+
+      setBillingPeriod({
+          yearMonth: format(refDate, 'yyyy-MM'),
+          displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
+          referenceDate: refDate,
+      });
+    };
+
+    if (selectedCondominio) {
+      fetchConfigAndSetPeriod();
     }
-    
-    const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
+  }, [selectedCondominio]);
 
-    setBillingPeriod({
-        yearMonth: format(refDate, 'yyyy-MM'),
-        displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
-        referenceDate: refDate,
-    });
-  }, [billingConfig]);
 
   useEffect(() => {
     if (!selectedCondominio?.id || !billingPeriod) {
@@ -549,13 +569,24 @@ export default function EmisionRecibosGeneralesPage() {
       
       let emissionDate: Date | null = null;
       let dueDate: Date | null = null;
+      let morosidadDate: Date | null = null;
 
-      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingPeriod) {
+      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingConfig.diaInicioMorosidad && billingPeriod) {
           const refDate = billingPeriod.referenceDate;
-          const currentYear = refDate.getFullYear();
-          const currentMonth = refDate.getMonth();
-          emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
-          dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+          
+          emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaEmision);
+          
+          let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaVencimiento);
+          if (vencimientoTempDate < emissionDate) {
+            vencimientoTempDate = addMonths(vencimientoTempDate, 1);
+          }
+          dueDate = vencimientoTempDate;
+          
+          let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), billingConfig.diaInicioMorosidad);
+          if (morosidadTempDate <= dueDate) {
+            morosidadTempDate = addMonths(morosidadTempDate, 1);
+          }
+          morosidadDate = morosidadTempDate;
       }
 
       for (const item of cierreMesData) {
@@ -576,6 +607,7 @@ export default function EmisionRecibosGeneralesPage() {
             periodo: billingPeriod.displayMonth,
             fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
+            fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             montoTotal: receiptDetails.montoTotalReciboSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
             costoAguaSoles: receiptDetails.costoAguaSoles,
@@ -703,15 +735,29 @@ export default function EmisionRecibosGeneralesPage() {
     toast({ title: `Generando Recibos de Prueba para ${periodoACerrar.displayMonth}`, description: "Este es un proceso de solo escritura, no modificará los datos actuales.", duration: 8000 });
     try {
       const batch = writeBatch(db);
+      
       let emissionDate: Date | null = null;
       let dueDate: Date | null = null;
-      if (billingConfig?.diaEmision && billingConfig.diaVencimiento) {
+      let morosidadDate: Date | null = null;
+
+      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingConfig.diaInicioMorosidad) {
         const refDate = nextMonthRefDate;
-        const nextYear = refDate.getFullYear();
-        const nextMonth = refDate.getMonth();
-        emissionDate = calculateSafeDate(nextYear, nextMonth, billingConfig.diaEmision);
-        dueDate = calculateSafeDate(nextYear, nextMonth, billingConfig.diaVencimiento);
+        
+        emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaEmision);
+
+        let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaVencimiento);
+        if (vencimientoTempDate < emissionDate) {
+          vencimientoTempDate = addMonths(vencimientoTempDate, 1);
+        }
+        dueDate = vencimientoTempDate;
+        
+        let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), billingConfig.diaInicioMorosidad);
+        if (morosidadTempDate <= dueDate) {
+          morosidadTempDate = addMonths(morosidadTempDate, 1);
+        }
+        morosidadDate = morosidadTempDate;
       }
+
       for (const item of cierreMesData) {
         if (!item.deptoInfo.etapaId || !item.deptoInfo.torreId || !item.deptoInfo.id) continue;
         const historicalReceiptRef = doc(db, 
@@ -726,6 +772,7 @@ export default function EmisionRecibosGeneralesPage() {
             periodo: periodoACerrar.displayMonth,
             fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
+            fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             montoTotal: item.montoTotalReciboSoles,
             consumoAguaM3: item.consumoAguaM3,
             costoAguaSoles: item.costoAguaSoles,
