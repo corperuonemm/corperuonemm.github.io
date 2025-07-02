@@ -19,7 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch } from 'firebase/firestore';
 import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -105,6 +105,7 @@ export default function MisRecibosPage() {
   
   const [isPagoDialogOpen, setIsPagoDialogOpen] = useState(false);
   const [pagoInfo, setPagoInfo] = useState<{ deptoId: string; totalSeleccionado: number; recibosIds: string[] } | null>(null);
+  const [isProcessingPago, setIsProcessingPago] = useState(false);
 
   const pagoForm = useForm<PagoFormValues>({
     resolver: zodResolver(pagoSchema),
@@ -336,23 +337,90 @@ export default function MisRecibosPage() {
     setIsPagoDialogOpen(true);
   };
   
-  const handleConfirmarPago = (values: PagoFormValues) => {
-    if (!pagoInfo) return;
-  
-    // Placeholder logic - In a real app, this would trigger a Firebase Function
-    console.log("Procesando pago:", {
-      ...pagoInfo,
-      ...values
-    });
-  
-    toast({
-      title: "Pago Registrado (Simulación)",
-      description: `Se registró un pago de S/. ${values.montoPagado.toFixed(2)} para el depto. ${pagoInfo.deptoId} vía ${values.metodoPago}. N° Op: ${values.numeroOperacion || 'N/A'}.`,
-    });
-  
-    setIsPagoDialogOpen(false);
-    setPagoInfo(null);
-    // Optionally refetch or optimistically update UI here.
+  const handleConfirmarPago = async (values: PagoFormValues) => {
+    if (!pagoInfo || !selectedCondominio?.id) {
+        toast({ title: "Error", description: "No hay información de pago o condominio.", variant: "destructive" });
+        return;
+    }
+
+    const [etapaId, torreId, deptoId] = pagoInfo.deptoId.split('-');
+    if (!etapaId || !torreId || !deptoId) {
+        toast({ title: "Error de Datos", description: "El identificador del departamento es inválido.", variant: "destructive" });
+        return;
+    }
+    
+    setIsProcessingPago(true);
+
+    const batch = writeBatch(db);
+    const fullDeptoData = groupedRecibos.find(g => g.deptoInfo.id === pagoInfo.deptoId);
+    if (!fullDeptoData) {
+        toast({ title: "Error", description: "No se encontraron los datos del departamento localmente.", variant: "destructive" });
+        setIsProcessingPago(false);
+        return;
+    }
+
+    try {
+        for (const reciboId of pagoInfo.recibosIds) {
+            const receiptData = fullDeptoData.receipts.find(r => r.id === reciboId);
+            if (!receiptData) continue;
+
+            const docPath = `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`;
+            const docRef = doc(db, docPath);
+            
+            const moraPagada = receiptData.morasAcumuladas || 0;
+            const montoPagado = receiptData.montoTotal + moraPagada;
+            
+            batch.update(docRef, {
+                estado: "Pagado",
+                fechaPago: Timestamp.now(),
+                montoPagado: montoPagado,
+                moraPagada: moraPagada,
+            });
+        }
+
+        await batch.commit();
+
+        toast({
+            title: "Pago Registrado Exitosamente",
+            description: `Se registró un pago de S/. ${values.montoPagado.toFixed(2)}.`,
+        });
+
+        // Update local state to reflect changes instantly
+        setGroupedRecibos(prevGrouped => 
+            prevGrouped.map(group => {
+                if (group.deptoInfo.id === pagoInfo.deptoId) {
+                    const newReceipts = group.receipts.map(recibo => {
+                        if (pagoInfo.recibosIds.includes(recibo.id)) {
+                            return { ...recibo, estado: 'Pagado', morasAcumuladas: 0 }; 
+                        }
+                        return recibo;
+                    });
+                    return { ...group, receipts: newReceipts };
+                }
+                return group;
+            })
+        );
+        
+        setSelectedReceipts(prevSelected => {
+            const newMap = new Map(prevSelected);
+            newMap.delete(pagoInfo.deptoId);
+            return newMap;
+        });
+
+        setIsPagoDialogOpen(false);
+        setPagoInfo(null);
+        pagoForm.reset();
+
+    } catch (error: any) {
+        console.error("Error processing payment:", error);
+        toast({
+            title: "Error al Procesar el Pago",
+            description: error.message || "No se pudo actualizar el estado de los recibos en la base de datos.",
+            variant: "destructive"
+        });
+    } finally {
+        setIsProcessingPago(false);
+    }
   };
 
   return (
@@ -575,8 +643,11 @@ export default function MisRecibosPage() {
                 />
               )}
               <DialogFooter className="pt-4">
-                <Button type="button" variant="outline" onClick={() => setIsPagoDialogOpen(false)}>Cancelar</Button>
-                <Button type="submit">Confirmar Pago</Button>
+                <Button type="button" variant="outline" onClick={() => setIsPagoDialogOpen(false)} disabled={isProcessingPago}>Cancelar</Button>
+                <Button type="submit" disabled={isProcessingPago}>
+                  {isProcessingPago && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Confirmar Pago
+                </Button>
               </DialogFooter>
             </form>
           </Form>
@@ -585,4 +656,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-
