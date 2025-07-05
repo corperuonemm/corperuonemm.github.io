@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent, History, CalendarIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,14 +12,16 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page"; 
 import { useForm, useFieldArray, type UseFormReturn, type UseFieldArrayReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { format as formatDateFns, startOfMonth } from 'date-fns';
+import { es as esLocale } from 'date-fns/locale';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 // Table components are now in DepartamentosListTable
 import {
@@ -42,6 +44,12 @@ import {
   AlertDialogTitle as AlertDialogPrimTitle,
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+
 
 // Import new components
 import DepartamentoPageHeader from "@/components/condominio/departamento/DepartamentoPageHeader";
@@ -99,6 +107,9 @@ export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartament
 const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
+  tieneDeudaAnterior: z.boolean().optional(),
+  montoDeudaAnterior: z.coerce.number().optional(),
+  fechaDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
   if (condominioPorcentaje) {
     if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
@@ -130,6 +141,23 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
           path: ["unidadesAdicionales", 0, "metrosCuadrados"],
         });
       }
+    }
+  }
+
+  if (data.tieneDeudaAnterior) {
+    if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Si hay deuda anterior, el monto es obligatorio y debe ser mayor a cero.",
+            path: ["montoDeudaAnterior"],
+        });
+    }
+    if (!data.fechaDeudaAnterior) {
+         ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Si hay deuda anterior, la fecha del periodo de deuda es obligatoria.",
+            path: ["fechaDeudaAnterior"],
+        });
     }
   }
 });
@@ -204,6 +232,9 @@ export default function AgregarDepartamentoPage() {
       correo: "",
       celular: "",
       unidadesAdicionales: [],
+      tieneDeudaAnterior: false,
+      montoDeudaAnterior: undefined,
+      fechaDeudaAnterior: undefined,
     },
   });
 
@@ -379,21 +410,12 @@ export default function AgregarDepartamentoPage() {
         });
         return;
       }
-
-      const { unidadesAdicionales, numero, ...mainDeptoData } = data;
       
-      const deptoDataToSave: Omit<DepartamentoData, 
-        'id' | 
-        'updatedAt' | 
-        'lectura_actual_contometro' | 
-        'fecha_lectura_actual' | 
-        'lectura_anterior_contometro' | 
-        'fecha_lectura_anterior' | 
-        'url_foto_lectura_actual' | 
-        'url_foto_lectura_anterior' |
-        'fecha_foto_lectura_actual' |
-        'fecha_foto_lectura_anterior'
-      > = {
+      const batch = writeBatch(db);
+
+      const { unidadesAdicionales, numero, tieneDeudaAnterior, montoDeudaAnterior, fechaDeudaAnterior, ...mainDeptoData } = data;
+      
+      const deptoDataToSave: Omit<DepartamentoData, 'id' | 'updatedAt' | 'lectura_actual_contometro' | 'fecha_lectura_actual' | 'lectura_anterior_contometro' | 'fecha_lectura_anterior' | 'url_foto_lectura_actual' | 'url_foto_lectura_anterior' | 'fecha_foto_lectura_actual' | 'fecha_foto_lectura_anterior' > = {
         numero: userEnteredNumero, 
         propietarioNombre: mainDeptoData.propietarioNombre,
         inquilinoNombre: mainDeptoData.inquilinoNombre || "",
@@ -410,12 +432,53 @@ export default function AgregarDepartamentoPage() {
           metrosCuadrados: Number(unidad.metrosCuadrados),
         }));
       }
+      
+      batch.set(departamentoDocRef, deptoDataToSave);
+      
+      let deudaMigrada = false;
+      if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior) {
+        const periodoId = formatDateFns(fechaDeudaAnterior, 'yyyy-MM');
+        const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
+        
+        const deudaData = {
+            montoTotal: montoDeudaAnterior,
+            fechaVencimiento: Timestamp.fromDate(fechaDeudaAnterior),
+            fechaInicioMorosidad: Timestamp.fromDate(fechaDeudaAnterior),
+            fechaGeneracion: Timestamp.now(),
+            estado: 'Vencido',
+            periodo: `Migración ${formatDateFns(fechaDeudaAnterior, 'MMMM yyyy', { locale: esLocale })}`,
+            condominioIdAplicable: condominioNombre,
+            deptoInfoSnapshot: {
+                id: firestoreDocumentId,
+                nombreCliente: data.propietarioNombre,
+                numeroDepto: userEnteredNumero,
+                etapaId: etapaNombre,
+                etapaNombre: etapa?.nombre,
+                torreId: torreNombre,
+                torreNombre: torre?.nombre
+            }
+        };
+        batch.set(reciboHistoricoRef, deudaData);
+        deudaMigrada = true;
+      }
 
-      await setDoc(departamentoDocRef, deptoDataToSave);
+      await batch.commit();
 
-      toast({ title: "Departamento Guardado", description: `El departamento N° ${firestoreDocumentId} ha sido registrado exitosamente.` });
-      form.reset(); 
-       if (condominio?.porcentaje) {
+      toast({ title: "Departamento Guardado", description: `El departamento N° ${firestoreDocumentId} ha sido registrado.` + (deudaMigrada ? " La deuda anterior también fue registrada." : "") });
+      
+      form.reset({
+        numero: "",
+        propietarioNombre: "",
+        inquilinoNombre: "",
+        correo: "",
+        celular: "",
+        unidadesAdicionales: [],
+        tieneDeudaAnterior: false,
+        montoDeudaAnterior: undefined,
+        fechaDeudaAnterior: undefined,
+      });
+
+      if (condominio?.porcentaje) {
          form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
       }
       fetchDepartamentos(); 

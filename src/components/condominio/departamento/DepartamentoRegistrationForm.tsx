@@ -2,13 +2,22 @@
 "use client";
 
 import type { Control, UseFormReturn, UseFieldArrayReturn } from "react-hook-form";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useFormContext } from 'react-hook-form';
+import React from 'react';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Loader2, Trash2 } from "lucide-react";
+import { PlusCircle, Loader2, Trash2, History, CalendarIcon } from "lucide-react";
 import type { DepartamentoFormValues, UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format as formatDateFns, startOfMonth } from 'date-fns';
+import { es as esLocale } from 'date-fns/locale';
 
 interface DepartamentoRegistrationFormProps {
   form: UseFormReturn<DepartamentoFormValues>;
@@ -18,7 +27,7 @@ interface DepartamentoRegistrationFormProps {
   previewText: string;
   torreNombreOriginal: string;
   etapaNombreOriginal: string;
-  condominioPorcentaje: boolean; // New prop
+  condominioPorcentaje: boolean;
 }
 
 export default function DepartamentoRegistrationForm({
@@ -29,9 +38,12 @@ export default function DepartamentoRegistrationForm({
   previewText,
   torreNombreOriginal,
   etapaNombreOriginal,
-  condominioPorcentaje, // Destructure new prop
+  condominioPorcentaje,
 }: DepartamentoRegistrationFormProps) {
   const { fields, append, remove } = unidadesFieldArray;
+  const { watch } = useFormContext<DepartamentoFormValues>();
+  const watchedTieneDeuda = watch("tieneDeudaAnterior");
+  const [startOfCurrentMonth] = React.useState(startOfMonth(new Date()));
 
   return (
     <Card>
@@ -53,7 +65,7 @@ export default function DepartamentoRegistrationForm({
                   <FormLabel htmlFor="department-id-input-field">Número de Departamento (ID único en torre)</FormLabel>
                   <div className="flex items-stretch gap-0 border border-input rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
                     <span className="px-3 py-2 bg-muted text-sm text-muted-foreground whitespace-nowrap flex items-center border-r">
-                      {(torreNombreParaVistaPrevia ? `Torre ${torreNombreParaVistaPrevia}` : 'Torre') + ' -'}
+                      {(torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}` : '') + '-'}
                     </span>
                     <FormControl className="flex-grow">
                       <Input
@@ -221,9 +233,98 @@ export default function DepartamentoRegistrationForm({
               {fields.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-2">
                   {condominioPorcentaje 
-                    ? "La unidad principal (departamento) es obligatoria y se ha añadido automáticamente. Completa sus datos." 
+                    ? "La unidad principal (departamento) es obligatoria. Completa sus datos." 
                     : "No se han agregado unidades inmobiliarias. Si el departamento principal tiene área, agrégala aquí como tipo 'Departamento'."}
                 </p>
+              )}
+            </div>
+
+            <Separator className="my-6" />
+
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="tieneDeudaAnterior"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base flex items-center gap-2">
+                        <History className="h-5 w-5 text-primary" />
+                        ¿Registrar Deuda Anterior?
+                      </FormLabel>
+                      <FormDescription className="text-xs">
+                        Activa para migrar saldos pendientes de otro sistema.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {watchedTieneDeuda && (
+                <Card className="p-4 bg-muted/30">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="montoDeudaAnterior"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Monto Total Deuda (S/.)</FormLabel>
+                          <FormControl>
+                            <Input type="number" step="0.01" placeholder="Ej: 250.50" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || undefined)} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="fechaDeudaAnterior"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Periodo de la Deuda</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                    "w-full pl-3 text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                >
+                                  {field.value ? (
+                                    formatDateFns(field.value, "MMMM yyyy", { locale: esLocale })
+                                  ) : (
+                                    <span>Seleccionar mes</span>
+                                  )}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar
+                                mode="single"
+                                selected={field.value}
+                                onSelect={field.onChange}
+                                disabled={(date) => date >= startOfCurrentMonth}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <FormDescription className="text-xs">
+                            Selecciona cualquier día del mes que corresponde a la deuda.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </Card>
               )}
             </div>
             
