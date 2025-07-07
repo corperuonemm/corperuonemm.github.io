@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { BookCopy, AlertTriangle, Building, Loader2, TrendingUp, TrendingDown, Scale, DollarSign, FileText, Users as UsersIcon, Store as StoreIcon, BarChart3, Layers, Building2 } from "lucide-react";
+import { BookCopy, AlertTriangle, Building, Loader2, TrendingUp, TrendingDown, Scale, DollarSign, FileText, Users as UsersIcon, Store as StoreIcon, BarChart3, Layers, Building2, FileDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -14,17 +14,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, Timestamp, orderBy, doc, getDoc, where } from 'firebase/firestore';
-import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { collection, getDocs, query, Timestamp, orderBy, doc, getDoc, where, collectionGroup } from 'firebase/firestore';
+import { format, startOfMonth, endOfMonth, differenceInDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { ConceptoHistorialItem } from '@/hooks/useFacturacionIndividualLogic';
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
-
+import * as XLSX from 'xlsx';
 
 interface AlquilerSUMMock {
   id: string;
@@ -45,6 +47,14 @@ interface DeudaEtapa {
   // No actual debt calculation here
 }
 
+interface BillingConfig {
+    diaEmision?: number;
+    diaVencimiento?: number;
+    diaInicioMorosidad?: number;
+    plazoCorteServicio?: number;
+    montoMoraDiaria?: number;
+}
+
 export default function ContablePage() {
   const MOCK_ALQUILERES_SUM: AlquilerSUMMock[] = useMemo(() => [
     { id: 'sum1_contable', tipoZona: "Zona SUM", departamentoId: 'mockDepto1', departamentoNombre: 'Depto A-101 (Familia Pérez)', fecha: format(new Date(), 'yyyy-MM-dd'), montoAlquiler: 120.00, montoGarantia: 50, notas: 'Fiesta de cumpleaños', createdAt: Date.now() - 200000},
@@ -63,6 +73,37 @@ export default function ContablePage() {
 
   const [etapasExistentes, setEtapasExistentes] = useState<Pick<DeudaEtapa, 'id' | 'nombre'>[]>([]);
   const [isLoadingEtapasParaDeuda, setIsLoadingEtapasParaDeuda] = useState(true);
+
+  // State for debt report
+  const [selectedYearForReport, setSelectedYearForReport] = useState<string>(new Date().getFullYear().toString());
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
+  const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(true);
+
+
+  // Fetch billing config for mora calculation
+  useEffect(() => {
+    if (!selectedCondominio?.id) {
+        setBillingConfig(null);
+        setIsLoadingBillingConfig(false);
+        return;
+    }
+    const fetchConfig = async () => {
+        setIsLoadingBillingConfig(true);
+        const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+        try {
+            const docSnap = await getDoc(configDocRef);
+            setBillingConfig(docSnap.exists() ? docSnap.data() as BillingConfig : null);
+        } catch (error) {
+            console.error("Error fetching billing config:", error);
+            setBillingConfig(null);
+        } finally {
+            setIsLoadingBillingConfig(false);
+        }
+    };
+    fetchConfig();
+  }, [selectedCondominio]);
+
 
   const fetchDatosContablesYEtapas = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -156,6 +197,121 @@ export default function ContablePage() {
   const saldoMes = useMemo(() => {
     return (totalIngresosReservas + totalIngresosLocales) - totalEgresosConceptos;
   }, [totalIngresosReservas, totalIngresosLocales, totalEgresosConceptos]);
+
+
+  const handleGenerateDebtReport = async () => {
+    if (!selectedCondominio?.id) {
+        toast({ title: "Error", description: "Selecciona un condominio primero.", variant: "destructive" });
+        return;
+    }
+    setIsGeneratingReport(true);
+
+    try {
+        const recibosQuery = collectionGroup(db, 'recibos_historicos');
+        const q = query(recibosQuery, where('condominioIdAplicable', '==', selectedCondominio.id));
+        const recibosSnapshot = await getDocs(q);
+
+        const reportData = new Map<string, { deptoInfo: any; monthlyDebts: Record<string, number> }>();
+
+        recibosSnapshot.docs.forEach(doc => {
+            const recibo = doc.data();
+            const periodoId = doc.id;
+            const anioRecibo = periodoId.substring(0, 4);
+
+            if (anioRecibo !== selectedYearForReport) return;
+
+            const estado = recibo.estado?.toLowerCase();
+            if (estado === 'pagado' || estado === 'al día') return;
+
+            const deptoInfo = recibo.deptoInfoSnapshot;
+            if (!deptoInfo || !deptoInfo.id) return;
+
+            const deptoCompositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+
+            let morasAcumuladas = 0;
+            if (estado === 'vencido' && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && recibo.fechaInicioMorosidad) {
+                const fechaInicioMoraDate = recibo.fechaInicioMorosidad.toDate();
+                const today = new Date();
+                const startOfToday = startOfDay(today);
+                const startOfMoraDate = startOfDay(fechaInicioMoraDate);
+                if (startOfToday >= startOfMoraDate) {
+                    const daysPastDue = differenceInDays(startOfToday, startOfMoraDate);
+                    morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria;
+                }
+            }
+            
+            const totalDebt = (recibo.montoTotal || 0) + morasAcumuladas;
+
+            if (!reportData.has(deptoCompositeId)) {
+                reportData.set(deptoCompositeId, {
+                    deptoInfo: {
+                        etapa: deptoInfo.etapaNombre || 'N/A',
+                        torre: deptoInfo.torreNombre || 'N/A',
+                        departamento: deptoInfo.numeroDepto || deptoInfo.id,
+                        residente: deptoInfo.nombreCliente || 'N/A',
+                    },
+                    monthlyDebts: {},
+                });
+            }
+
+            const entry = reportData.get(deptoCompositeId)!;
+            const monthIndex = parseInt(periodoId.substring(5, 7), 10) - 1;
+            
+            if (monthIndex >= 0 && monthIndex < 12) {
+                 entry.monthlyDebts[monthIndex] = (entry.monthlyDebts[monthIndex] || 0) + totalDebt;
+            }
+        });
+
+        const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        const headers = ["Etapa", "Torre", "Depto", "Residente", ...monthHeaders, "Total Deuda"];
+        
+        const dataForSheet = Array.from(reportData.values()).map(item => {
+            const monthlyValues = Array.from({ length: 12 }, (_, i) => item.monthlyDebts[i] || 0);
+            const totalDeuda = monthlyValues.reduce((sum, val) => sum + val, 0);
+            return [
+                item.deptoInfo.etapa,
+                item.deptoInfo.torre,
+                item.deptoInfo.departamento,
+                item.deptoInfo.residente,
+                ...monthlyValues,
+                totalDeuda,
+            ];
+        });
+
+        if (dataForSheet.length === 0) {
+            toast({ title: "Sin Deudas", description: `No se encontraron deudas para el año ${selectedYearForReport}.`, variant: "default" });
+            setIsGeneratingReport(false);
+            return;
+        }
+
+        const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataForSheet]);
+        const numberFormat = "S/ #,##0.00;[Red]-S/ #,##0.00;S/ 0.00";
+        const range = XLSX.utils.decode_range(worksheet['!ref']!);
+        for (let C = 4; C <= headers.length - 1; ++C) {
+            for (let R = 1; R <= range.e.r; ++R) {
+                const cell_address = XLSX.utils.encode_cell({r:R, c:C});
+                if(!worksheet[cell_address]) continue;
+                if(typeof worksheet[cell_address].v === 'number' && worksheet[cell_address].v !== 0) {
+                    worksheet[cell_address].t = 'n';
+                    worksheet[cell_address].z = numberFormat;
+                } else if (worksheet[cell_address].v === 0){
+                   worksheet[cell_address].v = '-'; // Show dash for zero values
+                }
+            }
+        }
+        worksheet['!cols'] = [ { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 30 }, ...Array(12).fill({ wch: 12 }), { wch: 15 }];
+
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, `Deudas_${selectedYearForReport}`);
+        XLSX.writeFile(workbook, `Reporte_Deudas_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${selectedYearForReport}.xlsx`);
+
+    } catch (error) {
+        console.error("Error generating debt report:", error);
+        toast({ title: "Error", description: "No se pudo generar el reporte.", variant: "destructive" });
+    } finally {
+        setIsGeneratingReport(false);
+    }
+  };
 
 
   if (isLoadingCondominio) {
@@ -399,11 +555,41 @@ export default function ContablePage() {
                    </p>
               </CardFooter>
             </Card>
+
+            <Card className="shadow-lg rounded-2xl w-full mt-6">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <FileDown className="h-6 w-6 text-primary" />
+                        Reporte de Deudas por Mes
+                    </CardTitle>
+                    <CardDescription>
+                        Descarga un archivo Excel con el detalle de las deudas de los residentes para un año específico.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col sm:flex-row items-center gap-4">
+                    <div className="w-full sm:w-48">
+                        <Label htmlFor="year-select-report">Seleccionar Año</Label>
+                        <Select value={selectedYearForReport} onValueChange={setSelectedYearForReport} disabled={isLoadingBillingConfig}>
+                            <SelectTrigger id="year-select-report">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                                    <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={handleGenerateDebtReport} disabled={isGeneratingReport || isLoadingBillingConfig} className="w-full sm:w-auto mt-4 sm:mt-0 self-end">
+                        {isGeneratingReport ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                        {isGeneratingReport ? "Generando..." : "Descargar Reporte"}
+                    </Button>
+                </CardContent>
+            </Card>
+
           </>
         )}
       </div>
     </ProtectedRouteClient>
   );
 }
-
-
