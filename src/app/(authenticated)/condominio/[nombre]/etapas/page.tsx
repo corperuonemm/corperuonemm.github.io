@@ -418,11 +418,11 @@ export default function GestionarEtapasPage() {
     const dataCellStyle = excelCellStyle();
 
     const ws_data = [
-      ["Etapa (Identificador)", "Torre (Identificador)", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3"],
-      ["1", "A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "departamento", "101", "75.5", "estacionamiento", "E-01", "12.5", "deposito", "D-01", "4.0"],
-      ["1", "A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "departamento", "102", "80.0", "", "", "", "", "", ""],
-      ["1", "B", "101", "Carlos Sánchez", "Luisa Torres", "carlos.s@email.com", "998877665", "departamento", "101", "70.25", "estacionamiento", "E-15", "13.0", "", "", ""],
-      ["2", "Alfa", "A1", "Sofia Castro", "", "sofia.c@email.com", "965432109", "departamento", "A1", "90.0", "deposito", "DP-A1", "5.5", "", "", ""],
+      ["Etapa (Identificador)", "Torre (Identificador)", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene Deuda Anterior (SI/NO)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
+      ["1", "A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "departamento", "101", "75.5", "estacionamiento", "E-01", "12.5", "deposito", "D-01", "4.0", "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
+      ["1", "A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "departamento", "102", "80.0", "", "", "", "", "", "", "NO", "", "", "", ""],
+      ["1", "B", "101", "Carlos Sánchez", "Luisa Torres", "carlos.s@email.com", "998877665", "departamento", "101", "70.25", "estacionamiento", "E-15", "13.0", "", "", "", "", "", "", "", ""],
+      ["2", "Alfa", "A1", "Sofia Castro", "", "sofia.c@email.com", "965432109", "departamento", "A1", "90.0", "deposito", "DP-A1", "5.5", "", "", "", "", "", "", "", ""],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
@@ -445,7 +445,12 @@ export default function GestionarEtapasPage() {
       { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 25 }, { wch: 30 }, { wch: 15 },
       { wch: 18 }, { wch: 18 }, { wch: 10 }, 
       { wch: 18 }, { wch: 18 }, { wch: 10 }, 
-      { wch: 18 }, { wch: 18 }, { wch: 10 }  
+      { wch: 18 }, { wch: 18 }, { wch: 10 },
+      { wch: 28 }, // Tiene Deuda
+      { wch: 18 }, // Monto Deuda
+      { wch: 22 }, // Periodo Deuda
+      { wch: 30 }, // Vencimiento Deuda
+      { wch: 30 }  // Inicio Mora Deuda
     ];
 
     const wb = XLSX.utils.book_new();
@@ -496,7 +501,7 @@ export default function GestionarEtapasPage() {
         if (jsonData.length < 1) throw new Error("El archivo no contiene encabezados.");
         
         const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
-        const expectedHeaders = ["etapa (identificador)", "torre (identificador)", "n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular", "tipo unidad 1", "número unidad 1", "m² unidad 1", "tipo unidad 2", "número unidad 2", "m² unidad 2", "tipo unidad 3", "número unidad 3", "m² unidad 3"];
+        const expectedHeaders = ["etapa (identificador)", "torre (identificador)", "n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular", "tipo unidad 1", "número unidad 1", "m² unidad 1", "tipo unidad 2", "número unidad 2", "m² unidad 2", "tipo unidad 3", "número unidad 3", "m² unidad 3", "tiene deuda anterior (si/no)", "monto deuda (s/.)", "periodo deuda (yyyy-mm)", "vencimiento deuda (yyyy-mm-dd)", "inicio mora deuda (yyyy-mm-dd)"];
         
         const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
         if (missingHeaders.length > 0) {
