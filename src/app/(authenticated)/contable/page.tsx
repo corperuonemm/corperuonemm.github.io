@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -208,7 +207,7 @@ export default function ContablePage() {
 
     try {
         const recibosQuery = collectionGroup(db, 'recibos_historicos');
-        const q = query(recibosQuery, where('condominioIdAplicable', '==', selectedCondominio.id));
+        const q = query(recibosQuery, where('condominioIdAplicable', '==', selectedCondominio.id), orderBy('fechaVencimiento', 'desc'));
         const recibosSnapshot = await getDocs(q);
 
         const reportData = new Map<string, { deptoInfo: any; monthlyDebts: Record<string, number> }>();
