@@ -1,4 +1,3 @@
-
 "use client";
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -502,15 +501,6 @@ export default function ManagerDashboardPage() {
             <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col"><DialogHeader><DialogTitle className="text-2xl">Guía Rápida: {tutorialPages[currentTutorialPage].title}</DialogTitle><DialogDescription>Página {currentTutorialPage + 1} de {tutorialPages.length}</DialogDescription></DialogHeader><div className="flex-1 min-h-0 overflow-y-auto p-4">{tutorialPages[currentTutorialPage].content}</div><DialogFooter className="pt-2 flex-col sm:flex-row sm:justify-between"><div className="flex gap-2"><Button variant="outline" onClick={handlePrevTutorialPage} disabled={currentTutorialPage === 0} className="rounded-lg"><ArrowLeft className="mr-2 h-4 w-4"/> Anterior</Button><Button onClick={handleNextTutorialPage} disabled={currentTutorialPage === tutorialPages.length - 1} className="rounded-lg">Siguiente <ArrowRight className="ml-2 h-4 w-4"/></Button></div><DialogClose asChild><Button variant="outline" className="rounded-lg mt-2 sm:mt-0">Cerrar Tutorial</Button></DialogClose></DialogFooter></DialogContent>
         </Dialog>
 
-        {/* Tarjetas de Acceso Rápido */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <DashboardCard title="Gestión de Condominios" description="Crea, edita, elimina y selecciona el condominio activo para la gestión." icon={Building} link="/condominio" buttonText="Administrar Condominios" disabled={currentUserRole === 'supervisor'} />
-          <DashboardCard title="Configurar Estructura" description="Define etapas, torres y departamentos para el condominio activo." icon={Layers} link={selectedCondominio ? `/condominio/${encodeURIComponent(selectedCondominio.id || selectedCondominio.nombre)}/etapas` : "/condominio"} buttonText="Gestionar Etapas" disabled={isAnyFunctionDisabled} />
-          <DashboardCard title="Configuración de Recibos" description="Establece las fechas de emisión, vencimiento y otros parámetros para la facturación." icon={FileCog} link="/mi-edificio" buttonText="Configurar Ciclo de Facturación" disabled={isAnyFunctionDisabled} />
-          <DashboardCard title="Registro de Consumos" description="Ingresa las lecturas de los contometros de agua para cada departamento." icon={Droplets} link="/facturacion-agua" buttonText="Registrar Lecturas" disabled={isAnyFunctionDisabled} />
-          <DashboardCard title="Conceptos de Gasto" description="Define y gestiona los conceptos de gasto recurrentes o únicos para la facturación." icon={Coins} link="/facturacion-individual" buttonText="Gestionar Conceptos" disabled={isAnyFunctionDisabled} />
-          <DashboardCard title="Emitir y Ver Recibos" description="Genera, visualiza y descarga los recibos de los residentes." icon={Scroll} link="/recibo-usuario" buttonText="Procesar Recibos" disabled={isAnyFunctionDisabled} />
-        </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-1">
             <DashboardCard title="Reportes y Estadísticas" description="Visualiza informes sobre pagos, morosidad, consumos y más. (Próximamente)" icon={BarChart3} buttonText="Ver Reportes" buttonVariant="outline" disabled={true} />
             <DashboardCard title="Comunicados" description="Envía anuncios y notificaciones a los residentes del condominio. (Próximamente)" icon={Megaphone} buttonText="Gestionar Comunicados" buttonVariant="outline" disabled={true} />
