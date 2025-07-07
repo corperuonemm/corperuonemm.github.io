@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit, FileUp, FileDown } from "lucide-react"; // Added Edit, FileUp, FileDown
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,6 @@ import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import * as XLSX from 'xlsx';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -93,11 +92,6 @@ export default function GestionarTorresPorEtapaPage() {
   const [torresList, setTorresList] = React.useState<TorreData[]>([]);
   const [isLoadingTorres, setIsLoadingTorres] = React.useState(true);
   
-  const [selectedExcelFile, setSelectedExcelFile] = React.useState<File | null>(null);
-  const [isProcessingUpload, setIsProcessingUpload] = React.useState(false);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [torreToDelete, setTorreToDelete] = React.useState<TorreData | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
@@ -309,101 +303,6 @@ export default function GestionarTorresPorEtapaPage() {
       setDeleteConfirmInput("");
     }
   };
-  
-  const handleDownloadTemplateTorres = () => {
-    const worksheetData = [
-      ["Identificador Torre", "Detalles Bancarios (si/no)", "Cuenta Recaudacion Torre", "CCI Torre", "Titular Cta Torre", "Banco Recaudacion Torre"],
-      ["A", "si", "002-CTA-TORREA", "002123TORREA...", "Torre A SAC", "BCP"],
-      ["B", "no", "", "", "", ""],
-      ["Principal", "si", "002-CTA-TORREPRIN", "002123TORREPRIN...", "Torre Principal SAC", "Interbank"],
-    ];
-    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-    worksheet['!cols'] = [ { wch: 20 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }, { wch: 25 }];
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "PlantillaTorres");
-    const fileName = `Plantilla_Torres_${condominio ? condominio.nombre.replace(/\s+/g, '_') : ''}_Etapa_${etapa ? etapa.nombre.replace(/\s+/g, '_') : ''}.xlsx`;
-    XLSX.writeFile(workbook, fileName);
-    toast({ title: "Plantilla Descargada", description: `Se ha descargado "${fileName}".` });
-  };
-
-  const handleFileChangeTorres = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      setSelectedExcelFile(event.target.files[0]);
-      toast({ title: "Archivo Seleccionado", description: event.target.files[0].name });
-    } else {
-      setSelectedExcelFile(null);
-    }
-  };
-
-  const handleProcessUploadTorres = async () => {
-    if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive"});
-      return;
-    }
-    if (!selectedExcelFile) {
-      toast({ title: "Error", description: "No se ha seleccionado ningún archivo.", variant: "destructive" });
-      return;
-    }
-    if (!condominioNombre || !etapaNombre || !condominio) {
-      toast({ title: "Error", description: "No se ha cargado la información del condominio o etapa.", variant: "destructive" });
-      return;
-    }
-    if (condominio.cobros !== 'torre') {
-        toast({ title: "Advertencia", description: `La carga masiva de torres con detalles bancarios solo es relevante si el condominio está configurado para cobros por torre. (Actual: ${condominio.cobros})`, variant: "default", duration: 7000});
-    }
-
-    setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Por favor espera." });
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const data = event.target?.result;
-        if (!data) throw new Error("No se pudo leer el archivo.");
-        
-        const workbook = XLSX.read(data, { type: "array" });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
-
-        if (jsonData.length < 1) throw new Error("El archivo no contiene encabezados.");
-        
-        const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
-        const expectedHeaders = ["identificador torre", "detalles bancarios (si/no)", "cuenta recaudacion torre", "cci torre", "titular cta torre", "banco recaudacion torre"];
-        
-        const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
-        if (missingHeaders.length > 0) {
-           throw new Error(`Faltan encabezados o no coinciden (ignora mayúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla.`);
-        }
-
-        const rows = jsonData.slice(1).filter(row => (row as any[]).some(cell => cell !== null && cell !== undefined && cell !== ""));
-        if (rows.length === 0) throw new Error("El archivo no contiene filas de datos después de los encabezados.");
-
-        console.log("Datos del Excel para torres:", rows);
-        
-        toast({
-          title: "Procesamiento Preliminar Completo",
-          description: `Se ${rows.length === 1 ? 'extrajo 1 fila' : `extrajeron ${rows.length} filas`} del Excel. IMPORTANTE: La creación de torres en la base de datos desde el Excel aún no está implementada. Use la creación manual.`,
-          variant: "default",
-          duration: 15000
-        });
-
-        setSelectedExcelFile(null); 
-        if (fileInputRef.current) fileInputRef.current.value = "";
-
-      } catch (parseError: any) {
-        console.error("Error parsing or processing Excel file for torres:", parseError);
-        toast({ title: "Error al Procesar Archivo de Torres", description: `Hubo un problema: ${parseError.message}`, variant: "destructive", duration: 10000 });
-      } finally {
-        setIsProcessingUpload(false);
-      }
-    };
-    reader.onerror = () => {
-      toast({ title: "Error", description: "No se pudo leer el archivo seleccionado para torres.", variant: "destructive" });
-      setIsProcessingUpload(false);
-    };
-    reader.readAsArrayBuffer(selectedExcelFile);
-  };
 
   const watchedNombreTorreIdentifier = formCreate.watch("nombreTorre");
   const previewTorreText = watchedNombreTorreIdentifier ? `Torre ${watchedNombreTorreIdentifier.toUpperCase()}` : 'Torre ...';
@@ -446,7 +345,7 @@ export default function GestionarTorresPorEtapaPage() {
                         <>
                           <FormField control={formCreate.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
                           <FormField control={formCreate.control} name="cciTorre" render={({ field }) => (<FormItem><FormLabel>CCI Torre</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002123TORRE..." {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
-                          <FormField control={formCreate.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={formCreate.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircle as UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
                           <FormField control={formCreate.control} name="bancoRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Banco Recaudación Torre</FormLabel><div className="relative"><Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><FormControl><Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""} disabled={isSupervisor || isDeleting}><SelectTrigger className="pl-10"><SelectValue placeholder="Banco"/></SelectTrigger><SelectContent><SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem><SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem><SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem></SelectContent></Select></FormControl></div><FormMessage /></FormItem>)} />
                         </>
                       )}
@@ -456,41 +355,6 @@ export default function GestionarTorresPorEtapaPage() {
               </Form>
             </fieldset>
             {isSupervisor && (<p className="text-xs text-destructive mt-2">Supervisores no pueden añadir torres.</p>)}
-          </CardContent>
-        </Card>
-
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Carga Masiva de Torres para Etapa: {etapa.nombre}</CardTitle>
-            <CardDescription>Sube un archivo Excel (.xlsx, .xls) con la lista de torres. Los detalles bancarios solo son relevantes si el condominio está configurado para cobros por torre.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <fieldset disabled={isSupervisor}>
-              <div className="flex flex-col sm:flex-row gap-4 items-center">
-                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplateTorres} disabled={isSupervisor || isProcessingUpload || isDeleting}>
-                      <FileDown className="mr-2"/> Descargar Plantilla (Torres)
-                  </Button>
-                  <div className="w-full sm:flex-1">
-                      <Label htmlFor="excel-file-torres-page" className="sr-only">Seleccionar archivo Excel con torres</Label>
-                      <Input 
-                        id="excel-file-torres-page" 
-                        ref={fileInputRef}
-                        type="file" 
-                        accept=".xlsx, .xls" 
-                        onChange={handleFileChangeTorres}
-                        disabled={isSupervisor || isProcessingUpload || isDeleting}
-                      />
-                  </div>
-              </div>
-              <Button onClick={handleProcessUploadTorres} disabled={isSupervisor || isProcessingUpload || !selectedExcelFile || isDeleting} className="w-full mt-4">
-                  {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                  {isProcessingUpload ? "Procesando..." : "Subir y Procesar Torres"}
-              </Button>
-            </fieldset>
-            {isSupervisor && (<p className="text-xs text-destructive mt-2 text-center">Supervisores no pueden realizar cargas masivas.</p>)}
-             <p className="text-xs text-muted-foreground text-center whitespace-normal">
-              IMPORTANTE: La creación de torres en la base de datos desde el Excel aún no está implementada. Use la creación manual.
-            </p>
           </CardContent>
         </Card>
 
@@ -542,7 +406,7 @@ export default function GestionarTorresPorEtapaPage() {
                       <div className="space-y-3 pl-2 border-l-2 ml-1">
                         <FormField control={formEdit.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={formEdit.control} name="cciTorre" render={({ field }) => (<FormItem><FormLabel>CCI Torre</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002123TORRE..." {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={formEdit.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={formEdit.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircle as UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={formEdit.control} name="bancoRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Banco Recaudación Torre</FormLabel><div className="relative"><Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><FormControl><Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""}><SelectTrigger className="pl-10"><SelectValue placeholder="Banco"/></SelectTrigger><SelectContent><SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem><SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem><SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem></SelectContent></Select></FormControl></div><FormMessage /></FormItem>)} />
                       </div>
                     )}
