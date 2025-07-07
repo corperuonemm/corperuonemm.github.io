@@ -261,11 +261,30 @@ export default function ContablePage() {
             }
         });
 
+        if (reportData.size === 0) {
+            toast({ title: "Sin Deudas", description: `No se encontraron deudas para el año ${selectedYearForReport}.`, variant: "default" });
+            setIsGeneratingReport(false);
+            return;
+        }
+        
+        // --- XLSX Generation with Styling ---
+        const headerStyle = {
+            font: { name: 'Calibri', sz: 12, bold: true, color: { rgb: "FFFFFFFF" } },
+            fill: { fgColor: { rgb: "FF107C41" } }, // Green background
+            alignment: { horizontal: 'center', vertical: 'center' }
+        };
+
+        const centeredStyle = {
+            alignment: { horizontal: 'center', vertical: 'center' }
+        };
+
+        const currencyFormat = '"S/." #,##0.00;[Red]"S/." -#,##0.00;"-"';
+
         const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
         const headers = ["Etapa", "Torre", "Depto", "Residente", ...monthHeaders, "Total Deuda"];
         
         const dataForSheet = Array.from(reportData.values()).map(item => {
-            const monthlyValues = Array.from({ length: 12 }, (_, i) => item.monthlyDebts[i] || 0);
+            const monthlyValues = Array.from({ length: 12 }, (_, i) => item.monthlyDebts[i] || 0); // Keep as numbers
             const totalDeuda = monthlyValues.reduce((sum, val) => sum + val, 0);
             return [
                 item.deptoInfo.etapa,
@@ -277,27 +296,36 @@ export default function ContablePage() {
             ];
         });
 
-        if (dataForSheet.length === 0) {
-            toast({ title: "Sin Deudas", description: `No se encontraron deudas para el año ${selectedYearForReport}.`, variant: "default" });
-            setIsGeneratingReport(false);
-            return;
-        }
-
         const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataForSheet]);
-        const numberFormat = "S/ #,##0.00;[Red]-S/ #,##0.00;S/ 0.00";
+        
         const range = XLSX.utils.decode_range(worksheet['!ref']!);
-        for (let C = 4; C <= headers.length - 1; ++C) {
-            for (let R = 1; R <= range.e.r; ++R) {
+        
+        // Apply header style
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+            const cell_address = XLSX.utils.encode_cell({r:0, c:C});
+            if(!worksheet[cell_address]) continue;
+            worksheet[cell_address].s = headerStyle;
+        }
+        
+        // Apply data cell styles and number formats
+        for (let R = 1; R <= range.e.r; ++R) {
+            for (let C = 0; C <= range.e.c; ++C) {
                 const cell_address = XLSX.utils.encode_cell({r:R, c:C});
                 if(!worksheet[cell_address]) continue;
-                if(typeof worksheet[cell_address].v === 'number' && worksheet[cell_address].v !== 0) {
-                    worksheet[cell_address].t = 'n';
-                    worksheet[cell_address].z = numberFormat;
-                } else if (worksheet[cell_address].v === 0){
-                   worksheet[cell_address].v = '-'; // Show dash for zero values
+
+                // Apply centered style to all data cells
+                worksheet[cell_address].s = centeredStyle;
+
+                // For monetary columns (from the 5th column onwards which is index 4)
+                if (C >= 4) {
+                    if(typeof worksheet[cell_address].v === 'number') {
+                        worksheet[cell_address].t = 'n';
+                        worksheet[cell_address].z = currencyFormat;
+                    }
                 }
             }
         }
+        
         worksheet['!cols'] = [ { wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 30 }, ...Array(12).fill({ wch: 12 }), { wch: 15 }];
 
         const workbook = XLSX.utils.book_new();
