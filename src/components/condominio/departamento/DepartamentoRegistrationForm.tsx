@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Loader2, Trash2, History, CalendarIcon } from "lucide-react";
+import { PlusCircle, Loader2, Trash2, History, CalendarIcon, ShieldAlert } from "lucide-react";
 import type { DepartamentoFormValues, UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
@@ -75,7 +75,7 @@ export default function DepartamentoRegistrationForm({
                         autoComplete="off"
                       />
                     </FormControl>
-                    <span className="px-3 py-2 bg-muted text-sm text-foreground whitespace-nowrap flex items-center border-l min-w-[100px] justify-center">
+                    <span className="px-3 py-2 bg-muted border-l border-input text-sm text-foreground whitespace-nowrap flex items-center min-w-[100px] justify-center">
                       {previewText}
                     </span>
                   </div>
@@ -265,7 +265,14 @@ export default function DepartamentoRegistrationForm({
                 )}
               />
               {watchedTieneDeuda && (
-                <Card className="p-4 bg-muted/30">
+                <Card className="p-4 bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700/40">
+                   <div className="flex items-start gap-3 mb-4">
+                      <ShieldAlert className="h-6 w-6 text-amber-600 dark:text-amber-500 mt-1 flex-shrink-0" />
+                      <div>
+                        <h4 className="font-semibold text-amber-800 dark:text-amber-300">Registro de Deuda Migrada</h4>
+                        <p className="text-xs text-amber-700 dark:text-amber-400">Estos datos crearán un recibo histórico vencido para este departamento.</p>
+                      </div>
+                    </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField
                       control={form.control}
@@ -292,7 +299,7 @@ export default function DepartamentoRegistrationForm({
                                 <Button
                                   variant={"outline"}
                                   className={cn(
-                                    "w-full pl-3 text-left font-normal",
+                                    "w-full pl-3 text-left font-normal bg-card",
                                     !field.value && "text-muted-foreground"
                                   )}
                                 >
@@ -316,8 +323,56 @@ export default function DepartamentoRegistrationForm({
                             </PopoverContent>
                           </Popover>
                           <FormDescription className="text-xs">
-                            Selecciona cualquier día del mes que corresponde a la deuda.
+                            Selecciona cualquier día del mes adeudado.
                           </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="fechaVencimientoDeudaAnterior"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Fecha de Vencimiento</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal bg-card", !field.value && "text-muted-foreground")}>
+                                  {field.value ? formatDateFns(field.value, "PPP", { locale: esLocale }) : <span>Seleccionar fecha</span>}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date >= new Date()} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                           <FormDescription className="text-xs">Fecha límite de pago original.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name="fechaInicioMorosidadDeudaAnterior"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Fecha Inicio de Mora</FormLabel>
+                           <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal bg-card", !field.value && "text-muted-foreground")}>
+                                  {field.value ? formatDateFns(field.value, "PPP", { locale: esLocale }) : <span>Seleccionar fecha</span>}
+                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date >= new Date()} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                          <FormDescription className="text-xs">Día en que empezó a correr la mora.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}

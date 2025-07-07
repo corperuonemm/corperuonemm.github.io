@@ -110,6 +110,8 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
+  fechaVencimientoDeudaAnterior: z.date().optional(),
+  fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
   if (condominioPorcentaje) {
     if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
@@ -157,6 +159,20 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
             code: z.ZodIssueCode.custom,
             message: "Si hay deuda anterior, la fecha del periodo de deuda es obligatoria.",
             path: ["fechaDeudaAnterior"],
+        });
+    }
+     if (!data.fechaVencimientoDeudaAnterior) {
+         ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "La fecha de vencimiento es obligatoria para la deuda anterior.",
+            path: ["fechaVencimientoDeudaAnterior"],
+        });
+    }
+     if (!data.fechaInicioMorosidadDeudaAnterior) {
+         ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "La fecha de inicio de mora es obligatoria para la deuda anterior.",
+            path: ["fechaInicioMorosidadDeudaAnterior"],
         });
     }
   }
@@ -235,6 +251,8 @@ export default function AgregarDepartamentoPage() {
       tieneDeudaAnterior: false,
       montoDeudaAnterior: undefined,
       fechaDeudaAnterior: undefined,
+      fechaVencimientoDeudaAnterior: undefined,
+      fechaInicioMorosidadDeudaAnterior: undefined,
     },
   });
 
@@ -413,7 +431,16 @@ export default function AgregarDepartamentoPage() {
       
       const batch = writeBatch(db);
 
-      const { unidadesAdicionales, numero, tieneDeudaAnterior, montoDeudaAnterior, fechaDeudaAnterior, ...mainDeptoData } = data;
+      const { 
+        unidadesAdicionales, 
+        numero, 
+        tieneDeudaAnterior, 
+        montoDeudaAnterior, 
+        fechaDeudaAnterior, 
+        fechaVencimientoDeudaAnterior,
+        fechaInicioMorosidadDeudaAnterior,
+        ...mainDeptoData 
+      } = data;
       
       const deptoDataToSave: Omit<DepartamentoData, 'id' | 'updatedAt' | 'lectura_actual_contometro' | 'fecha_lectura_actual' | 'lectura_anterior_contometro' | 'fecha_lectura_anterior' | 'url_foto_lectura_actual' | 'url_foto_lectura_anterior' | 'fecha_foto_lectura_actual' | 'fecha_foto_lectura_anterior' > = {
         numero: userEnteredNumero, 
@@ -436,14 +463,14 @@ export default function AgregarDepartamentoPage() {
       batch.set(departamentoDocRef, deptoDataToSave);
       
       let deudaMigrada = false;
-      if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior) {
+      if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior && fechaVencimientoDeudaAnterior && fechaInicioMorosidadDeudaAnterior) {
         const periodoId = formatDateFns(fechaDeudaAnterior, 'yyyy-MM');
         const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
         
         const deudaData = {
             montoTotal: montoDeudaAnterior,
-            fechaVencimiento: Timestamp.fromDate(fechaDeudaAnterior),
-            fechaInicioMorosidad: Timestamp.fromDate(fechaDeudaAnterior),
+            fechaVencimiento: Timestamp.fromDate(fechaVencimientoDeudaAnterior),
+            fechaInicioMorosidad: Timestamp.fromDate(fechaInicioMorosidadDeudaAnterior),
             fechaGeneracion: Timestamp.now(),
             estado: 'Vencido',
             periodo: `Migración ${formatDateFns(fechaDeudaAnterior, 'MMMM yyyy', { locale: esLocale })}`,
@@ -476,6 +503,8 @@ export default function AgregarDepartamentoPage() {
         tieneDeudaAnterior: false,
         montoDeudaAnterior: undefined,
         fechaDeudaAnterior: undefined,
+        fechaVencimientoDeudaAnterior: undefined,
+        fechaInicioMorosidadDeudaAnterior: undefined,
       });
 
       if (condominio?.porcentaje) {
