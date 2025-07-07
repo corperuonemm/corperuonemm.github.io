@@ -2,7 +2,6 @@
 "use client";
 
 import type { Control, UseFormReturn, UseFieldArrayReturn } from "react-hook-form";
-import { useFormContext } from 'react-hook-form';
 import React from 'react';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -41,7 +40,7 @@ export default function DepartamentoRegistrationForm({
   condominioPorcentaje,
 }: DepartamentoRegistrationFormProps) {
   const { fields, append, remove } = unidadesFieldArray;
-  const { watch } = useFormContext<DepartamentoFormValues>();
+  const { watch } = form; // Use watch from the passed form prop
   const watchedTieneDeuda = watch("tieneDeudaAnterior");
   const [startOfCurrentMonth] = React.useState(startOfMonth(new Date()));
 
