@@ -47,6 +47,7 @@ interface ReceiptInfo {
   id: string;
   periodo: string;
   fechaVencimiento: Timestamp;
+  fechaInicioMorosidad?: Timestamp; 
   montoTotal: number;
   estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
   morasAcumuladas?: number;
@@ -296,6 +297,7 @@ export default function MisRecibosPage() {
           id: reciboDoc.id,
           periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
           fechaVencimiento: reciboData.fechaVencimiento,
+          fechaInicioMorosidad: reciboData.fechaInicioMorosidad,
           montoTotal: montoTotal,
           estado: estado,
           morasAcumuladas: morasAcumuladas,
@@ -411,7 +413,7 @@ export default function MisRecibosPage() {
         if (isTotalmentePagado) {
           updateData.estado = "Pagado";
           updateData.fechaPago = Timestamp.now();
-          updateData.montoPagado = (recibo.montoTotal - capitalRestante) + (moraOriginal - moraRestante);
+          updateData.montoPagado = (capitalOriginal - capitalRestante) + (moraOriginal - moraRestante);
           updateData.moraPagada = pagoParaMora;
         }
 
@@ -578,6 +580,7 @@ export default function MisRecibosPage() {
                             {isExpanded && (
                               <TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3">
                                 <h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4>
+                                <div className="overflow-y-auto max-h-80 rounded-lg border">
                                 <Table>
                                   <TableHeader>
                                     <TableRow>
@@ -617,6 +620,7 @@ export default function MisRecibosPage() {
                                     })}
                                   </TableBody>
                                 </Table>
+                                </div>
                               </div></TableCell></TableRow>
                             )}
                           </React.Fragment>
@@ -704,3 +708,4 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
