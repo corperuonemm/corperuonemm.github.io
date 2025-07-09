@@ -11,16 +11,20 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import Link from "next/link";
 
-// Import new components
+// Component imports
 import CondominioHeader from '@/components/condominio/CondominioHeader';
-import CondominioWelcomeCard from '@/components/condominio/CondominioWelcomeCard';
 import CondominioList from '@/components/condominio/CondominioList';
 import EditCondominioDialog from '@/components/condominio/EditCondominioDialog';
 import DeleteCondominioDialog from '@/components/condominio/DeleteCondominioDialog';
 import { useAuth } from "@/hooks/useAuth"; 
 import ReciboLogoUploader from '@/components/settings/ReciboLogoUploader';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
+import { Settings2, PlusCircle } from "lucide-react";
+
 
 export interface CondominioDisplayData {
   id?: string;
@@ -107,6 +111,8 @@ export default function CondominioPage() {
   const [condominioToEdit, setCondominioToEdit] = React.useState<CondominioDisplayData | null>(null);
   const [availableAdmins, setAvailableAdmins] = React.useState<AvailableAdmin[]>([]);
   const [isLoadingAdmins, setIsLoadingAdmins] = React.useState(true);
+  
+  const [isLogoDialogOpen, setIsLogoDialogOpen] = React.useState(false);
 
 
   const editForm = useForm<EditCondominioDialogFormValues>({
@@ -418,17 +424,36 @@ export default function CondominioPage() {
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         <CondominioHeader title="Gestión de Condominios (Firestore)" />
-        <CondominioWelcomeCard selectedCondominio={selectedCondominio} />
-
+        
         <Card className="shadow-lg max-w-3xl mx-auto w-full rounded-2xl">
-          <CardHeader>
-            <CardTitle>Logo para Recibos</CardTitle>
-            <CardDescription>
-              Sube o actualiza el logo que aparecerá en los recibos PDF para el condominio seleccionado.
+          <CardContent className="space-y-4 pt-6">
+            <CardDescription className="text-justify">
+              Administra los condominios existentes (desde Firestore) o crea uno nuevo. Selecciona un condominio para activarlo en las otras secciones.
             </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ReciboLogoUploader />
+            <p className="text-muted-foreground text-justify">
+              Bienvenido al panel de gestión de condominios. Esta sección es accesible únicamente por gerentes.
+            </p>
+            
+            <div className="flex justify-center items-center pt-2 gap-4">
+              <Link href="/condominio/crear" passHref>
+                <Button className="rounded-md">
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Crear Nuevo Condominio
+                </Button>
+              </Link>
+              <Button variant="outline" className="rounded-md" onClick={() => setIsLogoDialogOpen(true)}>
+                <Settings2 className="mr-2 h-4 w-4" />
+                Logo General
+              </Button>
+            </div>
+            
+            {selectedCondominio && (
+                <div className="text-center p-2 bg-green-100 dark:bg-green-900 border border-green-300 dark:border-green-700 rounded-md">
+                    <p className="text-sm text-green-700 dark:text-green-300">
+                        Condominio activo: <span className="font-semibold">{selectedCondominio.nombre}</span>
+                    </p>
+                </div>
+            )}
           </CardContent>
         </Card>
         
@@ -442,6 +467,23 @@ export default function CondominioPage() {
           isSupervisor={isSupervisor} 
         />
       </div>
+      
+      <Dialog open={isLogoDialogOpen} onOpenChange={setIsLogoDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Logo General para Recibos</DialogTitle>
+            <DialogDescription>
+              Sube o actualiza el logo que aparecerá en los recibos PDF para el condominio seleccionado.
+            </DialogDescription>
+          </DialogHeader>
+          <ReciboLogoUploader />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="secondary">Cerrar</Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {condominioToEdit && (
         <EditCondominioDialog
