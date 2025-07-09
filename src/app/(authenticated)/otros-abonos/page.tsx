@@ -349,7 +349,8 @@ export default function EmisionRecibosGeneralesPage() {
     if (selectedCondominio && !isLoadingCtxCondominio && billingPeriod) {
       fetchDatosParaCierre();
     }
-  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio]);
+  }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio, billingPeriod]);
+
 
   const hslToRgb = (hslStr: string): [number, number, number] => {
     if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
@@ -467,6 +468,7 @@ export default function EmisionRecibosGeneralesPage() {
   };
 
   const handleNotifyAllByEmail = async () => {
+    const NOTIFICATION_LIMIT = 250;
     const itemsToNotify = cierreMesData.filter(item => item.estadoEmision === 'Generado' && !!item.deptoInfo.correo);
     
     if (itemsToNotify.length === 0) {
@@ -477,12 +479,14 @@ export default function EmisionRecibosGeneralesPage() {
       toast({ title: "Error", description: "No se pudo determinar el período de facturación.", variant: "destructive" });
       return;
     }
+
+    const itemsForThisBatch = itemsToNotify.slice(0, NOTIFICATION_LIMIT);
     
-    setIsNotifyingAll(true); setNotificationProgress(0); setNotificationTotal(itemsToNotify.length);
+    setIsNotifyingAll(true); setNotificationProgress(0); setNotificationTotal(itemsForThisBatch.length);
     let successCount = 0; let failCount = 0;
 
-    for (let i = 0; i < itemsToNotify.length; i++) {
-      const item = itemsToNotify[i];
+    for (let i = 0; i < itemsForThisBatch.length; i++) {
+      const item = itemsForThisBatch[i];
       const compositeId = `${item.deptoInfo.etapaId}-${item.deptoInfo.torreId}-${item.deptoInfo.id}`;
       try {
         const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/recibos/${billingPeriod.yearMonth}/departamentos`, compositeId);

@@ -69,7 +69,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
             <div className="p-4 border rounded-lg flex flex-col">
               <h3 className="font-semibold mb-2">Paso 2: Notificar por Correo</h3>
               <p className="text-sm text-muted-foreground mb-3 flex-grow">
-                Envía un correo a cada residente que tenga un recibo "Generado" y un email registrado. ({resumen.emailsParaEnviar} listos para enviar)
+                Envía un correo a cada residente que tenga un recibo "Generado" y un email registrado. Se enviarán hasta 250 notificaciones por día. ({resumen.emailsParaEnviar} listos para enviar)
               </p>
               <Button onClick={handleNotifyAllByEmail} disabled={isMonthClosed || isGeneratingAll || isNotifyingAll || isLoading || resumen.emailsParaEnviar === 0} className="mt-auto">
                 {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
