@@ -149,53 +149,53 @@ export async function generateReciboPDF({
     doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", textBlockX, 39);
     doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, 30, { align: 'right', baseline: 'middle' });
 
-    currentY = 60 + 15;
+    currentY = 60 + 20;
 
     // --- INFO CLIENTE Y DETALLES RECIBO ---
-    const clientDetailsStartY = currentY;
-    let clientDetailsCurrentY = clientDetailsStartY;
-    
-    // Cliente
-    doc.setFillColor(...themeColors.accent);
-    doc.rect(margin, clientDetailsCurrentY, mainColumnWidth, 18, 'F');
-    doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, clientDetailsCurrentY + 12.5);
-    clientDetailsCurrentY += 18 + 7;
+    const sectionTopY = currentY;
+
+    // -- Left Column: Cliente --
+    let leftColumnY = sectionTopY;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold');
+    doc.setTextColor(...themeColors.primary);
+    doc.text("CLIENTE", margin, leftColumnY);
+    leftColumnY += 3; // Space between title and line
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(margin, leftColumnY, margin + mainColumnWidth, leftColumnY);
+    leftColumnY += 10; // Padding after line
     doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, clientDetailsCurrentY); clientDetailsCurrentY += 14;
+    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, leftColumnY); leftColumnY += 14;
     let ubicacionString = "";
-    if (departamento.etapaNombre && departamento.etapaNombre !== 'N/A') ubicacionString += `${departamento.etapaNombre} `;
-    if (departamento.torreNombre && departamento.torreNombre !== 'N/A') ubicacionString += `/ ${departamento.torreNombre} `;
-    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, clientDetailsCurrentY); clientDetailsCurrentY += 14;
-    doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, clientDetailsCurrentY);
-    clientDetailsCurrentY += 5; // Space for line
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(0.5).line(margin, clientDetailsCurrentY, margin + mainColumnWidth, clientDetailsCurrentY);
-    const leftColumnEndY = clientDetailsCurrentY;
-    
-    // Detalles Recibo
-    let receiptDetailsCurrentY = clientDetailsStartY;
-    doc.setFillColor(...themeColors.accent);
-    doc.rect(margin + mainColumnWidth + columnGap, receiptDetailsCurrentY, mainColumnWidth, 18, 'F');
-    doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", pageWidth - margin - 5, receiptDetailsCurrentY + 12.5, { align: 'right' });
-    receiptDetailsCurrentY += 18 + 7;
+    if (departamento.etapaNombre && departamento.etapaNombre !== 'N/A') {
+      ubicacionString += `${departamento.etapaNombre} `;
+    }
+    if (departamento.torreNombre && departamento.torreNombre !== 'N/A') {
+      ubicacionString += `/ ${departamento.torreNombre} `;
+    }
+    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, leftColumnY); leftColumnY += 14;
+    doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, leftColumnY); leftColumnY += 14;
+
+    // -- Right Column: Detalles Recibo --
+    let rightColumnY = sectionTopY;
+    const rightColumnX = margin + mainColumnWidth + columnGap;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold');
+    doc.setTextColor(...themeColors.primary);
+    doc.text("DETALLES DEL RECIBO", pageWidth - margin, rightColumnY, { align: 'right' });
+    rightColumnY += 3; // Space between title and line
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(rightColumnX, rightColumnY, pageWidth - margin, rightColumnY);
+    rightColumnY += 10; // Padding after line
     doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' }); receiptDetailsCurrentY += 14;
-    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' }); receiptDetailsCurrentY += 14;
+    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, pageWidth - margin, rightColumnY, { align: 'right' }); rightColumnY += 14;
+    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, pageWidth - margin, rightColumnY, { align: 'right' }); rightColumnY += 14;
     let participacionNum = "0.0000";
     if (departamento.participacion) {
         const num = parseFloat(departamento.participacion);
         if (!isNaN(num)) participacionNum = num.toFixed(4);
     }
-    doc.text(`Participación: ${participacionNum}%`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' });
-    receiptDetailsCurrentY += 5; // Space for line
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(0.5).line(margin + mainColumnWidth + columnGap, receiptDetailsCurrentY, pageWidth - margin, receiptDetailsCurrentY);
-    const rightColumnEndY = receiptDetailsCurrentY;
+    doc.text(`Participación: ${participacionNum}%`, pageWidth - margin, rightColumnY, { align: 'right' }); rightColumnY += 14;
 
-    currentY = Math.max(leftColumnEndY, rightColumnEndY) + 20;
-
+    currentY = Math.max(leftColumnY, rightColumnY) + 20;
 
     // --- LECTURAS ---
     const imagePlaceholderWidth = mainColumnWidth;
