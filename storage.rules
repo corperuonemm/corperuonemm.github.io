@@ -2,35 +2,36 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // --- Helper Functions ---
-    function isManagement() {
-      // Check if user is gerente or supervisor
-      return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador'];
+    // Regla para el logo general de recibos
+    match /general/logos/{logoFileName} {
+      allow read: if true; // Permitir lectura pública para que cualquiera pueda ver el logo.
+      allow write: if request.auth != null && request.auth.token.role == 'gerente'; // Solo gerentes pueden subir/borrar el logo.
     }
 
-    function isAgent() {
-        return get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['agente_lecturas', 'administrador'];
+    // Reglas para las lecturas de agua
+    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{fileName} {
+      // PERMITIR LECTURA: a gerentes, supervisores, administradores y agentes de lecturas
+      allow read: if request.auth != null && 
+                     (request.auth.token.role == 'gerente' || 
+                      request.auth.token.role == 'supervisor' || 
+                      request.auth.token.role == 'administrador' ||
+                      request.auth.token.role == 'agente_lecturas');
+
+      // PERMITIR ESCRITURA (subir, actualizar, eliminar): a gerentes, administradores y agentes de lecturas
+      allow write: if request.auth != null &&
+                      (request.auth.token.role == 'gerente' || 
+                       request.auth.token.role == 'administrador' ||
+                       request.auth.token.role == 'agente_lecturas');
     }
 
-    // --- Collection Rules ---
-
-    // Rule for Condominio Logos
+    // Reglas para logos de recibo POR CONDOMINIO (esta regla puede ser obsoleta o necesitar ajuste)
+    // Se mantiene esta regla por si se usa en otro lugar, aunque la lógica principal se movió a /general/logos
     match /condominios/{condominioId}/logos/{logoFileName} {
-      allow create, update, delete: if request.auth != null && isManagement();
-      allow read: if true; // Logos are public
-    }
-    
-    // Rule for Water Meter Readings (Simplified rule for debugging)
-    match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{deptoId}/{fileName} {
-      allow create, update, delete: if request.auth != null;
-      allow read: if request.auth != null;
+      allow read: if true; // Permitir lectura pública de los logos
+      allow write: if request.auth != null && request.auth.token.role == 'gerente';
     }
 
-    // Rule for Receipts (Simplified rule for debugging with new path)
-    match /condominios/{condominioId}/Recibos/{yearMonth}/{fileName} {
-        allow create, update, delete: if request.auth != null; 
-        allow read: if request.auth != null; 
-    }
+    // Regla para eliminar condominios (desde la función)
+    // No es necesario añadir reglas explícitas aquí si la función utiliza una cuenta de servicio.
   }
 }
