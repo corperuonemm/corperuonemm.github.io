@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -434,7 +435,7 @@ export default function ReciboUsuarioPage() {
                   totalAPagarData={historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'}
                   verificacionImagenUrl={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_actual}
                   verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
-                  precioAguaM3={null}
+                  precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                   isHistorical={true}
                 />
                  <CardFooter className="pt-8 flex justify-end">

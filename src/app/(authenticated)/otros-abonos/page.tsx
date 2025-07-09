@@ -613,7 +613,8 @@ export default function EmisionRecibosGeneralesPage() {
             costoAguaSoles: receiptDetails.costoAguaSoles,
             conceptosAplicados: receiptDetails.conceptosAplicados,
             deptoInfoSnapshot: deptoInfo,
-            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion }
+            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
+            precioAguaM3: precioAguaMesActual,
         };
         
         batches[currentBatchIndex].set(historicalReceiptRef, dataToSave);
@@ -778,7 +779,8 @@ export default function EmisionRecibosGeneralesPage() {
             costoAguaSoles: item.costoAguaSoles,
             conceptosAplicados: item.conceptosAplicados,
             deptoInfoSnapshot: item.deptoInfo,
-            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion }
+            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
+            precioAguaM3: precioAguaMesActual,
         };
         batch.set(historicalReceiptRef, dataToSave);
       }
