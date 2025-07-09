@@ -236,7 +236,7 @@ export default function ReciboUsuarioPage() {
   }, [selectedCondominio, toast, billingConfig]);
 
   useEffect(() => {
-    const depto = registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
+    const depto = registeredDepartamentos.find(d => `${d.etapaId}::${d.torreId}::${d.id}` === selectedDepartamentoId);
     setCurrentDepartamento(depto);
     if (depto && billingConfig) {
       calculateReceiptForDepartment(depto);
@@ -285,7 +285,7 @@ export default function ReciboUsuarioPage() {
     if (!compositeId || !selectedCondominio?.id) return;
     
     setIsLoadingHistory(true);
-    const [etapaId, torreId, deptoId] = compositeId.split('-');
+    const [etapaId, torreId, deptoId] = compositeId.split('::');
     if (!etapaId || !torreId || !deptoId) {
         setIsLoadingHistory(false);
         return;
@@ -343,7 +343,7 @@ export default function ReciboUsuarioPage() {
                   <SelectTrigger className="flex-1 min-w-[200px] text-sm"><SelectValue placeholder={isLoadingDepartamentos ? "Cargando..." : (registeredDepartamentos.length === 0 ? "No hay deptos." : "Seleccionar Departamento")} /></SelectTrigger>
                   <SelectContent>
                     {registeredDepartamentos.map((depto) => {
-                      const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
+                      const compositeId = `${depto.etapaId}::${depto.torreId}::${depto.id}`;
                       return (<SelectItem key={compositeId} value={compositeId} className="text-sm">{`${depto.etapaNombre} / ${depto.torreNombre} / ${depto.numeroDepto} (${depto.nombreCliente})`}</SelectItem>);
                     })}
                   </SelectContent>
@@ -394,7 +394,10 @@ export default function ReciboUsuarioPage() {
               <Select onValueChange={handleSelectDeptForHistory} value={selectedDeptIdForHistory} disabled={isLoadingDepartamentos || registeredDepartamentos.length === 0}>
                 <SelectTrigger><SelectValue placeholder={isLoadingDepartamentos ? "Cargando..." : "Seleccionar Departamento"} /></SelectTrigger>
                 <SelectContent>
-                  {registeredDepartamentos.map((depto) => (<SelectItem key={`${depto.etapaId}-${depto.torreId}-${depto.id}`} value={`${depto.etapaId}-${depto.torreId}-${depto.id}`}>{`${depto.etapaNombre} / ${depto.torreNombre} / ${depto.numeroDepto} (${depto.nombreCliente})`}</SelectItem>))}
+                  {registeredDepartamentos.map((depto) => {
+                      const compositeId = `${depto.etapaId}::${depto.torreId}::${depto.id}`;
+                      return (<SelectItem key={compositeId} value={compositeId}>{`${depto.etapaNombre} / ${depto.torreNombre} / ${depto.numeroDepto} (${depto.nombreCliente})`}</SelectItem>);
+                  })}
                 </SelectContent>
               </Select>
               <Select onValueChange={setSelectedHistoricalPeriodId} value={selectedHistoricalPeriodId} disabled={isLoadingHistory || availableHistoricalReceipts.length === 0}>
@@ -446,4 +449,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-
