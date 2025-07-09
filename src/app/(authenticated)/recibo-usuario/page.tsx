@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -424,18 +423,19 @@ export default function ReciboUsuarioPage() {
                       currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
                   }}
                   isLoadingBillingConfig={false}
-                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0)}
+                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot?.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0)}
                   consumoData={{
-                      anterior: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                      actual: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                      anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                      actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
                       total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
                       totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
                   }}
                   cargosData={historicalReceiptToPreview.conceptosAplicados || []}
                   totalAPagarData={historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'}
-                  verificacionImagenUrl={historicalReceiptToPreview.deptoInfoSnapshot.url_foto_lectura_actual}
-                  verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot.url_foto_lectura_anterior}
+                  verificacionImagenUrl={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_actual}
+                  verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
                   precioAguaM3={null}
+                  isHistorical={true}
                 />
                  <CardFooter className="pt-8 flex justify-end">
                     <Button onClick={() => handleDownloadPdf({ deptoInfo: historicalReceiptToPreview.deptoInfoSnapshot, receiptDetails: { consumo: { anterior: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`, actual: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`, total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`, totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0 }, cargos: historicalReceiptToPreview.conceptosAplicados, totalAPagar: historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00' }, condominioInfo: selectedCondominio, receiptDates: { currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A', currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A' } })} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">

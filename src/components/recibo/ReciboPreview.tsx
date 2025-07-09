@@ -35,6 +35,7 @@ export interface ReciboPreviewProps {
   verificacionImagenUrl?: string | null; 
   verificacionImagenUrlAnterior?: string | null; 
   precioAguaM3: number | null;
+  isHistorical?: boolean; // Prop to indicate if it's a historical receipt view
 }
 
 const ReciboPreview: React.FC<ReciboPreviewProps> = ({
@@ -50,6 +51,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   verificacionImagenUrl,
   verificacionImagenUrlAnterior,
   precioAguaM3,
+  isHistorical = false, // Default to false
 }) => {
 
   const getDatosPago = () => {
@@ -106,11 +108,13 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
           />
         </div>
 
-        {/* Fila 2: Verificaciones de Lectura */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 mb-6">
-          <SeccionVerificacionLecturaAnterior imagenUrlAnterior={verificacionImagenUrlAnterior} />
-          <SeccionVerificacionLectura imagenUrl={verificacionImagenUrl} />
-        </div>
+        {/* Fila 2: Verificaciones de Lectura (Conditional) */}
+        {!isHistorical && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 mb-6">
+            <SeccionVerificacionLecturaAnterior imagenUrlAnterior={verificacionImagenUrlAnterior} />
+            <SeccionVerificacionLectura imagenUrl={verificacionImagenUrl} />
+          </div>
+        )}
 
         {/* Fila 3: Principal de Contenido (Consumo/Unidades y Cargos) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-4 mb-6">
@@ -133,7 +137,11 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
         </div>
 
         <BarraTotal total={totalAPagarData} />
-        <SeccionPagos datos={datosPagoParaSeccion} />
+        
+        {!isHistorical && (
+          <SeccionPagos datos={datosPagoParaSeccion} />
+        )}
+
         <FooterRecibo />
       </div>
     </div>
