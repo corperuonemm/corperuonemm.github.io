@@ -728,82 +728,6 @@ export default function EmisionRecibosGeneralesPage() {
     }
   };
 
-  const confirmCierreMesPrueba = async () => {
-    if (!selectedCondominio?.id || !user?.email || !billingPeriod) {
-      toast({ title: "Error", description: "Datos del período de facturación no disponibles. Inténtalo de nuevo.", variant: "destructive" });
-      return;
-    }
-    if (cierreMesData.length === 0) {
-      toast({ title: "Sin Datos", description: "No hay datos de recibos calculados para generar pruebas.", variant: "default" });
-      return;
-    }
-    setIsClosingMonth(true);
-    const nextMonthRefDate = addMonths(billingPeriod.referenceDate, 1);
-    const periodoACerrar = {
-      yearMonth: format(nextMonthRefDate, 'yyyy-MM'),
-      displayMonth: (format(nextMonthRefDate, "MMMM yyyy", { locale: es })).charAt(0).toUpperCase() + (format(nextMonthRefDate, "MMMM yyyy", { locale: es })).slice(1),
-    };
-    toast({ title: `Generando Recibos de Prueba para ${periodoACerrar.displayMonth}`, description: "Este es un proceso de solo escritura, no modificará los datos actuales.", duration: 8000 });
-    try {
-      const batch = writeBatch(db);
-      
-      let emissionDate: Date | null = null;
-      let dueDate: Date | null = null;
-      let morosidadDate: Date | null = null;
-
-      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingConfig.diaInicioMorosidad) {
-        const refDate = nextMonthRefDate;
-        
-        emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaEmision);
-
-        let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaVencimiento);
-        if (vencimientoTempDate < emissionDate) {
-          vencimientoTempDate = addMonths(vencimientoTempDate, 1);
-        }
-        dueDate = vencimientoTempDate;
-        
-        let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), billingConfig.diaInicioMorosidad);
-        if (morosidadTempDate <= dueDate) {
-          morosidadTempDate = addMonths(morosidadTempDate, 1);
-        }
-        morosidadDate = morosidadTempDate;
-      }
-
-      for (const item of cierreMesData) {
-        if (!item.deptoInfo.etapaId || !item.deptoInfo.torreId || !item.deptoInfo.id) continue;
-        const historicalReceiptRef = doc(db, 
-            `condominios/${selectedCondominio.id}/etapas/${item.deptoInfo.etapaId}/torres/${item.deptoInfo.torreId}/departamentos/${item.deptoInfo.id}/recibos_historicos`, 
-            periodoACerrar.yearMonth
-        );
-        const dataToSave = {
-            condominioIdAplicable: selectedCondominio.id,
-            fechaGeneracion: Timestamp.now(),
-            cerradoPor: user?.email,
-            estado: 'Pendiente',
-            periodo: periodoACerrar.displayMonth,
-            fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
-            fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
-            fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
-            montoTotal: item.montoTotalReciboSoles,
-            consumoAguaM3: item.consumoAguaM3,
-            costoAguaSoles: item.costoAguaSoles,
-            conceptosAplicados: item.conceptosAplicados,
-            deptoInfoSnapshot: item.deptoInfo,
-            condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
-            precioAguaM3: precioAguaMesActual,
-        };
-        batch.set(historicalReceiptRef, dataToSave);
-      }
-      await batch.commit();
-      toast({ title: "Recibos de Prueba Generados", description: `Se crearon ${cierreMesData.length} recibos históricos para ${periodoACerrar.displayMonth}. Revisa la página de 'Pago de Recibos'.` });
-    } catch (error: any) {
-      console.error("Error generating test receipts:", error);
-      toast({ title: "Error al Generar Pruebas", description: error.message || "No se pudieron crear los recibos de prueba.", variant: "destructive" });
-    } finally {
-      setIsClosingMonth(false);
-    }
-  };
-
   const nextCycleStartDate = useMemo(() => {
     if (!billingPeriod) return null;
     const nextMonth = addMonths(billingPeriod.referenceDate, 1);
@@ -841,7 +765,6 @@ export default function EmisionRecibosGeneralesPage() {
               handleGenerateAllPdfs={handleGenerateAllPdfs}
               handleNotifyAllByEmail={handleNotifyAllByEmail}
               confirmCierreMes={confirmCierreMes}
-              confirmCierreMesPrueba={confirmCierreMesPrueba}
               isClosingMonth={isClosingMonth}
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
