@@ -153,8 +153,9 @@ export default function ZonaSUMPage() {
           const deptosSnapshot = await getDocs(deptosCollectionRef);
           deptosSnapshot.forEach((deptoDocSnap) => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+            const compositeId = `${etapaDoc.id}::${torreDoc.id}::${deptoDocSnap.id}`;
             allDepts.push({
-              id: deptoDocSnap.id,
+              id: compositeId,
               nombreCompleto: `Depto ${data.numero} (Torre ${torreData.nombre?.replace(/^Torre\s+/i, '') || 'N/A'}, Etapa ${etapaData.nombre?.replace(/^Etapa\s+/i, '') || 'N/A'}) - ${data.propietarioNombre}`,
             });
           });
