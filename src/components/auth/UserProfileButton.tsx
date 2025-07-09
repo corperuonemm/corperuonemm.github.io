@@ -1,4 +1,3 @@
-
 "use client";
 import * as React from 'react';
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
@@ -20,7 +19,6 @@ import {
 import { usePalette } from '@/contexts/PaletteContext';
 import PaletteSelector from "@/components/settings/PaletteSelector";
 import SidebarWidthSettings from "@/components/settings/SidebarWidthSettings";
-import ReciboLogoUploader from "@/components/settings/ReciboLogoUploader";
 import { Skeleton } from '@/components/ui/skeleton'; 
 import { cn } from "@/lib/utils";
 
@@ -179,8 +177,6 @@ export default function UserProfileButton() {
                   pxToRem={pxToRem}
                 />
                 
-                <ReciboLogoUploader />
-
               </div>
               <DialogFooter>
                 <DialogClose asChild>

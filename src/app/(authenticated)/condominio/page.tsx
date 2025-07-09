@@ -1,4 +1,3 @@
-
 "use client";
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -20,6 +19,8 @@ import CondominioList from '@/components/condominio/CondominioList';
 import EditCondominioDialog from '@/components/condominio/EditCondominioDialog';
 import DeleteCondominioDialog from '@/components/condominio/DeleteCondominioDialog';
 import { useAuth } from "@/hooks/useAuth"; 
+import ReciboLogoUploader from '@/components/settings/ReciboLogoUploader';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export interface CondominioDisplayData {
   id?: string;
@@ -418,6 +419,19 @@ export default function CondominioPage() {
       <div className="flex flex-col gap-6">
         <CondominioHeader title="Gestión de Condominios (Firestore)" />
         <CondominioWelcomeCard selectedCondominio={selectedCondominio} />
+
+        <Card className="shadow-lg max-w-3xl mx-auto w-full rounded-2xl">
+          <CardHeader>
+            <CardTitle>Logo para Recibos</CardTitle>
+            <CardDescription>
+              Sube o actualiza el logo que aparecerá en los recibos PDF para el condominio seleccionado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ReciboLogoUploader />
+          </CardContent>
+        </Card>
+        
         <CondominioList
           condominiosList={condominiosList}
           isLoadingCondominios={isLoadingCondominios}
