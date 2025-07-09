@@ -65,13 +65,6 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/manager-dashboard", icon: Briefcase, label: "Central Operaciones", tooltip: "Panel de Gerencia/Supervisión",
           condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor'
         },
-        {
-          href: "/contable",
-          icon: BookCopy,
-          label: "Contable",
-          tooltip: "Gestión Contable y Estado Económico",
-          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string)
-        },
       ]
     },
     {
@@ -107,6 +100,13 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
         { 
           href: "/mis-recibos", icon: Receipt, label: "Pago Recibos", tooltip: "Ver y Pagar Mis Recibos",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
+        },
+        {
+          href: "/contable",
+          icon: BookCopy,
+          label: "Contable",
+          tooltip: "Gestión Contable y Estado Económico",
+          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string)
         },
       ]
     },
