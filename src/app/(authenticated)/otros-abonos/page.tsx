@@ -8,9 +8,9 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
-import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate } from 'date-fns';
+import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
+import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 
 // Component Imports
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -440,7 +440,58 @@ export default function EmisionRecibosGeneralesPage() {
         toast({ title: "Nada que generar", description: "Todos los recibos ya tienen un PDF generado.", variant: "default" });
         return;
     }
+    if (!selectedCondominio?.id) {
+        toast({ title: "Error", description: "Condominio no seleccionado.", variant: "destructive" });
+        return;
+    }
 
+    // --- NEW CLEANUP LOGIC ---
+    toast({ title: "Iniciando proceso...", description: "Limpiando recibos antiguos (de más de 2 meses)..." });
+    try {
+        const twoMonthsAgo = startOfMonth(subMonths(new Date(), 2));
+        const cutoffYearMonth = format(twoMonthsAgo, 'yyyy-MM');
+
+        // Firestore cleanup
+        const recibosCollectionRef = collection(db, `condominios/${selectedCondominio.id}/recibos`);
+        const q = firestoreQuery(recibosCollectionRef);
+        const oldRecibosDocs = await getDocs(q);
+
+        for (const docSnap of oldRecibosDocs.docs) {
+            const docId = docSnap.id; // This is the YYYY-MM
+            if (docId < cutoffYearMonth) {
+                // Delete subcollection first
+                const deptoSubcollectionRef = collection(db, `condominios/${selectedCondominio.id}/recibos/${docId}/departamentos`);
+                const deptoSnapshot = await getDocs(deptoSubcollectionRef);
+                if (!deptoSnapshot.empty) {
+                    const deleteBatch = writeBatch(db);
+                    deptoSnapshot.forEach(docToDelete => {
+                        deleteBatch.delete(docToDelete.ref);
+                    });
+                    await deleteBatch.commit();
+                }
+                
+                // Then delete parent document
+                await deleteDoc(docSnap.ref);
+
+                // Storage cleanup
+                const storageFolderRef = storageRefFirebase(storage, `condominios/${selectedCondominio.id}/Recibos/${docId}`);
+                const res = await listAll(storageFolderRef);
+                const deletePromises = res.items.map(itemRef => deleteObject(itemRef));
+                await Promise.all(deletePromises);
+                
+                toast({ title: "Limpieza", description: `Se eliminaron los recibos antiguos de ${docId}.` });
+            }
+        }
+    } catch (cleanupError: any) {
+        console.error("Error during old receipts cleanup:", cleanupError);
+        toast({
+            title: "Error de Limpieza",
+            description: "No se pudieron eliminar los recibos antiguos. El proceso continuará.",
+            variant: "destructive",
+        });
+    }
+
+    // --- EXISTING PDF GENERATION LOGIC ---
     setIsGeneratingAll(true);
     setGenerationTotal(itemsToGenerate.length);
     setGenerationProgress(0);
