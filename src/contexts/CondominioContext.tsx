@@ -35,6 +35,7 @@ interface CondominioContextType {
   isLoadingCondominio: boolean;
   clearSelectedCondominio: () => void;
   allCondominios: CondominioDisplayData[]; 
+  refreshCondominios: () => Promise<void>; // New function exposed
 }
 
 const CondominioContext = createContext<CondominioContextType | undefined>(undefined);
@@ -64,23 +65,23 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, []);
 
-  useEffect(() => {
-    const loadContextData = async () => {
+  const refreshCondominios = useCallback(async () => {
       setIsLoadingCondominio(true);
-      setAllCondominios([]); 
-      setSelectedCondominioState(null); 
 
       if (auth.loading || !auth.user || !auth.user.uid) {
         localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
+        setAllCondominios([]);
+        setSelectedCondominioState(null);
         setIsLoadingCondominio(false);
         return;
       }
       
       if (auth.role === null && !auth.loading) { 
+        setAllCondominios([]);
+        setSelectedCondominioState(null);
         setIsLoadingCondominio(false);
         return;
       }
-
 
       const fetchedList = await fetchAllCondominios();
       setAllCondominios(fetchedList);
@@ -98,45 +99,32 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
           }
         }
-        if (fetchedList.length === 0 && !auth.loading && (userRole === 'gerente' || userRole === 'supervisor')) { 
-          toast({
-            title: "Error al Cargar Lista de Condominios",
-            description: "No se pudieron obtener los condominios. No podrás seleccionar uno.",
-            variant: "destructive",
-          });
-        }
       } else if ((userRole === 'administrador' || userRole === 'agente_lecturas') && userEmail) {
         const emailLower = userEmail.toLowerCase();
         const assigned = fetchedList.find(c => c.adminEmail?.toLowerCase() === emailLower);
         determinedSelectedCondo = assigned || null;
 
-        if (!assigned) {
-          if (fetchedList.length === 0 && !auth.loading) { 
-            toast({
-              title: "Error al Cargar Condominio Asignado",
-              description: "No se pudo obtener la lista de condominios para encontrar tu asignación.",
-              variant: "destructive",
-            });
-          } else if (fetchedList.length > 0 && !auth.loading) { 
-            toast({
-              title: "Condominio No Asignado",
-              description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
-              variant: "destructive",
-            });
-          }
+        if (!assigned && fetchedList.length > 0 && !auth.loading) { 
+          toast({
+            title: "Condominio No Asignado",
+            description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
+            variant: "destructive",
+          });
         }
       }
       
       setSelectedCondominioState(determinedSelectedCondo);
       setIsLoadingCondominio(false);
-    };
+  }, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
 
+
+  useEffect(() => {
     if (!auth.loading) {
-      loadContextData();
+      refreshCondominios();
     } else {
       setIsLoadingCondominio(true);
     }
-  }, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
+  }, [auth.loading, auth.user, auth.role, refreshCondominios]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
     if (condominio) {
@@ -167,7 +155,7 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
 
   return (
-    <CondominioContext.Provider value={{ selectedCondominio, setSelectedCondominio, isLoadingCondominio, clearSelectedCondominio, allCondominios }}>
+    <CondominioContext.Provider value={{ selectedCondominio, setSelectedCondominio, isLoadingCondominio, clearSelectedCondominio, allCondominios, refreshCondominios }}>
       {children}
     </CondominioContext.Provider>
   );

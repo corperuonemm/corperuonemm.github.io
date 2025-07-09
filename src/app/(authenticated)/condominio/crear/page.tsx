@@ -23,6 +23,7 @@ import AdditionalOptionsFormSection from '@/components/condominio/crear/Addition
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { useCondominio } from "@/contexts/CondominioContext";
 
 export const NONE_BANK_VALUE = "__NONE_BANK_SELECTION__";
 
@@ -75,6 +76,7 @@ export interface AvailableAdmin {
 export default function CreateCondominioPage() {
   const { toast } = useToast();
   const router = useRouter();
+  const { refreshCondominios } = useCondominio();
   const [availableAdmins, setAvailableAdmins] = React.useState<AvailableAdmin[]>([]);
   const [isLoadingAdmins, setIsLoadingAdmins] = React.useState(true);
 
@@ -192,6 +194,8 @@ export default function CreateCondominioPage() {
       };
 
       await setDoc(condominioDocRef, condominioDataToSave);
+      
+      await refreshCondominios();
 
       toast({
         title: "Condominio Creado",
