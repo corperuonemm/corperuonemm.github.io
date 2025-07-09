@@ -65,6 +65,13 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
           href: "/manager-dashboard", icon: Briefcase, label: "Central Operaciones", tooltip: "Panel de Gerencia/Supervisión",
           condition: (currentRole) => currentRole === 'gerente' || currentRole === 'supervisor'
         },
+        {
+          href: "/contable",
+          icon: BookCopy,
+          label: "Contable",
+          tooltip: "Gestión Contable y Estado Económico",
+          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string)
+        },
       ]
     },
     {
@@ -108,24 +115,12 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
       condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string),
       items: [
         {
-          href: "/contable",
-          icon: BookCopy,
-          label: "Contable",
-          tooltip: "Gestión Contable y Estado Económico",
-          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string) // Updated condition
-        },
-        {
           href: "/alquiler-locales",
           icon: Store,
           label: "Alquiler Locales",
           tooltip: "Gestión de Alquiler de Locales Comerciales",
           condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
-        }
-      ]
-    },
-    {
-      groupLabel: "Otros",
-      items: [
+        },
         { 
           href: "/zona-sum", icon: Users, label: "Reservas", tooltip: "Reservar Áreas Comunes (SUM)",
           condition: (currentRole) => currentRole !== 'pending_approval' && currentRole !== 'rejected' && currentRole !== null
