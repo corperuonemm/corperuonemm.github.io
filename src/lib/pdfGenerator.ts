@@ -203,21 +203,35 @@ export async function generateReciboPDF({
     const lecturasStartY = currentY;
 
     const drawImageOrPlaceholder = async (imgBase64Url: string | null | undefined, x: number, y: number, width: number, height: number, placeholderText: string) => {
+      const cornerRadius = 10; // Pronounced rounded corners
+
       if (imgBase64Url) {
         try {
           const imageMimeType = imgBase64Url.substring(imgBase64Url.indexOf(':') + 1, imgBase64Url.indexOf(';'));
           const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
+          
+          // Clip to a rounded rectangle shape before adding image
+          doc.save();
+          (doc as any).roundedRect(x, y, width, height, cornerRadius, cornerRadius);
+          doc.clip();
           doc.addImage(imgBase64Url, imageFormat, x, y, width, height);
+          doc.restore(); // Restore context to remove clipping for subsequent elements
+
         } catch (imgError) {
           console.error(`PDF: Error adding image (${placeholderText}):`, imgError);
-          doc.setFillColor(...themeColors.mutedRgb).rect(x, y, width, height, 'F');
+          // Fallback to rounded placeholder if image fails
+          doc.setFillColor(...themeColors.mutedRgb);
+          (doc as any).roundedRect(x, y, width, height, cornerRadius, cornerRadius, 'F');
           doc.setTextColor(...themeColors.mutedForeground).setFontSize(fontSizeSmall).text(`IMAGEN ${placeholderText} NO DISPONIBLE`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
         }
       } else {
-        doc.setFillColor(...themeColors.mutedRgb).rect(x, y, width, height, 'F');
+        // Placeholder with rounded corners
+        doc.setFillColor(...themeColors.mutedRgb);
+        (doc as any).roundedRect(x, y, width, height, cornerRadius, cornerRadius, 'F');
         doc.setTextColor(...themeColors.mutedForeground).setFontSize(fontSizeSmall).text(`FOTO ${placeholderText} NO PROVISTA`, x + width/2, y + height/2, {align: 'center', baseline: 'middle'});
       }
     };
+
 
     // -- Left Column: Lectura Anterior --
     let leftLecturaY = lecturasStartY;
