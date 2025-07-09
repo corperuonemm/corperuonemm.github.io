@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -38,9 +37,17 @@ const ReciboLogoUploader: React.FC<ReciboLogoUploaderProps> = () => {
             setCurrentLogoUrl(null);
             setPreviewUrl(null);
         }
-    } catch (error) {
-        console.error("Error fetching general logo:", error);
-        toast({ title: "Error", description: "No se pudo cargar el logo general.", variant: "destructive" });
+    } catch (error: any) {
+        // Don't show a toast for permission errors, which can happen if the doc doesn't exist
+        // and security rules are strict. Silently fail and assume no logo exists.
+        if (error.code !== 'permission-denied') {
+          console.error("Error fetching general logo:", error);
+          toast({ title: "Error", description: "No se pudo cargar la configuración del logo general.", variant: "destructive" });
+        } else {
+           console.warn("Could not fetch general logo due to permissions. This is expected if the document doesn't exist or rules are restrictive.");
+           setCurrentLogoUrl(null);
+           setPreviewUrl(null);
+        }
     } finally {
         setIsLoadingLogo(false);
     }
