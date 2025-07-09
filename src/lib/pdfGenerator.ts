@@ -219,31 +219,35 @@ export async function generateReciboPDF({
       }
     };
 
-    doc.setFillColor(...themeColors.accent);
-    doc.rect(margin, currentY, imagePlaceholderWidth, 18, 'F');
-    doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ANTERIOR", margin + 5, currentY + 12.5);
-    currentY += 18 + 4;
-    doc.setTextColor(...themeColors.foregroundRgb);
-    doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes anterior", margin, currentY);
-    currentY += 12;
+    // -- Left Column: Lectura Anterior --
+    let leftLecturaY = lecturasStartY;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary);
+    doc.text("LECTURA ANTERIOR", margin, leftLecturaY);
+    leftLecturaY += 3;
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(margin, leftLecturaY, margin + mainColumnWidth, leftLecturaY);
+    leftLecturaY += 10;
+    doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes anterior", margin, leftLecturaY);
+    leftLecturaY += 12;
     const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
-    await drawImageOrPlaceholder(imgAnteriorBase64, margin, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ANTERIOR");
-    const lectAntEndY = currentY + imagePlaceholderHeight;
-    currentY = lecturasStartY; 
+    await drawImageOrPlaceholder(imgAnteriorBase64, margin, leftLecturaY, imagePlaceholderWidth, imagePlaceholderHeight, "ANTERIOR");
+    const lectAntEndY = leftLecturaY + imagePlaceholderHeight;
 
-    doc.setFillColor(...themeColors.accent);
-    doc.rect(margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, 18, 'F');
-    doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("LECTURA ACTUAL", margin + mainColumnWidth + columnGap + 5, currentY + 12.5);
-    currentY += 18 + 4;
-    doc.setTextColor(...themeColors.foregroundRgb);
-    doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes Actual", margin + mainColumnWidth + columnGap, currentY);
-    currentY += 12;
+    // -- Right Column: Lectura Actual --
+    let rightLecturaY = lecturasStartY;
+    const rightLecturaX = margin + mainColumnWidth + columnGap;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary);
+    doc.text("LECTURA ACTUAL", rightLecturaX, rightLecturaY);
+    rightLecturaY += 3;
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(rightLecturaX, rightLecturaY, rightLecturaX + mainColumnWidth, rightLecturaY);
+    rightLecturaY += 10;
+    doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeSmall).setFont('helvetica', 'normal').text("Foto contómetro mes Actual", rightLecturaX, rightLecturaY);
+    rightLecturaY += 12;
     const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
-    await drawImageOrPlaceholder(imgActualBase64, margin + mainColumnWidth + columnGap, currentY, imagePlaceholderWidth, imagePlaceholderHeight, "ACTUAL");
-    const lectActEndY = currentY + imagePlaceholderHeight;
+    await drawImageOrPlaceholder(imgActualBase64, rightLecturaX, rightLecturaY, imagePlaceholderWidth, imagePlaceholderHeight, "ACTUAL");
+    const lectActEndY = rightLecturaY + imagePlaceholderHeight;
+    
     currentY = Math.max(lectAntEndY, lectActEndY) + 25;
+
 
     // --- DETALLE CONSUMO Y DETALLE CARGOS ---
     const tablesStartY = currentY;
