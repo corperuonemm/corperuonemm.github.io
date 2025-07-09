@@ -72,7 +72,7 @@ export default function ReciboUsuarioPage() {
           setGeneralLogoUrl(docSnap.data().logoReciboUrl);
         }
       } catch (error) {
-        console.error("Error fetching general logo URL:", error);
+        console.warn("Could not fetch general logo. This might be a permissions issue if the doc doesn't exist, which is okay.", error);
       }
     };
     fetchLogo();
@@ -297,44 +297,6 @@ export default function ReciboUsuarioPage() {
     finally { setIsGeneratingPdf(false); }
   };
 
-  const handleDownloadHistoricalPdf = async (historicalData: any) => {
-    setIsGeneratingPdf(true);
-    if (!historicalData || !historicalData.deptoInfoSnapshot || !selectedCondominio) {
-        toast({ title: "Error", description: "Datos del recibo histórico no disponibles.", variant: "destructive" });
-        setIsGeneratingPdf(false);
-        return;
-    }
-    const deptoInfo = historicalData.deptoInfoSnapshot;
-    const condominioInfo = { ...historicalData.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl };
-    const receiptDates = {
-        currentMonthEmissionDate: historicalData.fechaEmision ? format(historicalData.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
-        currentMonthDueDate: historicalData.fechaVencimiento ? format(historicalData.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
-    };
-    const consumo = {
-        anterior: `${deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-        actual: `${deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-        total: `${historicalData.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
-        totalNumerico: historicalData.consumoAguaM3 || 0
-    };
-    const cargos = historicalData.conceptosAplicados || [];
-    const totalAPagar = historicalData.montoTotal?.toFixed(2) || '0.00';
-    const totalArea = (deptoInfo.unidades || []).reduce((s: number, u: any) => s + (u.area || 0), 0);
-    const computedStyle = getComputedStyle(document.documentElement);
-    const themeColors: ThemeColorsPDF = { /* ... */ };
-
-    try {
-        const pdfDoc = await generateReciboPDF({
-            condominio: condominioInfo, departamento: deptoInfo,
-            receiptDates, totalArea, consumo, cargos, totalAPagar, themeColors
-        });
-        if (!pdfDoc) throw new Error("Fallo en la generación del PDF.");
-        const fileName = `Recibo_Hist_${condominioInfo.nombre.replace(/\s+/g, '_')}_${deptoInfo.id}_${historicalData.periodo}.pdf`;
-        pdfDoc.save(fileName);
-        toast({ title: "PDF Histórico Descargado", description: `Se ha descargado ${fileName}` });
-    } catch (error) { toast({ title: "Error al generar PDF", variant: "destructive" }); }
-    finally { setIsGeneratingPdf(false); }
-  };
-
   const handleSelectDeptForHistory = useCallback(async (compositeId: string | undefined) => {
     setSelectedDeptIdForHistory(compositeId);
     setSelectedHistoricalPeriodId(undefined);
@@ -424,7 +386,7 @@ export default function ReciboUsuarioPage() {
                     currentDepartamento={currentDepartamento}
                     calculatedReceiptDates={calculatedReceiptDates}
                     isLoadingBillingConfig={isLoadingBillingConfig}
-                    totalAreaPropiedadesCliente={currentDepartamento.unidades.reduce((s, u) => s + u.area, 0)}
+                    totalAreaPropiedadesCliente={(currentDepartamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0)}
                     consumoData={calculatedReceiptData.consumo}
                     cargosData={calculatedReceiptData.cargos}
                     totalAPagarData={calculatedReceiptData.totalAPagar}
@@ -485,10 +447,10 @@ export default function ReciboUsuarioPage() {
                       currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
                   }}
                   isLoadingBillingConfig={false}
-                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot?.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0)}
+                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot?.unidades || []).reduce((s: number, u: any) => s + (u?.area || 0), 0)}
                   consumoData={{
-                      anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                      actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                      anterior: `${historicalReceiptToPreview.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                      actual: `${historicalReceiptToPreview.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
                       total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
                       totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
                   }}
@@ -497,12 +459,6 @@ export default function ReciboUsuarioPage() {
                   precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                   isHistorical={true}
                 />
-                 <CardFooter className="pt-8 flex justify-end">
-                    <Button onClick={() => handleDownloadHistoricalPdf(historicalReceiptToPreview)} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
-                      {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />}
-                      {isGeneratingPdf ? 'Generando PDF...' : 'Descargar Recibo Histórico'}
-                    </Button>
-                  </CardFooter>
               </>
             )}
 
