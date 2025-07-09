@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download, History, Eye, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -60,7 +60,23 @@ export default function ReciboUsuarioPage() {
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [precioAguaM3, setPrecioAguaM3] = useState<number | null>(null);
+  const [generalLogoUrl, setGeneralLogoUrl] = useState<string | null>(null);
 
+
+  useEffect(() => {
+    const fetchLogo = async () => {
+      try {
+        const configDocRef = doc(db, "config", "reciboSettings");
+        const docSnap = await getDoc(configDocRef);
+        if (docSnap.exists() && docSnap.data().logoReciboUrl) {
+          setGeneralLogoUrl(docSnap.data().logoReciboUrl);
+        }
+      } catch (error) {
+        console.error("Error fetching general logo URL:", error);
+      }
+    };
+    fetchLogo();
+  }, []);
 
   const fetchDepartamentos = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -247,12 +263,14 @@ export default function ReciboUsuarioPage() {
   
   const handleDownloadPdf = async (dataForPdf: any) => {
     setIsGeneratingPdf(true);
-    if (!dataForPdf || !dataForPdf.deptoInfo || !dataForPdf.receiptDetails) {
+    if (!dataForPdf || !dataForPdf.deptoInfo || !dataForPdf.receiptDetails || !selectedCondominio) {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
         setIsGeneratingPdf(false);
         return;
     }
-    const { deptoInfo, receiptDetails, condominioInfo, receiptDates } = dataForPdf;
+    const { deptoInfo, receiptDetails, receiptDates } = dataForPdf;
+    const condominioInfo = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
+
     const computedStyle = getComputedStyle(document.documentElement);
     const themeColors: ThemeColorsPDF = {
       primary: [222.2, 47.4, 11.2], primaryForeground: [210, 40, 98],
@@ -275,6 +293,44 @@ export default function ReciboUsuarioPage() {
       const fileName = `Recibo_${condominioInfo?.nombre.replace(/\s+/g, '_')}_${deptoInfo.id}.pdf`;
       pdfDoc.save(fileName);
       toast({ title: "PDF descargado", description: `Se ha descargado ${fileName}` });
+    } catch (error) { toast({ title: "Error al generar PDF", variant: "destructive" }); }
+    finally { setIsGeneratingPdf(false); }
+  };
+
+  const handleDownloadHistoricalPdf = async (historicalData: any) => {
+    setIsGeneratingPdf(true);
+    if (!historicalData || !historicalData.deptoInfoSnapshot || !selectedCondominio) {
+        toast({ title: "Error", description: "Datos del recibo histórico no disponibles.", variant: "destructive" });
+        setIsGeneratingPdf(false);
+        return;
+    }
+    const deptoInfo = historicalData.deptoInfoSnapshot;
+    const condominioInfo = { ...historicalData.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl };
+    const receiptDates = {
+        currentMonthEmissionDate: historicalData.fechaEmision ? format(historicalData.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
+        currentMonthDueDate: historicalData.fechaVencimiento ? format(historicalData.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
+    };
+    const consumo = {
+        anterior: `${deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+        actual: `${deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+        total: `${historicalData.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
+        totalNumerico: historicalData.consumoAguaM3 || 0
+    };
+    const cargos = historicalData.conceptosAplicados || [];
+    const totalAPagar = historicalData.montoTotal?.toFixed(2) || '0.00';
+    const totalArea = (deptoInfo.unidades || []).reduce((s: number, u: any) => s + (u.area || 0), 0);
+    const computedStyle = getComputedStyle(document.documentElement);
+    const themeColors: ThemeColorsPDF = { /* ... */ };
+
+    try {
+        const pdfDoc = await generateReciboPDF({
+            condominio: condominioInfo, departamento: deptoInfo,
+            receiptDates, totalArea, consumo, cargos, totalAPagar, themeColors
+        });
+        if (!pdfDoc) throw new Error("Fallo en la generación del PDF.");
+        const fileName = `Recibo_Hist_${condominioInfo.nombre.replace(/\s+/g, '_')}_${deptoInfo.id}_${historicalData.periodo}.pdf`;
+        pdfDoc.save(fileName);
+        toast({ title: "PDF Histórico Descargado", description: `Se ha descargado ${fileName}` });
     } catch (error) { toast({ title: "Error al generar PDF", variant: "destructive" }); }
     finally { setIsGeneratingPdf(false); }
   };
@@ -324,6 +380,11 @@ export default function ReciboUsuarioPage() {
     }
   }, [selectedHistoricalPeriodId, availableHistoricalReceipts]);
 
+  const condominioParaPreview = selectedCondominio ? {
+      ...selectedCondominio,
+      logoReciboUrl: generalLogoUrl,
+  } : null;
+
   return (
     <div className="flex flex-col gap-6">
       <div className="bg-secondary p-4 rounded-2xl shadow-md print:hidden">
@@ -359,7 +420,7 @@ export default function ReciboUsuarioPage() {
                 <>
                   <ReciboPreview
                     id="recibo-preview"
-                    selectedCondominio={selectedCondominio}
+                    selectedCondominio={condominioParaPreview}
                     currentDepartamento={currentDepartamento}
                     calculatedReceiptDates={calculatedReceiptDates}
                     isLoadingBillingConfig={isLoadingBillingConfig}
@@ -372,7 +433,7 @@ export default function ReciboUsuarioPage() {
                     precioAguaM3={precioAguaM3}
                   />
                   <CardFooter className="pt-8 flex justify-end print:hidden">
-                    <Button onClick={() => handleDownloadPdf({ deptoInfo: currentDepartamento, receiptDetails: calculatedReceiptData, condominioInfo: selectedCondominio, receiptDates: calculatedReceiptDates })} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
+                    <Button onClick={() => handleDownloadPdf({ deptoInfo: currentDepartamento, receiptDetails: calculatedReceiptData, receiptDates: calculatedReceiptDates })} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
                       {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />}
                       {isGeneratingPdf ? 'Generando PDF...' : 'Descargar Recibo en PDF'}
                     </Button>
@@ -417,7 +478,7 @@ export default function ReciboUsuarioPage() {
               <>
                 <ReciboPreview
                   id="recibo-historico-preview"
-                  selectedCondominio={selectedCondominio}
+                  selectedCondominio={{...historicalReceiptToPreview.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl}}
                   currentDepartamento={historicalReceiptToPreview.deptoInfoSnapshot}
                   calculatedReceiptDates={{
                       currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
@@ -433,13 +494,11 @@ export default function ReciboUsuarioPage() {
                   }}
                   cargosData={historicalReceiptToPreview.conceptosAplicados || []}
                   totalAPagarData={historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'}
-                  verificacionImagenUrl={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_actual}
-                  verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
                   precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                   isHistorical={true}
                 />
                  <CardFooter className="pt-8 flex justify-end">
-                    <Button onClick={() => handleDownloadPdf({ deptoInfo: historicalReceiptToPreview.deptoInfoSnapshot, receiptDetails: { consumo: { anterior: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`, actual: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`, total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`, totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0 }, cargos: historicalReceiptToPreview.conceptosAplicados, totalAPagar: historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00' }, condominioInfo: selectedCondominio, receiptDates: { currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A', currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A' } })} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
+                    <Button onClick={() => handleDownloadHistoricalPdf(historicalReceiptToPreview)} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
                       {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />}
                       {isGeneratingPdf ? 'Generando PDF...' : 'Descargar Recibo Histórico'}
                     </Button>

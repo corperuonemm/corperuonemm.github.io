@@ -74,6 +74,23 @@ export default function EmisionRecibosGeneralesPage() {
     referenceDate: Date;
   } | null>(null);
 
+  const [generalLogoUrl, setGeneralLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchLogo = async () => {
+      try {
+        const configDocRef = doc(db, "config", "reciboSettings");
+        const docSnap = await getDoc(configDocRef);
+        if (docSnap.exists() && docSnap.data().logoReciboUrl) {
+          setGeneralLogoUrl(docSnap.data().logoReciboUrl);
+        }
+      } catch (error) {
+        console.error("Error fetching general logo URL:", error);
+      }
+    };
+    fetchLogo();
+  }, []);
+
   useEffect(() => {
     const fetchConfig = async () => {
       if (!selectedCondominio?.id) {
@@ -366,7 +383,7 @@ export default function EmisionRecibosGeneralesPage() {
         foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()), borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
       };
 
-      const condominioDataForPDF: CondominioInfoPDF = { ...selectedCondominio };
+      const condominioDataForPDF: CondominioInfoPDF = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
       const consumoDataForPDF: ConsumoData = {
           anterior: `${deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`, actual: `${deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
           total: `${consumoAguaM3.toFixed(3)} m³`, totalNumerico: consumoAguaM3
@@ -535,15 +552,8 @@ export default function EmisionRecibosGeneralesPage() {
   };
   
   const condominioParaPreview: CondominioInfoPDF | null = selectedCondominio ? {
-      nombre: selectedCondominio.nombre,
-      direccion: selectedCondominio.direccion,
-      nombreTitularCuenta: selectedCondominio.nombreTitularCuenta,
-      bancoRecaudacion: selectedCondominio.bancoRecaudacion,
-      cuentaRecaudacion: selectedCondominio.cuentaRecaudacion,
-      cci: selectedCondominio.cci,
-      logoReciboUrl: selectedCondominio.logoReciboUrl,
-      cobros: selectedCondominio.cobros,
-      mancomunado: selectedCondominio.mancomunado,
+      ...selectedCondominio,
+      logoReciboUrl: generalLogoUrl,
    } : null;
 
   const confirmCierreMes = async () => {
