@@ -262,9 +262,12 @@ export default function ReciboUsuarioPage() {
       foregroundRgb: [222.2, 84, 4.9], borderRgb: [214.3, 31.8, 91.4]
     };
     try {
+      const totalAreaForPdf = (deptoInfo.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0);
+
       const pdfDoc = await generateReciboPDF({
         condominio: condominioInfo, departamento: deptoInfo,
-        receiptDates: receiptDates, totalArea: deptoInfo.unidades.reduce((s:number, u:any) => s + u.area, 0),
+        receiptDates: receiptDates, 
+        totalArea: totalAreaForPdf,
         consumo: receiptDetails.consumo, cargos: receiptDetails.cargos,
         totalAPagar: receiptDetails.totalAPagar, themeColors
       });
@@ -421,7 +424,7 @@ export default function ReciboUsuarioPage() {
                       currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
                   }}
                   isLoadingBillingConfig={false}
-                  totalAreaPropiedadesCliente={historicalReceiptToPreview.deptoInfoSnapshot.unidades.reduce((s:number, u:any) => s + u.area, 0)}
+                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0)}
                   consumoData={{
                       anterior: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                       actual: `${historicalReceiptToPreview.deptoInfoSnapshot.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
