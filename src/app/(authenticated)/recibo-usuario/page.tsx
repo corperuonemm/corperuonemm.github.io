@@ -11,7 +11,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
-import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
+import { generateReciboPDF } from '@/lib/pdfGenerator';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -328,32 +328,6 @@ export default function ReciboUsuarioPage() {
     const { deptoInfo, receiptDetails, receiptDates } = dataForPdf;
     const condominioInfo = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
     
-    const hslToRgb = (hslStr: string): [number, number, number] => {
-      if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
-      const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
-      if (!parts || parts.length < 3) return [0, 0, 0];
-      const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
-      if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
-      let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
-      if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
-      r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
-      return [r, g, b];
-    };
-    
-    const computedStyle = getComputedStyle(document.documentElement);
-    const themeColors: ThemeColorsPDF = {
-      primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()),
-      primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
-      secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()),
-      secondaryForeground: hslToRgb(computedStyle.getPropertyValue('--secondary-foreground').trim()),
-      mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()),
-      mutedForeground: hslToRgb(computedStyle.getPropertyValue('--muted-foreground').trim()),
-      accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()),
-      accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
-      foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()),
-      borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
-    };
-    
     try {
       const totalAreaForPdf = (deptoInfo.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0);
 
@@ -362,7 +336,7 @@ export default function ReciboUsuarioPage() {
         receiptDates: receiptDates, 
         totalArea: totalAreaForPdf,
         consumo: receiptDetails.consumo, cargos: receiptDetails.cargos,
-        totalAPagar: receiptDetails.totalAPagar, themeColors
+        totalAPagar: receiptDetails.totalAPagar,
       });
       if (!pdfDoc) throw new Error("Fallo en la generación del PDF.");
       const fileName = `Recibo_${condominioInfo?.nombre.replace(/\s+/g, '_')}_${deptoInfo.id}.pdf`;

@@ -11,18 +11,19 @@ import type {
   CargoItem,
 } from '@/app/(authenticated)/recibo-usuario/page';
 
-export interface ThemeColorsPDF {
-  primary: [number, number, number];
-  primaryForeground: [number, number, number];
-  secondaryRgb: [number, number, number];
-  secondaryForeground: [number, number, number];
-  mutedRgb: [number, number, number];
-  mutedForeground: [number, number, number];
-  accent: [number, number, number];
-  accentForeground: [number, number, number];
-  foregroundRgb: [number, number, number];
-  borderRgb: [number, number, number];
-}
+// HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
+const hslToRgb = (hslStr: string): [number, number, number] => {
+    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
+    const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
+    if (!parts || parts.length < 3) return [0, 0, 0];
+    const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
+    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
+    let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+    if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+    r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
+    return [r, g, b];
+};
+
 
 async function getImageAsBase64(url: string): Promise<string | null> {
   if (!url) return null;
@@ -55,7 +56,6 @@ export async function generateReciboPDF({
   consumo,
   cargos,
   totalAPagar,
-  themeColors,
 }: {
   condominio: CondominioInfoPDF | null;
   departamento: DepartamentoInfoPDF | undefined;
@@ -64,12 +64,34 @@ export async function generateReciboPDF({
   consumo: ConsumoData;
   cargos: CargoItem[];
   totalAPagar: string;
-  themeColors: ThemeColorsPDF;
 }): Promise<jsPDF | null> {
   if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
     console.error("PDF Generation: Missing essential data.");
     return null;
   }
+
+  // --- PDF STYLING ---
+  // Dynamically get colors from the current theme
+  const computedStyle = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
+  const getThemeColor = (cssVar: string, fallback: string): [number, number, number] => {
+    const colorStr = computedStyle?.getPropertyValue(cssVar).trim() || fallback;
+    return hslToRgb(colorStr);
+  };
+  
+  const themeColors = {
+      primary: getThemeColor('--primary', '222.2 47.4% 11.2%'),
+      primaryForeground: getThemeColor('--primary-foreground', '210 40% 98%'),
+      secondaryRgb: getThemeColor('--secondary', '210 40% 96.1%'),
+      secondaryForeground: getThemeColor('--secondary-foreground', '222.2 47.4% 11.2%'),
+      mutedRgb: getThemeColor('--muted', '210 40% 96.1%'),
+      mutedForeground: getThemeColor('--muted-foreground', '215.4 16.3% 46.9%'),
+      accent: getThemeColor('--accent', '210 40% 96.1%'),
+      accentForeground: getThemeColor('--accent-foreground', '222.2 47.4% 11.2%'),
+      foregroundRgb: getThemeColor('--foreground', '222.2 84% 4.9%'),
+      borderRgb: getThemeColor('--border', '214.3 31.8% 91.4%'),
+  };
+  const tableLineColor: [number, number, number] = [0, 0, 0]; // Pronounced black borders for tables
+  const tableLineWidth = 0.5; // Pronounced border width
 
   try {
     const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
@@ -131,38 +153,49 @@ export async function generateReciboPDF({
 
     // --- INFO CLIENTE Y DETALLES RECIBO ---
     const clientDetailsStartY = currentY;
+    let clientDetailsCurrentY = clientDetailsStartY;
+    
+    // Cliente
     doc.setFillColor(...themeColors.accent);
-    doc.rect(margin, currentY, mainColumnWidth, 18, 'F');
+    doc.rect(margin, clientDetailsCurrentY, mainColumnWidth, 18, 'F');
     doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, currentY + 12.5);
-    currentY += 18 + 7;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("CLIENTE", margin + 5, clientDetailsCurrentY + 12.5);
+    clientDetailsCurrentY += 18 + 7;
     doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, currentY); currentY += 14;
+    doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, clientDetailsCurrentY); clientDetailsCurrentY += 14;
     let ubicacionString = "";
-    if (departamento.etapaNombre && departamento.etapaNombre !== 'N/A') ubicacionString += `Etapa - ${departamento.etapaNombre} `;
-    if (departamento.torreNombre && departamento.torreNombre !== 'N/A') ubicacionString += `/ Torre - ${departamento.torreNombre} `;
-    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, currentY); currentY += 14;
-    doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, currentY);
-    const leftColumnEndY = currentY;
-    currentY = clientDetailsStartY;
-
+    if (departamento.etapaNombre && departamento.etapaNombre !== 'N/A') ubicacionString += `${departamento.etapaNombre} `;
+    if (departamento.torreNombre && departamento.torreNombre !== 'N/A') ubicacionString += `/ ${departamento.torreNombre} `;
+    doc.text(`Ubicación: ${ubicacionString || "N/A"}`, margin, clientDetailsCurrentY); clientDetailsCurrentY += 14;
+    doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, clientDetailsCurrentY);
+    clientDetailsCurrentY += 5; // Space for line
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(0.5).line(margin, clientDetailsCurrentY, margin + mainColumnWidth, clientDetailsCurrentY);
+    const leftColumnEndY = clientDetailsCurrentY;
+    
+    // Detalles Recibo
+    let receiptDetailsCurrentY = clientDetailsStartY;
     doc.setFillColor(...themeColors.accent);
-    doc.rect(margin + mainColumnWidth + columnGap, currentY, mainColumnWidth, 18, 'F');
+    doc.rect(margin + mainColumnWidth + columnGap, receiptDetailsCurrentY, mainColumnWidth, 18, 'F');
     doc.setTextColor(...themeColors.accentForeground);
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", margin + mainColumnWidth + columnGap + 5, currentY + 12.5);
-    currentY += 18 + 7;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').text("DETALLES DEL RECIBO", pageWidth - margin - 5, receiptDetailsCurrentY + 12.5, { align: 'right' });
+    receiptDetailsCurrentY += 18 + 7;
     doc.setTextColor(...themeColors.foregroundRgb);
     doc.setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
-    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, margin + mainColumnWidth + columnGap, currentY); currentY += 14;
+    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' }); receiptDetailsCurrentY += 14;
+    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' }); receiptDetailsCurrentY += 14;
     let participacionNum = "0.0000";
     if (departamento.participacion) {
         const num = parseFloat(departamento.participacion);
         if (!isNaN(num)) participacionNum = num.toFixed(4);
     }
-    doc.text(`Participación: ${participacionNum}%`, margin + mainColumnWidth + columnGap, currentY);
-    currentY = Math.max(leftColumnEndY, currentY) + 25;
+    doc.text(`Participación: ${participacionNum}%`, pageWidth - margin, receiptDetailsCurrentY, { align: 'right' });
+    receiptDetailsCurrentY += 5; // Space for line
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(0.5).line(margin + mainColumnWidth + columnGap, receiptDetailsCurrentY, pageWidth - margin, receiptDetailsCurrentY);
+    const rightColumnEndY = receiptDetailsCurrentY;
+
+    currentY = Math.max(leftColumnEndY, rightColumnEndY) + 20;
+
 
     // --- LECTURAS ---
     const imagePlaceholderWidth = mainColumnWidth;
@@ -224,8 +257,8 @@ export async function generateReciboPDF({
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
-      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: tableLineColor, lineWidth: tableLineWidth },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1, lineColor: tableLineColor, lineWidth: tableLineWidth },
       columnStyles: { 1: { halign: 'right' } }
     });
     const consumoTableEndY = (doc as any).lastAutoTable.finalY;
@@ -236,8 +269,8 @@ export async function generateReciboPDF({
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin + mainColumnWidth + columnGap, right: margin },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
-      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: tableLineColor, lineWidth: tableLineWidth },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1, lineColor: tableLineColor, lineWidth: tableLineWidth },
       columnStyles: { 1: { halign: 'right' } }
     });
     const cargosTableEndY = (doc as any).lastAutoTable.finalY;
@@ -271,9 +304,9 @@ export async function generateReciboPDF({
       foot: [totalAreaFooterRow, participacionFooterRow],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin, right: pageWidth - margin - mainColumnWidth },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: themeColors.borderRgb, lineWidth: 0.5 },
-      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1 },
-      footStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeTable },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, halign: 'left', lineColor: tableLineColor, lineWidth: tableLineWidth },
+      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', halign: 'left', fontSize: fontSizeSectionTitle -1, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      footStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeTable, lineColor: tableLineColor, lineWidth: tableLineWidth },
       columnStyles: { 1: { halign: 'center' }, 2: { halign: 'right' } },
     });
     currentY = Math.max((doc as any).lastAutoTable.finalY, cargosTableEndY) + 25;

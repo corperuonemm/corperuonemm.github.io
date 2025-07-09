@@ -24,7 +24,7 @@ import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenti
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
-import { generateReciboPDF, type ThemeColorsPDF } from '@/lib/pdfGenerator';
+import { generateReciboPDF } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
 interface CalculoReciboItem {
@@ -352,18 +352,6 @@ export default function EmisionRecibosGeneralesPage() {
   }, [fetchDatosParaCierre, selectedCondominio, isLoadingCtxCondominio, billingPeriod]);
 
 
-  const hslToRgb = (hslStr: string): [number, number, number] => {
-    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
-    const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
-    if (!parts || parts.length < 3) return [0, 0, 0];
-    const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
-    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
-    let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
-    if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
-    r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
-    return [r, g, b];
-  };
-
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<{success: boolean, filePath?: string}> => {
     const { deptoInfo, consumoAguaM3, conceptosAplicados, montoTotalReciboSoles } = item;
     
@@ -375,15 +363,6 @@ export default function EmisionRecibosGeneralesPage() {
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
     try {
-      const computedStyle = getComputedStyle(document.documentElement);
-      const themeColors: ThemeColorsPDF = {
-        primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()), primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
-        secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()), secondaryForeground: hslToRgb(computedStyle.getPropertyValue('--secondary-foreground').trim()),
-        mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()), mutedForeground: hslToRgb(computedStyle.getPropertyValue('--muted-foreground').trim()),
-        accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()), accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
-        foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()), borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
-      };
-
       const condominioDataForPDF: CondominioInfoPDF = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
       const consumoDataForPDF: ConsumoData = {
           anterior: `${deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`, actual: `${deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
@@ -397,7 +376,7 @@ export default function EmisionRecibosGeneralesPage() {
         condominio: condominioDataForPDF, departamento: deptoInfo,
         receiptDates: calculatedReceiptDates, totalArea: deptoInfo.unidades.reduce((s, u) => s + u.area, 0),
         consumo: consumoDataForPDF, cargos: cargosDataForPDF,
-        totalAPagar: totalAPagarDataForPDF, themeColors,
+        totalAPagar: totalAPagarDataForPDF,
       });
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
