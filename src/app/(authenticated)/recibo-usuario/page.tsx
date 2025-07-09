@@ -18,8 +18,65 @@ import { es } from 'date-fns/locale';
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
-import type { CondominioInfoPDF, DepartamentoInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
-
+// These types are now defined locally to avoid circular dependencies.
+export interface UnidadInmobiliariaPDF {
+  tipo: string;
+  numero: string;
+  area: number;
+}
+export interface CondominioInfoPDF {
+  id?: string;
+  nombre: string;
+  direccion: string;
+  cuentaRecaudacion?: string | null;
+  cci?: string | null;
+  nombreTitularCuenta?: string | null;
+  bancoRecaudacion?: string | null;
+  adminEmail?: string | null;
+  logoReciboUrl?: string | null;
+  porcentaje?: boolean;
+  mancomunado?: boolean;
+  cobros?: 'condominio' | 'etapa' | 'torre';
+}
+export interface DepartamentoInfoPDF {
+  id: string;
+  etapaId?: string;
+  torreId?: string;
+  nombreCliente: string;
+  numeroDepto: string;
+  unidades: UnidadInmobiliariaPDF[];
+  etapaNombre?: string;
+  torreNombre?: string;
+  correo?: string;
+  celular?: string;
+  lectura_actual_contometro?: number | null;
+  lectura_anterior_contometro?: number | null;
+  url_foto_lectura_actual?: string | null;
+  url_foto_lectura_anterior?: string | null;
+  participacion?: string;
+  etapaNombreTitularCuenta?: string | null;
+  etapaBancoRecaudacion?: string | null;
+  etapaCuentaRecaudacion?: string | null;
+  etapaCci?: string | null;
+  torreNombreTitularCuenta?: string | null;
+  torreBancoRecaudacion?: string | null;
+  torreCuentaRecaudacion?: string | null;
+  torreCci?: string | null;
+}
+export interface CalculatedReceiptDates {
+  currentMonthEmissionDate?: string;
+  currentMonthDueDate?: string;
+}
+export interface ConsumoData {
+  anterior: string;
+  actual: string;
+  total: string;
+  totalNumerico: number;
+}
+export interface CargoItem {
+  concepto: string;
+  monto: string;
+}
 
 export type { CondominioInfoPDF, DepartamentoInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem };
 
@@ -270,15 +327,33 @@ export default function ReciboUsuarioPage() {
     }
     const { deptoInfo, receiptDetails, receiptDates } = dataForPdf;
     const condominioInfo = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
-
+    
+    const hslToRgb = (hslStr: string): [number, number, number] => {
+      if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
+      const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
+      if (!parts || parts.length < 3) return [0, 0, 0];
+      const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
+      if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
+      let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
+      if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
+      r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
+      return [r, g, b];
+    };
+    
     const computedStyle = getComputedStyle(document.documentElement);
     const themeColors: ThemeColorsPDF = {
-      primary: [222.2, 47.4, 11.2], primaryForeground: [210, 40, 98],
-      secondaryRgb: [210, 40, 96.1], secondaryForeground: [222.2, 47.4, 11.2],
-      mutedRgb: [210, 40, 96.1], mutedForeground: [215.4, 16.3, 46.9],
-      accent: [210, 40, 96.1], accentForeground: [222.2, 47.4, 11.2],
-      foregroundRgb: [222.2, 84, 4.9], borderRgb: [214.3, 31.8, 91.4]
+      primary: hslToRgb(computedStyle.getPropertyValue('--primary').trim()),
+      primaryForeground: hslToRgb(computedStyle.getPropertyValue('--primary-foreground').trim()),
+      secondaryRgb: hslToRgb(computedStyle.getPropertyValue('--secondary').trim()),
+      secondaryForeground: hslToRgb(computedStyle.getPropertyValue('--secondary-foreground').trim()),
+      mutedRgb: hslToRgb(computedStyle.getPropertyValue('--muted').trim()),
+      mutedForeground: hslToRgb(computedStyle.getPropertyValue('--muted-foreground').trim()),
+      accent: hslToRgb(computedStyle.getPropertyValue('--accent').trim()),
+      accentForeground: hslToRgb(computedStyle.getPropertyValue('--accent-foreground').trim()),
+      foregroundRgb: hslToRgb(computedStyle.getPropertyValue('--foreground').trim()),
+      borderRgb: hslToRgb(computedStyle.getPropertyValue('--border').trim()),
     };
+    
     try {
       const totalAreaForPdf = (deptoInfo.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0);
 
@@ -449,8 +524,8 @@ export default function ReciboUsuarioPage() {
                   isLoadingBillingConfig={false}
                   totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot?.unidades || []).reduce((s: number, u: any) => s + (u?.area || 0), 0)}
                   consumoData={{
-                      anterior: `${historicalReceiptToPreview.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                      actual: `${historicalReceiptToPreview.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                      anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                      actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
                       total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
                       totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
                   }}
