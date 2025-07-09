@@ -1,4 +1,3 @@
-
 'use client'; 
 
 import jsPDF from 'jspdf';
@@ -211,11 +210,11 @@ export async function generateReciboPDF({
           const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
           
           // Clip to a rounded rectangle shape before adding image
-          doc.save();
+          doc.saveGraphicsState();
           (doc as any).roundedRect(x, y, width, height, cornerRadius, cornerRadius);
           doc.clip();
           doc.addImage(imgBase64Url, imageFormat, x, y, width, height);
-          doc.restore(); // Restore context to remove clipping for subsequent elements
+          doc.restoreGraphicsState(); // Restore context to remove clipping for subsequent elements
 
         } catch (imgError) {
           console.error(`PDF: Error adding image (${placeholderText}):`, imgError);
