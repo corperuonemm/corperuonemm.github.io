@@ -5,30 +5,27 @@ service firebase.storage {
     // Regla para el logo general de recibos
     match /general/logos/{logoFileName} {
       allow read: if true; // Permitir lectura pública para que cualquiera pueda ver el logo.
-      allow write: if request.auth != null && request.auth.token.role == 'gerente'; // Solo gerentes pueden subir/borrar el logo.
+      allow write: if request.auth != null && 
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'gerente';
     }
 
     // Reglas para las lecturas de agua
     match /condominios/{condominioId}/lecturas_agua/{etapaId}/{torreId}/{departamentoId}/{fileName} {
       // PERMITIR LECTURA: a gerentes, supervisores, administradores y agentes de lecturas
       allow read: if request.auth != null && 
-                     (request.auth.token.role == 'gerente' || 
-                      request.auth.token.role == 'supervisor' || 
-                      request.auth.token.role == 'administrador' ||
-                      request.auth.token.role == 'agente_lecturas');
+                     get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
 
       // PERMITIR ESCRITURA (subir, actualizar, eliminar): a gerentes, administradores y agentes de lecturas
       allow write: if request.auth != null &&
-                      (request.auth.token.role == 'gerente' || 
-                       request.auth.token.role == 'administrador' ||
-                       request.auth.token.role == 'agente_lecturas');
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['gerente', 'administrador', 'agente_lecturas'];
     }
 
     // Reglas para logos de recibo POR CONDOMINIO (esta regla puede ser obsoleta o necesitar ajuste)
     // Se mantiene esta regla por si se usa en otro lugar, aunque la lógica principal se movió a /general/logos
     match /condominios/{condominioId}/logos/{logoFileName} {
       allow read: if true; // Permitir lectura pública de los logos
-      allow write: if request.auth != null && request.auth.token.role == 'gerente';
+      allow write: if request.auth != null && 
+                      get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'gerente';
     }
 
     // Regla para eliminar condominios (desde la función)
