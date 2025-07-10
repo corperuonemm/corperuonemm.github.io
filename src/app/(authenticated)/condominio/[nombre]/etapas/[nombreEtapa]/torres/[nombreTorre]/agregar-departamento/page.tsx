@@ -90,7 +90,7 @@ const unidadAdicionalSchema = z.object({
   id: z.string().optional(), 
   tipo: z.enum(["departamento", "estacionamiento", "deposito", ""], { 
     errorMap: () => ({ message: "Selecciona un tipo válido." }),
-  }),
+  }).refine(val => val !== "", { message: "Selecciona un tipo válido." }),
   numero: z.string().min(1, "El número es obligatorio.").max(20, "Máximo 20 caracteres."),
   metrosCuadrados: z.coerce.number().positive("Los m² deben ser un número positivo.").min(0.1, "Mínimo 0.1 m²."),
 });
@@ -110,43 +110,39 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
-    : z.coerce.number().optional(),
+    : z.coerce.number().optional(), // If not by percentage, this is optional
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
   fechaVencimientoDeudaAnterior: z.date().optional(),
   fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
-  if (data.tieneDeudaAnterior) {
-    if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
-        ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Si hay deuda anterior, el monto es obligatorio y debe ser mayor a cero.",
-            path: ["montoDeudaAnterior"],
-        });
+    // Validation for previous debt
+    if (data.tieneDeudaAnterior) {
+        if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, el monto es obligatorio y debe ser mayor a cero.", path: ["montoDeudaAnterior"] });
+        }
+        if (!data.fechaDeudaAnterior) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, la fecha del periodo de deuda es obligatoria.", path: ["fechaDeudaAnterior"] });
+        }
+        if (!data.fechaVencimientoDeudaAnterior) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fecha de vencimiento es obligatoria para la deuda anterior.", path: ["fechaVencimientoDeudaAnterior"] });
+        }
+        if (!data.fechaInicioMorosidadDeudaAnterior) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fecha de inicio de mora es obligatoria para la deuda anterior.", path: ["fechaInicioMorosidadDeudaAnterior"] });
+        }
     }
-    if (!data.fechaDeudaAnterior) {
-         ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Si hay deuda anterior, la fecha del periodo de deuda es obligatoria.",
-            path: ["fechaDeudaAnterior"],
-        });
+    
+    // Validation for m² vs %
+    if (!condominioPorcentaje) {
+        if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Este condominio calcula por m². Debes registrar al menos una unidad (el departamento principal).",
+                path: ["unidadesAdicionales"], 
+            });
+        }
     }
-     if (!data.fechaVencimientoDeudaAnterior) {
-         ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "La fecha de vencimiento es obligatoria para la deuda anterior.",
-            path: ["fechaVencimientoDeudaAnterior"],
-        });
-    }
-     if (!data.fechaInicioMorosidadDeudaAnterior) {
-         ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "La fecha de inicio de mora es obligatoria para la deuda anterior.",
-            path: ["fechaInicioMorosidadDeudaAnterior"],
-        });
-    }
-  }
 });
 
 
@@ -155,6 +151,16 @@ const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   participacion: condominioPorcentaje 
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
     : z.coerce.number().optional(),
+}).superRefine((data, ctx) => { // Added superRefine to edit schema as well
+    if (!condominioPorcentaje) {
+        if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Este condominio calcula por m². Debes registrar al menos una unidad.",
+                path: ["unidadesAdicionales"], 
+            });
+        }
+    }
 });
 export type EditDepartamentoFormValues = z.infer<ReturnType<typeof editDepartamentoSchema>>;
 
@@ -229,6 +235,7 @@ export default function AgregarDepartamentoPage() {
 
   const editForm = useForm<EditDepartamentoFormValues>({
     resolver: zodResolver(editDepartamentoSchemaInstance),
+    mode: 'onChange', // Validate on change for edit form too
     defaultValues: {
       propietarioNombre: "",
       inquilinoNombre: "",
@@ -871,7 +878,7 @@ export default function AgregarDepartamentoPage() {
                     <DialogClose asChild>
                       <Button type="button" variant="outline">Cancelar</Button>
                     </DialogClose>
-                    <Button type="submit" disabled={editForm.formState.isSubmitting}>
+                    <Button type="submit" disabled={!editForm.formState.isValid || editForm.formState.isSubmitting}>
                       {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                       Guardar Cambios
                     </Button>
