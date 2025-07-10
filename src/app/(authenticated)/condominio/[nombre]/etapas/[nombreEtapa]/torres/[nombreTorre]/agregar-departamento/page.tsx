@@ -110,7 +110,7 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
-    : z.coerce.number().optional(), // If not by percentage, this is optional
+    : z.coerce.number().optional(),
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
@@ -134,7 +134,7 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
     }
     
     // Validation for m² vs %
-    if (!condominioPorcentaje) {
+    if (!condominioPorcentaje) { // If it's by m²
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -429,7 +429,7 @@ export default function AgregarDepartamentoPage() {
         participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
 
-      if (!condominio?.porcentaje && unidadesAdicionales && unidadesAdicionales.length > 0) {
+      if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToSave.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
           tipo: unidad.tipo,
           numero: unidad.numero.toUpperCase(),
@@ -540,7 +540,7 @@ export default function AgregarDepartamentoPage() {
         participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
 
-      if (!condominio?.porcentaje && unidadesAdicionales && unidadesAdicionales.length > 0) {
+      if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToUpdate.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
           tipo: unidad.tipo,
           numero: unidad.numero.toUpperCase(), 
@@ -761,7 +761,7 @@ export default function AgregarDepartamentoPage() {
                     )}
                   />
 
-                  {condominio?.porcentaje ? (
+                  {condominio?.porcentaje && (
                     <FormField
                       control={editForm.control}
                       name="participacion"
@@ -783,96 +783,97 @@ export default function AgregarDepartamentoPage() {
                         </FormItem>
                       )}
                     />
-                  ) : (
-                    <div className="mt-6 space-y-4 border-t pt-4">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-medium">Unidades Adicionales</h3>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
-                        >
-                          <PlusCircle className="mr-2 h-4 w-4" />
-                          Agregar Unidad
-                        </Button>
-                      </div>
-                      {editUnidadesFields.map((item, index) => (
-                        <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
-                            <FormField
-                              control={editForm.control}
-                              name={`unidadesAdicionales.${index}.tipo`}
-                              render={({ field: tipoField }) => (
-                                <FormItem>
-                                  <FormLabel>Tipo Unidad {index + 1}</FormLabel>
-                                  <Select onValueChange={tipoField.onChange} defaultValue={tipoField.value}>
-                                    <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
-                                    <SelectContent>
-                                      <SelectItem value="departamento">Departamento</SelectItem>
-                                      <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
-                                      <SelectItem value="deposito">Depósito</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={editForm.control}
-                              name={`unidadesAdicionales.${index}.numero`}
-                              render={({ field: numeroField }) => (
-                                <FormItem>
-                                  <FormLabel>Número Unidad {index + 1}</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      placeholder="Ej: E-10" 
-                                      {...numeroField} 
-                                      onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                            <FormField
-                              control={editForm.control}
-                              name={`unidadesAdicionales.${index}.metrosCuadrados`}
-                              render={({ field: m2Field }) => (
-                                <FormItem>
-                                  <FormLabel>m² Unidad {index + 1}</FormLabel>
-                                  <FormControl>
-                                    <Input 
-                                      type="number" 
-                                      placeholder="Ej: 12.5" 
-                                      {...m2Field}
-                                      onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-                          </div>
-                          <Button 
-                            type="button" 
-                            variant="destructive" 
-                            size="sm" 
-                            onClick={() => editRemoveUnidad(index)} 
-                            className="mt-3"
-                          >
-                            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                            Quitar Unidad {index + 1}
-                          </Button>
-                        </Card>
-                      ))}
-                      {editUnidadesFields.length === 0 && (
-                        <p className="text-sm text-muted-foreground text-center py-2">
-                          No hay unidades inmobiliarias adicionales.
-                        </p>
-                      )}
-                    </div>
                   )}
+                  
+                  <div className="mt-6 space-y-4 border-t pt-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-medium">Unidades Inmobiliarias</h3>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
+                      >
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Agregar Unidad
+                      </Button>
+                    </div>
+                    {editUnidadesFields.map((item, index) => (
+                      <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.tipo`}
+                            render={({ field: tipoField }) => (
+                              <FormItem>
+                                <FormLabel>Tipo Unidad {index + 1}</FormLabel>
+                                <Select onValueChange={tipoField.onChange} defaultValue={tipoField.value}>
+                                  <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="departamento">Departamento</SelectItem>
+                                    <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
+                                    <SelectItem value="deposito">Depósito</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.numero`}
+                            render={({ field: numeroField }) => (
+                              <FormItem>
+                                <FormLabel>Número Unidad {index + 1}</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    placeholder="Ej: E-10" 
+                                    {...numeroField} 
+                                    onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={editForm.control}
+                            name={`unidadesAdicionales.${index}.metrosCuadrados`}
+                            render={({ field: m2Field }) => (
+                              <FormItem>
+                                <FormLabel>m² Unidad {index + 1}</FormLabel>
+                                <FormControl>
+                                  <Input 
+                                    type="number" 
+                                    placeholder="Ej: 12.5" 
+                                    {...m2Field}
+                                    onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
+                                  />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <Button 
+                          type="button" 
+                          variant="destructive" 
+                          size="sm" 
+                          onClick={() => editRemoveUnidad(index)} 
+                          className="mt-3"
+                        >
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                          Quitar Unidad {index + 1}
+                        </Button>
+                      </Card>
+                    ))}
+                    {editUnidadesFields.length === 0 && (
+                      <p className="text-sm text-muted-foreground text-center py-2">
+                        No hay unidades inmobiliarias adicionales.
+                      </p>
+                    )}
+                  </div>
+
 
                   <DialogFooter className="pt-4">
                     <DialogClose asChild>
