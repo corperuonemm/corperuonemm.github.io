@@ -39,8 +39,6 @@ const EditAdditionalOptionsFields: React.FC<EditAdditionalOptionsFieldsProps> = 
                   field.onChange(checked);
                   if (checked) {
                     setValue("mancomunado", false);
-                  } else {
-                    setValue("metrajeCondominio", "", { shouldValidate: true }); 
                   }
                 }}
                 aria-label="Cálculo por porcentaje"
@@ -49,35 +47,6 @@ const EditAdditionalOptionsFields: React.FC<EditAdditionalOptionsFieldsProps> = 
           </FormItem>
         )}
       />
-
-      {porcentajeIsActive && (
-        <FormField
-          control={control}
-          name="metrajeCondominio"
-          render={({ field }) => (
-            <FormItem className="rounded-lg border p-4 shadow-sm hover:bg-muted/30 transition-colors">
-              <FormLabel className="text-base flex items-center gap-2">
-                <Square className="h-5 w-5 text-primary" />
-                Metraje Total del Condominio (m²)
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Ej: 1500.75"
-                  {...field}
-                  value={field.value || ""} 
-                  onChange={e => field.onChange(e.target.value)} 
-                  className="mt-1"
-                />
-              </FormControl>
-              <FormDescription className="text-xs">
-                Ingresa el área total construida o vendible del condominio (en metros cuadrados).
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      )}
 
       <FormField
         control={control}
@@ -100,7 +69,6 @@ const EditAdditionalOptionsFields: React.FC<EditAdditionalOptionsFieldsProps> = 
                   field.onChange(checked);
                   if (checked) {
                     setValue("porcentaje", false);
-                    setValue("metrajeCondominio", "", { shouldValidate: true }); 
                   }
                 }}
                 aria-label="Sistema mancomunado"
@@ -114,4 +82,3 @@ const EditAdditionalOptionsFields: React.FC<EditAdditionalOptionsFieldsProps> = 
 };
 
 export default EditAdditionalOptionsFields;
-

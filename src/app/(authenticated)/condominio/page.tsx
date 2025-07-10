@@ -1,3 +1,4 @@
+
 "use client";
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -64,22 +65,6 @@ export const editCondominioDialogSchema = z.object({
   adminEmail: z.string().email({ message: "Email de administrador inválido." }).optional().or(z.literal('')),
   porcentaje: z.boolean().default(false).optional(),
   mancomunado: z.boolean().default(false).optional(),
-  metrajeCondominio: z.string().optional().or(z.literal('')),
-})
-.refine(data => {
-  if (data.porcentaje) {
-    if (!data.metrajeCondominio || data.metrajeCondominio.trim() === "") {
-      return false;
-    }
-    const num = parseFloat(data.metrajeCondominio);
-    if (isNaN(num) || num <= 0) {
-      return false;
-    }
-  }
-  return true;
-}, {
-  message: "Si 'Cálculo por Porcentaje' está activo, el metraje del condominio es obligatorio y debe ser un número positivo mayor que cero.",
-  path: ["metrajeCondominio"],
 });
 
 
@@ -129,7 +114,6 @@ export default function CondominioPage() {
       adminEmail: "",
       porcentaje: false,
       mancomunado: false,
-      metrajeCondominio: "",
     },
   });
 
@@ -191,7 +175,6 @@ export default function CondominioPage() {
       adminEmail: condominio.adminEmail || "",
       porcentaje: condominio.porcentaje || false,
       mancomunado: condominio.mancomunado || false,
-      metrajeCondominio: condominio.metrajeCondominio ? String(condominio.metrajeCondominio) : "",
     });
     fetchAdminsForDialog();
     setIsEditDialogOpen(true);
@@ -229,10 +212,6 @@ export default function CondominioPage() {
         }
       }
 
-      const metrajeParaGuardar = data.porcentaje && data.metrajeCondominio && data.metrajeCondominio.trim() !== ""
-        ? parseFloat(data.metrajeCondominio)
-        : null;
-
       const currentLogoUrl = condominioToEdit.logoReciboUrl || null; 
 
       const fieldsToUpdate: Partial<CondominioDisplayData> = {
@@ -246,7 +225,6 @@ export default function CondominioPage() {
         adminEmail: data.adminEmail || null,
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
-        metrajeCondominio: metrajeParaGuardar,
         updatedAt: Timestamp.fromDate(new Date()),
         logoReciboUrl: currentLogoUrl,
       };
@@ -277,6 +255,7 @@ export default function CondominioPage() {
           numeroEtapas: condominioToEdit.numeroEtapas ?? null,
           numeroTorres: condominioToEdit.numeroTorres ?? null,
           numeroUnidades: condominioToEdit.numeroUnidades ?? 0,
+          metrajeCondominio: condominioToEdit.metrajeCondominio ?? null,
           
           nombre: fieldsToUpdate.nombre!,
           direccion: fieldsToUpdate.direccion!,
@@ -288,7 +267,6 @@ export default function CondominioPage() {
           adminEmail: fieldsToUpdate.adminEmail,
           porcentaje: fieldsToUpdate.porcentaje,
           mancomunado: fieldsToUpdate.mancomunado,
-          metrajeCondominio: fieldsToUpdate.metrajeCondominio,
           logoReciboUrl: fieldsToUpdate.logoReciboUrl,
           updatedAt: fieldsToUpdate.updatedAt!,
         };

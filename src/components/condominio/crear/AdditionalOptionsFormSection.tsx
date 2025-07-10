@@ -13,7 +13,6 @@ interface AdditionalOptionsFormSectionProps {}
 
 const AdditionalOptionsFormSection: React.FC<AdditionalOptionsFormSectionProps> = () => {
   const { control, setValue, watch } = useFormContext<CreateCondominioFormValues>();
-  const porcentajeIsActive = watch("porcentaje");
 
   return (
     <div className="space-y-6 border-t border-border pt-6 mt-6">
@@ -39,9 +38,6 @@ const AdditionalOptionsFormSection: React.FC<AdditionalOptionsFormSectionProps> 
                   field.onChange(checked);
                   if (checked) {
                     setValue("mancomunado", false);
-                  } else {
-                    // Clear metraje if porcentaje is deactivated
-                    setValue("metrajeCondominio", "", { shouldValidate: true }); 
                   }
                 }}
                 aria-label="Cálculo por porcentaje"
@@ -50,35 +46,6 @@ const AdditionalOptionsFormSection: React.FC<AdditionalOptionsFormSectionProps> 
           </FormItem>
         )}
       />
-
-      {porcentajeIsActive && (
-        <FormField
-          control={control}
-          name="metrajeCondominio"
-          render={({ field }) => (
-            <FormItem className="rounded-lg border p-4 shadow-sm hover:bg-muted/30 transition-colors">
-              <FormLabel className="text-base flex items-center gap-2">
-                <Square className="h-5 w-5 text-primary" />
-                Metraje Total del Condominio (m²)
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Ej: 1500.75"
-                  {...field}
-                  value={field.value || ""} // Ensure input value is not undefined/null for controlled component
-                  onChange={e => field.onChange(e.target.value)} 
-                  className="mt-1"
-                />
-              </FormControl>
-              <FormDescription className="text-xs">
-                Ingresa el área total construida o vendible del condominio (en metros cuadrados).
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      )}
 
       <FormField
         control={control}
@@ -101,7 +68,6 @@ const AdditionalOptionsFormSection: React.FC<AdditionalOptionsFormSectionProps> 
                   field.onChange(checked);
                   if (checked) {
                     setValue("porcentaje", false);
-                    setValue("metrajeCondominio", "", { shouldValidate: true }); // Clear metraje if mancomunado activated
                   }
                 }}
                 aria-label="Sistema mancomunado"

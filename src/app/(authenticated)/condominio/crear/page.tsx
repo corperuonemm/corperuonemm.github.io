@@ -42,18 +42,6 @@ const createCondominioSchema = z.object({
   adminEmail: z.string().email({ message: "Email de administrador inválido." }).optional().or(z.literal('')),
   porcentaje: z.boolean().default(false).optional(),
   mancomunado: z.boolean().default(false).optional(),
-  metrajeCondominio: z.string().optional().or(z.literal('')),
-})
-.refine(data => {
-  if (data.porcentaje) {
-    if (!data.metrajeCondominio || data.metrajeCondominio.trim() === "") return false;
-    const num = parseFloat(data.metrajeCondominio);
-    if (isNaN(num) || num <= 0) return false;
-  }
-  return true;
-}, {
-  message: "Si 'Cálculo por Porcentaje' está activo, el metraje del condominio es obligatorio y debe ser un número positivo mayor que cero.",
-  path: ["metrajeCondominio"],
 })
 .refine(data => {
   if (data.cobros === "condominio" && data.ingresarDetallesBancariosCondominio) {
@@ -94,7 +82,6 @@ export default function CreateCondominioPage() {
       adminEmail: "",
       porcentaje: false,
       mancomunado: false,
-      metrajeCondominio: "",
     },
   });
 
@@ -185,7 +172,7 @@ export default function CreateCondominioPage() {
         adminEmail: data.adminEmail || "",
         porcentaje: data.porcentaje || false,
         mancomunado: data.mancomunado || false,
-        metrajeCondominio: data.porcentaje && data.metrajeCondominio ? parseFloat(data.metrajeCondominio) : null,
+        metrajeCondominio: null, // Removed metrajeCondominio
         numeroEtapas: 0,
         numeroTorres: 0,
         numeroUnidades: 0,

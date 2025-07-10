@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Loader2, Edit, Trash2, Info } from "lucide-react"; // Added Info icon
+import { Loader2, Edit, Trash2, Info, Percent } from "lucide-react"; 
 import type { DepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
 interface DepartamentosListTableProps {
@@ -22,7 +22,8 @@ interface DepartamentosListTableProps {
   isLoadingDepartamentos: boolean;
   handleOpenEditDialog: (depto: DepartamentoData) => void;
   handleOpenDeleteDialog: (depto: DepartamentoData) => void;
-  isSupervisor: boolean; // New prop
+  isSupervisor: boolean; 
+  condominioPorcentaje: boolean;
 }
 
 const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
@@ -32,7 +33,8 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
   isLoadingDepartamentos,
   handleOpenEditDialog,
   handleOpenDeleteDialog,
-  isSupervisor, // Destructure
+  isSupervisor,
+  condominioPorcentaje,
 }) => {
   return (
     <Card className="shadow-lg w-full mt-6">
@@ -40,8 +42,10 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
         <CardTitle>Departamentos Registrados en {torreNombre} (Etapa: {etapaNombre})</CardTitle>
         <CardDescription className="whitespace-normal">
           Esta lista se actualizará automáticamente al agregar nuevos departamentos.
-          Las unidades adicionales (incluyendo el área del depto. principal si se registró así) no se muestran detalladas en esta tabla resumen.
-          El "N° Depto" en la tabla es el identificador único ingresado por el usuario para ese departamento dentro de la torre.
+          {condominioPorcentaje 
+            ? 'La columna "% Participación" muestra el porcentaje asignado a cada departamento para el cálculo de gastos comunes.'
+            : 'Las unidades adicionales (incluyendo el área del depto. principal si se registró así) no se muestran detalladas en esta tabla resumen.'
+          }
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -61,6 +65,13 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
                 <TableRow>
                   <TableHead className="whitespace-nowrap">N° Depto</TableHead>
                   <TableHead className="whitespace-nowrap">Propietario (Titular)</TableHead>
+                  {condominioPorcentaje && (
+                    <TableHead className="whitespace-nowrap text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <Percent className="h-4 w-4" /> % Part.
+                      </div>
+                    </TableHead>
+                  )}
                   <TableHead className="whitespace-nowrap">Inquilino (Opcional)</TableHead>
                   <TableHead className="whitespace-nowrap">Correo</TableHead>
                   <TableHead className="whitespace-nowrap">Celular</TableHead>
@@ -72,6 +83,11 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
                   <TableRow key={depto.id}>
                     <TableCell className="font-medium">{depto.numero}</TableCell>
                     <TableCell>{depto.propietarioNombre}</TableCell>
+                    {condominioPorcentaje && (
+                      <TableCell className="text-center font-mono text-primary">
+                        {typeof depto.participacion === 'number' ? `${depto.participacion.toFixed(4)}%` : '-'}
+                      </TableCell>
+                    )}
                     <TableCell>{depto.inquilinoNombre || '-'}</TableCell>
                     <TableCell>{depto.correo}</TableCell>
                     <TableCell>{depto.celular}</TableCell>
