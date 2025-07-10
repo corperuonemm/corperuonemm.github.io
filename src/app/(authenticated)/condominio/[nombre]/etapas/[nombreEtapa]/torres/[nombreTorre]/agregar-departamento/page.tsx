@@ -83,6 +83,7 @@ export interface DepartamentoData {
   url_foto_lectura_anterior?: string;
   fecha_foto_lectura_actual?: Timestamp;
   fecha_foto_lectura_anterior?: Timestamp;
+  participacion?: number; // Added
 }
 
 const unidadAdicionalSchema = z.object({
@@ -107,6 +108,7 @@ export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartament
 const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
+  participacion: condominioPorcentaje ? z.coerce.number({invalid_type_error: "Debe ser un número."}).positive("Debe ser mayor a 0").max(100, "No puede exceder 100").optional() : z.coerce.number().optional(),
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
@@ -114,35 +116,8 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
   if (condominioPorcentaje) {
-    if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Debe agregar al menos la unidad principal (departamento) con sus m².",
-        path: ["unidadesAdicionales"],
-      });
-    } else {
-      const firstUnit = data.unidadesAdicionales[0];
-      if (firstUnit.tipo !== 'departamento') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "El tipo de la primera unidad debe ser 'departamento'.",
-          path: ["unidadesAdicionales", 0, "tipo"],
-        });
-      }
-      if (!firstUnit.numero || firstUnit.numero.trim() === "") {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "El número de la unidad principal es obligatorio.",
-          path: ["unidadesAdicionales", 0, "numero"],
-        });
-      }
-      if (typeof firstUnit.metrosCuadrados !== 'number' || firstUnit.metrosCuadrados <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Los m² de la unidad principal deben ser un número positivo.",
-          path: ["unidadesAdicionales", 0, "metrosCuadrados"],
-        });
-      }
+    if (data.participacion === undefined || data.participacion === null) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El porcentaje de participación es obligatorio.", path: ["participacion"] });
     }
   }
 
@@ -179,19 +154,16 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
 });
 
 
-const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object(baseDepartamentoFieldsSchema)
-  .superRefine((data, ctx) => {
+const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
+  ...baseDepartamentoFieldsSchema,
+  participacion: condominioPorcentaje ? z.coerce.number({invalid_type_error: "Debe ser un número."}).positive("Debe ser mayor a 0").max(100, "No puede exceder 100").optional() : z.coerce.number().optional(),
+}).superRefine((data, ctx) => {
     if (condominioPorcentaje) {
-       if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debe existir al menos la unidad principal (departamento) con sus m².", path: ["unidadesAdicionales"] });
-      } else {
-        const firstUnit = data.unidadesAdicionales[0];
-        if (firstUnit.tipo !== 'departamento') ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El tipo de la primera unidad debe ser 'departamento'.", path: ["unidadesAdicionales", 0, "tipo"] });
-        if (!firstUnit.numero || firstUnit.numero.trim() === "") ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El número de la unidad principal es obligatorio.", path: ["unidadesAdicionales", 0, "numero"] });
-        if (typeof firstUnit.metrosCuadrados !== 'number' || firstUnit.metrosCuadrados <= 0) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Los m² de la unidad principal deben ser un número positivo.", path: ["unidadesAdicionales", 0, "metrosCuadrados"] });
-      }
+        if (data.participacion === undefined || data.participacion === null) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El porcentaje de participación es obligatorio.", path: ["participacion"] });
+        }
     }
-  });
+});
 export type EditDepartamentoFormValues = z.infer<ReturnType<typeof editDepartamentoSchema>>;
 
 
@@ -248,6 +220,7 @@ export default function AgregarDepartamentoPage() {
       correo: "",
       celular: "",
       unidadesAdicionales: [],
+      participacion: undefined,
       tieneDeudaAnterior: false,
       montoDeudaAnterior: undefined,
       fechaDeudaAnterior: undefined,
@@ -269,6 +242,7 @@ export default function AgregarDepartamentoPage() {
       correo: "",
       celular: "",
       unidadesAdicionales: [],
+      participacion: undefined,
     },
   });
 
@@ -278,13 +252,15 @@ export default function AgregarDepartamentoPage() {
   });
 
   React.useEffect(() => {
-    if (condominio?.porcentaje && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
+    // This effect seems redundant with the new logic, but keeping it in case it handles edge cases.
+    // When condominio.porcentaje is false, this logic will add a default unit.
+    if (!condominio?.porcentaje && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
       unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
     }
   }, [condominio?.porcentaje, form, unidadesFieldArray]);
 
   React.useEffect(() => {
-     if (currentEditingDepartamento && condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
+     if (currentEditingDepartamento && !condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
         editAppendUnidad({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
      }
   }, [currentEditingDepartamento, condominio?.porcentaje, editForm, editUnidadesFields, editAppendUnidad]);
@@ -450,9 +426,10 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         createdAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
+        participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
 
-      if (unidadesAdicionales && unidadesAdicionales.length > 0) {
+      if (!condominio?.porcentaje && unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToSave.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
           tipo: unidad.tipo,
           numero: unidad.numero.toUpperCase(),
@@ -500,6 +477,7 @@ export default function AgregarDepartamentoPage() {
         correo: "",
         celular: "",
         unidadesAdicionales: [],
+        participacion: undefined,
         tieneDeudaAnterior: false,
         montoDeudaAnterior: undefined,
         fechaDeudaAnterior: undefined,
@@ -507,7 +485,7 @@ export default function AgregarDepartamentoPage() {
         fechaInicioMorosidadDeudaAnterior: undefined,
       });
 
-      if (condominio?.porcentaje) {
+      if (!condominio?.porcentaje) {
          form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
       }
       fetchDepartamentos(); 
@@ -525,13 +503,14 @@ export default function AgregarDepartamentoPage() {
       ? depto.unidadesAdicionales.map(ua => ({...ua, id: `client-${Date.now()}-${Math.random()}`})) 
       : [];
 
-    if (condominio?.porcentaje && unidadesParaForm.length === 0) {
+    if (!condominio?.porcentaje && unidadesParaForm.length === 0) {
         unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 }];
     }
     
     const deptoForForm = {
         ...depto,
-        unidadesAdicionales: unidadesParaForm
+        unidadesAdicionales: unidadesParaForm,
+        participacion: depto.participacion || undefined,
     };
     editForm.reset(deptoForForm);
     setIsEditDialogOpen(true);
@@ -558,9 +537,10 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
+        participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
 
-      if (unidadesAdicionales && unidadesAdicionales.length > 0) {
+      if (!condominio?.porcentaje && unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToUpdate.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
           tipo: unidad.tipo,
           numero: unidad.numero.toUpperCase(), 
@@ -568,7 +548,7 @@ export default function AgregarDepartamentoPage() {
         }));
       }
 
-      await updateDoc(departamentoDocRef, deptoDataToUpdate);
+      await updateDoc(departamentoDocRef, deptoDataToUpdate as Record<string, any>);
 
       toast({ title: "Departamento Actualizado", description: `El departamento N° ${currentEditingDepartamento.id} ha sido actualizado.` });
       fetchDepartamentos();
@@ -619,26 +599,10 @@ export default function AgregarDepartamentoPage() {
 
 
   const watchedNumeroDepto = form.watch("numero");
-  const watchedUnidadesRaw = form.watch("unidadesAdicionales");
-  const editWatchedUnidadesRaw = editForm.watch("unidadesAdicionales");
   
   const previewText = watchedNumeroDepto
     ? (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-${watchedNumeroDepto}` : watchedNumeroDepto)
     : (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-...` : (torre?.nombre ? `${torreNombreParaVistaPrevia}-...` : '...'));
-
-  const calcularParticipacion = React.useCallback((unidades?: UnidadInmobiliariaAdicional[] | Omit<UnidadInmobiliariaAdicional, "id">[]) => {
-    if (!condominio?.porcentaje || !condominio?.metrajeCondominio || condominio.metrajeCondominio <= 0 || !unidades || unidades.length === 0) {
-      return "N/A";
-    }
-    const totalMetrosDept = unidades.reduce((sum, u) => sum + (Number(u.metrosCuadrados) || 0), 0);
-    if (totalMetrosDept <= 0) return "0.0000%";
-    const percentage = (totalMetrosDept / condominio.metrajeCondominio) * 100;
-    return `${percentage.toFixed(4)}%`;
-  }, [condominio?.porcentaje, condominio?.metrajeCondominio]);
-
-  const participacionActualForm = React.useMemo(() => calcularParticipacion(watchedUnidadesRaw), [watchedUnidadesRaw, calcularParticipacion]); // Changed dependency
-  const participacionEditForm = React.useMemo(() => calcularParticipacion(editWatchedUnidadesRaw), [editWatchedUnidadesRaw, calcularParticipacion]); // Changed dependency
-
 
   if (isLoading) {
     return (
@@ -682,7 +646,8 @@ export default function AgregarDepartamentoPage() {
               <CardDescription className="whitespace-normal">
                 Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
                 Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
-                {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje.</span>}
+                {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje. El % de participación es obligatorio.</span>}
+                {!condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por m². Es obligatorio registrar el área de cada unidad.</span>}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -703,27 +668,11 @@ export default function AgregarDepartamentoPage() {
                     etapaNombreOriginal={etapa.nombre}
                     condominioPorcentaje={condominio.porcentaje || false}
                   />
-                  {condominio.porcentaje && (
-                    <div className="mt-4 p-3 border rounded-md bg-muted/30">
-                      <Label className="text-sm font-medium text-foreground flex items-center gap-2">
-                        <Percent className="h-4 w-4 text-primary" />
-                        Porcentaje de Participación Calculado:
-                      </Label>
-                      <Input
-                        readOnly
-                        value={participacionActualForm}
-                        className="mt-1 text-sm font-semibold text-center bg-background"
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
-                      </p>
-                    </div>
-                  )}
+                  <p className="text-xs text-muted-foreground text-center pt-6">
+                      Funcionalidad de carga masiva por Excel no disponible en esta vista.
+                  </p>
                 </>
               )}
-              <p className="text-xs text-muted-foreground text-center pt-6">
-                  Funcionalidad de carga masiva por Excel no disponible en esta vista.
-              </p>
             </CardContent>
           </Card>
         )}
@@ -736,6 +685,7 @@ export default function AgregarDepartamentoPage() {
           handleOpenEditDialog={handleOpenEditDialog}
           handleOpenDeleteDialog={handleOpenDeleteDialog}
           isSupervisor={isSupervisor}
+          condominioPorcentaje={!!condominio.porcentaje}
         />
 
       </div>
@@ -747,7 +697,8 @@ export default function AgregarDepartamentoPage() {
               <DialogTitle>Editar Departamento: {currentEditingDepartamento?.id}</DialogTitle>
               <DialogDescription>
                 Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
-                {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. La primera unidad es obligatoria.</span>}
+                {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. El % de participación es obligatorio.</span>}
+                {!condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por m². El registro de áreas es obligatorio.</span>}
               </DialogDescription>
             </DialogHeader>
             <Form {...editForm}>
@@ -805,115 +756,119 @@ export default function AgregarDepartamentoPage() {
                     )}
                   />
 
-                  <div className="mt-6 space-y-4 border-t pt-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-medium">Unidades Adicionales</h3>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
-                      >
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Agregar Unidad
-                      </Button>
-                    </div>
-                    {editUnidadesFields.map((item, index) => (
-                      <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
-                          <FormField
-                            control={editForm.control}
-                            name={`unidadesAdicionales.${index}.tipo`}
-                            render={({ field: tipoField }) => (
-                              <FormItem>
-                                <FormLabel>Tipo Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Departamento Principal - Requerido)" : ""}</FormLabel>
-                                <Select 
-                                  onValueChange={tipoField.onChange} 
-                                  defaultValue={tipoField.value}
-                                  disabled={condominio?.porcentaje && index === 0}
-                                >
-                                  <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
-                                  <SelectContent>
-                                    <SelectItem value="departamento">Departamento</SelectItem>
-                                    <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
-                                    <SelectItem value="deposito">Depósito</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={editForm.control}
-                            name={`unidadesAdicionales.${index}.numero`}
-                            render={({ field: numeroField }) => (
-                              <FormItem>
-                                <FormLabel>Número Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
-                                <FormControl>
-                                  <Input 
-                                    placeholder="Ej: E-10" 
-                                    {...numeroField} 
-                                    onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                          <FormField
-                            control={editForm.control}
-                            name={`unidadesAdicionales.${index}.metrosCuadrados`}
-                            render={({ field: m2Field }) => (
-                              <FormItem>
-                                <FormLabel>m² Unidad {index + 1} {condominio?.porcentaje && index === 0 ? "(Requerido)" : ""}</FormLabel>
-                                <FormControl>
-                                  <Input 
-                                    type="number" 
-                                    placeholder="Ej: 12.5" 
-                                    {...m2Field}
-                                    onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          />
-                        </div>
-                        <Button 
-                          type="button" 
-                          variant="destructive" 
-                          size="sm" 
-                          onClick={() => editRemoveUnidad(index)} 
-                          className="mt-3"
-                          disabled={condominio?.porcentaje && index === 0}
+                  {condominio?.porcentaje ? (
+                    <FormField
+                      control={editForm.control}
+                      name="participacion"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="flex items-center gap-2">
+                            <Percent className="h-4 w-4 text-primary" />
+                            Porcentaje de Participación (%)
+                          </FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              placeholder="Ej: 1.25"
+                              {...field}
+                              onChange={e => field.onChange(parseFloat(e.target.value) || undefined)} 
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : (
+                    <div className="mt-6 space-y-4 border-t pt-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-medium">Unidades Adicionales</h3>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => editAppendUnidad({ id: `edit-temp-${Date.now()}-${Math.random()}`, tipo: '' as any, numero: '', metrosCuadrados: 0 })}
                         >
-                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                          Quitar Unidad {index + 1}
+                          <PlusCircle className="mr-2 h-4 w-4" />
+                          Agregar Unidad
                         </Button>
-                      </Card>
-                    ))}
-                    {editUnidadesFields.length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-2">
-                        {condominio?.porcentaje ? "Agregue la unidad principal (departamento)." : "No hay unidades inmobiliarias adicionales."}
-                      </p>
-                    )}
-                  </div>
-                  {condominio?.porcentaje && (
-                    <div className="mt-4 p-3 border rounded-md bg-muted/30">
-                      <Label className="text-sm font-medium text-foreground flex items-center gap-2">
-                        <Percent className="h-4 w-4 text-primary" />
-                        Porcentaje de Participación Calculado:
-                      </Label>
-                      <Input
-                        readOnly
-                        value={participacionEditForm}
-                        className="mt-1 text-sm font-semibold text-center bg-background"
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Basado en {condominio.metrajeCondominio?.toFixed(2) || 'N/A'} m² totales del condominio.
-                      </p>
+                      </div>
+                      {editUnidadesFields.map((item, index) => (
+                        <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
+                            <FormField
+                              control={editForm.control}
+                              name={`unidadesAdicionales.${index}.tipo`}
+                              render={({ field: tipoField }) => (
+                                <FormItem>
+                                  <FormLabel>Tipo Unidad {index + 1}</FormLabel>
+                                  <Select onValueChange={tipoField.onChange} defaultValue={tipoField.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                      <SelectItem value="departamento">Departamento</SelectItem>
+                                      <SelectItem value="estacionamiento">Estacionamiento</SelectItem>
+                                      <SelectItem value="deposito">Depósito</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={editForm.control}
+                              name={`unidadesAdicionales.${index}.numero`}
+                              render={({ field: numeroField }) => (
+                                <FormItem>
+                                  <FormLabel>Número Unidad {index + 1}</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      placeholder="Ej: E-10" 
+                                      {...numeroField} 
+                                      onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={editForm.control}
+                              name={`unidadesAdicionales.${index}.metrosCuadrados`}
+                              render={({ field: m2Field }) => (
+                                <FormItem>
+                                  <FormLabel>m² Unidad {index + 1}</FormLabel>
+                                  <FormControl>
+                                    <Input 
+                                      type="number" 
+                                      placeholder="Ej: 12.5" 
+                                      {...m2Field}
+                                      onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+                          <Button 
+                            type="button" 
+                            variant="destructive" 
+                            size="sm" 
+                            onClick={() => editRemoveUnidad(index)} 
+                            className="mt-3"
+                          >
+                            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                            Quitar Unidad {index + 1}
+                          </Button>
+                        </Card>
+                      ))}
+                      {editUnidadesFields.length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-2">
+                          No hay unidades inmobiliarias adicionales.
+                        </p>
+                      )}
                     </div>
                   )}
+
                   <DialogFooter className="pt-4">
                     <DialogClose asChild>
                       <Button type="button" variant="outline">Cancelar</Button>
