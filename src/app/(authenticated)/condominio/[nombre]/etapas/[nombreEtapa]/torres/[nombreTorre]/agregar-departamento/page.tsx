@@ -213,6 +213,7 @@ export default function AgregarDepartamentoPage() {
 
   const form = useForm<DepartamentoFormValues>({
     resolver: zodResolver(departamentoSchemaInstance),
+    mode: 'onChange', // Validate on change
     defaultValues: {
       numero: "",
       propietarioNombre: "",
@@ -668,7 +669,7 @@ export default function AgregarDepartamentoPage() {
                       etapaNombreOriginal={etapa.nombre}
                       condominioPorcentaje={condominio.porcentaje || false}
                     />
-                     <Button type="submit" disabled={form.formState.isSubmitting} className="w-full mt-6">
+                     <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting} className="w-full mt-6">
                       {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                       Guardar Departamento
                     </Button>
