@@ -65,4 +65,3 @@ const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, 
 };
 
 export default SeccionUnidades;
-

@@ -15,6 +15,8 @@ interface SeccionDetallesReciboProps {
 }
 
 const SeccionDetallesRecibo: React.FC<SeccionDetallesReciboProps> = ({ reciboDates, isLoadingBillingConfig, participacion }) => {
+  const displayParticipacion = participacion ? `${parseFloat(participacion).toFixed(4)}%` : "N/A";
+  
   return (
     <div className="min-w-0 md:text-right">
       <h3 className="text-sm font-bold uppercase text-primary mb-1 pb-0.5 border-b border-primary/20 print:text-black print:border-black">Detalles del Recibo</h3>
@@ -28,11 +30,10 @@ const SeccionDetallesRecibo: React.FC<SeccionDetallesReciboProps> = ({ reciboDat
       </p>
       <p className="text-xs text-foreground">
         <span className="font-semibold text-foreground/80">Participación:</span>
-        <span className="font-medium"> {participacion || "1.2345% (Ejemplo)"}</span>
+        <span className="font-medium"> {displayParticipacion}</span>
       </p>
     </div>
   );
 };
 
 export default SeccionDetallesRecibo;
-

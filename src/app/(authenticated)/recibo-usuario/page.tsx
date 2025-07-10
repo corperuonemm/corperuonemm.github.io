@@ -155,11 +155,7 @@ export default function ReciboUsuarioPage() {
           const deptosSnapshot = await getDocs(deptosCollectionRef);
           deptosSnapshot.forEach((deptoDocSnap) => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            let participacionDepto = 0;
-            if (selectedCondominio.porcentaje && selectedCondominio.metrajeCondominio && selectedCondominio.metrajeCondominio > 0 && data.unidadesAdicionales) {
-                const totalMetrosDepto = data.unidadesAdicionales.reduce((sum, u) => sum + (Number(u.metrosCuadrados) || 0), 0);
-                if (totalMetrosDepto > 0) participacionDepto = (totalMetrosDepto / selectedCondominio.metrajeCondominio) * 100;
-            }
+            
             allDepts.push({
               id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
               nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
@@ -168,7 +164,7 @@ export default function ReciboUsuarioPage() {
               correo: data.correo, celular: data.celular,
               lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
               url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-              participacion: selectedCondominio.porcentaje ? String(Number(participacionDepto.toFixed(4))) : "0.00",
+              participacion: data.participacion?.toString(), // Use direct participacion value
               etapaNombreTitularCuenta: etapaData.nombreTitularCuenta, etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa, etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa, etapaCci: etapaData.cciEtapa,
               torreNombreTitularCuenta: torreData.nombreTitularCuenta, torreBancoRecaudacion: torreData.bancoRecaudacionTorre, torreCuentaRecaudacion: torreData.cuentaRecaudacionTorre, torreCci: torreData.cciTorre,
             });
