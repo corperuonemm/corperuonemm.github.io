@@ -264,18 +264,18 @@ export default function AgregarDepartamentoPage() {
   });
 
   React.useEffect(() => {
-    // This effect seems redundant with the new logic, but keeping it in case it handles edge cases.
-    // When condominio.porcentaje is false, this logic will add a default unit.
-    if (!condominio?.porcentaje && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
+    // When condominio.porcentaje is false and condominio.mancomunado is also false, this logic will add a default unit.
+    if (!condominio?.porcentaje && !condominio?.mancomunado && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
       unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
     }
-  }, [condominio?.porcentaje, form, unidadesFieldArray]);
+  }, [condominio?.porcentaje, condominio?.mancomunado, form, unidadesFieldArray]);
+
 
   React.useEffect(() => {
-     if (currentEditingDepartamento && !condominio?.porcentaje && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
-        editAppendUnidad({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
+     if (currentEditingDepartamento && !condominio?.porcentaje && !condominio?.mancomunado && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
+        editAppendUnidad({ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 });
      }
-  }, [currentEditingDepartamento, condominio?.porcentaje, editForm, editUnidadesFields, editAppendUnidad]);
+  }, [currentEditingDepartamento, condominio?.porcentaje, condominio?.mancomunado, editForm, editUnidadesFields, editAppendUnidad]);
 
 
   const fetchDepartamentos = React.useCallback(async () => {
@@ -499,7 +499,7 @@ export default function AgregarDepartamentoPage() {
         fechaInicioMorosidadDeudaAnterior: undefined,
       });
 
-      if (!condominio?.porcentaje) {
+      if (!condominio?.porcentaje && !condominio?.mancomunado) {
          form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
       }
       fetchDepartamentos(); 
@@ -517,7 +517,7 @@ export default function AgregarDepartamentoPage() {
       ? depto.unidadesAdicionales.map(ua => ({...ua, id: `client-${Date.now()}-${Math.random()}`})) 
       : [];
 
-    if (!condominio?.porcentaje && unidadesParaForm.length === 0) {
+    if (!condominio?.porcentaje && !condominio?.mancomunado && unidadesParaForm.length === 0) {
         unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 }];
     }
     
