@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { Control, UseFormReturn, UseFieldArrayReturn } from "react-hook-form";
+import type { UseFormReturn, UseFieldArrayReturn } from "react-hook-form";
 import React from 'react';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlusCircle, Loader2, Trash2, History, CalendarIcon, ShieldAlert, Percent } from "lucide-react";
-import type { DepartamentoFormValues, UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import type { DepartamentoFormValues } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -20,7 +20,6 @@ import { es as esLocale } from 'date-fns/locale';
 
 interface DepartamentoRegistrationFormProps {
   form: UseFormReturn<DepartamentoFormValues>;
-  onSubmit: (data: DepartamentoFormValues) => void;
   unidadesFieldArray: UseFieldArrayReturn<DepartamentoFormValues, "unidadesAdicionales", "id">;
   torreNombreParaVistaPrevia: string;
   previewText: string;
@@ -31,7 +30,6 @@ interface DepartamentoRegistrationFormProps {
 
 export default function DepartamentoRegistrationForm({
   form,
-  onSubmit,
   unidadesFieldArray,
   torreNombreParaVistaPrevia,
   previewText,
@@ -53,8 +51,7 @@ export default function DepartamentoRegistrationForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <div className="space-y-4">
             <FormField
               control={form.control}
               name="numero"
@@ -394,13 +391,7 @@ export default function DepartamentoRegistrationForm({
                 </Card>
               )}
             </div>
-            
-            <Button type="submit" disabled={form.formState.isSubmitting} className="w-full mt-6">
-              {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
-              Guardar Departamento
-            </Button>
-          </form>
-        </Form>
+          </div>
       </CardContent>
     </Card>
   );

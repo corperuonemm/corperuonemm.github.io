@@ -657,21 +657,26 @@ export default function AgregarDepartamentoPage() {
               />
 
               {isFormVisible && (
-                <>
-                  <DepartamentoRegistrationForm
-                    form={form}
-                    onSubmit={onSubmitDepartamento}
-                    unidadesFieldArray={unidadesFieldArray}
-                    torreNombreParaVistaPrevia={torreNombreParaVistaPrevia}
-                    previewText={previewText}
-                    torreNombreOriginal={torre.nombre}
-                    etapaNombreOriginal={etapa.nombre}
-                    condominioPorcentaje={condominio.porcentaje || false}
-                  />
-                  <p className="text-xs text-muted-foreground text-center pt-6">
-                      Funcionalidad de carga masiva por Excel no disponible en esta vista.
-                  </p>
-                </>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmitDepartamento)}>
+                    <DepartamentoRegistrationForm
+                      form={form}
+                      unidadesFieldArray={unidadesFieldArray}
+                      torreNombreParaVistaPrevia={torreNombreParaVistaPrevia}
+                      previewText={previewText}
+                      torreNombreOriginal={torre.nombre}
+                      etapaNombreOriginal={etapa.nombre}
+                      condominioPorcentaje={condominio.porcentaje || false}
+                    />
+                     <Button type="submit" disabled={form.formState.isSubmitting} className="w-full mt-6">
+                      {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                      Guardar Departamento
+                    </Button>
+                    <p className="text-xs text-muted-foreground text-center pt-6">
+                        Funcionalidad de carga masiva por Excel no disponible en esta vista.
+                    </p>
+                  </form>
+                </Form>
               )}
             </CardContent>
           </Card>
