@@ -112,7 +112,6 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
     : z.coerce.number().optional(),
   
-  // New fields for toggling and validating units in mancomunado condos
   mostrarUnidades: z.boolean().optional(),
 
   tieneDeudaAnterior: z.boolean().optional(),
@@ -121,7 +120,6 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
   fechaVencimientoDeudaAnterior: z.date().optional(),
   fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
-    // Validation for previous debt
     if (data.tieneDeudaAnterior) {
         if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, el monto es obligatorio y debe ser mayor a cero.", path: ["montoDeudaAnterior"] });
@@ -145,7 +143,7 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
                 path: ["unidadesAdicionales"], 
             });
         }
-    } else if (!condominioPorcentaje) { // This now correctly applies only if NOT mancomunado and NOT por porcentaje
+    } else if (!condominioPorcentaje) {
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -264,11 +262,13 @@ export default function AgregarDepartamentoPage() {
   });
 
   React.useEffect(() => {
-    // When condominio.porcentaje is false and condominio.mancomunado is also false, this logic will add a default unit.
-    if (!condominio?.porcentaje && !condominio?.mancomunado && form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
-      unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
+    // This effect now only runs for condos that calculate by area (not percentage AND not mancomunado).
+    if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
+      if (form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
+        unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
+      }
     }
-  }, [condominio?.porcentaje, condominio?.mancomunado, form, unidadesFieldArray]);
+  }, [condominio, form, unidadesFieldArray]);
 
 
   React.useEffect(() => {
@@ -499,7 +499,7 @@ export default function AgregarDepartamentoPage() {
         fechaInicioMorosidadDeudaAnterior: undefined,
       });
 
-      if (!condominio?.porcentaje && !condominio?.mancomunado) {
+      if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
          form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
       }
       fetchDepartamentos(); 
