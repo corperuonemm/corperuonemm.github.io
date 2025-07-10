@@ -137,22 +137,19 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
         }
     }
     
-    // Validation for m² vs % vs mancomunado
-    if (!condominioPorcentaje && !condominioMancomunado) { // If it's by m² AND NOT mancomunado, units are required
+    if (condominioMancomunado) {
+        if (data.mostrarUnidades && (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0)) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Activaste el registro de unidades. Debes añadir al menos una.",
+                path: ["unidadesAdicionales"], 
+            });
+        }
+    } else if (!condominioPorcentaje) { // This now correctly applies only if NOT mancomunado and NOT por porcentaje
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: "Este condominio calcula por m². Debes registrar al menos una unidad (el departamento principal).",
-                path: ["unidadesAdicionales"], 
-            });
-        }
-    }
-    // New validation for mancomunado when the switch is ON
-    if (condominioMancomunado && data.mostrarUnidades) {
-        if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: "Activaste el registro de unidades. Debes añadir al menos una.",
                 path: ["unidadesAdicionales"], 
             });
         }
