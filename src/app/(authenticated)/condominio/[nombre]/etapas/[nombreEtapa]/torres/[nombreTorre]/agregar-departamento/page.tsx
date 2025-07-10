@@ -105,7 +105,7 @@ const baseDepartamentoFieldsSchema = {
 
 export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartamentoSchema>>;
 
-const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
+const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
@@ -133,8 +133,8 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
         }
     }
     
-    // Validation for m² vs %
-    if (!condominioPorcentaje) { // If it's by m²
+    // Validation for m² vs % vs mancomunado
+    if (!condominioPorcentaje && !condominioMancomunado) { // If it's by m² AND NOT mancomunado, units are required
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -146,13 +146,13 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
 });
 
 
-const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
+const editDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
     : z.coerce.number().optional(),
-}).superRefine((data, ctx) => { // Added superRefine to edit schema as well
-    if (!condominioPorcentaje) {
+}).superRefine((data, ctx) => {
+    if (!condominioPorcentaje && !condominioMancomunado) {
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
@@ -205,8 +205,8 @@ export default function AgregarDepartamentoPage() {
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
   const [isDeleting, setIsDeleting] = React.useState(false);
 
-  const departamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje), [condominio?.porcentaje]);
-  const editDepartamentoSchemaInstance = React.useMemo(() => editDepartamentoSchema(condominio?.porcentaje), [condominio?.porcentaje]);
+  const departamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
+  const editDepartamentoSchemaInstance = React.useMemo(() => editDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
 
 
   const form = useForm<DepartamentoFormValues>({
@@ -648,6 +648,8 @@ export default function AgregarDepartamentoPage() {
                 Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
                 {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje. El % de participación es obligatorio.</span>}
                 {!condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por m². Es obligatorio registrar el área de cada unidad.</span>}
+                {condominio.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
+
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -704,6 +706,7 @@ export default function AgregarDepartamentoPage() {
                 Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
                 {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. El % de participación es obligatorio.</span>}
                 {!condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por m². El registro de áreas es obligatorio.</span>}
+                {condominio?.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
               </DialogDescription>
             </DialogHeader>
             <Form {...editForm}>
@@ -939,3 +942,4 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
+
