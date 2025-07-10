@@ -16,7 +16,15 @@ interface SeccionUnidadesProps {
 }
 
 const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, participacion }) => {
-  const displayParticipacion = participacion ? `${parseFloat(participacion).toFixed(4)}%` : "N/A";
+  const formatParticipacion = (p: string | undefined): string => {
+    if (!p) return "N/A";
+    const num = parseFloat(p);
+    if (isNaN(num)) return "N/A";
+    // This will show integers without decimals, and decimals up to 2 places.
+    return `${Number(num.toFixed(2))}%`;
+  };
+  
+  const displayParticipacion = formatParticipacion(participacion);
 
   return (
     <div className="space-y-1 min-w-0"> 
