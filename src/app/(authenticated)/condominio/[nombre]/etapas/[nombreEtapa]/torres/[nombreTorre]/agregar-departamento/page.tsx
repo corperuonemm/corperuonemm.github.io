@@ -108,19 +108,15 @@ export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartament
 const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
-  participacion: condominioPorcentaje ? z.coerce.number({invalid_type_error: "Debe ser un número."}).positive("Debe ser mayor a 0").max(100, "No puede exceder 100").optional() : z.coerce.number().optional(),
+  participacion: condominioPorcentaje 
+    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
+    : z.coerce.number().optional(),
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
   fechaVencimientoDeudaAnterior: z.date().optional(),
   fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
-  if (condominioPorcentaje) {
-    if (data.participacion === undefined || data.participacion === null) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El porcentaje de participación es obligatorio.", path: ["participacion"] });
-    }
-  }
-
   if (data.tieneDeudaAnterior) {
     if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
         ctx.addIssue({
@@ -156,13 +152,9 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
 
 const editDepartamentoSchema = (condominioPorcentaje?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
-  participacion: condominioPorcentaje ? z.coerce.number({invalid_type_error: "Debe ser un número."}).positive("Debe ser mayor a 0").max(100, "No puede exceder 100").optional() : z.coerce.number().optional(),
-}).superRefine((data, ctx) => {
-    if (condominioPorcentaje) {
-        if (data.participacion === undefined || data.participacion === null) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El porcentaje de participación es obligatorio.", path: ["participacion"] });
-        }
-    }
+  participacion: condominioPorcentaje 
+    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
+    : z.coerce.number().optional(),
 });
 export type EditDepartamentoFormValues = z.infer<ReturnType<typeof editDepartamentoSchema>>;
 
