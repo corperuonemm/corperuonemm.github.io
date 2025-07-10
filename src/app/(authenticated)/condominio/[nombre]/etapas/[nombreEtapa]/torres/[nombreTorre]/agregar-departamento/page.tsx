@@ -111,6 +111,10 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
   participacion: condominioPorcentaje 
     ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
     : z.coerce.number().optional(),
+  
+  // New fields for toggling and validating units in mancomunado condos
+  mostrarUnidades: z.boolean().optional(),
+
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
@@ -139,6 +143,16 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
                 message: "Este condominio calcula por m². Debes registrar al menos una unidad (el departamento principal).",
+                path: ["unidadesAdicionales"], 
+            });
+        }
+    }
+    // New validation for mancomunado when the switch is ON
+    if (condominioMancomunado && data.mostrarUnidades) {
+        if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Activaste el registro de unidades. Debes añadir al menos una.",
                 path: ["unidadesAdicionales"], 
             });
         }
@@ -220,6 +234,7 @@ export default function AgregarDepartamentoPage() {
       celular: "",
       unidadesAdicionales: [],
       participacion: undefined,
+      mostrarUnidades: false,
       tieneDeudaAnterior: false,
       montoDeudaAnterior: undefined,
       fechaDeudaAnterior: undefined,
@@ -415,6 +430,7 @@ export default function AgregarDepartamentoPage() {
         fechaDeudaAnterior, 
         fechaVencimientoDeudaAnterior,
         fechaInicioMorosidadDeudaAnterior,
+        mostrarUnidades,
         ...mainDeptoData 
       } = data;
       
@@ -478,6 +494,7 @@ export default function AgregarDepartamentoPage() {
         celular: "",
         unidadesAdicionales: [],
         participacion: undefined,
+        mostrarUnidades: false,
         tieneDeudaAnterior: false,
         montoDeudaAnterior: undefined,
         fechaDeudaAnterior: undefined,
@@ -647,9 +664,8 @@ export default function AgregarDepartamentoPage() {
                 Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
                 Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
                 {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje. El % de participación es obligatorio.</span>}
-                {!condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por m². Es obligatorio registrar el área de cada unidad.</span>}
+                {!condominio.porcentaje && !condominio.mancomunado && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por m². Es obligatorio registrar el área de cada unidad.</span>}
                 {condominio.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
-
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -669,6 +685,7 @@ export default function AgregarDepartamentoPage() {
                       torreNombreOriginal={torre.nombre}
                       etapaNombreOriginal={etapa.nombre}
                       condominioPorcentaje={condominio.porcentaje || false}
+                      condominioMancomunado={condominio.mancomunado || false}
                     />
                      <Button type="submit" disabled={!form.formState.isValid || form.formState.isSubmitting} className="w-full mt-6">
                       {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
@@ -705,7 +722,7 @@ export default function AgregarDepartamentoPage() {
               <DialogDescription>
                 Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
                 {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. El % de participación es obligatorio.</span>}
-                {!condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por m². El registro de áreas es obligatorio.</span>}
+                {!condominio?.porcentaje && !condominio?.mancomunado && <span className="block text-primary font-semibold mt-1">Este condominio calcula por m². El registro de áreas es obligatorio.</span>}
                 {condominio?.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
               </DialogDescription>
             </DialogHeader>
@@ -942,4 +959,3 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
-
