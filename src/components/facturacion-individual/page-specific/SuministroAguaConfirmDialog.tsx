@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -105,8 +104,6 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
           <div className="border-b pb-2 mb-2">
             <p className="font-semibold text-sm text-primary mb-1">Resumen Suministro Principal:</p>
             <p><strong>Número Suministro:</strong> {suministroDataForDialog.numeroSuministro || 'N/A'}</p>
-            <p><strong>Lect. Anterior General:</strong> {suministroDataForDialog.lecturaAnterior?.toFixed(3) ?? '0.000'} m³</p>
-            <p><strong>Lect. Actual General:</strong> {suministroDataForDialog.lecturaActual?.toFixed(3) ?? '0.000'} m³</p>
             <p><strong>Consumo General:</strong> {consumoCalculadoSuministro.toFixed(3)} m³</p>
             <p><strong>Monto Total Recibo:</strong> S/. {suministroDataForDialog.montoTotalRecibo?.toFixed(2) ?? '0.00'}</p>
             <p className="font-semibold text-primary"><strong>Precio por m³ Calculado:</strong> S/. {precioM3CalculadoSuministro.toFixed(3)}</p>
@@ -185,5 +182,6 @@ const SuministroAguaConfirmDialog: React.FC<SuministroAguaConfirmDialogProps> = 
 };
 
 export default SuministroAguaConfirmDialog;
+
 
 

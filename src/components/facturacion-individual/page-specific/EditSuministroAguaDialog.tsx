@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -81,9 +80,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 
       const resetData = {
         numeroSuministro: suministroToEdit.numeroSuministroPrincipal || "",
-        lecturaAnterior: suministroToEdit.lecturaMedidorGeneralAnterior,
-        fechaLecturaMedidorGeneralAnterior: suministroToEdit.fechaLecturaMedidorGeneralAnterior?.toDate() || undefined,
-        lecturaActual: suministroToEdit.lecturaMedidorGeneralActual,
+        consumoMedidorGeneral: suministroToEdit.consumoMedidorGeneral,
         montoTotalRecibo: suministroToEdit.montoTotalReciboAgua,
         lecturasEtapas: (suministroToEdit.lecturasEtapas || []).map(mapLecturaToForm),
         lecturasAreasComunes: (suministroToEdit.lecturasAreasComunes || []).map(acFirestore => {
@@ -108,18 +105,15 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     }
   }, [isOpen, suministroToEdit, editSuministroForm, isLoadingEtapas, memoizedDropdownOptionsAreasComunes, memoizedDropdownOptionsGaritas]);
 
-  const watchedLecturaAnteriorSuministro = editSuministroForm.watch("lecturaAnterior");
-  const watchedLecturaActualSuministro = editSuministroForm.watch("lecturaActual");
+  const watchedConsumoMedidorGeneral = editSuministroForm.watch("consumoMedidorGeneral");
   const watchedMontoTotalRecibo = editSuministroForm.watch("montoTotalRecibo");
   const watchedLecturasEtapas = editSuministroForm.watch("lecturasEtapas");
   const watchedLecturasAreasComunes = editSuministroForm.watch("lecturasAreasComunes");
   const watchedLecturasGaritas = editSuministroForm.watch("lecturasGaritas");
 
   const consumoCalculadoSuministro = useMemo(() => {
-    const la = parseFloat(String(watchedLecturaAnteriorSuministro));
-    const lc = parseFloat(String(watchedLecturaActualSuministro));
-    return (!isNaN(la) && !isNaN(lc) && lc >= la) ? parseFloat((lc - la).toFixed(3)) : 0;
-  }, [watchedLecturaAnteriorSuministro, watchedLecturaActualSuministro]);
+    return parseFloat(String(watchedConsumoMedidorGeneral)) || 0;
+  }, [watchedConsumoMedidorGeneral]);
 
   const precioM3CalculadoSuministro = useMemo(() => {
     const monto = parseFloat(String(watchedMontoTotalRecibo));
@@ -138,11 +132,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
 
   const handleActualSubmit = async (data: SuministroAguaFormValues) => {
     setIsSubmitting(true);
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = (today.getMonth() + 1).toString().padStart(2, '0');
-    const currentYearMonth = `${year}-${month}`;
-    const docPath = `condominios/${selectedCondominioId}/Agua/${currentYearMonth}/Suministros/${data.numeroSuministro.trim()}`;
+    const docPath = `condominios/${selectedCondominioId}/Agua/${data.numeroSuministro.trim()}`;
 
     const mapLecturasToFirestore = (
       lecturas: (SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas']) = [],
@@ -199,7 +189,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
       };
     });
 
-    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : (data.lecturaActual !== undefined && data.lecturaActual !== null) ? 'Activo' : 'Pendiente';
+    const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] = suministroToEdit.estadoSuministro === 'Emitido' ? 'Emitido' : (data.consumoMedidorGeneral !== undefined && data.consumoMedidorGeneral !== null) ? 'Activo' : 'Pendiente';
     const saldoAFavorNumerico = montoRestanteParaDistribucionEquitativa < -0.001 ? parseFloat(montoRestanteParaDistribucionEquitativa.toFixed(2)) : null;
 
     try {
@@ -209,13 +199,11 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal, saldoAFavor: saldoAFavorNumerico,
+        consumoMedidorGeneral: data.consumoMedidorGeneral,
+        montoTotalReciboAgua: data.montoTotalRecibo,
+        precioAguaM3Calculado: precioM3CalculadoSuministro,
       };
-      dataToSave.fechaReciboAgua = suministroToEdit.fechaReciboAgua || Timestamp.now();
-      dataToSave.lecturaMedidorGeneralActual = data.lecturaActual; dataToSave.montoTotalReciboAgua = data.montoTotalRecibo;
-      dataToSave.precioAguaM3Calculado = precioM3CalculadoSuministro; dataToSave.consumoMedidorGeneral = consumoCalculadoSuministro;
-      dataToSave.lecturaMedidorGeneralAnterior = data.lecturaAnterior;
-      dataToSave.fechaLecturaMedidorGeneralAnterior = data.fechaLecturaMedidorGeneralAnterior ? Timestamp.fromDate(data.fechaLecturaMedidorGeneralAnterior) : null;
-
+      
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
       toast({ title: "Suministro Actualizado", description: `Suministro N° ${data.numeroSuministro.trim()} actualizado.` });
       onSuccessfulEdit(); onOpenChange(false);
@@ -253,7 +241,7 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
                 isLoadingSuministroCheck={false}
                 isSuministroPrincipalCerrado={isEffectivelyLockedForEditing}
                 isEditingExistingSuministro={true}
-                initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing || (suministroToEdit.lecturaMedidorGeneralAnterior !== null && suministroToEdit.lecturaMedidorGeneralAnterior !== undefined)}
+                initialAnteriorShouldBeLocked={isEffectivelyLockedForEditing}
               />
               {!isEffectivelyLockedForEditing && (
                 <>
@@ -324,3 +312,4 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
   );
 };
 export default EditSuministroAguaDialog;
+
