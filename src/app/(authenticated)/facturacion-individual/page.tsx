@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -221,8 +222,14 @@ export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHoo
 
 export const suministroAguaSchema = z.object({
   numeroSuministro: z.string().min(1, "El número de suministro es obligatorio.").max(50, "Máximo 50 caracteres."),
-  consumoMedidorGeneral: z.coerce.number({invalid_type_error: "El consumo debe ser un número."}).min(0.001, "El consumo debe ser mayor a cero.").optional().nullable(),
-  montoTotalRecibo: z.coerce.number({invalid_type_error: "Monto debe ser un número."}).min(0, "Monto no puede ser negativo.").optional().nullable(),
+  consumoMedidorGeneral: z.coerce.number({
+    required_error: "El consumo total es obligatorio.",
+    invalid_type_error: "El consumo debe ser un número.",
+  }).min(0.001, "El consumo debe ser mayor a cero."),
+  montoTotalRecibo: z.coerce.number({
+    required_error: "El monto total es obligatorio.",
+    invalid_type_error: "Monto debe ser un número.",
+  }).min(0, "Monto no puede ser negativo."),
   isEditingExistingSuministro: z.boolean().optional(),
   lecturasEtapas: z.array(z.object({
     id: z.string().optional(),
@@ -359,7 +366,9 @@ export default function FacturacionIndividualPage() {
   } = logic;
 
   const suministroAguaDefaultValues = useMemo<SuministroAguaFormValues>(() => ({
-    numeroSuministro: "", consumoMedidorGeneral: undefined, montoTotalRecibo: undefined,
+    numeroSuministro: "",
+    consumoMedidorGeneral: undefined,
+    montoTotalRecibo: undefined,
     lecturasEtapas: [],
     lecturasAreasComunes: [],
     lecturasGaritas: [],
@@ -1073,5 +1082,6 @@ export default function FacturacionIndividualPage() {
     
 
     
+
 
 

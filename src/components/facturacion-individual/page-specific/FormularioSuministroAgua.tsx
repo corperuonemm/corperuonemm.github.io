@@ -70,20 +70,13 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
 
   const {
     numeroSuministro,
-    lecturaAnterior,
-    lecturaActual,
+    consumoMedidorGeneral,
     montoTotalRecibo,
     isEditingExistingSuministro: formIsEditingFlag, 
   } = suministroAguaForm.getValues();
 
-  const arePrincipalFieldsPopulated =
-    Boolean(numeroSuministro && numeroSuministro.trim()) &&
-    (typeof lecturaAnterior === 'number' && !isNaN(lecturaAnterior)) &&
-    (typeof lecturaActual === 'number' && !isNaN(lecturaActual)) &&
-    (typeof montoTotalRecibo === 'number' && !isNaN(montoTotalRecibo) && montoTotalRecibo > 0);
-
-  const isPrincipalSectionActiveForSave = !isLoadingSuministroCheck && !isSuministroPrincipalCerrado;
-  const isButtonDisabled = isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || (isPrincipalSectionActiveForSave && !arePrincipalFieldsPopulated) || (!!suministroPrincipalExistsError && !formIsEditingFlag) || isLoadingSuministroCheck;
+  // Button logic is simplified. It now mainly depends on form validation.
+  const isButtonDisabled = isSubmittingSuministro || !selectedCondominio || !suministroAguaForm.formState.isValid || (!!suministroPrincipalExistsError && !formIsEditingFlag) || isLoadingSuministroCheck;
 
   return (
     <FormProvider {...suministroAguaForm}>
@@ -127,7 +120,6 @@ const FormularioSuministroAgua: React.FC<FormularioSuministroAguaProps> = ({
                 isLoadingEtapas={isLoadingEtapas}
                 precioM3CalculadoSuministro={precioM3CalculadoSuministro}
                 isEditingExistingSuministro={isEditingExistingSuministro}
-                forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores} 
                 isLocked={isSuministroPrincipalCerrado}
                 historialSuministrosAgua={historialSuministrosAgua}
                 currentSuministroNumero={suministroAguaForm.watch("numeroSuministro")}
