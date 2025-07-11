@@ -273,10 +273,8 @@ export default function AgregarDepartamentoPage() {
         if (unidadesFieldArray.fields.length === 0) {
             unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
         }
-    } else if (condominio?.mancomunado || condominio?.porcentaje) {
-        // Do not add a unit by default for mancomunado or porcentaje
     }
-  }, [condominio, form, unidadesFieldArray]);
+  }, [condominio, form.getValues, unidadesFieldArray]);
 
 
   React.useEffect(() => {
@@ -447,12 +445,11 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         createdAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
+        participacion: null, // Default a null
       };
       
       if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToSave.participacion = Number(mainDeptoData.participacion);
-      } else {
-        deptoDataToSave.participacion = null;
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -564,12 +561,11 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
+        participacion: null, // Default a null
       };
       
       if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
-      } else {
-        deptoDataToUpdate.participacion = null;
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -706,7 +702,7 @@ export default function AgregarDepartamentoPage() {
       return;
     }
     setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Creando departamentos. Por favor, espera." });
+    toast({ title: "Procesando Archivo...", description: "Creando o actualizando departamentos. Por favor, espera." });
 
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -717,12 +713,13 @@ export default function AgregarDepartamentoPage() {
         const workbook = XLSX.read(data, { type: "array" });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" }); // Use defval to handle empty cells better
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
 
         if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
         const batch = writeBatch(db);
         let createdCount = 0;
+        let updatedCount = 0;
         let skippedCount = 0;
         
         const identificadorDeTorre = torreNombreParaVistaPrevia;
@@ -733,10 +730,8 @@ export default function AgregarDepartamentoPage() {
         for (const row of jsonData as any[]) {
           const numeroDepto = row["N° Departamento"]?.toString().trim();
           const propietario = row["Propietario (Titular)"]?.toString().trim();
-          const correo = row["Correo Electrónico"]?.toString().trim();
-          const celular = row["Celular"]?.toString().trim();
 
-          if (!numeroDepto || !propietario || !correo || !celular) {
+          if (!numeroDepto || !propietario) {
             skippedCount++;
             continue;
           }
@@ -744,29 +739,22 @@ export default function AgregarDepartamentoPage() {
           const firestoreDocumentId = `${identificadorDeTorre}-${numeroDepto}`;
           const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId);
           
-          const deptoSnap = await getDoc(departamentoDocRef);
-          if (deptoSnap.exists()) {
-             skippedCount++;
-             continue;
-          }
-
-          const deptoData: Partial<Omit<DepartamentoData, 'id'>> = {
+          const deptoData: Partial<Omit<DepartamentoData, 'id' | 'createdAt'>> & {createdAt?: Timestamp} = {
             numero: numeroDepto,
             propietarioNombre: propietario,
             inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
-            correo: correo,
-            celular: celular,
-            createdAt: Timestamp.fromDate(new Date()),
+            correo: row["Correo Electrónico"]?.toString().trim() || "",
+            celular: row["Celular"]?.toString().trim() || "",
             unidadesAdicionales: [],
             participacion: condominio?.porcentaje && row["% Participación"] ? Number(row["% Participación"]) : null,
+            updatedAt: Timestamp.now(),
           };
           
-          // Process Units
           const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
           for (let i = 1; i <= 3; i++) {
               const tipo = row[`Tipo Unidad ${i}`]?.toString().trim().toLowerCase();
               const numero = row[`Número Unidad ${i}`]?.toString().trim();
-              const m2 = parseFloat(row[`m² Unidad ${i}`]);
+              const m2 = row[`m² Unidad ${i}`] !== null ? parseFloat(row[`m² Unidad ${i}`]) : NaN;
 
               if (tipo && numero && !isNaN(m2) && m2 > 0) {
                   if (['departamento', 'estacionamiento', 'deposito'].includes(tipo)) {
@@ -776,12 +764,18 @@ export default function AgregarDepartamentoPage() {
           }
           deptoData.unidadesAdicionales = unidades;
           
-          batch.set(departamentoDocRef, deptoData as Record<string, any>);
-          createdCount++;
+          const deptoSnap = await getDoc(departamentoDocRef);
+          if (deptoSnap.exists()) {
+             batch.update(departamentoDocRef, deptoData as Record<string, any>);
+             updatedCount++;
+          } else {
+             deptoData.createdAt = Timestamp.now();
+             batch.set(departamentoDocRef, deptoData as Record<string, any>);
+             createdCount++;
+          }
 
-          // Process Debt
           if (row["Tiene Deuda Anterior (SI/NO)"]?.toString().toUpperCase() === 'SI') {
-            const montoDeuda = parseFloat(row["Monto Deuda (S/.)"]);
+            const montoDeuda = row["Monto Deuda (S/.)"] !== null ? parseFloat(row["Monto Deuda (S/.)"]) : NaN;
             const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"];
             const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"];
             const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"];
@@ -804,7 +798,7 @@ export default function AgregarDepartamentoPage() {
                         condominioIdAplicable: condominioNombre,
                         deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: torreNombre, torreNombre: torre?.nombre }
                     };
-                    batch.set(reciboHistoricoRef, deudaData);
+                    batch.set(reciboHistoricoRef, deudaData, { merge: true }); // Use merge to update debt if exists
                 }
             }
           }
@@ -814,7 +808,7 @@ export default function AgregarDepartamentoPage() {
 
         toast({
           title: "Carga Masiva Completa",
-          description: `${createdCount} departamentos creados exitosamente. ${skippedCount} filas omitidas (ya existen o faltan datos).`,
+          description: `${createdCount} creados, ${updatedCount} actualizados, ${skippedCount} omitidos.`,
           variant: "default",
           duration: 10000
         });
@@ -895,7 +889,7 @@ export default function AgregarDepartamentoPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
                     <CardDescription>
-                    Sube un archivo Excel (.xlsx) con los departamentos para la Torre {torre.nombre}. La plantilla incluye ejemplos.
+                    Sube un archivo Excel (.xlsx) para crear o actualizar departamentos en la Torre {torre.nombre}. Descarga la plantilla para ver el formato requerido.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
