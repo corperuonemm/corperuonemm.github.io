@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent, History, CalendarIcon } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent, History, CalendarIcon, FileUp, FileDown } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,7 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
+import * as XLSX from 'xlsx';
 
 
 // Import new components
@@ -214,6 +215,12 @@ export default function AgregarDepartamentoPage() {
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
   const [isDeleting, setIsDeleting] = React.useState(false);
 
+  // New state for mass upload
+  const [selectedExcelFile, setSelectedExcelFile] = React.useState<File | null>(null);
+  const [isProcessingUpload, setIsProcessingUpload] = React.useState(false);
+  const excelFileInputRef = React.useRef<HTMLInputElement>(null);
+
+
   const departamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
   const editDepartamentoSchemaInstance = React.useMemo(() => editDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
 
@@ -262,11 +269,15 @@ export default function AgregarDepartamentoPage() {
   });
 
   React.useEffect(() => {
-    // This effect now only runs for condos that calculate by area (not percentage AND not mancomunado).
     if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
       if (form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
         unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
       }
+    } else {
+        const currentUnits = form.getValues('unidadesAdicionales');
+        if (currentUnits && currentUnits.length === 1 && currentUnits[0].tipo === 'departamento' && currentUnits[0].numero === '' && currentUnits[0].metrosCuadrados === 0) {
+             unidadesFieldArray.remove(0);
+        }
     }
   }, [condominio, form, unidadesFieldArray]);
 
@@ -642,6 +653,92 @@ export default function AgregarDepartamentoPage() {
     );
   }
 
+  // Mass Upload Handlers
+  const handleDownloadTemplate = () => {
+    const ws_data = [
+      ["N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular"],
+      ["101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321"],
+      ["102", "Maria Rodriguez", "", "maria.r@email.com", "912345678"]
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+    ws['!cols'] = [ {wch: 20}, {wch: 30}, {wch: 30}, {wch: 30}, {wch: 20} ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Departamentos");
+    XLSX.writeFile(wb, `Plantilla_Deptos_${torre.nombre.replace(/\s+/g, '_')}.xlsx`);
+    toast({ title: "Plantilla Descargada", description: "El archivo de plantilla ha sido descargado." });
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      setSelectedExcelFile(event.target.files[0]);
+      toast({ title: "Archivo Seleccionado", description: event.target.files[0].name });
+    } else {
+      setSelectedExcelFile(null);
+    }
+  };
+
+  const handleProcessUpload = async () => {
+    if (isSupervisor) {
+      toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive"});
+      return;
+    }
+    if (!selectedExcelFile) {
+      toast({ title: "Error", description: "No se ha seleccionado ningún archivo.", variant: "destructive" });
+      return;
+    }
+    setIsProcessingUpload(true);
+    toast({ title: "Procesando Archivo...", description: "Por favor espera." });
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const data = event.target?.result;
+        if (!data) throw new Error("No se pudo leer el archivo.");
+        
+        const workbook = XLSX.read(data, { type: "array" });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
+
+        if (jsonData.length < 1) throw new Error("El archivo no contiene encabezados.");
+        
+        const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
+        const expectedHeaders = ["n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular"];
+        
+        const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
+        if (missingHeaders.length > 0) {
+           throw new Error(`Faltan encabezados o no coinciden (ignora mayúsculas/minúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla.`);
+        }
+
+        const rows = jsonData.slice(1).filter(row => (row as any[]).some(cell => cell !== null && cell !== undefined && cell !== ""));
+        if (rows.length === 0) throw new Error("El archivo no contiene filas de datos después de los encabezados.");
+
+        console.log("Datos del Excel para carga masiva de departamentos:", rows);
+        
+        toast({
+          title: "Procesamiento Preliminar Completo",
+          description: `Se ${rows.length === 1 ? 'extrajo 1 fila' : `extrajeron ${rows.length} filas`} del Excel. El guardado en base de datos es un paso futuro.`,
+          variant: "default",
+          duration: 10000
+        });
+
+        setSelectedExcelFile(null); 
+        if (excelFileInputRef.current) excelFileInputRef.current.value = "";
+
+      } catch (parseError: any) {
+        console.error("Error parsing or processing Excel file:", parseError);
+        toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${parseError.message}`, variant: "destructive", duration: 10000 });
+      } finally {
+        setIsProcessingUpload(false);
+      }
+    };
+    reader.onerror = () => {
+      toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
+      setIsProcessingUpload(false);
+    };
+    reader.readAsArrayBuffer(selectedExcelFile);
+  };
+
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
@@ -688,14 +785,47 @@ export default function AgregarDepartamentoPage() {
                       {form.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
                       Guardar Departamento
                     </Button>
-                    <p className="text-xs text-muted-foreground text-center pt-6">
-                        Funcionalidad de carga masiva por Excel no disponible en esta vista.
-                    </p>
                   </form>
                 </Form>
               )}
             </CardContent>
           </Card>
+        )}
+
+        {!isSupervisor && (
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
+                    <CardDescription>
+                    Sube un archivo Excel (.xlsx, .xls) con los departamentos para la Torre {torre.nombre}. La plantilla incluye ejemplos.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-4 items-center">
+                        <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplate} disabled={isProcessingUpload}>
+                            <FileDown className="mr-2 h-4 w-4"/> Descargar Plantilla
+                        </Button>
+                        <div className="w-full sm:flex-1">
+                            <Label htmlFor="excel-file-depto" className="sr-only">Seleccionar archivo Excel</Label>
+                            <Input 
+                                id="excel-file-depto" 
+                                ref={excelFileInputRef}
+                                type="file" 
+                                accept=".xlsx, .xls" 
+                                onChange={handleFileChange}
+                                disabled={isProcessingUpload}
+                            />
+                        </div>
+                    </div>
+                    <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
+                        {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
+                        {isProcessingUpload ? "Procesando Archivo..." : "Subir y Procesar Departamentos"}
+                    </Button>
+                     <p className="text-xs text-muted-foreground text-center whitespace-normal">
+                        IMPORTANTE: La creación de departamentos en la base de datos desde el Excel aún no está implementada. Use la creación manual.
+                    </p>
+                </CardContent>
+            </Card>
         )}
 
         <DepartamentosListTable
@@ -956,3 +1086,4 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
+
