@@ -279,8 +279,17 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    // Always calculate for the next month from today
-    const referenceDate = isMonthClosed ? addMonths(new Date(), 2) : addMonths(new Date(), 1);
+    // Corrected logic: determine the reference month based on whether the emission day has passed in the current month.
+    const today = new Date();
+    let referenceDate = today;
+    if (isMonthClosed) {
+        referenceDate = addMonths(today, 1);
+    } else if (dfnsGetDate(today) >= billingConfig.diaEmision) {
+        // If today's date is on or after the emission day, calculate for the next month.
+        referenceDate = addMonths(today, 1);
+    }
+    // Otherwise, referenceDate remains `today`, and we calculate for the current month.
+
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
     
@@ -294,10 +303,10 @@ export default function MiCondominioPage() {
 
     const emisionDate = calculateSafeDate(nextMonthYear, nextMonth, billingConfig.diaEmision);
 
-    let vencimientoMonth = nextMonth;
-    let vencimientoYear = nextMonthYear;
+    let vencimientoMonth = emisionDate.getMonth();
+    let vencimientoYear = emisionDate.getFullYear();
     if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
-        const nextVencimientoMonthDate = addMonths(new Date(nextMonthYear, nextMonth, 1), 1);
+        const nextVencimientoMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
         vencimientoMonth = nextVencimientoMonthDate.getMonth();
         vencimientoYear = nextVencimientoMonthDate.getFullYear();
     }
@@ -306,7 +315,7 @@ export default function MiCondominioPage() {
     let morosidadMonth = vencimientoDate.getMonth();
     let morosidadYear = vencimientoDate.getFullYear();
     if (billingConfig.diaInicioMorosidad <= billingConfig.diaVencimiento) {
-        const nextMorosidadMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
+        const nextMorosidadMonthDate = addMonths(new Date(morosidadYear, morosidadMonth, 1), 1);
         morosidadMonth = nextMorosidadMonthDate.getMonth();
         morosidadYear = nextMorosidadMonthDate.getFullYear();
     }
