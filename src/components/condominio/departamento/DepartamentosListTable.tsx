@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2, Edit, Trash2, Info, Percent } from "lucide-react"; 
 import type { DepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface DepartamentosListTableProps {
   torreNombre: string;
@@ -59,7 +60,7 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
             No hay departamentos registrados para esta torre en esta etapa todavía.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollArea className="h-[450px] w-full overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -107,7 +108,7 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </ScrollArea>
         )}
       </CardContent>
     </Card>

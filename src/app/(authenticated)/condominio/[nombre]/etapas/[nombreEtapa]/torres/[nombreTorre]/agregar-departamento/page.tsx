@@ -84,7 +84,7 @@ export interface DepartamentoData {
   url_foto_lectura_anterior?: string;
   fecha_foto_lectura_actual?: Timestamp;
   fecha_foto_lectura_anterior?: Timestamp;
-  participacion?: number; // Added
+  participacion?: number | null;
 }
 
 const unidadAdicionalSchema = z.object({
@@ -270,9 +270,11 @@ export default function AgregarDepartamentoPage() {
 
   React.useEffect(() => {
     if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
-        if (form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
+        if (unidadesFieldArray.fields.length === 0) {
             unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
         }
+    } else if (condominio?.mancomunado || condominio?.porcentaje) {
+        // Do not add a unit by default for mancomunado or porcentaje
     }
   }, [condominio, form, unidadesFieldArray]);
 
@@ -511,7 +513,7 @@ export default function AgregarDepartamentoPage() {
       });
 
       if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
-         form.setValue('unidadesAdicionales', [{ tipo: 'departamento', numero: '', metrosCuadrados: 0 }]);
+         unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
       }
       fetchDepartamentos(); 
 
@@ -715,7 +717,7 @@ export default function AgregarDepartamentoPage() {
         const workbook = XLSX.read(data, { type: "array" });
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" }); // Use defval to handle empty cells better
 
         if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
