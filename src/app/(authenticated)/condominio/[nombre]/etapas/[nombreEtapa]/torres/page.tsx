@@ -193,10 +193,8 @@ export default function GestionarTorresPorEtapaPage() {
         return;
     }
 
-    // data.nombreTorre is already uppercased by the input's onChange handler
     let rawIdentifier = data.nombreTorre.trim(); 
 
-    // Repeatedly remove "TORRE " prefix (case-insensitive, handled by toUpperCase in input)
     let cleanIdentifier = rawIdentifier;
     while (cleanIdentifier.toUpperCase().startsWith("TORRE ")) {
       cleanIdentifier = cleanIdentifier.substring(6).trim();
@@ -298,13 +296,32 @@ export default function GestionarTorresPorEtapaPage() {
     }
     setIsDeleting(true);
     try {
+      // 1. Get a reference to the departments subcollection
+      const departamentosCollectionRef = collection(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id, "departamentos");
+      
+      // 2. Get all documents in the subcollection
+      const departamentosSnapshot = await getDocs(departamentosCollectionRef);
+      
+      // 3. Create a batch write
+      const batch = writeBatch(db);
+      
+      // 4. Add each department document to the batch for deletion
+      departamentosSnapshot.forEach((doc) => {
+        batch.delete(doc.ref);
+      });
+      
+      // 5. Delete the main tower document
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id);
-      await deleteDoc(torreDocRef);
-      toast({ title: "Torre Eliminada", description: `La torre "${torreToDelete.nombre}" ha sido eliminada. (Departamentos asociados NO eliminados).` });
+      batch.delete(torreDocRef);
+      
+      // 6. Commit the batch
+      await batch.commit();
+      
+      toast({ title: "Torre Eliminada", description: `La torre "${torreToDelete.nombre}" y todos sus departamentos han sido eliminados.` });
       fetchTorres();
     } catch (error: any) {
-      console.error("Error deleting torre:", error);
-      toast({ title: "Error al Eliminar Torre", description: error.message || "No se pudo eliminar la torre.", variant: "destructive" });
+      console.error("Error deleting torre and its departments:", error);
+      toast({ title: "Error al Eliminar Torre", description: error.message || "No se pudo eliminar la torre y sus departamentos.", variant: "destructive" });
     } finally {
       setIsDeleting(false);
       setIsDeleteDialogOpen(false);
@@ -387,7 +404,6 @@ export default function GestionarTorresPorEtapaPage() {
 
                 const fullTorreName = `Torre ${torreIdentifier}`;
 
-                // --- Creación de Torre Dinámica ---
                 if (!torresCreadasEnEsteLote.has(fullTorreName)) {
                     const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
                     const torreSnap = await getDoc(torreDocRef);
@@ -398,7 +414,6 @@ export default function GestionarTorresPorEtapaPage() {
                     torresCreadasEnEsteLote.add(fullTorreName);
                 }
 
-                // --- Creación/Actualización de Departamento ---
                 const firestoreDocumentId = `${torreIdentifier}-${numeroDepto}`;
                 const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId);
                 
@@ -466,7 +481,7 @@ export default function GestionarTorresPorEtapaPage() {
             
             await batch.commit();
             toast({ title: "Carga Masiva Completa", description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} deptos actualizados, ${skippedDeptoCount} omitidos.`, variant: "default", duration: 10000 });
-            fetchTorres(); // Refresh the list of towers
+            fetchTorres(); 
         } catch (uploadError: any) {
             console.error("Error processing Excel file:", uploadError);
             toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive", duration: 10000 });
@@ -644,7 +659,7 @@ export default function GestionarTorresPorEtapaPage() {
             <AlertDialogPrimHeader>
             <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>Confirmar Eliminación de Torre</AlertDialogPrimTitle>
             <AlertDialogPrimDescription>
-                Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">NO eliminará automáticamente los departamentos</strong> asociados a ella.
+                Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">eliminará permanentemente todos los departamentos y sus datos asociados</strong>.
                 Para confirmar, escribe <strong className="text-foreground">eliminar</strong> en el campo de abajo.
             </AlertDialogPrimDescription>
             </AlertDialogPrimHeader>
@@ -666,7 +681,7 @@ export default function GestionarTorresPorEtapaPage() {
                 disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
                 className={buttonVariants({ variant: "destructive" })}
             >
-                {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <TrashIcon className="mr-2"/>}Eliminar Torre
+                {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <TrashIcon className="mr-2"/>}Eliminar Torre y Deptos.
             </AlertDialogAction>
             </AlertDialogPrimFooter>
         </AlertDialogPrimContent>
