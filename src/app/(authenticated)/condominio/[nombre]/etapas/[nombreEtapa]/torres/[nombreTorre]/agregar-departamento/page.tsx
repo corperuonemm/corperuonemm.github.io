@@ -437,7 +437,7 @@ export default function AgregarDepartamentoPage() {
         ...mainDeptoData 
       } = data;
       
-      const deptoDataToSave: Omit<DepartamentoData, 'id' | 'updatedAt' | 'lectura_actual_contometro' | 'fecha_lectura_actual' | 'lectura_anterior_contometro' | 'fecha_lectura_anterior' | 'url_foto_lectura_actual' | 'url_foto_lectura_anterior' | 'fecha_foto_lectura_actual' | 'fecha_foto_lectura_anterior' > = {
+      const deptoDataToSave: Partial<Omit<DepartamentoData, 'id'>> = {
         numero: userEnteredNumero, 
         propietarioNombre: mainDeptoData.propietarioNombre,
         inquilinoNombre: mainDeptoData.inquilinoNombre || "",
@@ -447,8 +447,10 @@ export default function AgregarDepartamentoPage() {
         unidadesAdicionales: [],
       };
       
-      if (mainDeptoData.participacion && condominio?.porcentaje) {
+      if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToSave.participacion = Number(mainDeptoData.participacion);
+      } else {
+        deptoDataToSave.participacion = null; // Use null for Firestore instead of undefined
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -562,10 +564,10 @@ export default function AgregarDepartamentoPage() {
         unidadesAdicionales: [],
       };
       
-      if (mainDeptoData.participacion && condominio?.porcentaje) {
+      if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
       } else {
-        deptoDataToUpdate.participacion = undefined; // Ensure it's not sent if not applicable
+        deptoDataToUpdate.participacion = null; // Ensure it's not sent if not applicable
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -659,12 +661,24 @@ export default function AgregarDepartamentoPage() {
   // Mass Upload Handlers
   const handleDownloadTemplate = () => {
     const ws_data = [
-      ["N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular"],
-      ["101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321"],
-      ["102", "Maria Rodriguez", "", "maria.r@email.com", "912345678"]
+      ["N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene Deuda Anterior (SI/NO)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
+      ["101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
+      ["102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
     ];
+
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
-    ws['!cols'] = [ {wch: 20}, {wch: 30}, {wch: 30}, {wch: 30}, {wch: 20} ];
+    ws['!cols'] = [
+      { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, // Basic Info
+      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 1
+      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 2
+      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 3
+      { wch: 28 }, // Tiene Deuda
+      { wch: 18 }, // Monto Deuda
+      { wch: 22 }, // Periodo Deuda
+      { wch: 30 }, // Vencimiento Deuda
+      { wch: 30 }  // Inicio Mora Deuda
+    ];
+    
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Departamentos");
     XLSX.writeFile(wb, `Plantilla_Deptos_${torre.nombre.replace(/\s+/g, '_')}.xlsx`);
@@ -706,7 +720,7 @@ export default function AgregarDepartamentoPage() {
         if (jsonData.length < 1) throw new Error("El archivo no contiene encabezados.");
         
         const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
-        const expectedHeaders = ["n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular"];
+        const expectedHeaders = ["n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular", "tipo unidad 1", "número unidad 1", "m² unidad 1", "tipo unidad 2", "número unidad 2", "m² unidad 2", "tipo unidad 3", "número unidad 3", "m² unidad 3", "tiene deuda anterior (si/no)", "monto deuda (s/.)", "periodo deuda (yyyy-mm)", "vencimiento deuda (yyyy-mm-dd)", "inicio mora deuda (yyyy-mm-dd)"];
         
         const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
         if (missingHeaders.length > 0) {
@@ -1089,5 +1103,3 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
-
-
