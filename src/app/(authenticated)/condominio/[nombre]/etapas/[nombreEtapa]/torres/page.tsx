@@ -345,125 +345,140 @@ export default function GestionarTorresPorEtapaPage() {
 
   const handleProcessUpload = async () => {
     if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive"});
-      return;
+        toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive" });
+        return;
     }
     if (!selectedExcelFile || !condominioNombre || !etapaNombre) {
-      toast({ title: "Error", description: "Selecciona un archivo y asegúrate de que el contexto del condominio/etapa esté cargado.", variant: "destructive" });
-      return;
+        toast({ title: "Error", description: "Selecciona un archivo y asegúrate de que el contexto del condominio/etapa esté cargado.", variant: "destructive" });
+        return;
     }
     setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Creando o actualizando departamentos. Por favor, espera." });
+    toast({ title: "Procesando Archivo...", description: "Creando o actualizando torres y departamentos. Por favor, espera." });
 
     const reader = new FileReader();
     reader.onload = async (event) => {
-      try {
-        const data = event.target?.result;
-        if (!data) throw new Error("No se pudo leer el archivo.");
-        
-        const workbook = XLSX.read(data, { type: "array" });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+        try {
+            const data = event.target?.result;
+            if (!data) throw new Error("No se pudo leer el archivo.");
 
-        if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
+            const workbook = XLSX.read(data, { type: "array" });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
 
-        const batch = writeBatch(db);
-        let createdCount = 0;
-        let updatedCount = 0;
-        let skippedCount = 0;
+            if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
-        for (const row of jsonData as any[]) {
-          const torreIdentifier = row["Identificador de Torre"]?.toString().trim();
-          const numeroDepto = row["N° Departamento"]?.toString().trim();
-          const propietario = row["Propietario (Titular)"]?.toString().trim();
-          
-          if (!torreIdentifier || !numeroDepto || !propietario) {
-            skippedCount++;
-            continue;
-          }
+            const batch = writeBatch(db);
+            let createdDeptoCount = 0;
+            let updatedDeptoCount = 0;
+            let skippedDeptoCount = 0;
+            let createdTorreCount = 0;
+            const torresCreadasEnEsteLote = new Set<string>();
 
-          const fullTorreName = `Torre ${torreIdentifier}`;
-          const firestoreDocumentId = `${torreIdentifier}-${numeroDepto}`;
-          const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId);
-          
-          const deptoData: Partial<Omit<DepartamentoData, 'id' | 'createdAt'>> & {createdAt?: Timestamp} = {
-            numero: numeroDepto,
-            propietarioNombre: propietario,
-            inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
-            correo: row["Correo Electrónico"]?.toString().trim() || "",
-            celular: row["Celular"]?.toString().trim() || "",
-            unidadesAdicionales: [],
-            participacion: condominio?.porcentaje && row["% Participación"] ? Number(row["% Participación"]) : null,
-            updatedAt: Timestamp.now(),
-          };
-          
-          const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
-          for (let i = 1; i <= 3; i++) {
-              const tipo = row[`Tipo Unidad ${i}`]?.toString().trim().toLowerCase();
-              const numero = row[`Número Unidad ${i}`]?.toString().trim();
-              const m2 = row[`m² Unidad ${i}`] !== null ? parseFloat(row[`m² Unidad ${i}`]) : NaN;
-              if (tipo && numero && !isNaN(m2) && m2 > 0 && ['departamento', 'estacionamiento', 'deposito'].includes(tipo)) {
-                  unidades.push({ tipo: tipo as any, numero: numero.toUpperCase(), metrosCuadrados: m2 });
-              }
-          }
-          deptoData.unidadesAdicionales = unidades;
-          
-          const deptoSnap = await getDoc(departamentoDocRef);
-          if (deptoSnap.exists()) {
-             batch.update(departamentoDocRef, deptoData as Record<string, any>);
-             updatedCount++;
-          } else {
-             deptoData.createdAt = Timestamp.now();
-             batch.set(departamentoDocRef, deptoData as Record<string, any>);
-             createdCount++;
-          }
+            for (const row of jsonData as any[]) {
+                const torreIdentifier = row["Identificador de Torre"]?.toString().trim();
+                const numeroDepto = row["N° Departamento"]?.toString().trim();
+                const propietario = row["Propietario (Titular)"]?.toString().trim();
 
-          if (row["Tiene Deuda Anterior (SI/NO)"]?.toString().toUpperCase() === 'SI') {
-            const montoDeuda = row["Monto Deuda (S/.)"] !== null ? parseFloat(row["Monto Deuda (S/.)"]) : NaN;
-            const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"];
-            const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"];
-            const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"];
+                if (!torreIdentifier || !numeroDepto || !propietario) {
+                    skippedDeptoCount++;
+                    continue;
+                }
 
-            if (montoDeuda > 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
-                const periodoDeudaDate = parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date());
-                const vencimientoDeudaDate = parseDateFns(vencimientoDeudaStr, 'yyyy-MM-dd', new Date());
-                const inicioMoraDate = parseDateFns(inicioMoraStr, 'yyyy-MM-dd', new Date());
+                const fullTorreName = `Torre ${torreIdentifier}`;
+
+                // --- Creación de Torre Dinámica ---
+                if (!torresCreadasEnEsteLote.has(fullTorreName)) {
+                    const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
+                    const torreSnap = await getDoc(torreDocRef);
+                    if (!torreSnap.exists()) {
+                        batch.set(torreDocRef, { nombre: fullTorreName, createdAt: Timestamp.now() });
+                        createdTorreCount++;
+                    }
+                    torresCreadasEnEsteLote.add(fullTorreName);
+                }
+
+                // --- Creación/Actualización de Departamento ---
+                const firestoreDocumentId = `${torreIdentifier}-${numeroDepto}`;
+                const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId);
                 
-                if (!isNaN(periodoDeudaDate.getTime()) && !isNaN(vencimientoDeudaDate.getTime()) && !isNaN(inicioMoraDate.getTime())) {
-                    const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
-                    const reciboHistoricoRef = doc(db, departamentoDocRef.path, "recibos_historicos", periodoId);
-                    const deudaData = {
-                        montoTotal: montoDeuda,
-                        fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
-                        fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
-                        fechaGeneracion: Timestamp.now(),
-                        estado: 'Vencido',
-                        periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
-                        condominioIdAplicable: condominioNombre,
-                        deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
-                    };
-                    batch.set(reciboHistoricoRef, deudaData, { merge: true });
+                const deptoData: Partial<Omit<DepartamentoData, 'id' | 'createdAt'>> & {createdAt?: Timestamp} = {
+                    numero: numeroDepto,
+                    propietarioNombre: propietario,
+                    inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
+                    correo: row["Correo Electrónico"]?.toString().trim() || "",
+                    celular: row["Celular"]?.toString().trim() || "",
+                    unidadesAdicionales: [],
+                    participacion: (condominio?.porcentaje && row["% Participación"]) ? Number(row["% Participación"]) : null,
+                    updatedAt: Timestamp.now(),
+                };
+
+                const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
+                for (let i = 1; i <= 3; i++) {
+                    const tipo = row[`Tipo Unidad ${i}`]?.toString().trim().toLowerCase();
+                    const numero = row[`Número Unidad ${i}`]?.toString().trim();
+                    const m2 = row[`m² Unidad ${i}`] !== "" ? parseFloat(row[`m² Unidad ${i}`]) : NaN;
+                    if (tipo && numero && !isNaN(m2) && m2 > 0 && ['departamento', 'estacionamiento', 'deposito'].includes(tipo)) {
+                        unidades.push({ tipo: tipo as any, numero: numero.toUpperCase(), metrosCuadrados: m2 });
+                    }
+                }
+                deptoData.unidadesAdicionales = unidades;
+                
+                const deptoSnap = await getDoc(departamentoDocRef);
+                if (deptoSnap.exists()) {
+                   batch.update(departamentoDocRef, deptoData as Record<string, any>);
+                   updatedDeptoCount++;
+                } else {
+                   deptoData.createdAt = Timestamp.now();
+                   batch.set(departamentoDocRef, deptoData as Record<string, any>);
+                   createdDeptoCount++;
+                }
+
+                if (row["Tiene Deuda Anterior (SI/NO)"]?.toString().toUpperCase() === 'SI') {
+                  const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"]) : NaN;
+                  const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"];
+                  const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"];
+                  const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"];
+
+                  if (montoDeuda > 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
+                      const periodoDeudaDate = parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date());
+                      const vencimientoDeudaDate = parseDateFns(vencimientoDeudaStr, 'yyyy-MM-dd', new Date());
+                      const inicioMoraDate = parseDateFns(inicioMoraStr, 'yyyy-MM-dd', new Date());
+                      
+                      if (!isNaN(periodoDeudaDate.getTime()) && !isNaN(vencimientoDeudaDate.getTime()) && !isNaN(inicioMoraDate.getTime())) {
+                          const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
+                          const reciboHistoricoRef = doc(db, departamentoDocRef.path, "recibos_historicos", periodoId);
+                          const deudaData = {
+                              montoTotal: montoDeuda,
+                              fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
+                              fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
+                              fechaGeneracion: Timestamp.now(),
+                              estado: 'Vencido',
+                              periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
+                              condominioIdAplicable: condominioNombre,
+                              deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
+                          };
+                          batch.set(reciboHistoricoRef, deudaData, { merge: true });
+                      }
+                  }
                 }
             }
-          }
+            
+            await batch.commit();
+            toast({ title: "Carga Masiva Completa", description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} deptos actualizados, ${skippedDeptoCount} omitidos.`, variant: "default", duration: 10000 });
+            fetchTorres(); // Refresh the list of towers
+        } catch (uploadError: any) {
+            console.error("Error processing Excel file:", uploadError);
+            toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive", duration: 10000 });
+        } finally {
+            setIsProcessingUpload(false);
+            setSelectedExcelFile(null); 
+            if (excelFileInputRef.current) excelFileInputRef.current.value = "";
         }
-        
-        await batch.commit();
-        toast({ title: "Carga Masiva Completa", description: `${createdCount} creados, ${updatedCount} actualizados, ${skippedCount} omitidos.`, variant: "default", duration: 10000 });
-        // No fetchDepartamentos here as this page manages towers, not a single dept list
-      } catch (uploadError: any) {
-        console.error("Error processing Excel file:", uploadError);
-        toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive", duration: 10000 });
-      } finally {
-        setIsProcessingUpload(false);
-        setSelectedExcelFile(null); 
-        if (excelFileInputRef.current) excelFileInputRef.current.value = "";
-      }
     };
     reader.onerror = () => {
-      toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
-      setIsProcessingUpload(false);
+        toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
+        setIsProcessingUpload(false);
     };
     reader.readAsArrayBuffer(selectedExcelFile);
   };
@@ -528,7 +543,7 @@ export default function GestionarTorresPorEtapaPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
                     <CardDescription>
-                    Sube un archivo Excel (.xlsx) para crear o actualizar departamentos en las torres de la Etapa {etapa.nombre}. La plantilla requiere un "Identificador de Torre" para cada departamento.
+                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos en la Etapa {etapa.nombre}. La plantilla requiere un "Identificador de Torre" para cada departamento.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -550,7 +565,7 @@ export default function GestionarTorresPorEtapaPage() {
                     </div>
                     <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
                         {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                        {isProcessingUpload ? "Procesando Archivo..." : "Subir y Procesar Departamentos"}
+                        {isProcessingUpload ? "Procesando Archivo..." : "Subir y Procesar"}
                     </Button>
                 </CardContent>
             </Card>
