@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity, Repeat, Trash2, CalendarClock, Divide } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormProvider, useForm, useFieldArray } from "react-hook-form";
@@ -128,9 +128,10 @@ export const conceptoGastoSchema = z.object({
   etapaUnicaFiltroTorresId: z.string().optional(),
   torresMultiplesIds: z.array(z.string()).optional(),
 
-  frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual"], {
+  frecuencia: z.enum(["eliminar_al_facturar", "renovar_mensual", "fraccionado"], {
     required_error: "Debes seleccionar la frecuencia.",
-  }).optional(), // Make optional for initial state
+  }).optional(),
+  numeroMesesFraccionamiento: z.coerce.number().int().min(1).max(24).optional(),
 }).refine(data => {
   if (data.tipoConcepto === 'otros' && (!data.tipoConceptoPersonalizado || data.tipoConceptoPersonalizado.trim() === "")) {
     return false;
@@ -167,6 +168,12 @@ export const conceptoGastoSchema = z.object({
   }
   return true;
 }, { message: "Debes seleccionar al menos una torre si aplicas a 'Torre(s) Específica(s)'.", path: ["torresMultiplesIds"] })
+.refine(data => {
+  if (data.frecuencia === 'fraccionado' && (data.numeroMesesFraccionamiento === undefined || data.numeroMesesFraccionamiento === null || data.numeroMesesFraccionamiento < 1)) {
+    return false;
+  }
+  return true;
+}, { message: "Debes seleccionar el número de meses para el fraccionamiento.", path: ["numeroMesesFraccionamiento"] })
 .superRefine((data, ctx) => {
   let calculatedMontoTotal = 0;
   if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto)) {
@@ -1093,7 +1100,7 @@ export default function FacturacionIndividualPage() {
     </ProtectedRouteClient>
   );
 }
-
     
 
     
+

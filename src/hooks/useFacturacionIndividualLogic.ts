@@ -78,6 +78,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     etapaUnicaFiltroTorresId: undefined,
     torresMultiplesIds: [],
     frecuencia: undefined,
+    numeroMesesFraccionamiento: undefined,
   }), []);
 
 
@@ -106,6 +107,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   const watchedMontoGasto = methodsCreate.watch("montoGasto");
   const watchedNumeroDepartamentos = methodsCreate.watch("numeroDepartamentosParaDivision");
   const watchedFrecuencia = methodsCreate.watch("frecuencia");
+  const watchedNumeroMesesFraccionamiento = methodsCreate.watch("numeroMesesFraccionamiento");
 
 
   const isNombreTipoSectionValid =
@@ -157,7 +159,10 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         : true
     );
 
-  const isFrecuenciaValid = watchedFrecuencia !== undefined;
+  const isFrecuenciaValid =
+    watchedFrecuencia !== undefined &&
+    (watchedFrecuencia === 'fraccionado' ? typeof watchedNumeroMesesFraccionamiento === 'number' && watchedNumeroMesesFraccionamiento > 0 : true);
+
 
   const isSubmitEnabled =
     isNombreTipoSectionValid &&
@@ -358,6 +363,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           nombresTorresAplicables: data.nombresTorresAplicables || null,
           numeroSuministro: data.numeroSuministro || null,
           suministrosParaConcepto: data.suministrosParaConcepto || [],
+          numeroMesesFraccionamiento: data.numeroMesesFraccionamiento,
+          mesesRestantesFraccionamiento: data.mesesRestantesFraccionamiento,
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -407,7 +414,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         montoPorDepartamentoCalculado = null;
     }
 
-    const conceptoFinalParaGuardar: Omit<ConceptoHistorialItem, 'id'> = {
+    const conceptoFinalParaGuardar: Partial<Omit<ConceptoHistorialItem, 'id'>> = {
       fechaCreacion: Timestamp.now(),
       condominioIdAplicable: selectedCondominio.id,
       nombreCondominioAplicable: selectedCondominio.nombre,
@@ -433,6 +440,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       nombreEtapaUnicaFiltroTorres: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (etapasDisponibles.find(e => e.id === data.etapaUnicaFiltroTorresId)?.nombre || data.etapaUnicaFiltroTorresId) : null,
       torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
       nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
+      numeroMesesFraccionamiento: data.frecuencia === 'fraccionado' ? data.numeroMesesFraccionamiento : null,
+      mesesRestantesFraccionamiento: data.frecuencia === 'fraccionado' ? data.numeroMesesFraccionamiento : null,
     };
     
     const conceptosCollectionRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
@@ -463,6 +472,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       etapaUnicaFiltroTorresId: concepto.etapaUnicaFiltroTorresId || undefined,
       torresMultiplesIds: concepto.torresSeleccionadasIds || [],
       frecuencia: concepto.frecuencia,
+      numeroMesesFraccionamiento: concepto.numeroMesesFraccionamiento || undefined,
       numeroSuministro: concepto.numeroSuministro || "",
       suministrosParaConcepto: concepto.suministrosParaConcepto || [],
     });
@@ -529,6 +539,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         nombreEtapaUnicaFiltroTorres: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (etapasDisponibles.find(e => e.id === data.etapaUnicaFiltroTorresId)?.nombre || data.etapaUnicaFiltroTorresId) : null,
         torresSeleccionadasIds: data.aplicableA === 'torre' ? (data.torresMultiplesIds || []) : null,
         nombresTorresAplicables: data.aplicableA === 'torre' && data.etapaUnicaFiltroTorresId ? (data.torresMultiplesIds?.map(id => torresDisponibles.find(t => t.id === id)?.nombre || id) || []) : null,
+        numeroMesesFraccionamiento: data.frecuencia === 'fraccionado' ? data.numeroMesesFraccionamiento : null,
+        mesesRestantesFraccionamiento: data.frecuencia === 'fraccionado' ? data.numeroMesesFraccionamiento : null,
     };
     
     const conceptoDocPath = `condominios/${selectedCondominio.id}/conceptos_gasto/${conceptoToEdit.id}`;
@@ -618,3 +630,4 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     
 
     
+
