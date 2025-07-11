@@ -116,11 +116,6 @@ export default function GestionarEtapasPage() {
   const [etapasList, setEtapasList] = React.useState<EtapaData[]>([]);
   const [isLoadingEtapas, setIsLoadingEtapas] = React.useState(true);
 
-  const [selectedStructureFile, setSelectedStructureFile] = React.useState<File | null>(null);
-  const [isProcessingStructureUpload, setIsProcessingStructureUpload] = React.useState(false);
-  const structureFileInputRef = React.useRef<HTMLInputElement>(null);
-  const [isDownloadingStructure, setIsDownloadingStructure] = React.useState(false);
-
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [etapaToDelete, setEtapaToDelete] = React.useState<EtapaData | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
@@ -411,132 +406,6 @@ export default function GestionarEtapasPage() {
       setDeleteConfirmInput("");
     }
   };
-
-  const handleDownloadStructureTemplate = () => {
-    setIsDownloadingStructure(true);
-    const headerStyle = excelCellStyle({ bold: true, color: { rgb: "FFFFFFFF" } }, { fgColor: { rgb: "FF4F4F4F" } }); 
-    const dataCellStyle = excelCellStyle();
-
-    const ws_data = [
-      ["Etapa (Identificador)", "Torre (Identificador)", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene Deuda Anterior (SI/NO)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
-      ["1", "A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "departamento", "101", "75.5", "estacionamiento", "E-01", "12.5", "deposito", "D-01", "4.0", "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
-      ["1", "A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "departamento", "102", "80.0", "", "", "", "", "", "", "NO", "", "", "", ""],
-      ["1", "B", "101", "Carlos Sánchez", "Luisa Torres", "carlos.s@email.com", "998877665", "departamento", "101", "70.25", "estacionamiento", "E-15", "13.0", "", "", "", "", "", "", "", ""],
-      ["2", "Alfa", "A1", "Sofia Castro", "", "sofia.c@email.com", "965432109", "departamento", "A1", "90.0", "deposito", "DP-A1", "5.5", "", "", "", "", "", "", "", ""],
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(ws_data);
-
-    const headerRange = XLSX.utils.decode_range(ws['!ref'] || 'A1'); 
-    for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
-        const cell_address = XLSX.utils.encode_cell({r: 0, c: C});
-        if(!ws[cell_address]) continue;
-        ws[cell_address].s = headerStyle;
-    }
-    for (let R = 1; R < ws_data.length; ++R) {
-        for (let C = headerRange.s.c; C <= headerRange.e.c; ++C) {
-            const cell_address = XLSX.utils.encode_cell({r: R, c: C});
-            if(!ws[cell_address]) continue;
-            ws[cell_address].s = dataCellStyle;
-        }
-    }
-    
-    ws['!cols'] = [
-      { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 25 }, { wch: 30 }, { wch: 15 },
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, 
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, 
-      { wch: 18 }, { wch: 18 }, { wch: 10 },
-      { wch: 28 }, // Tiene Deuda
-      { wch: 18 }, // Monto Deuda
-      { wch: 22 }, // Periodo Deuda
-      { wch: 30 }, // Vencimiento Deuda
-      { wch: 30 }  // Inicio Mora Deuda
-    ];
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "EstructuraCondominio");
-    const fileName = `Plantilla_Estructura_${condominio ? condominio.nombre.replace(/\s+/g, '_') : 'Condominio'}.xlsx`;
-    XLSX.writeFile(wb, fileName);
-    toast({ title: "Plantilla Descargada", description: `Se ha descargado "${fileName}".` });
-    setIsDownloadingStructure(false);
-  };
-
-  const handleStructureFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      setSelectedStructureFile(event.target.files[0]);
-      toast({ title: "Archivo Seleccionado", description: event.target.files[0].name });
-    } else {
-      setSelectedStructureFile(null);
-    }
-  };
-
-  const handleProcessStructureUpload = async () => {
-    if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive"});
-      return;
-    }
-    if (!selectedStructureFile) {
-      toast({ title: "Error", description: "No se ha seleccionado ningún archivo.", variant: "destructive" });
-      return;
-    }
-    if (!condominioNombre) {
-      toast({ title: "Error", description: "No se ha cargado la información del condominio.", variant: "destructive" });
-      return;
-    }
-
-    setIsProcessingStructureUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Por favor espera." });
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const data = event.target?.result;
-        if (!data) throw new Error("No se pudo leer el archivo.");
-        
-        const workbook = XLSX.read(data, { type: "array" });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
-
-        if (jsonData.length < 1) throw new Error("El archivo no contiene encabezados.");
-        
-        const headers = (jsonData[0] as string[]).map(h => h.trim().toLowerCase());
-        const expectedHeaders = ["etapa (identificador)", "torre (identificador)", "n° departamento", "propietario (titular)", "inquilino (opcional)", "correo electrónico", "celular", "tipo unidad 1", "número unidad 1", "m² unidad 1", "tipo unidad 2", "número unidad 2", "m² unidad 2", "tipo unidad 3", "número unidad 3", "m² unidad 3", "tiene deuda anterior (si/no)", "monto deuda (s/.)", "periodo deuda (yyyy-mm)", "vencimiento deuda (yyyy-mm-dd)", "inicio mora deuda (yyyy-mm-dd)"];
-        
-        const missingHeaders = expectedHeaders.filter(eh => !headers.includes(eh));
-        if (missingHeaders.length > 0) {
-           throw new Error(`Faltan encabezados o no coinciden (ignora mayúsculas/minúsculas): ${missingHeaders.join(", ")}. Revisa la plantilla descargada.`);
-        }
-
-        const rows = jsonData.slice(1).filter(row => (row as any[]).some(cell => cell !== null && cell !== undefined && cell !== ""));
-        if (rows.length === 0) throw new Error("El archivo no contiene filas de datos después de los encabezados.");
-
-        console.log("Datos del Excel para carga masiva:", rows);
-        
-        toast({
-          title: "Procesamiento Preliminar Completo",
-          description: `Se ${rows.length === 1 ? 'extrajo 1 fila' : `extrajeron ${rows.length} filas`} del Excel. IMPORTANTE: La creación de estructura en la base de datos desde el Excel aún no está implementada. Use la creación manual.`,
-          variant: "default",
-          duration: 15000
-        });
-
-        setSelectedStructureFile(null); 
-        if (structureFileInputRef.current) structureFileInputRef.current.value = "";
-
-      } catch (parseError: any) {
-        console.error("Error parsing or processing Excel file:", parseError);
-        toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${parseError.message}`, variant: "destructive", duration: 10000 });
-      } finally {
-        setIsProcessingStructureUpload(false);
-      }
-    };
-    reader.onerror = () => {
-      toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
-      setIsProcessingStructureUpload(false);
-    };
-    reader.readAsArrayBuffer(selectedStructureFile);
-  };
-
   
   const previewEtapaText = watchedIdentificadorEtapaCreate ? `Etapa ${watchedIdentificadorEtapaCreate}` : 'Etapa ...';
   const showPreviewsCreate = !!watchedIdentificadorEtapaCreate.trim();
@@ -672,44 +541,6 @@ export default function GestionarEtapasPage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Estructura (Etapas, Torres, Deptos)</CardTitle>
-            <CardDescription>
-              Sube un archivo Excel (.xlsx, .xls) con la estructura completa del condominio {condominio.nombre}. 
-              Esto incluye etapas, torres y departamentos con sus unidades. La plantilla incluye ejemplos.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <fieldset disabled={isSupervisor}>
-              <div className="flex flex-col sm:flex-row gap-4 items-center">
-                  <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadStructureTemplate} disabled={isSupervisor || isDownloadingStructure || isProcessingStructureUpload || isDeleting}>
-                      {isDownloadingStructure ? <Loader2 className="animate-spin mr-2"/> : <FileDown className="mr-2"/>} Descargar Plantilla (Estructura Completa)
-                  </Button>
-                  <div className="w-full sm:flex-1">
-                      <Label htmlFor="excel-file-structure" className="sr-only">Seleccionar archivo Excel con estructura</Label>
-                      <Input 
-                        id="excel-file-structure" 
-                        ref={structureFileInputRef}
-                        type="file" 
-                        accept=".xlsx, .xls" 
-                        onChange={handleStructureFileChange}
-                        disabled={isSupervisor || isProcessingStructureUpload || isDeleting}
-                      />
-                  </div>
-              </div>
-              <Button onClick={handleProcessStructureUpload} disabled={isSupervisor || isProcessingStructureUpload || !selectedStructureFile || isDeleting} className="w-full mt-4">
-                  {isProcessingStructureUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                  {isProcessingStructureUpload ? "Procesando Archivo..." : "Subir y Procesar Estructura"}
-              </Button>
-            </fieldset>
-            {isSupervisor && (<p className="text-xs text-destructive mt-2 text-center">Los supervisores no pueden realizar cargas masivas.</p>)}
-            <p className="text-xs text-muted-foreground text-center whitespace-normal">
-              IMPORTANTE: La creación de estructura en la base de datos desde el Excel aún no está implementada. Use la creación manual.
-            </p>
-          </CardContent>
-        </Card>
-
         <Card className="shadow-lg mt-6">
           <CardHeader className="flex-grow">
             <CardTitle>Etapas Existentes en {condominio.nombre}</CardTitle>
@@ -719,7 +550,7 @@ export default function GestionarEtapasPage() {
           </CardHeader>
           <CardContent>
             {isLoadingEtapas ? (<div className="flex justify-center items-center py-8"><Loader2 className="animate-spin h-8 w-8"/></div>)
-            : etapasList.length === 0 ? (<p className="text-center text-muted-foreground py-4">No hay etapas creadas. Usa el formulario de arriba para añadir una manualmente o espera la implementación de la carga masiva.</p>)
+            : etapasList.length === 0 ? (<p className="text-center text-muted-foreground py-4">No hay etapas creadas. Usa el formulario de arriba para añadir una manualmente.</p>)
             : (<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {etapasList.map((etapa) => (
                   <Card key={etapa.id} className="shadow-md flex flex-col">
@@ -886,3 +717,4 @@ export default function GestionarEtapasPage() {
     </ProtectedRouteClient>
   );
 }
+
