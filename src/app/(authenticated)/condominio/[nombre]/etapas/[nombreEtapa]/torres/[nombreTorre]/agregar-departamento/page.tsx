@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent, History, CalendarIcon, FileUp, FileDown } from "lucide-react";
+import { ArrowLeft, Loader2, PlusCircle, Users, AlertTriangle, ChevronDown, ChevronUp, Edit, Trash2, ShieldAlert, Percent, History, CalendarIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,6 @@ import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
-import * as XLSX from 'xlsx';
 
 
 // Import new components
@@ -215,11 +214,6 @@ export default function AgregarDepartamentoPage() {
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
   const [isDeleting, setIsDeleting] = React.useState(false);
 
-  // New state for mass upload
-  const [selectedExcelFile, setSelectedExcelFile] = React.useState<File | null>(null);
-  const [isProcessingUpload, setIsProcessingUpload] = React.useState(false);
-  const excelFileInputRef = React.useRef<HTMLInputElement>(null);
-
 
   const departamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
   const editDepartamentoSchemaInstance = React.useMemo(() => editDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
@@ -269,12 +263,18 @@ export default function AgregarDepartamentoPage() {
   });
 
   React.useEffect(() => {
+    const mostrarUnidades = form.getValues('mostrarUnidades');
+    const unidadesActuales = form.getValues('unidadesAdicionales');
     if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
         if (unidadesFieldArray.fields.length === 0) {
             unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
         }
+    } else if (condominio?.mancomunado) {
+       if (!mostrarUnidades && unidadesActuales.length > 0) {
+            unidadesFieldArray.remove();
+       }
     }
-  }, [condominio, form.getValues, unidadesFieldArray]);
+  }, [condominio, form.getValues, unidadesFieldArray, form.watch('mostrarUnidades')]);
 
 
   React.useEffect(() => {
@@ -445,11 +445,12 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         createdAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
-        participacion: null, // Default a null
       };
       
       if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToSave.participacion = Number(mainDeptoData.participacion);
+      } else {
+        deptoDataToSave.participacion = null;
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -561,11 +562,12 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
-        participacion: null, // Default a null
       };
       
       if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
         deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
+      } else {
+        deptoDataToUpdate.participacion = null;
       }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
@@ -656,181 +658,7 @@ export default function AgregarDepartamentoPage() {
     );
   }
 
-  // Mass Upload Handlers
-  const handleDownloadTemplate = () => {
-    const ws_data = [
-      ["N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene Deuda Anterior (SI/NO)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
-      ["101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
-      ["102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
-    ];
-
-    const ws = XLSX.utils.aoa_to_sheet(ws_data);
-    ws['!cols'] = [
-      { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, // Basic Info
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 1
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 2
-      { wch: 18 }, { wch: 18 }, { wch: 10 }, // Unit 3
-      { wch: 28 }, // Tiene Deuda
-      { wch: 18 }, // Monto Deuda
-      { wch: 22 }, // Periodo Deuda
-      { wch: 30 }, // Vencimiento Deuda
-      { wch: 30 }  // Inicio Mora Deuda
-    ];
-    
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Departamentos");
-    XLSX.writeFile(wb, `Plantilla_Deptos_${torre.nombre.replace(/\s+/g, '_')}.xlsx`);
-    toast({ title: "Plantilla Descargada", description: "El archivo de plantilla ha sido descargado." });
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      setSelectedExcelFile(event.target.files[0]);
-      toast({ title: "Archivo Seleccionado", description: event.target.files[0].name });
-    } else {
-      setSelectedExcelFile(null);
-    }
-  };
-
-  const handleProcessUpload = async () => {
-    if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden realizar cargas masivas.", variant: "destructive"});
-      return;
-    }
-    if (!selectedExcelFile || !condominioNombre || !etapaNombre || !torreNombre) {
-      toast({ title: "Error", description: "Selecciona un archivo y asegúrate de que el contexto del condominio esté cargado.", variant: "destructive" });
-      return;
-    }
-    setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Creando o actualizando departamentos. Por favor, espera." });
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      try {
-        const data = event.target?.result;
-        if (!data) throw new Error("No se pudo leer el archivo.");
-        
-        const workbook = XLSX.read(data, { type: "array" });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
-
-        if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
-
-        const batch = writeBatch(db);
-        let createdCount = 0;
-        let updatedCount = 0;
-        let skippedCount = 0;
-        
-        const identificadorDeTorre = torreNombreParaVistaPrevia;
-        if (!identificadorDeTorre) {
-          throw new Error(`El nombre de la torre "${torre.nombre}" no tiene un identificador claro.`);
-        }
-
-        for (const row of jsonData as any[]) {
-          const numeroDepto = row["N° Departamento"]?.toString().trim();
-          const propietario = row["Propietario (Titular)"]?.toString().trim();
-
-          if (!numeroDepto || !propietario) {
-            skippedCount++;
-            continue;
-          }
-
-          const firestoreDocumentId = `${identificadorDeTorre}-${numeroDepto}`;
-          const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId);
-          
-          const deptoData: Partial<Omit<DepartamentoData, 'id' | 'createdAt'>> & {createdAt?: Timestamp} = {
-            numero: numeroDepto,
-            propietarioNombre: propietario,
-            inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
-            correo: row["Correo Electrónico"]?.toString().trim() || "",
-            celular: row["Celular"]?.toString().trim() || "",
-            unidadesAdicionales: [],
-            participacion: condominio?.porcentaje && row["% Participación"] ? Number(row["% Participación"]) : null,
-            updatedAt: Timestamp.now(),
-          };
-          
-          const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
-          for (let i = 1; i <= 3; i++) {
-              const tipo = row[`Tipo Unidad ${i}`]?.toString().trim().toLowerCase();
-              const numero = row[`Número Unidad ${i}`]?.toString().trim();
-              const m2 = row[`m² Unidad ${i}`] !== null ? parseFloat(row[`m² Unidad ${i}`]) : NaN;
-
-              if (tipo && numero && !isNaN(m2) && m2 > 0) {
-                  if (['departamento', 'estacionamiento', 'deposito'].includes(tipo)) {
-                      unidades.push({ tipo: tipo as any, numero: numero.toUpperCase(), metrosCuadrados: m2 });
-                  }
-              }
-          }
-          deptoData.unidadesAdicionales = unidades;
-          
-          const deptoSnap = await getDoc(departamentoDocRef);
-          if (deptoSnap.exists()) {
-             batch.update(departamentoDocRef, deptoData as Record<string, any>);
-             updatedCount++;
-          } else {
-             deptoData.createdAt = Timestamp.now();
-             batch.set(departamentoDocRef, deptoData as Record<string, any>);
-             createdCount++;
-          }
-
-          if (row["Tiene Deuda Anterior (SI/NO)"]?.toString().toUpperCase() === 'SI') {
-            const montoDeuda = row["Monto Deuda (S/.)"] !== null ? parseFloat(row["Monto Deuda (S/.)"]) : NaN;
-            const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"];
-            const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"];
-            const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"];
-
-            if (montoDeuda > 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
-                const periodoDeudaDate = parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date());
-                const vencimientoDeudaDate = parseDateFns(vencimientoDeudaStr, 'yyyy-MM-dd', new Date());
-                const inicioMoraDate = parseDateFns(inicioMoraStr, 'yyyy-MM-dd', new Date());
-                
-                if (!isNaN(periodoDeudaDate.getTime()) && !isNaN(vencimientoDeudaDate.getTime()) && !isNaN(inicioMoraDate.getTime())) {
-                    const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
-                    const reciboHistoricoRef = doc(db, departamentoDocRef.path, "recibos_historicos", periodoId);
-                    const deudaData = {
-                        montoTotal: montoDeuda,
-                        fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
-                        fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
-                        fechaGeneracion: Timestamp.now(),
-                        estado: 'Vencido',
-                        periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
-                        condominioIdAplicable: condominioNombre,
-                        deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: torreNombre, torreNombre: torre?.nombre }
-                    };
-                    batch.set(reciboHistoricoRef, deudaData, { merge: true }); // Use merge to update debt if exists
-                }
-            }
-          }
-        }
-        
-        await batch.commit();
-
-        toast({
-          title: "Carga Masiva Completa",
-          description: `${createdCount} creados, ${updatedCount} actualizados, ${skippedCount} omitidos.`,
-          variant: "default",
-          duration: 10000
-        });
-
-        fetchDepartamentos();
-
-      } catch (uploadError: any) {
-        console.error("Error processing Excel file:", uploadError);
-        toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive", duration: 10000 });
-      } finally {
-        setIsProcessingUpload(false);
-        setSelectedExcelFile(null); 
-        if (excelFileInputRef.current) excelFileInputRef.current.value = "";
-      }
-    };
-    reader.onerror = () => {
-      toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
-      setIsProcessingUpload(false);
-    };
-    reader.readAsArrayBuffer(selectedExcelFile);
-  };
-
+  
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
@@ -882,39 +710,6 @@ export default function AgregarDepartamentoPage() {
               )}
             </CardContent>
           </Card>
-        )}
-
-        {!isSupervisor && (
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
-                    <CardDescription>
-                    Sube un archivo Excel (.xlsx) para crear o actualizar departamentos en la Torre {torre.nombre}. Descarga la plantilla para ver el formato requerido.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex flex-col sm:flex-row gap-4 items-center">
-                        <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplate} disabled={isProcessingUpload}>
-                            <FileDown className="mr-2 h-4 w-4"/> Descargar Plantilla
-                        </Button>
-                        <div className="w-full sm:flex-1">
-                            <Label htmlFor="excel-file-depto" className="sr-only">Seleccionar archivo Excel</Label>
-                            <Input 
-                                id="excel-file-depto" 
-                                ref={excelFileInputRef}
-                                type="file" 
-                                accept=".xlsx, .xls" 
-                                onChange={handleFileChange}
-                                disabled={isProcessingUpload}
-                            />
-                        </div>
-                    </div>
-                    <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
-                        {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                        {isProcessingUpload ? "Procesando Archivo..." : "Subir y Procesar Departamentos"}
-                    </Button>
-                </CardContent>
-            </Card>
         )}
 
         <DepartamentosListTable
