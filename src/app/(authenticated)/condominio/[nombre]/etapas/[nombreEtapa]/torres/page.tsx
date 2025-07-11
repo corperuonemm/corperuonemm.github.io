@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit, FileUp, FileDown } from "lucide-react";
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit, FileUp, FileDown, FileCheck2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { DepartamentoData, UnidadInmobiliariaAdicional } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
+import { cn } from "@/lib/utils";
 
 const NONE_BANK_VALUE = "__NONE_BANK_SELECTION_TORRE__";
 
@@ -296,25 +297,17 @@ export default function GestionarTorresPorEtapaPage() {
     }
     setIsDeleting(true);
     try {
-      // 1. Get a reference to the departments subcollection
       const departamentosCollectionRef = collection(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id, "departamentos");
-      
-      // 2. Get all documents in the subcollection
       const departamentosSnapshot = await getDocs(departamentosCollectionRef);
-      
-      // 3. Create a batch write
       const batch = writeBatch(db);
       
-      // 4. Add each department document to the batch for deletion
       departamentosSnapshot.forEach((doc) => {
         batch.delete(doc.ref);
       });
       
-      // 5. Delete the main tower document
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreToDelete.id);
       batch.delete(torreDocRef);
       
-      // 6. Commit the batch
       await batch.commit();
       
       toast({ title: "Torre Eliminada", description: `La torre "${torreToDelete.nombre}" y todos sus departamentos han sido eliminados.` });
@@ -354,7 +347,6 @@ export default function GestionarTorresPorEtapaPage() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
       setSelectedExcelFile(event.target.files[0]);
-      toast({ title: "Archivo Seleccionado", description: event.target.files[0].name });
     } else {
       setSelectedExcelFile(null);
     }
@@ -568,14 +560,23 @@ export default function GestionarTorresPorEtapaPage() {
                         </Button>
                         <div className="w-full sm:flex-1">
                             <Label htmlFor="excel-file-depto" className="sr-only">Seleccionar archivo Excel</Label>
-                            <Input 
-                                id="excel-file-depto" 
-                                ref={excelFileInputRef}
-                                type="file" 
-                                accept=".xlsx, .xls" 
-                                onChange={handleFileChange}
+                            <Input id="excel-file-depto" ref={excelFileInputRef} type="file" accept=".xlsx, .xls" onChange={handleFileChange} className="hidden" />
+                            <Button 
+                                variant="outline" 
+                                className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    selectedExcelFile && "border-green-500 text-green-700 ring-2 ring-green-200"
+                                )}
+                                onClick={() => excelFileInputRef.current?.click()}
                                 disabled={isProcessingUpload}
-                            />
+                            >
+                                {selectedExcelFile ? (
+                                    <FileCheck2 className="mr-2 h-4 w-4" />
+                                ) : (
+                                    <FileUp className="mr-2 h-4 w-4" />
+                                )}
+                                {selectedExcelFile ? `Archivo: ${selectedExcelFile.name}` : "Seleccionar archivo Excel..."}
+                            </Button>
                         </div>
                     </div>
                     <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
