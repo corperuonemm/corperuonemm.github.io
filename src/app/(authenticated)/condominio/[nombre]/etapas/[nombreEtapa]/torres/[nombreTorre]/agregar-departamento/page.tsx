@@ -270,13 +270,8 @@ export default function AgregarDepartamentoPage() {
 
   React.useEffect(() => {
     if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
-      if (form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
-        unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
-      }
-    } else {
-        const currentUnits = form.getValues('unidadesAdicionales');
-        if (currentUnits && currentUnits.length === 1 && currentUnits[0].tipo === 'departamento' && currentUnits[0].numero === '' && currentUnits[0].metrosCuadrados === 0) {
-             unidadesFieldArray.remove(0);
+        if (form.getValues('unidadesAdicionales').length === 0 && unidadesFieldArray.fields.length === 0) {
+            unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
         }
     }
   }, [condominio, form, unidadesFieldArray]);
@@ -450,8 +445,11 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         createdAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
-        participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
+      
+      if (mainDeptoData.participacion && condominio?.porcentaje) {
+        deptoDataToSave.participacion = Number(mainDeptoData.participacion);
+      }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToSave.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
@@ -461,7 +459,7 @@ export default function AgregarDepartamentoPage() {
         }));
       }
       
-      batch.set(departamentoDocRef, deptoDataToSave);
+      batch.set(departamentoDocRef, deptoDataToSave as Record<string, any>);
       
       let deudaMigrada = false;
       if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior && fechaVencimientoDeudaAnterior && fechaInicioMorosidadDeudaAnterior) {
@@ -562,8 +560,13 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
-        participacion: (mainDeptoData.participacion && condominio?.porcentaje) ? Number(mainDeptoData.participacion) : undefined,
       };
+      
+      if (mainDeptoData.participacion && condominio?.porcentaje) {
+        deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
+      } else {
+        deptoDataToUpdate.participacion = undefined; // Ensure it's not sent if not applicable
+      }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToUpdate.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
@@ -1086,4 +1089,5 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
+
 
