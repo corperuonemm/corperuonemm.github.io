@@ -111,6 +111,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead className="text-right">Monto Gasto (S/.)</TableHead>
                   <TableHead className="text-center">N° Deptos.</TableHead>
                   <TableHead className="text-right">S/. por Depto.</TableHead>
+                  <TableHead className="text-right">Monto Fraccionado</TableHead>
                   <TableHead>Frecuencia</TableHead>
                   <TableHead className="text-center">Meses Restantes</TableHead>
                   <TableHead>Estado</TableHead>
@@ -119,35 +120,46 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {conceptos.map((concepto) => (
-                  <TableRow key={concepto.id}>
-                    <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
-                    <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
-                    <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
-                    <TableCell>{getAplicableADisplay(concepto)}</TableCell>
-                    <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
-                    <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision ?? '-'}</TableCell>
-                    <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
-                    <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
-                    <TableCell className="text-center font-medium">
-                      {concepto.frecuencia === 'fraccionado' ? (concepto.mesesRestantesFraccionamiento ?? '-') : '-'}
-                    </TableCell>
-                    <TableCell className="capitalize">{concepto.estado}</TableCell>
-                    <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
-                    <TableCell className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
-                          <EditIcon className="h-4 w-4" />
-                          <span className="sr-only">Editar</span>
-                        </Button>
-                        <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
-                          <TrashIcon className="h-4 w-4" />
-                          <span className="sr-only">Eliminar</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {conceptos.map((concepto) => {
+                  const montoFraccionado = 
+                    concepto.frecuencia === 'fraccionado' &&
+                    typeof concepto.montoPorDepartamentoCalculado === 'number' &&
+                    typeof concepto.mesesRestantesFraccionamiento === 'number' &&
+                    concepto.mesesRestantesFraccionamiento > 0
+                    ? (concepto.montoPorDepartamentoCalculado / concepto.mesesRestantesFraccionamiento).toFixed(2)
+                    : null;
+
+                  return (
+                    <TableRow key={concepto.id}>
+                      <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
+                      <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
+                      <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
+                      <TableCell>{getAplicableADisplay(concepto)}</TableCell>
+                      <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
+                      <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision ?? '-'}</TableCell>
+                      <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
+                      <TableCell className="text-right font-semibold text-blue-600">{montoFraccionado ? `S/. ${montoFraccionado}` : '-'}</TableCell>
+                      <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
+                      <TableCell className="text-center font-medium">
+                        {concepto.frecuencia === 'fraccionado' ? (concepto.mesesRestantesFraccionamiento ?? '-') : '-'}
+                      </TableCell>
+                      <TableCell className="capitalize">{concepto.estado}</TableCell>
+                      <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
+                            <EditIcon className="h-4 w-4" />
+                            <span className="sr-only">Editar</span>
+                          </Button>
+                          <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
+                            <TrashIcon className="h-4 w-4" />
+                            <span className="sr-only">Eliminar</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
