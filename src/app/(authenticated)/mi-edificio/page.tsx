@@ -257,7 +257,7 @@ export default function MiCondominioPage() {
     customValue?: string;
     onCustomValueChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     customInputPlaceholder?: string;
-  }[] = [
+  } = [
     { label: "DÍA DE EMISIÓN DE RECIBOS", field: "diaEmision", type: 'day' },
     { label: "DÍA DE VENCIMIENTO DE RECIBOS", field: "diaVencimiento", type: 'day' },
     { label: "DÍA DE INICIO DE MOROSIDAD", field: "diaInicioMorosidad", type: 'day' },
@@ -294,11 +294,9 @@ export default function MiCondominioPage() {
     const nextMonth = referenceDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
-        let dt = new Date(year, month, day);
-        if (dt.getMonth() !== month) { 
-            dt = endOfMonth(new Date(year, month, 1));
-        }
-        return dt;
+        const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+        const safeDay = Math.min(day, lastDayOfMonth);
+        return new Date(year, month, safeDay);
     };
 
     const emisionDate = calculateSafeDate(nextMonthYear, nextMonth, billingConfig.diaEmision);
@@ -510,3 +508,5 @@ export default function MiCondominioPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
