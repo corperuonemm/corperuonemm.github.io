@@ -15,9 +15,10 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
-import { format, addMonths, setDate, isPast, endOfMonth, addDays, getDate as dfnsGetDate } from 'date-fns';
+import { format, addMonths, setDate, isPast, endOfMonth, addDays, getDate as dfnsGetDate, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
+import { cn } from "@/lib/utils";
 
 interface BillingConfig {
   diaEmision?: number; // 1-31
@@ -41,6 +42,7 @@ interface NextCycleDates {
   vencimiento?: string;
   morosidad?: string;
   corte?: string;
+  rawEmisionDate?: Date;
 }
 
 const dayOptions = Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: (i + 1).toString() }));
@@ -257,7 +259,7 @@ export default function MiCondominioPage() {
     customValue?: string;
     onCustomValueChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     customInputPlaceholder?: string;
-  } = [
+  }[] = [
     { label: "DÍA DE EMISIÓN DE RECIBOS", field: "diaEmision", type: 'day' },
     { label: "DÍA DE VENCIMIENTO DE RECIBOS", field: "diaVencimiento", type: 'day' },
     { label: "DÍA DE INICIO DE MOROSIDAD", field: "diaInicioMorosidad", type: 'day' },
@@ -279,17 +281,10 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    // Corrected logic: determine the reference month based on whether the emission day has passed in the current month.
+    // The reference month is now determined by closure status.
     const today = new Date();
-    let referenceDate = today;
-    if (isMonthClosed) {
-        referenceDate = addMonths(today, 1);
-    } else if (dfnsGetDate(today) >= billingConfig.diaEmision) {
-        // If today's date is on or after the emission day, calculate for the next month.
-        referenceDate = addMonths(today, 1);
-    }
-    // Otherwise, referenceDate remains `today`, and we calculate for the current month.
-
+    let referenceDate = isMonthClosed ? addMonths(today, 1) : today;
+    
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
     
@@ -327,8 +322,16 @@ export default function MiCondominioPage() {
       vencimiento: formatDateFns(vencimientoDate),
       morosidad: formatDateFns(morosidadDate),
       corte: formatDateFns(corteDate),
+      rawEmisionDate: emisionDate,
     };
   }, [billingConfig, isMonthClosed]);
+
+  const isEmissionDateOverdue = useMemo(() => {
+    if (!nextCycleDates?.rawEmisionDate || isMonthClosed) {
+      return false;
+    }
+    return isPast(nextCycleDates.rawEmisionDate) && startOfDay(new Date()) >= startOfDay(nextCycleDates.rawEmisionDate);
+  }, [nextCycleDates, isMonthClosed]);
 
 
   if (isLoadingCondominio || authLoading) {
@@ -472,7 +475,7 @@ export default function MiCondominioPage() {
             </Card>
 
             {hasEstablishedDates && !isEditingDates && nextCycleDates && (
-              <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+              <Card className={cn("max-w-3xl mx-auto w-full shadow-lg rounded-2xl transition-all", isEmissionDateOverdue && "border-destructive bg-destructive/5")}>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CalendarDays className="h-6 w-6 text-primary"/>
@@ -480,6 +483,15 @@ export default function MiCondominioPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {isEmissionDateOverdue && (
+                      <Alert variant="destructive" className="rounded-xl">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Emisión Vencida</AlertTitle>
+                        <AlertDescription>
+                          La fecha de emisión estimada para este ciclo ha pasado. Por favor, realiza el <Link href="/otros-abonos" className="font-bold underline">Cierre de Mes</Link> para continuar con el siguiente ciclo.
+                        </AlertDescription>
+                      </Alert>
+                  )}
                   <div>
                     <h4 className="font-semibold text-muted-foreground mb-2">Parámetros Configurados:</h4>
                     <ul className="list-disc list-inside space-y-1 text-sm">
@@ -508,5 +520,3 @@ export default function MiCondominioPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
