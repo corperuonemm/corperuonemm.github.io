@@ -725,9 +725,9 @@ export default function EmisionRecibosGeneralesPage() {
       const suministrosSnapshot = await getDocs(collection(db, suministrosPath));
       suministrosSnapshot.forEach(docSnap => {
           nextBatch();
-          const suministroData = docSnap.data() as SuministroAguaDataFirestore;
-          const updatedSuministro: Partial<SuministroAguaDataFirestore> = {
-              lecturaMedidorGeneralAnterior: suministroData.lecturaMedidorGeneralActual,
+          const suministroData = docSnap.data();
+          const updatedSuministro = {
+              lecturaMedidorGeneralAnterior: suministroData.lecturaMedidorGeneralActual ?? null,
               fechaLecturaMedidorGeneralAnterior: Timestamp.now(),
               lecturaMedidorGeneralActual: null,
               montoTotalReciboAgua: null,
@@ -735,9 +735,9 @@ export default function EmisionRecibosGeneralesPage() {
               consumoMedidorGeneral: null,
               estadoSuministro: 'Pendiente',
               saldoAFavor: null,
-              lecturasEtapas: (suministroData.lecturasEtapas || []).map(l => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
-              lecturasAreasComunes: (suministroData.lecturasAreasComunes || []).map(l => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
-              lecturasGaritas: (suministroData.lecturasGaritas || []).map(l => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
+              lecturasEtapas: (suministroData.lecturasEtapas || []).map((l: any) => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
+              lecturasAreasComunes: (suministroData.lecturasAreasComunes || []).map((l: any) => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
+              lecturasGaritas: (suministroData.lecturasGaritas || []).map((l: any) => ({ ...l, lecturaAnterior: l.lecturaActual, lecturaActual: null, fechaLecturaAnterior: Timestamp.now() })),
           };
           batches[currentBatchIndex].update(docSnap.ref, updatedSuministro);
           operationsInCurrentBatch++;
