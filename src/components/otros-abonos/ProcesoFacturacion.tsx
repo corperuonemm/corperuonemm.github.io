@@ -7,6 +7,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface Resumen {
   recibosPendientes: number;
@@ -44,7 +45,8 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   isClosingMonth, displayMonth, nextCycleStartDate,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
-
+  const disableCierreButton = isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || resumen.recibosPendientes > 0;
+  
   return (
     <>
       <Card className="shadow-lg rounded-2xl">
@@ -114,10 +116,23 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                     <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
                   </ul>
                 </div>
-                <Button className="w-full mt-4" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0}>
-                  {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                  {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
-                </Button>
+                 <TooltipProvider>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <div className="mt-4">
+                        <Button className="w-full" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={disableCierreButton}>
+                          {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                          {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
+                        </Button>
+                      </div>
+                    </TooltipTrigger>
+                    {disableCierreButton && resumen.recibosPendientes > 0 && (
+                      <TooltipContent>
+                        <p>Debes generar todos los PDFs pendientes antes de cerrar el mes.</p>
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
               </>
             )}
           </div>
