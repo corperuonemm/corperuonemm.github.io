@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash, CalendarClock } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
 
@@ -46,9 +46,12 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
     }
   };
 
-  const getFrecuenciaDisplay = (frecuencia: 'eliminar_al_facturar' | 'renovar_mensual') => {
+  const getFrecuenciaDisplay = (frecuencia: 'eliminar_al_facturar' | 'renovar_mensual' | 'fraccionado') => {
     if (frecuencia === 'eliminar_al_facturar') {
       return <span className="flex items-center gap-1 text-orange-600"><Trash2 className="h-4 w-4"/> Eliminar al Facturar</span>;
+    }
+    if (frecuencia === 'fraccionado') {
+      return <span className="flex items-center gap-1 text-blue-600"><DivideCircle className="h-4 w-4"/> Fraccionado</span>;
     }
     return <span className="flex items-center gap-1 text-green-600"><Repeat className="h-4 w-4"/> Renovar Mensual</span>;
   };
@@ -109,6 +112,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead className="text-center">N° Deptos.</TableHead>
                   <TableHead className="text-right">S/. por Depto.</TableHead>
                   <TableHead>Frecuencia</TableHead>
+                  <TableHead className="text-center">Meses Restantes</TableHead>
                   <TableHead>Estado</TableHead>
                   <TableHead className="text-center">Fecha Creación</TableHead>
                   <TableHead className="text-center">Acciones</TableHead>
@@ -125,6 +129,9 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision ?? '-'}</TableCell>
                     <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
                     <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
+                    <TableCell className="text-center font-medium">
+                      {concepto.frecuencia === 'fraccionado' ? (concepto.mesesRestantesFraccionamiento ?? '-') : '-'}
+                    </TableCell>
                     <TableCell className="capitalize">{concepto.estado}</TableCell>
                     <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
                     <TableCell className="text-center">
