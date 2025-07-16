@@ -1,8 +1,10 @@
 
 "use client";
 import React from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
+import { Button } from '@/components/ui/button';
+import { Download, Loader2 } from 'lucide-react';
 import type {
   DepartamentoInfoPDF,
   CondominioInfoPDF,
@@ -26,12 +28,25 @@ interface DialogoVerReciboProps {
   calculatedReceiptDates: CalculatedReceiptDates | null;
   isLoading: boolean;
   precioAguaM3: number | null;
+  isHistorical?: boolean;
+  onDownload?: () => void; // Make onDownload optional
 }
 
 const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
-  isOpen, onOpenChange, recibo, condominio, calculatedReceiptDates, isLoading, precioAguaM3
+  isOpen, onOpenChange, recibo, condominio, calculatedReceiptDates, isLoading, precioAguaM3, isHistorical = false, onDownload
 }) => {
   if (!recibo) return null;
+  const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
+
+
+  const handleDownloadClick = async () => {
+    if (onDownload) {
+        setIsGeneratingPdf(true);
+        await onDownload();
+        setIsGeneratingPdf(false);
+    }
+  };
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -42,7 +57,7 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             Este es el detalle del recibo de servicios para el departamento {recibo.deptoInfo.numeroDepto} en {condominio?.nombre}.
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[80vh] overflow-y-auto p-4">
+        <div className="max-h-[70vh] overflow-y-auto p-4">
             <ReciboPreview
             id="recibo-preview-dialog"
             selectedCondominio={condominio}
@@ -61,8 +76,17 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             verificacionImagenUrl={recibo.deptoInfo.url_foto_lectura_actual}
             verificacionImagenUrlAnterior={recibo.deptoInfo.url_foto_lectura_anterior}
             precioAguaM3={precioAguaM3}
+            isHistorical={isHistorical}
             />
         </div>
+         {isHistorical && onDownload && (
+            <DialogFooter className="p-4 border-t">
+                 <Button onClick={handleDownloadClick} disabled={isGeneratingPdf}>
+                    {isGeneratingPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                    {isGeneratingPdf ? 'Generando...' : 'Descargar PDF'}
+                </Button>
+            </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

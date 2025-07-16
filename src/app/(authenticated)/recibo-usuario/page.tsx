@@ -16,6 +16,7 @@ import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
+import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 // These types are now defined locally to avoid circular dependencies.
@@ -118,6 +119,8 @@ export default function ReciboUsuarioPage() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [precioAguaM3, setPrecioAguaM3] = useState<number | null>(null);
   const [generalLogoUrl, setGeneralLogoUrl] = useState<string | null>(null);
+
+  const [isVerReciboHistoricoDialogOpen, setIsVerReciboHistoricoDialogOpen] = useState(false);
 
 
   useEffect(() => {
@@ -382,6 +385,9 @@ export default function ReciboUsuarioPage() {
     if (selectedHistoricalPeriodId && availableHistoricalReceipts.length > 0) {
       const receipt = availableHistoricalReceipts.find(r => r.id === selectedHistoricalPeriodId);
       setHistoricalReceiptToPreview(receipt?.fullData || null);
+      if (receipt) {
+        setIsVerReciboHistoricoDialogOpen(true);
+      }
     } else {
       setHistoricalReceiptToPreview(null);
     }
@@ -478,37 +484,46 @@ export default function ReciboUsuarioPage() {
                 </SelectContent>
               </Select>
             </div>
-            
-            {isLoadingHistory && <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando historial...</p></div>}
-            
-            {historicalReceiptToPreview && (
-              <>
-                <ReciboPreview
-                  id="recibo-historico-preview"
-                  selectedCondominio={{...historicalReceiptToPreview.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl}}
-                  currentDepartamento={historicalReceiptToPreview.deptoInfoSnapshot}
-                  calculatedReceiptDates={{
-                      currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
-                      currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
-                  }}
-                  isLoadingBillingConfig={false}
-                  totalAreaPropiedadesCliente={(historicalReceiptToPreview.deptoInfoSnapshot?.unidades || []).reduce((s: number, u: any) => s + (u?.area || 0), 0)}
-                  consumoData={{
-                      anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                      actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                      total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
-                      totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
-                  }}
-                  cargosData={historicalReceiptToPreview.conceptosAplicados || []}
-                  totalAPagarData={historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'}
-                  precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
-                  isHistorical={true}
-                />
-              </>
-            )}
-
           </CardContent>
         </Card>
+      )}
+
+      {historicalReceiptToPreview && (
+        <DialogoVerRecibo
+          isOpen={isVerReciboHistoricoDialogOpen}
+          onOpenChange={setIsVerReciboHistoricoDialogOpen}
+          recibo={{
+            deptoInfo: historicalReceiptToPreview.deptoInfoSnapshot,
+            consumoAguaM3: historicalReceiptToPreview.consumoAguaM3,
+            conceptosAplicados: historicalReceiptToPreview.conceptosAplicados || [],
+            montoTotalReciboSoles: historicalReceiptToPreview.montoTotal,
+          }}
+          condominio={{...historicalReceiptToPreview.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl}}
+          calculatedReceiptDates={{
+            currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
+            currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
+          }}
+          isLoading={false}
+          precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
+          isHistorical={true}
+          onDownload={() => handleDownloadPdf({
+            deptoInfo: historicalReceiptToPreview.deptoInfoSnapshot,
+            receiptDetails: {
+              consumo: {
+                anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
+                totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
+              },
+              cargos: historicalReceiptToPreview.conceptosAplicados || [],
+              totalAPagar: historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'
+            },
+            receiptDates: {
+              currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
+              currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
+            }
+          })}
+        />
       )}
     </div>
   );
