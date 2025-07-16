@@ -64,15 +64,15 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             currentDepartamento={recibo.deptoInfo}
             calculatedReceiptDates={calculatedReceiptDates}
             isLoadingBillingConfig={isLoading}
-            totalAreaPropiedadesCliente={(recibo.deptoInfo.unidades || []).reduce((s, u) => s + u.area, 0)}
+            totalAreaPropiedadesCliente={(recibo.deptoInfo?.unidades || []).reduce((s, u) => s + u.area, 0)}
             consumoData={{
                 anterior: `${recibo.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                 actual: `${recibo.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                total: `${recibo.consumoAguaM3.toFixed(3)} m³`,
-                totalNumerico: recibo.consumoAguaM3,
+                total: `${(recibo.consumoAguaM3 || 0).toFixed(3)} m³`,
+                totalNumerico: recibo.consumoAguaM3 || 0,
             }}
-            cargosData={recibo.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) }))}
-            totalAPagarData={recibo.montoTotalReciboSoles.toFixed(2)}
+            cargosData={(recibo.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) }))}
+            totalAPagarData={(recibo.montoTotalReciboSoles || 0).toFixed(2)}
             verificacionImagenUrl={recibo.deptoInfo.url_foto_lectura_actual}
             verificacionImagenUrlAnterior={recibo.deptoInfo.url_foto_lectura_anterior}
             precioAguaM3={precioAguaM3}
