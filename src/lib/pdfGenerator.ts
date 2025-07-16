@@ -295,7 +295,7 @@ export async function generateReciboPDF({
 
     // --- UNIDADES INMOBILIARIAS ---
     const unidadesTableStartY = consumoTableEndY + 15; 
-    const unidadesData = departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
+    const unidadesData = (departamento.unidades || []).map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
     
     let participacionDisplayUnidades = "0.0000";
     if (departamento.participacion) {
