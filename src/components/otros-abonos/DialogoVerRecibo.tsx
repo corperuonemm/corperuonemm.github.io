@@ -1,4 +1,3 @@
-
 "use client";
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -29,7 +28,7 @@ interface DialogoVerReciboProps {
   isLoading: boolean;
   precioAguaM3: number | null;
   isHistorical?: boolean;
-  onDownload?: () => void; // Make onDownload optional
+  onDownload?: () => void;
 }
 
 const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
@@ -79,7 +78,7 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             isHistorical={isHistorical}
             />
         </div>
-         {isHistorical && onDownload && (
+         {onDownload && (
             <DialogFooter className="p-4 border-t">
                  <Button onClick={handleDownloadClick} disabled={isGeneratingPdf}>
                     {isGeneratingPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}

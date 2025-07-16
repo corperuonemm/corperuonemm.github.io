@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -19,7 +18,7 @@ import { es } from 'date-fns/locale';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
-// These types are now defined locally to avoid circular dependencies.
+
 export interface UnidadInmobiliariaPDF {
   tipo: string;
   numero: string;
@@ -105,6 +104,7 @@ export default function ReciboUsuarioPage() {
   const [currentDepartamento, setCurrentDepartamento] = useState<DepartamentoInfoPDF | undefined>();
   const [calculatedReceiptData, setCalculatedReceiptData] = useState<{ consumo: ConsumoData; cargos: CargoItem[]; totalAPagar: string; } | null>(null);
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
+  const [isVerReciboActualDialogOpen, setIsVerReciboActualDialogOpen] = useState(false);
 
   // State for historical receipts section
   const [selectedDeptIdForHistory, setSelectedDeptIdForHistory] = useState<string | undefined>();
@@ -112,6 +112,7 @@ export default function ReciboUsuarioPage() {
   const [selectedHistoricalPeriodId, setSelectedHistoricalPeriodId] = useState<string | undefined>();
   const [historicalReceiptToPreview, setHistoricalReceiptToPreview] = useState<any | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isVerReciboHistoricoDialogOpen, setIsVerReciboHistoricoDialogOpen] = useState(false);
 
   // Shared State
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
@@ -119,9 +120,6 @@ export default function ReciboUsuarioPage() {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [precioAguaM3, setPrecioAguaM3] = useState<number | null>(null);
   const [generalLogoUrl, setGeneralLogoUrl] = useState<string | null>(null);
-
-  const [isVerReciboHistoricoDialogOpen, setIsVerReciboHistoricoDialogOpen] = useState(false);
-
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -369,7 +367,6 @@ export default function ReciboUsuarioPage() {
     }
   };
 
-
   const handleSelectDeptForHistory = useCallback(async (compositeId: string | undefined) => {
     setSelectedDeptIdForHistory(compositeId);
     setSelectedHistoricalPeriodId(undefined);
@@ -450,35 +447,14 @@ export default function ReciboUsuarioPage() {
                     })}
                   </SelectContent>
                 </Select>
+                 <Button onClick={() => setIsVerReciboActualDialogOpen(true)} disabled={!currentDepartamento || !calculatedReceiptData || isLoadingCalculations}>
+                    {isLoadingCalculations ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Eye className="mr-2 h-4 w-4"/>}
+                    {isLoadingCalculations ? "Calculando..." : "Ver Recibo del Mes Actual"}
+                </Button>
               </div>
 
-              {(isLoadingDepartamentos || isLoadingCalculations) && selectedDepartamentoId ? (
-                <div className="flex justify-center items-center py-8 print:hidden"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando detalles del recibo...</p></div>
-              ) : currentDepartamento && calculatedReceiptData ? (
-                <>
-                  <ReciboPreview
-                    id="recibo-preview"
-                    selectedCondominio={condominioParaPreview}
-                    currentDepartamento={currentDepartamento}
-                    calculatedReceiptDates={calculatedReceiptDates}
-                    isLoadingBillingConfig={isLoadingBillingConfig}
-                    totalAreaPropiedadesCliente={(currentDepartamento.unidades || []).reduce((s, u) => s + u.area, 0)}
-                    consumoData={calculatedReceiptData.consumo}
-                    cargosData={calculatedReceiptData.cargos}
-                    totalAPagarData={calculatedReceiptData.totalAPagar}
-                    verificacionImagenUrl={currentDepartamento.url_foto_lectura_actual}
-                    verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
-                    precioAguaM3={precioAguaM3}
-                  />
-                  <CardFooter className="pt-8 flex justify-end print:hidden">
-                    <Button onClick={() => handleDownloadPdf(false)} disabled={isGeneratingPdf} className="w-full sm:w-auto text-base py-3 px-6" size="lg">
-                      {isGeneratingPdf ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Download className="mr-2 h-5 w-5" />}
-                      {isGeneratingPdf ? 'Generando PDF...' : 'Descargar Recibo en PDF'}
-                    </Button>
-                  </CardFooter>
-                </>
-              ) : (
-                <p className="text-center text-muted-foreground py-6 print:hidden">{selectedDepartamentoId ? 'Calculando datos...' : 'Selecciona un departamento para ver su recibo.'}</p>
+              {!selectedDepartamentoId && (
+                 <p className="text-center text-muted-foreground py-6 print:hidden">Selecciona un departamento para ver su recibo.</p>
               )}
             </>
           )}
@@ -513,15 +489,34 @@ export default function ReciboUsuarioPage() {
         </Card>
       )}
 
+      {currentDepartamento && calculatedReceiptData && (
+          <DialogoVerRecibo
+            isOpen={isVerReciboActualDialogOpen}
+            onOpenChange={setIsVerReciboActualDialogOpen}
+            recibo={{
+                deptoInfo: currentDepartamento,
+                consumoAguaM3: calculatedReceiptData.consumo.totalNumerico,
+                conceptosAplicados: calculatedReceiptData.cargos.map(c => ({nombre: c.concepto, monto: parseFloat(c.monto)})),
+                montoTotalReciboSoles: parseFloat(calculatedReceiptData.totalAPagar),
+            }}
+            condominio={condominioParaPreview}
+            calculatedReceiptDates={calculatedReceiptDates}
+            isLoading={isLoadingCalculations || isLoadingBillingConfig}
+            precioAguaM3={precioAguaM3}
+            isHistorical={false}
+            onDownload={() => handleDownloadPdf(false)}
+          />
+      )}
+
       {historicalReceiptToPreview && (
         <DialogoVerRecibo
           isOpen={isVerReciboHistoricoDialogOpen}
           onOpenChange={setIsVerReciboHistoricoDialogOpen}
           recibo={{
             deptoInfo: historicalReceiptToPreview.deptoInfoSnapshot,
-            consumoAguaM3: historicalReceiptToPreview.consumoAguaM3,
+            consumoAguaM3: historicalReceiptToPreview.consumoAguaM3 || 0,
             conceptosAplicados: historicalReceiptToPreview.conceptosAplicados || [],
-            montoTotalReciboSoles: historicalReceiptToPreview.montoTotal,
+            montoTotalReciboSoles: historicalReceiptToPreview.montoTotal || 0,
           }}
           condominio={condominioParaPreview}
           calculatedReceiptDates={{
