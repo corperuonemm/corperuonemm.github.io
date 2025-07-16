@@ -1,3 +1,0 @@
-... ]]></content>`**: Esta es la parte más importante.
-    *   La etiqueta `<content>` contiene el **contenido final y completo** del archivo. No es un fragmento ni un "diff" (lo que se agregó o quitó), sino el archivo entero tal como debe quedar después del cambio.
-    *   El `<![CDATA[...
