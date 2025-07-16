@@ -79,7 +79,7 @@ function LayoutShell({ children, logoHref }: LayoutShellProps) {
       items: [
         { 
           href: "/mi-edificio", icon: CalendarDays, label: "Fecha Facturación", tooltip: "Configurar Ciclo de Facturación",
-          condition: (currentRole) => ['gerente', 'supervisor', 'administrador'].includes(currentRole as string)
+          condition: (currentRole) => ['gerente', 'supervisor'].includes(currentRole as string)
         },
         { 
           href: "/facturacion-agua", icon: Droplets, label: "Registro Contómetro", tooltip: "Registrar Lecturas de Agua",
