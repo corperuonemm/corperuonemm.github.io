@@ -344,25 +344,28 @@ export async function generateReciboPDF({
     const paymentInfoStartY = currentY;
 
     // Determine correct payment details
+    const { cobros } = condominio || {};
+    const { etapaNombreTitularCuenta, etapaBancoRecaudacion, etapaCuentaRecaudacion, etapaCci, torreNombreTitularCuenta, torreBancoRecaudacion, torreCuentaRecaudacion, torreCci } = departamento || {};
+    
     let datosPagoFinales = {
         nombreTitularCuenta: condominio.nombreTitularCuenta,
         bancoRecaudacion: condominio.bancoRecaudacion,
         cuentaRecaudacion: condominio.cuentaRecaudacion,
         cci: condominio.cci,
     };
-    if (condominio.cobros === 'etapa') {
+    if (cobros === 'etapa') {
         datosPagoFinales = {
-            nombreTitularCuenta: departamento.etapaNombreTitularCuenta,
-            bancoRecaudacion: departamento.etapaBancoRecaudacion,
-            cuentaRecaudacion: departamento.etapaCuentaRecaudacion,
-            cci: departamento.etapaCci,
+            nombreTitularCuenta: etapaNombreTitularCuenta,
+            bancoRecaudacion: etapaBancoRecaudacion,
+            cuentaRecaudacion: etapaCuentaRecaudacion,
+            cci: etapaCci,
         };
-    } else if (condominio.cobros === 'torre') {
+    } else if (cobros === 'torre') {
         datosPagoFinales = {
-            nombreTitularCuenta: departamento.torreNombreTitularCuenta,
-            bancoRecaudacion: departamento.torreBancoRecaudacion,
-            cuentaRecaudacion: departamento.torreCuentaRecaudacion,
-            cci: departamento.torreCci,
+            nombreTitularCuenta: torreNombreTitularCuenta,
+            bancoRecaudacion: torreBancoRecaudacion,
+            cuentaRecaudacion: torreCuentaRecaudacion,
+            cci: torreCci,
         };
     }
 

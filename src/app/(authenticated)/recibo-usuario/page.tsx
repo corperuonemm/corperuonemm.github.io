@@ -95,7 +95,7 @@ interface HistoricalReceipt {
 
 export default function ReciboUsuarioPage() {
   const { role } = useAuth();
-  const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } from useCondominio();
+  const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
   const { toast } = useToast();
 
   const [registeredDepartamentos, setRegisteredDepartamentos] = useState<DepartamentoInfoPDF[]>([]);
@@ -166,18 +166,26 @@ export default function ReciboUsuarioPage() {
           const deptosSnapshot = await getDocs(deptosCollectionRef);
           deptosSnapshot.forEach((deptoDocSnap) => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            
+            const { nombreTitularCuenta: torreNombreTitularCuenta, bancoRecaudacion: torreBancoRecaudacion, cuentaRecaudacion: torreCuentaRecaudacion, cci: torreCci } = torreData || {};
+            const { nombreTitularCuentaEtapa, bancoRecaudacionEtapa, cuentaRecaudacionEtapa, cciEtapa } = etapaData || {};
+
             allDepts.push({
               id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
               nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
               unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-              etapaNombre: etapaData.nombre || 'N/A', torreNombre: torreData.nombre || 'N/A',
+              etapaNombre: etapaData?.nombre || 'N/A', torreNombre: torreData?.nombre || 'N/A',
               correo: data.correo, celular: data.celular,
               lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
               url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
               participacion: data.participacion?.toString(),
-              etapaNombreTitularCuenta: etapaData.nombreTitularCuentaEtapa || null, etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa || null, etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa || null, etapaCci: etapaData.cciEtapa || null,
-              torreNombreTitularCuenta: torreData.nombreTitularCuentaTorre || null, torreBancoRecaudacion: torreData.bancoRecaudacionTorre || null, torreCuentaRecaudacion: torreData.cuentaRecaudacionTorre || null, torreCci: torreData.cciTorre || null,
+              etapaNombreTitularCuenta: nombreTitularCuentaEtapa || null,
+              etapaBancoRecaudacion: bancoRecaudacionEtapa || null,
+              etapaCuentaRecaudacion: cuentaRecaudacionEtapa || null,
+              etapaCci: cciEtapa || null,
+              torreNombreTitularCuenta: torreNombreTitularCuenta || null, 
+              torreBancoRecaudacion: torreBancoRecaudacion || null, 
+              torreCuentaRecaudacion: torreCuentaRecaudacion || null, 
+              torreCci: torreCci || null,
             });
           });
         }
@@ -327,40 +335,41 @@ export default function ReciboUsuarioPage() {
   
   const handleDownloadPdf = async () => {
     setIsGeneratingPdf(true);
-    try {
-        let pdfData;
-        if (historicalReceiptToPreview) {
-            pdfData = {
-                condominio: { ...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl },
-                departamento: historicalReceiptToPreview.deptoInfoSnapshot,
-                receiptDates: {
-                    currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
-                    currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
-                },
-                consumo: {
-                    anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                    actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                    total: `${(historicalReceiptToPreview.consumoAguaM3 ?? 0).toFixed(3)} m³`,
-                    totalNumerico: historicalReceiptToPreview.consumoAguaM3 ?? 0,
-                },
-                cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
-                totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
-            };
-        } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
-            pdfData = {
-                condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
-                departamento: currentDepartamento,
-                receiptDates: calculatedReceiptDates,
-                consumo: calculatedReceiptData.consumo,
-                cargos: calculatedReceiptData.cargos,
-                totalAPagar: calculatedReceiptData.totalAPagar,
-            };
-        } else {
-            toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
-            setIsGeneratingPdf(false);
-            return;
-        }
+    let pdfData;
+    if (historicalReceiptToPreview) {
+        const deptoInfoSnapshot = historicalReceiptToPreview.deptoInfoSnapshot;
+        pdfData = {
+            condominio: { ...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl },
+            departamento: deptoInfoSnapshot,
+            receiptDates: {
+                currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
+                currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
+            },
+            consumo: {
+                anterior: `${deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                actual: `${deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                total: `${(historicalReceiptToPreview.consumoAguaM3 ?? 0).toFixed(3)} m³`,
+                totalNumerico: historicalReceiptToPreview.consumoAguaM3 ?? 0,
+            },
+            cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
+            totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
+        };
+    } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
+        pdfData = {
+            condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
+            departamento: currentDepartamento,
+            receiptDates: calculatedReceiptDates,
+            consumo: calculatedReceiptData.consumo,
+            cargos: calculatedReceiptData.cargos,
+            totalAPagar: calculatedReceiptData.totalAPagar,
+        };
+    } else {
+        toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
+        setIsGeneratingPdf(false);
+        return;
+    }
 
+    try {
         const pdfDoc = await generateReciboPDF(pdfData as any);
         if (pdfDoc) {
             const fileName = `Recibo_${pdfData.condominio?.nombre?.replace(/\s+/g, '_') || 'Condo'}_${pdfData.departamento?.numeroDepto || 'Depto'}.pdf`;
@@ -515,7 +524,7 @@ export default function ReciboUsuarioPage() {
             </div>
              {historicalReceiptToPreview ? (
                 <>
-                 <Button onClick={() => handleDownloadPdf()} disabled={isGeneratingPdf} className="mb-4">
+                 <Button onClick={handleDownloadPdf} disabled={isGeneratingPdf} className="mb-4">
                     {isGeneratingPdf ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4"/>}
                     Descargar PDF del Historial
                  </Button>
@@ -554,3 +563,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
