@@ -340,8 +340,13 @@ export default function ReciboUsuarioPage() {
                 totalAPagar: (dataForPdf.montoTotal || 0).toFixed(2),
             };
         } else if (!isHistorical && currentDepartamento && calculatedReceiptData) {
+            const condominioParaPdf: CondominioInfoPDF | null = selectedCondominio ? {
+                ...selectedCondominio,
+                logoReciboUrl: generalLogoUrl,
+            } : null;
+
             pdfData = {
-                condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
+                condominio: condominioParaPdf,
                 departamento: currentDepartamento,
                 receiptDates: calculatedReceiptDates,
                 totalArea: (currentDepartamento.unidades || []).reduce((s, u) => s + u.area, 0),
@@ -355,15 +360,16 @@ export default function ReciboUsuarioPage() {
             return;
         }
 
-        const pdfDoc = await generateReciboPDF(pdfData);
+        const pdfDoc = await generateReciboPDF(pdfData as any);
         if (pdfDoc) {
-            const fileName = `Recibo_${pdfData.condominio?.nombre?.replace(/\s+/g, '_')}_${pdfData.departamento?.numeroDepto}.pdf`;
+            const fileName = `Recibo_${pdfData.condominio?.nombre?.replace(/\s+/g, '_') || 'Condo'}_${pdfData.departamento?.numeroDepto || 'Depto'}.pdf`;
             pdfDoc.save(fileName);
             toast({ title: "PDF descargado", description: `Se ha descargado ${fileName}` });
         } else {
             throw new Error("Fallo en la generación del PDF.");
         }
     } catch (error) {
+        console.error("Error en handleDownloadPdf:", error);
         toast({ title: "Error al generar PDF", variant: "destructive" });
     } finally {
         setIsGeneratingPdf(false);
@@ -524,7 +530,7 @@ export default function ReciboUsuarioPage() {
             conceptosAplicados: historicalReceiptToPreview.conceptosAplicados || [],
             montoTotalReciboSoles: historicalReceiptToPreview.montoTotal,
           }}
-          condominio={{...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl}}
+          condominio={condominioParaPreview}
           calculatedReceiptDates={{
             currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
             currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
@@ -538,5 +544,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-
-
