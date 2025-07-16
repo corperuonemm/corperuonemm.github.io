@@ -64,7 +64,7 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             currentDepartamento={recibo.deptoInfo}
             calculatedReceiptDates={calculatedReceiptDates}
             isLoadingBillingConfig={isLoading}
-            totalAreaPropiedadesCliente={recibo.deptoInfo.unidades.reduce((s, u) => s + u.area, 0)}
+            totalAreaPropiedadesCliente={(recibo.deptoInfo.unidades || []).reduce((s, u) => s + u.area, 0)}
             consumoData={{
                 anterior: `${recibo.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                 actual: `${recibo.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
