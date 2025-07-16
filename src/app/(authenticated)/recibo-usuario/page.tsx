@@ -329,27 +329,20 @@ export default function ReciboUsuarioPage() {
                     currentMonthEmissionDate: dataForPdf.fechaEmision ? format(dataForPdf.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
                     currentMonthDueDate: dataForPdf.fechaVencimiento ? format(dataForPdf.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
                 },
-                totalArea: (dataForPdf.deptoInfoSnapshot?.unidades || []).reduce((s:number, u:any) => s + (u.area || 0), 0),
                 consumo: {
                     anterior: `${dataForPdf.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                     actual: `${dataForPdf.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                    total: `${(dataForPdf.consumoAguaM3 || 0).toFixed(3)} m³`,
-                    totalNumerico: dataForPdf.consumoAguaM3 || 0,
+                    total: `${(dataForPdf.consumoAguaM3 ?? 0).toFixed(3)} m³`,
+                    totalNumerico: dataForPdf.consumoAguaM3 ?? 0,
                 },
-                cargos: (dataForPdf.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto || 0).toFixed(2) })),
-                totalAPagar: (dataForPdf.montoTotal || 0).toFixed(2),
+                cargos: (dataForPdf.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
+                totalAPagar: (dataForPdf.montoTotal ?? 0).toFixed(2),
             };
-        } else if (!isHistorical && currentDepartamento && calculatedReceiptData) {
-            const condominioParaPdf: CondominioInfoPDF | null = selectedCondominio ? {
-                ...selectedCondominio,
-                logoReciboUrl: generalLogoUrl,
-            } : null;
-
+        } else if (!isHistorical && currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
             pdfData = {
-                condominio: condominioParaPdf,
+                condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
                 departamento: currentDepartamento,
                 receiptDates: calculatedReceiptDates,
-                totalArea: (currentDepartamento.unidades || []).reduce((s, u) => s + u.area, 0),
                 consumo: calculatedReceiptData.consumo,
                 cargos: calculatedReceiptData.cargos,
                 totalAPagar: calculatedReceiptData.totalAPagar,

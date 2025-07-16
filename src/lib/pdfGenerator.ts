@@ -51,7 +51,6 @@ export async function generateReciboPDF({
   condominio,
   departamento,
   receiptDates,
-  totalArea,
   consumo,
   cargos,
   totalAPagar,
@@ -59,7 +58,6 @@ export async function generateReciboPDF({
   condominio: CondominioInfoPDF | null;
   departamento: DepartamentoInfoPDF | undefined;
   receiptDates: CalculatedReceiptDates | null;
-  totalArea: number;
   consumo: ConsumoData;
   cargos: CargoItem[];
   totalAPagar: string;
@@ -68,6 +66,9 @@ export async function generateReciboPDF({
     console.error("PDF Generation: Missing essential data.");
     return null;
   }
+  
+  const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
+
 
   // --- PDF STYLING ---
   // Dynamically get colors from the current theme
@@ -295,7 +296,7 @@ export async function generateReciboPDF({
 
     // --- UNIDADES INMOBILIARIAS ---
     const unidadesTableStartY = consumoTableEndY + 15; 
-    const unidadesData = (departamento.unidades || []).map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, u.area.toFixed(2)]);
+    const unidadesData = (departamento.unidades || []).map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]);
     
     let participacionDisplayUnidades = "0.0000";
     if (departamento.participacion) {
