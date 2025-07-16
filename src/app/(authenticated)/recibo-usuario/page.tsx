@@ -498,7 +498,7 @@ export default function ReciboUsuarioPage() {
             conceptosAplicados: historicalReceiptToPreview.conceptosAplicados || [],
             montoTotalReciboSoles: historicalReceiptToPreview.montoTotal,
           }}
-          condominio={{...historicalReceiptToPreview.condominioInfoSnapshot, logoReciboUrl: generalLogoUrl}}
+          condominio={{...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl}}
           calculatedReceiptDates={{
             currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
             currentMonthDueDate: historicalReceiptToPreview.fechaVencimiento ? format(historicalReceiptToPreview.fechaVencimiento.toDate(), 'PPP', { locale: es }) : 'N/A',
@@ -512,11 +512,11 @@ export default function ReciboUsuarioPage() {
               consumo: {
                 anterior: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                 actual: `${historicalReceiptToPreview.deptoInfoSnapshot?.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                total: `${historicalReceiptToPreview.consumoAguaM3?.toFixed(3) || '0.000'} m³`,
+                total: `${(historicalReceiptToPreview.consumoAguaM3 || 0).toFixed(3)} m³`,
                 totalNumerico: historicalReceiptToPreview.consumoAguaM3 || 0,
               },
               cargos: historicalReceiptToPreview.conceptosAplicados || [],
-              totalAPagar: historicalReceiptToPreview.montoTotal?.toFixed(2) || '0.00'
+              totalAPagar: (historicalReceiptToPreview.montoTotal || 0).toFixed(2)
             },
             receiptDates: {
               currentMonthEmissionDate: historicalReceiptToPreview.fechaEmision ? format(historicalReceiptToPreview.fechaEmision.toDate(), 'PPP', { locale: es }) : 'N/A',
@@ -528,3 +528,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
