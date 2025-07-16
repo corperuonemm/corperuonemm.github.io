@@ -821,8 +821,8 @@ export default function FacturacionIndividualPage() {
   if (isLoadingCondominio) return (<div className="flex flex-col items-center justify-center h-64"><Loader2 className="h-12 w-12 animate-spin text-primary mb-4" /><p className="text-muted-foreground">Cargando...</p></div>);
 
   return (
-    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador']}>
-      <div className="flex flex-col gap-5 max-w-3xl mx-auto">
+    <>
+      <div className="flex flex-col gap-5 mx-auto max-w-3xl w-full">
         <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
             <div className="flex items-center gap-2">
                 <FileText className="h-6 w-6 text-primary" />
@@ -874,7 +874,9 @@ export default function FacturacionIndividualPage() {
             forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
           />
         )}
+      </div>
 
+      <div className="w-full">
         {modoFacturacion === 'general' && selectedCondominio && (
           <>
             <HistorialConceptosTable
@@ -1000,88 +1002,90 @@ export default function FacturacionIndividualPage() {
             </CardContent>
           </Card>
         )}
-
-        <AlertDialog open={isDeleteSuministroAguaDialogOpen} onOpenChange={setIsDeleteSuministroAguaDialogOpen}>
-            <AlertDialogPrimContent>
-                <AlertDialogPrimHeader>
-                    <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogPrimTitle>
-                    <AlertDialogPrimDescription>
-                        Estás a punto de eliminar el registro del suministro N° <strong className="text-foreground">{suministroAguaAEliminar?.numeroSuministroPrincipal}</strong>. Esta acción no se puede deshacer. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
-                    </AlertDialogPrimDescription>
-                </AlertDialogPrimHeader>
-                <div className="py-2">
-                    <Label htmlFor="delete-suministro-confirm-input" className="sr-only">Confirmar</Label>
-                    <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
-                </div>
-                <AlertDialogPrimFooter>
-                    <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
-                        {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
-                    </AlertDialogAction>
-                </AlertDialogPrimFooter>
-            </AlertDialogPrimContent>
-        </AlertDialog>
-
-        <AlertDialog open={isPreEditConfirmOpen} onOpenChange={setIsPreEditConfirmOpen}>
-            <AlertDialogPrimContent>
-                <AlertDialogPrimHeader>
-                    <AlertDialogPrimTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500"/>¿Confirmar Edición?</AlertDialogPrimTitle>
-                    <AlertDialogPrimDescription>
-                        Vas a editar el suministro N° <strong className="text-foreground">{suministroForPreEditConfirm?.numeroSuministroPrincipal}</strong>.
-                        Cualquier cambio podría afectar cálculos o reportes previos basados en los datos actuales.
-                        ¿Estás seguro de que deseas continuar?
-                    </AlertDialogPrimDescription>
-                </AlertDialogPrimHeader>
-                <AlertDialogPrimFooter>
-                    <AlertDialogCancel onClick={handleCancelPreEditConfirmation}>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleConfirmAndProceedWithEdit}>
-                        Continuar Editando
-                    </AlertDialogAction>
-                </AlertDialogPrimFooter>
-            </AlertDialogPrimContent>
-        </AlertDialog>
-
-        {dataForConfirmation && (
-          <SuministroAguaConfirmDialog
-            isOpen={isConfirmDialogOpen}
-            onOpenChange={setIsConfirmDialogOpen}
-            selectedCondominioNombre={selectedCondominio?.nombre}
-            suministroDataForDialog={dataForConfirmation}
-            consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
-            precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-            etapasDisponibles={etapasDisponibles}
-            onSubmitSuministroAgua={onSubmitSuministroAgua}
-            isSubmittingSuministro={isSubmittingSuministro}
-          />
-        )}
-
-        {isEditSuministroDialogOpen && suministroToEditInDialog && selectedCondominio && (
-          <EditSuministroAguaDialog
-            isOpen={isEditSuministroDialogOpen}
-            onOpenChange={setIsEditSuministroDialogOpen}
-            suministroToEdit={suministroToEditInDialog}
-            historialSuministrosAgua={historialSuministrosAgua}
-            selectedCondominioId={selectedCondominio.id}
-            selectedCondominioNombre={selectedCondominio.nombre}
-            etapasDisponibles={etapasDisponibles}
-            memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic}
-            memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}
-            isLoadingEtapas={isLoadingEtapas}
-            onSuccessfulEdit={() => {
-              fetchHistorialSuministrosAgua();
-              setIsEditSuministroDialogOpen(false);
-              setSuministroToEditInDialog(null);
-              setForceUnlockAllSubUnitAnteriores(false);
-            }}
-          />
-        )}
       </div>
-    </ProtectedRouteClient>
+
+      <AlertDialog open={isDeleteSuministroAguaDialogOpen} onOpenChange={setIsDeleteSuministroAguaDialogOpen}>
+          <AlertDialogPrimContent>
+              <AlertDialogPrimHeader>
+                  <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogPrimTitle>
+                  <AlertDialogPrimDescription>
+                      Estás a punto de eliminar el registro del suministro N° <strong className="text-foreground">{suministroAguaAEliminar?.numeroSuministroPrincipal}</strong>. Esta acción no se puede deshacer. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
+                  </AlertDialogPrimDescription>
+              </AlertDialogPrimHeader>
+              <div className="py-2">
+                  <Label htmlFor="delete-suministro-confirm-input" className="sr-only">Confirmar</Label>
+                  <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
+              </div>
+              <AlertDialogPrimFooter>
+                  <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
+                      {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
+                  </AlertDialogAction>
+              </AlertDialogPrimFooter>
+          </AlertDialogPrimContent>
+      </AlertDialog>
+
+      <AlertDialog open={isPreEditConfirmOpen} onOpenChange={setIsPreEditConfirmOpen}>
+          <AlertDialogPrimContent>
+              <AlertDialogPrimHeader>
+                  <AlertDialogPrimTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500"/>¿Confirmar Edición?</AlertDialogPrimTitle>
+                  <AlertDialogPrimDescription>
+                      Vas a editar el suministro N° <strong className="text-foreground">{suministroForPreEditConfirm?.numeroSuministroPrincipal}</strong>.
+                      Cualquier cambio podría afectar cálculos o reportes previos basados en los datos actuales.
+                      ¿Estás seguro de que deseas continuar?
+                  </AlertDialogPrimDescription>
+              </AlertDialogPrimHeader>
+              <AlertDialogPrimFooter>
+                  <AlertDialogCancel onClick={handleCancelPreEditConfirmation}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleConfirmAndProceedWithEdit}>
+                      Continuar Editando
+                  </AlertDialogAction>
+              </AlertDialogPrimFooter>
+          </AlertDialogPrimContent>
+      </AlertDialog>
+
+      {dataForConfirmation && (
+        <SuministroAguaConfirmDialog
+          isOpen={isConfirmDialogOpen}
+          onOpenChange={setIsConfirmDialogOpen}
+          selectedCondominioNombre={selectedCondominio?.nombre}
+          suministroDataForDialog={dataForConfirmation}
+          consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
+          precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+          etapasDisponibles={etapasDisponibles}
+          onSubmitSuministroAgua={onSubmitSuministroAgua}
+          isSubmittingSuministro={isSubmittingSuministro}
+        />
+      )}
+
+      {isEditSuministroDialogOpen && suministroToEditInDialog && selectedCondominio && (
+        <EditSuministroAguaDialog
+          isOpen={isEditSuministroDialogOpen}
+          onOpenChange={setIsEditSuministroDialogOpen}
+          suministroToEdit={suministroToEditInDialog}
+          historialSuministrosAgua={historialSuministrosAgua}
+          selectedCondominioId={selectedCondominio.id}
+          selectedCondominioNombre={selectedCondominio.nombre}
+          etapasDisponibles={etapasDisponibles}
+          memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic}
+          memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}
+          isLoadingEtapas={isLoadingEtapas}
+          onSuccessfulEdit={() => {
+            fetchHistorialSuministrosAgua();
+            setIsEditSuministroDialogOpen(false);
+            setSuministroToEditInDialog(null);
+            setForceUnlockAllSubUnitAnteriores(false);
+          }}
+        />
+      )}
+    </>
   );
 }
     
 
     
+
+
 
 
 
