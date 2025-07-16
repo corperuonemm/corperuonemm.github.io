@@ -41,8 +41,15 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
   const handleDownloadClick = async () => {
     if (onDownload) {
         setIsGeneratingPdf(true);
-        await onDownload();
-        setIsGeneratingPdf(false);
+        // The onDownload function is expected to be async and will handle the PDF generation logic.
+        try {
+          await onDownload();
+        } catch (error) {
+          console.error("Error during PDF download process:", error);
+          // Toast message for error should be handled inside the onDownload implementation itself.
+        } finally {
+          setIsGeneratingPdf(false);
+        }
     }
   };
 
@@ -63,12 +70,12 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
             currentDepartamento={recibo.deptoInfo}
             calculatedReceiptDates={calculatedReceiptDates}
             isLoadingBillingConfig={isLoading}
-            totalAreaPropiedadesCliente={(recibo.deptoInfo?.unidades || []).reduce((s, u) => s + u.area, 0)}
+            totalAreaPropiedadesCliente={(recibo.deptoInfo?.unidades || []).reduce((s, u) => s + (u.area || 0), 0)}
             consumoData={{
                 anterior: `${recibo.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                 actual: `${recibo.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                total: `${(recibo.consumoAguaM3 || 0).toFixed(3)} m³`,
-                totalNumerico: recibo.consumoAguaM3 || 0,
+                total: `${(recibo.consumoAguaM3 ?? 0).toFixed(3)} m³`,
+                totalNumerico: recibo.consumoAguaM3 ?? 0,
             }}
             cargosData={(recibo.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) }))}
             totalAPagarData={(recibo.montoTotalReciboSoles || 0).toFixed(2)}
