@@ -1,4 +1,3 @@
-
 "use client";
 import * as React from 'react';
 import { Loader2, Building2 } from "lucide-react";
@@ -6,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc, orderBy } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -105,15 +104,24 @@ export default function RegistroContometroPage() {
       const allDepts: DepartamentoInfo[] = [];
       try {
         const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
-        const etapasSnapshot = await getDocs(etapasCollectionRef);
+        // Ordenar etapas por fecha de creación
+        const qEtapas = firestoreQuery(etapasCollectionRef, orderBy("createdAt", "asc"));
+        const etapasSnapshot = await getDocs(qEtapas);
+
         for (const etapaDoc of etapasSnapshot.docs) {
           const etapaData = etapaDoc.data();
           const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
-          const torresSnapshot = await getDocs(torresCollectionRef);
+          // Ordenar torres por fecha de creación
+          const qTorres = firestoreQuery(torresCollectionRef, orderBy("createdAt", "asc"));
+          const torresSnapshot = await getDocs(qTorres);
+
           for (const torreDoc of torresSnapshot.docs) {
             const torreData = torreDoc.data();
             const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-            const deptosSnapshot = await getDocs(deptosCollectionRef);
+            // Ordenar departamentos por su ID (número)
+            const qDeptos = firestoreQuery(deptosCollectionRef, orderBy("numero", "asc"));
+            const deptosSnapshot = await getDocs(qDeptos);
+
             deptosSnapshot.forEach((deptoDocSnap) => {
               const data = deptoDocSnap.data() as FirestoreDepartamentoData;
               const etapaNombreCompleto = etapaData.nombre || 'N/A';
@@ -138,7 +146,6 @@ export default function RegistroContometroPage() {
             });
           }
         }
-        allDepts.sort((a, b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
         setRegisteredDepartamentos(allDepts);
       } catch (error) {
         console.error("Error fetching departamentos:", error);
