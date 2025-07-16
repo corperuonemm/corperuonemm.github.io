@@ -104,8 +104,10 @@ export async function generateReciboPDF({
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
     const fontSizeTitle = 18;
-    const fontSizeCondoName = 16;
-    const fontSizeSubtitle = 9;
+    const fontSizeCondoName = 12; // Adjusted for new position
+    const fontSizeBrand = 16;
+    const fontSizeBrandSub = 10;
+    const fontSizeBrandSmall = 8;
     const fontSizeSectionTitle = 11;
     const fontSizeRegular = 10;
     const fontSizeSmall = 9;
@@ -134,21 +136,28 @@ export async function generateReciboPDF({
         console.error("PDF: Error adding logo image:", imgError);
         doc.setTextColor(...themeColors.primaryForeground);
         doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
-        doc.text("Corperu", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
-        doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
+        doc.text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center' });
       }
     } else {
       doc.setTextColor(...themeColors.primaryForeground);
       doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'bold');
-      doc.text("Corperu", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) - (fontSizeSubtitle / 2) + 2, { align: 'center' });
-      doc.text("One", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2) + (fontSizeSubtitle / 2) + 2, { align: 'center' });
+      doc.text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center' });
     }
 
     doc.setTextColor(...themeColors.primaryForeground);
-    const textBlockX = logoX + logoBoxSize + 10;
-    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Condominio", textBlockX, 26);
-    doc.setFontSize(fontSizeSubtitle).setFont('helvetica', 'normal').text("Corperuone Servicios Generales S.a.C.S.", textBlockX, 39);
-    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, 30, { align: 'right', baseline: 'middle' });
+    const brandBlockX = logoX + logoBoxSize + 10;
+    let brandY = 24;
+    doc.setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
+    brandY += fontSizeBrand * 0.7; // Adjust line height
+    doc.setFontSize(fontSizeBrandSub).setFont('helvetica', 'bold').text("ADMINISTRACION", brandBlockX, brandY);
+    brandY += fontSizeBrandSub * 0.9;
+    doc.setFontSize(fontSizeBrandSmall).setFont('helvetica', 'normal').text("EDIFICIOS Y CONDOMINIOS", brandBlockX, brandY);
+
+
+    let rightHeaderY = 24;
+    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", pageWidth - margin, rightHeaderY, { align: 'right' });
+    rightHeaderY += fontSizeCondoName + 4;
+    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, rightHeaderY, { align: 'right' });
 
     currentY = 60 + 20;
 
