@@ -1,7 +1,7 @@
 
 "use client";
 import * as React from 'react';
-import { Loader2, Building2, Upload, FileClock, FileUp } from "lucide-react";
+import { Loader2, Building2, Upload } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from '@/components/ui/button';
+import PrecioM3ManagementCard from '@/components/facturacion-agua/PrecioM3ManagementCard';
 
 
 export interface DepartamentoInfo {
@@ -89,13 +90,24 @@ export default function RegistroContometroPage() {
 
   const [isSubmittingLecturaDepto, setIsSubmittingLecturaDepto] = React.useState<boolean>(false);
   const [isConfirmNoPhotoOpen, setIsConfirmNoPhotoOpen] = React.useState(false);
+  
+  // State for PrecioM3ManagementCard
+  const [isLoadingDatosRecibo, setIsLoadingDatosRecibo] = React.useState(true);
+  const [datosReciboGuardados, setDatosReciboGuardados] = React.useState<DocumentoMesDatosReciboAgua | null>(null);
+  const [isEditingDatosRecibo, setIsEditingDatosRecibo] = React.useState(false);
+  const [fechaReciboInput, setFechaReciboInput] = React.useState<Date | undefined>();
+  const [lecturaAnteriorGeneralInput, setLecturaAnteriorGeneralInput] = React.useState<string>("");
+  const [lecturaActualGeneralInput, setLecturaActualGeneralInput] = React.useState<string>("");
+  const [montoReciboInput, setMontoReciboInput] = React.useState<string>("");
+  const [isProcessingDatosRecibo, setIsProcessingDatosRecibo] = React.useState(false);
+
 
   const currentDepartamento = React.useMemo(() => {
     if (!selectedDepartamentoId) return undefined;
     return registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
   }, [selectedDepartamentoId, registeredDepartamentos]);
 
-  const isFormularioLecturasHabilitado = !!selectedCondominio;
+  const isFormularioLecturasHabilitado = !!selectedCondominio && !isEditingDatosRecibo;
 
 
   React.useEffect(() => {
@@ -108,21 +120,18 @@ export default function RegistroContometroPage() {
       const allDepts: DepartamentoInfo[] = [];
       try {
         const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
-        // Ordenar etapas por fecha de creación
         const qEtapas = firestoreQuery(etapasCollectionRef, orderBy("createdAt", "asc"));
         const etapasSnapshot = await getDocs(qEtapas);
 
         for (const etapaDoc of etapasSnapshot.docs) {
           const etapaData = etapaDoc.data();
           const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
-          // Ordenar torres por fecha de creación
           const qTorres = firestoreQuery(torresCollectionRef, orderBy("createdAt", "asc"));
           const torresSnapshot = await getDocs(qTorres);
 
           for (const torreDoc of torresSnapshot.docs) {
             const torreData = torreDoc.data();
             const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-            // Ordenar departamentos por su ID (número)
             const qDeptos = firestoreQuery(deptosCollectionRef, orderBy("numero", "asc"));
             const deptosSnapshot = await getDocs(qDeptos);
 
@@ -425,41 +434,20 @@ export default function RegistroContometroPage() {
             </Card>
 
             <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-lg">Carga Masiva de Lecturas de Agua</CardTitle>
-                    <CardDescription>Selecciona el tipo de carga masiva que deseas realizar.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                     <Card className="shadow-md rounded-xl hover:shadow-lg transition-shadow">
-                        <CardHeader className="text-center pb-2">
-                          <div className="mx-auto bg-primary/10 p-2 rounded-full w-fit mb-2">
-                            <FileClock className="h-6 w-6 text-primary" />
-                          </div>
-                          <CardTitle className="text-lg font-bold">Carga Masiva ANTERIOR</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-xs text-muted-foreground">
-                            Sube las lecturas del mes pasado para establecer la base de consumo. (Funcionalidad en desarrollo).
-                          </p>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="shadow-md rounded-xl hover:shadow-lg transition-shadow">
-                        <CardHeader className="text-center pb-2">
-                          <div className="mx-auto bg-primary/10 p-2 rounded-full w-fit mb-2">
-                            <FileUp className="h-6 w-6 text-primary" />
-                          </div>
-                          <CardTitle className="text-lg font-bold">Carga Masiva ACTUAL</CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-4 text-center">
-                          <p className="text-xs text-muted-foreground">
-                            Sube las lecturas del mes en curso para calcular la facturación. (Funcionalidad en desarrollo).
-                          </p>
-                        </CardContent>
-                      </Card>
-                  </div>
-                </CardContent>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-lg">Carga Masiva de Lecturas de Agua</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center gap-2">
+                <p className="text-sm text-muted-foreground text-center">
+                  Sube un archivo Excel para registrar múltiples lecturas a la vez.
+                </p>
+                <Link href="/facturacion-agua/carga-masiva" passHref>
+                  <Button variant="outline">
+                    <Upload className="mr-2 h-4 w-4" />
+                    Ir a Carga Masiva
+                  </Button>
+                </Link>
+              </CardContent>
             </Card>
           </>
         )}
