@@ -1,3 +1,4 @@
+
 "use client";
 
 import React from 'react';
@@ -10,7 +11,7 @@ import ProtectedRouteClient from '@/components/auth/ProtectedRouteClient';
 export default function CargaMasivaPage() {
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador', 'agente_lecturas']}>
-      <div className="flex flex-col items-center justify-center min-h-screen bg-muted p-4 sm:p-6">
+      <div className="flex flex-col items-center justify-center min-h-screen p-4 sm:p-6">
         <Card className="w-full max-w-4xl shadow-2xl rounded-2xl">
           <CardHeader className="text-center">
             <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-4">
