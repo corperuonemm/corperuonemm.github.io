@@ -31,7 +31,7 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { format, subMonths, getYear, getMonth, startOfMonth as startOfMonthFns } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -300,66 +300,67 @@ export default function RegistroContometroPage() {
   }, [selectedCondominio, fetchEtapas]);
 
   // --- LOGIC FOR INDIVIDUAL READING FORM ---
-  React.useEffect(() => {
-    if (!selectedCondominio || !selectedCondominio.id) {
+  const fetchRegisteredDepartamentos = useCallback(async () => {
+    if (!selectedCondominio?.id) {
       setIsLoadingDepartamentos(false); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
       return;
     }
-    const fetchRegisteredDepartamentos = async () => {
-      setIsLoadingDepartamentos(true);
-      const allDepts: DepartamentoInfo[] = [];
-      try {
-        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
-        const qEtapas = firestoreQuery(etapasCollectionRef, orderBy("createdAt", "asc"));
-        const etapasSnapshot = await getDocs(qEtapas);
+    setIsLoadingDepartamentos(true);
+    const allDepts: DepartamentoInfo[] = [];
+    try {
+      const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
+      const qEtapas = firestoreQuery(etapasCollectionRef, orderBy("createdAt", "asc"));
+      const etapasSnapshot = await getDocs(qEtapas);
 
-        for (const etapaDoc of etapasSnapshot.docs) {
-          const etapaData = etapaDoc.data();
-          const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
-          const qTorres = firestoreQuery(torresCollectionRef, orderBy("createdAt", "asc"));
-          const torresSnapshot = await getDocs(qTorres);
+      for (const etapaDoc of etapasSnapshot.docs) {
+        const etapaData = etapaDoc.data();
+        const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
+        const qTorres = firestoreQuery(torresCollectionRef, orderBy("createdAt", "asc"));
+        const torresSnapshot = await getDocs(qTorres);
 
-          for (const torreDoc of torresSnapshot.docs) {
-            const torreData = torreDoc.data();
-            const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-            const qDeptos = firestoreQuery(deptosCollectionRef, orderBy("numero", "asc"));
-            const deptosSnapshot = await getDocs(qDeptos);
+        for (const torreDoc of torresSnapshot.docs) {
+          const torreData = torreDoc.data();
+          const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
+          const qDeptos = firestoreQuery(deptosCollectionRef, orderBy("numero", "asc"));
+          const deptosSnapshot = await getDocs(qDeptos);
 
-            deptosSnapshot.forEach((deptoDocSnap) => {
-              const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-              const etapaNombreCompleto = etapaData.nombre || 'N/A';
-              const torreNombreCompleto = torreData.nombre || 'N/A';
-              allDepts.push({
-                id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
-                etapaNombre: etapaNombreCompleto, 
-                torreNombre: torreNombreCompleto,
-                numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
-                nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
-                lectura_actual_contometro: data.lectura_actual_contometro,
-                lectura_anterior_contometro: data.lectura_anterior_contometro,
-                fecha_lectura_actual: data.fecha_lectura_actual,
-                fecha_lectura_anterior: data.fecha_lectura_anterior,
-                url_foto_lectura_actual: data.url_foto_lectura_actual,
-                url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-                fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
-                fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
-                tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
-                tieneLecturaAnterior: data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null,
-              });
+          deptosSnapshot.forEach((deptoDocSnap) => {
+            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+            const etapaNombreCompleto = etapaData.nombre || 'N/A';
+            const torreNombreCompleto = torreData.nombre || 'N/A';
+            allDepts.push({
+              id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
+              etapaNombre: etapaNombreCompleto, 
+              torreNombre: torreNombreCompleto,
+              numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
+              nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
+              lectura_actual_contometro: data.lectura_actual_contometro,
+              lectura_anterior_contometro: data.lectura_anterior_contometro,
+              fecha_lectura_actual: data.fecha_lectura_actual,
+              fecha_lectura_anterior: data.fecha_lectura_anterior,
+              url_foto_lectura_actual: data.url_foto_lectura_actual,
+              url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+              fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
+              fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
+              tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
+              tieneLecturaAnterior: data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null,
             });
-          }
+          });
         }
-        setRegisteredDepartamentos(allDepts);
-      } catch (error) {
-        console.error("Error fetching departamentos:", error);
-        toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
-        setRegisteredDepartamentos([]);
-      } finally {
-        setIsLoadingDepartamentos(false);
       }
-    };
-    fetchRegisteredDepartamentos();
+      setRegisteredDepartamentos(allDepts);
+    } catch (error) {
+      console.error("Error fetching departamentos:", error);
+      toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
+      setRegisteredDepartamentos([]);
+    } finally {
+      setIsLoadingDepartamentos(false);
+    }
   }, [selectedCondominio, toast]);
+
+  React.useEffect(() => {
+    fetchRegisteredDepartamentos();
+  }, [fetchRegisteredDepartamentos]);
 
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
@@ -729,7 +730,7 @@ export default function RegistroContometroPage() {
               <div className="w-full">
                 <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
                     <CardHeader className="p-4">
-                        <CardTitle className="text-lg">Paso 1: Configurar la Carga</CardTitle>
+                        <CardTitle className="text-lg">Paso 1: Configurar la Carga Masiva</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 space-y-4">
                         <div className="space-y-2">
@@ -959,4 +960,3 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
-
