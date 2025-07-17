@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, Droplets, Building, Layers, FileClock, FileUp, User, UploadCloud, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2 } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2 } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -196,6 +196,16 @@ export default function RegistroContometroPage() {
   
   const handleImageUpdate = (id: string, updates: Partial<UploadedImageState>) => {
     setUploadedImages(prev => prev.map(img => img.id === id ? {...img, ...updates} : img));
+  };
+  
+  const handleDeleteSingleImage = (id: string) => {
+    setUploadedImages(prev => {
+        const imageToRemove = prev.find(img => img.id === id);
+        if (imageToRemove) {
+            URL.revokeObjectURL(imageToRemove.previewUrl);
+        }
+        return prev.filter(img => img.id !== id);
+    });
   };
 
   const handleGlobalImageAction = (action: 'zoomIn' | 'zoomOut' | 'rotate' | 'undo') => {
@@ -516,6 +526,7 @@ export default function RegistroContometroPage() {
   const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
   
   const assignedDeptIds = useMemo(() => new Set(uploadedImages.map(img => img.assignedDeptId).filter(Boolean)), [uploadedImages]);
+  const isUploadAllDisabled = uploadedImages.length === 0 || uploadedImages.some(img => !img.assignedDeptId || !img.meterReading);
 
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
@@ -533,15 +544,20 @@ export default function RegistroContometroPage() {
                     <CardTitle>Seleccionar Modo de Registro</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex items-center space-x-2">
-                        <Label htmlFor="modo-registro-switch" className={cn(modoRegistro === 'individual' && 'text-primary font-semibold')}>Registro Individual</Label>
-                        <Switch
-                            id="modo-registro-switch"
-                            checked={modoRegistro === 'masiva'}
-                            onCheckedChange={(checked) => setModoRegistro(checked ? 'masiva' : 'individual')}
-                        />
-                        <Label htmlFor="modo-registro-switch" className={cn(modoRegistro === 'masiva' && 'text-primary font-semibold')}>Carga Masiva</Label>
-                    </div>
+                    <RadioGroup
+                        value={modoRegistro}
+                        onValueChange={(value: ModoRegistro) => setModoRegistro(value)}
+                        className="flex items-center space-x-4"
+                    >
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="individual" id="modo-individual" />
+                            <Label htmlFor="modo-individual" className="cursor-pointer font-normal flex items-center gap-1.5 text-sm"><User className="h-4 w-4"/>Registro Individual</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <RadioGroupItem value="masiva" id="modo-masiva" />
+                            <Label htmlFor="modo-masiva" className="cursor-pointer font-normal flex items-center gap-1.5 text-sm"><UploadCloud className="h-4 w-4"/>Carga Masiva</Label>
+                        </div>
+                    </RadioGroup>
                 </CardContent>
             </Card>
 
@@ -736,17 +752,22 @@ export default function RegistroContometroPage() {
                                 <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCw className="mr-1 h-4 w-4"/> Girar 90°</Button>
                                 <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
                                 <div className="flex-grow"/>
-                                <Button onClick={() => {}} size="sm"><UploadCloud className="mr-1 h-4 w-4"/>Subir Todo</Button>
+                                <Button onClick={() => {}} size="sm" disabled={isUploadAllDisabled}>
+                                  <UploadCloud className="mr-1 h-4 w-4"/>Subir Todo
+                                </Button>
                                 <Button onClick={handleClearAllImages} variant="destructive" size="sm"><Trash2 className="mr-1 h-4 w-4"/>Borrar Todo</Button>
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {uploadedImages.map(img => {
+                                  const isCardComplete = img.assignedDeptId && img.meterReading;
                                   const availableDepts = departamentosParaCargaMasiva.filter(
                                     d => !assignedDeptIds.has(d.id) || d.id === img.assignedDeptId
                                   );
 
                                   return (
-                                  <Card key={img.id} className="overflow-hidden">
+                                  <Card key={img.id} className={cn("overflow-hidden transition-colors border-2", 
+                                      isCardComplete ? 'border-green-500' : 'border-red-500'
+                                    )}>
                                     <CardContent className="p-2 space-y-2">
                                       <div className="aspect-video w-full overflow-hidden bg-muted flex items-center justify-center rounded-md">
                                         <img src={img.previewUrl} alt="Vista previa" className="w-full h-full object-contain transition-transform duration-200" style={{transform: `rotate(${img.rotation}deg) scale(${img.zoom})`}}/>
@@ -762,7 +783,7 @@ export default function RegistroContometroPage() {
                                          <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.min(img.zoom + 0.2, 3)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomIn className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.max(img.zoom - 0.2, 0.5)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomOut className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6"><RotateCw className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6"><Undo2 className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
                                     </CardContent>
                                   </Card>
