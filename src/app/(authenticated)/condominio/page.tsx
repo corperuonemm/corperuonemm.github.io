@@ -5,7 +5,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { db, functions } from '@/lib/firebase';
-import { collection, getDocs, doc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch, type DocumentReference } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, getDoc, query, where, Timestamp, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 
 import * as React from "react";
@@ -85,7 +85,7 @@ export default function CondominioPage() {
   const [condominiosList, setCondominiosList] = React.useState<CondominioDisplayData[]>([]);
   const [isLoadingCondominios, setIsLoadingCondominios] = React.useState(true);
   const { toast } = useToast();
-  const { selectedCondominio, setSelectedCondominio, clearSelectedCondominio, allCondominios: contextAllCondominios, isLoadingCondominio: isContextLoading } = useCondominio();
+  const { selectedCondominio, setSelectedCondominio, clearSelectedCondominio, allCondominios: contextAllCondominios, isLoadingCondominio: isContextLoading, refreshCondominios } = useCondominio();
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [condominioToDeleteName, setCondominioToDeleteName] = React.useState<string | null>(null);
@@ -238,61 +238,26 @@ export default function CondominioPage() {
 
 
       if (data.nombre !== originalCondominioId) {
-        const newNameDocRef = doc(db, "condominios", data.nombre);
-        const newNameDocSnap = await getDoc(newNameDocRef);
-        if (newNameDocSnap.exists()) {
-          toast({
-            title: "Error al Renombrar",
-            description: `El nuevo nombre de condominio "${data.nombre}" ya existe. Elige un nombre único.`,
-            variant: "destructive",
-          });
-          return;
-        }
-
-        const newDocumentData: CondominioDisplayData = {
-          id: data.nombre, 
-          createdAt: condominioToEdit.createdAt || Timestamp.fromDate(new Date()),
-          numeroEtapas: condominioToEdit.numeroEtapas ?? null,
-          numeroTorres: condominioToEdit.numeroTorres ?? null,
-          numeroUnidades: condominioToEdit.numeroUnidades ?? 0,
-          metrajeCondominio: condominioToEdit.metrajeCondominio ?? null,
-          
-          nombre: fieldsToUpdate.nombre!,
-          direccion: fieldsToUpdate.direccion!,
-          cobros: fieldsToUpdate.cobros!,
-          cuentaRecaudacion: fieldsToUpdate.cuentaRecaudacion,
-          cci: fieldsToUpdate.cci,
-          nombreTitularCuenta: fieldsToUpdate.nombreTitularCuenta,
-          bancoRecaudacion: fieldsToUpdate.bancoRecaudacion,
-          adminEmail: fieldsToUpdate.adminEmail,
-          porcentaje: fieldsToUpdate.porcentaje,
-          mancomunado: fieldsToUpdate.mancomunado,
-          logoReciboUrl: fieldsToUpdate.logoReciboUrl,
-          updatedAt: fieldsToUpdate.updatedAt!,
-        };
-        
-        Object.keys(newDocumentData).forEach(keyStr => {
-            const key = keyStr as keyof CondominioDisplayData;
-            if ((newDocumentData as any)[key] === undefined) {
-                (newDocumentData as any)[key] = null;
-            }
-        });
-        
-        await setDoc(newNameDocRef, newDocumentData);
-        await deleteDoc(doc(db, "condominios", originalCondominioId));
-
+        // Renaming is a complex operation that requires moving all subcollections.
+        // This is best handled by a dedicated Cloud Function.
+        // For now, we prevent renaming and show a toast.
+        // In the future, this could trigger that function.
         toast({
-          title: "Condominio Actualizado y Renombrado",
-          description: `El condominio ha sido renombrado a "${data.nombre}" y actualizado.`,
+            title: "Renombrar no Soportado",
+            description: "Cambiar el nombre (ID) de un condominio requiere una migración de datos compleja y no está soportado desde esta interfaz.",
+            variant: "destructive",
+            duration: 8000
         });
-
-        const updatedList = contextAllCondominios.map(c =>
-          c.id === originalCondominioId ? { ...newDocumentData } : c
-        );
-        setCondominiosList(updatedList);
-        if (selectedCondominio && selectedCondominio.id === originalCondominioId) {
-          setSelectedCondominio({ ...newDocumentData });
-        }
+        
+        // Update other fields on the original document instead
+        const { nombre, ...otherFields } = fieldsToUpdate;
+        const condominioDocRef = doc(db, "condominios", originalCondominioId);
+        await updateDoc(condominioDocRef, otherFields as Record<string, any>);
+        toast({
+          title: "Condominio Actualizado",
+          description: `Se actualizaron los detalles de "${originalCondominioId}". El nombre no fue cambiado.`,
+        });
+        await refreshCondominios(); // Refresh the list from context
 
       } else { 
         const condominioDocRef = doc(db, "condominios", originalCondominioId);
@@ -302,14 +267,7 @@ export default function CondominioPage() {
           title: "Condominio Actualizado",
           description: `El condominio "${data.nombre}" ha sido actualizado exitosamente.`,
         });
-
-         const updatedList = contextAllCondominios.map(c =>
-          c.id === originalCondominioId ? { ...condominioToEdit, ...fieldsToUpdate, id: originalCondominioId } : c
-        );
-        setCondominiosList(updatedList);
-        if (selectedCondominio && selectedCondominio.id === originalCondominioId) {
-           setSelectedCondominio({ ...condominioToEdit, ...fieldsToUpdate, id: originalCondominioId } as CondominioDisplayData);
-        }
+        await refreshCondominios(); // Refresh the list from context
       }
       setIsEditDialogOpen(false);
     } catch (error: any) {
@@ -368,12 +326,10 @@ export default function CondominioPage() {
           description: data.message,
         });
 
-        // Optimistically update the UI
-        const updatedList = condominiosList.filter(c => c.id !== condominioToDeleteName);
-        setCondominiosList(updatedList);
         if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
           clearSelectedCondominio();
         }
+        await refreshCondominios(); // Refresh the list from context
       } else {
          throw new Error(data.message || 'La función de borrado no tuvo éxito.');
       }
