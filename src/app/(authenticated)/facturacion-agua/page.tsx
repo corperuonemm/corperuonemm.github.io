@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2 } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2, Crop } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -747,10 +747,10 @@ export default function RegistroContometroPage() {
                             <div className="space-y-4">
                               <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                                 <span className="text-sm font-semibold">Acciones Globales:</span>
+                                <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomIn')} variant="outline" size="sm"><ZoomIn className="mr-1 h-4 w-4"/> Acercar</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomOut')} variant="outline" size="sm"><ZoomOut className="mr-1 h-4 w-4"/> Alejar</Button>
                                 <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCw className="mr-1 h-4 w-4"/> Girar 90°</Button>
-                                <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
                                 <div className="flex-grow"/>
                                 <Button onClick={() => {}} size="sm" disabled={isUploadAllDisabled}>
                                   <UploadCloud className="mr-1 h-4 w-4"/>Subir Todo
@@ -780,10 +780,10 @@ export default function RegistroContometroPage() {
                                       </Select>
                                       <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
                                       <div className="flex justify-between items-center gap-1">
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.min(img.zoom + 0.2, 3)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomIn className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.max(img.zoom - 0.2, 0.5)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomOut className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6"><RotateCw className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6" title="Deshacer cambios"><Undo2 className="h-4 w-4"/></Button>
+                                         <Button onClick={() => { /* Crop logic to be implemented */ }} variant="ghost" size="icon" className="h-6 w-6" title="Recortar"><Crop className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6" title="Girar 90°"><RotateCw className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive" title="Eliminar"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
                                     </CardContent>
                                   </Card>
