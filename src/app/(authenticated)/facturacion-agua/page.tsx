@@ -1,7 +1,7 @@
 
 "use client";
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Loader2, Building2, Droplets, Building, Layers, FileClock, FileUp, User, UploadCloud } from "lucide-react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { Loader2, Building2, Droplets, Building, Layers, FileClock, FileUp, User, UploadCloud, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2 } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -32,13 +32,13 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-
+import { Input } from '@/components/ui/input';
 
 // --- TYPE DEFINITIONS FOR THIS PAGE ---
 
 type ReadingType = 'actual' | 'anterior';
 type ApplyScope = 'condominio' | 'etapa' | 'torre';
-type ModoRegistro = 'individual' | 'masiva'; // New type for mode selection
+type ModoRegistro = 'individual' | 'masiva'; 
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
@@ -64,14 +64,14 @@ export interface DepartamentoInfo {
   fecha_foto_lectura_anterior?: Timestamp | null;
 }
 
-interface DocumentoMesDatosReciboAgua {
-  fechaReciboAgua?: Timestamp | null;
-  lecturaMedidorGeneralAnterior?: number | null;
-  lecturaMedidorGeneralActual?: number | null;
-  consumoMedidorGeneral?: number | null;
-  montoTotalReciboAgua?: number | null;
-  precioAguaM3Calculado?: number | null;
-  datosReciboAguaUpdatedAt?: Timestamp;
+interface UploadedImageState {
+  id: string;
+  file: File;
+  previewUrl: string;
+  assignedDeptId?: string;
+  meterReading?: string;
+  rotation: number;
+  zoom: number;
 }
 
 
@@ -81,7 +81,6 @@ export default function RegistroContometroPage() {
   const { toast } = useToast();
   const isMobile = useIsMobile();
   
-  // New state for mode selection
   const [modoRegistro, setModoRegistro] = useState<ModoRegistro>('individual');
 
   // State for individual reading form
@@ -112,6 +111,10 @@ export default function RegistroContometroPage() {
   const [torresList, setTorresList] = React.useState<TorreInfo[]>([]);
   const [isLoadingTorres, setIsLoadingTorres] = React.useState(false);
   const [selectedTorreId, setSelectedTorreId] = React.useState<string | undefined>();
+  const [departamentosParaCargaMasiva, setDepartamentosParaCargaMasiva] = useState<DepartamentoInfo[]>([]);
+  const [uploadedImages, setUploadedImages] = useState<UploadedImageState[]>([]);
+  const masiveFileInputRef = useRef<HTMLInputElement>(null);
+
 
   const currentDepartamento = React.useMemo(() => {
     if (!selectedDepartamentoId) return undefined;
@@ -126,12 +129,89 @@ export default function RegistroContometroPage() {
     setSelectedEtapaId(undefined);
     setSelectedTorreId(undefined);
     setTorresList([]);
+    setUploadedImages([]); 
   };
 
   const handleEtapaChangeForTorres = (etapaId: string) => {
     setSelectedEtapaId(etapaId);
     setSelectedTorreId(undefined);
     fetchTorres(etapaId);
+    setUploadedImages([]); 
+  };
+  
+  useEffect(() => {
+    if(applyScope && selectedCondominio){
+      fetchDepartamentosParaCargaMasiva();
+    } else {
+      setDepartamentosParaCargaMasiva([]);
+    }
+  }, [applyScope, selectedEtapaId, selectedTorreId, selectedCondominio]);
+
+
+  const fetchDepartamentosParaCargaMasiva = useCallback(async () => {
+    if(!selectedCondominio || !applyScope) return;
+    
+    const allDepts: DepartamentoInfo[] = [];
+    try {
+        const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
+        for (const etapaDoc of etapasSnapshot.docs) {
+            if(applyScope === 'etapa' && etapaDoc.id !== selectedEtapaId) continue;
+            const torresSnapshot = await getDocs(collection(etapaDoc.ref, "torres"));
+            for (const torreDoc of torresSnapshot.docs) {
+                 if(applyScope === 'torre' && torreDoc.id !== selectedTorreId) continue;
+                 const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
+                 deptosSnapshot.forEach(deptoDoc => {
+                     const data = deptoDoc.data() as FirestoreDepartamentoData;
+                     allDepts.push({
+                        id: deptoDoc.id,
+                        etapaId: etapaDoc.id,
+                        torreId: torreDoc.id,
+                        nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
+                     });
+                 });
+            }
+        }
+        allDepts.sort((a,b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
+        setDepartamentosParaCargaMasiva(allDepts);
+    } catch (e) {
+        console.error("Error fetching depts for mass upload:", e);
+        toast({ title: "Error", description: "No se pudieron cargar los departamentos para el alcance seleccionado.", variant: "destructive"});
+    }
+  }, [applyScope, selectedCondominio, selectedEtapaId, selectedTorreId, toast]);
+
+  const handleImageFilesSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) {
+      const filesArray = Array.from(event.target.files);
+      const newImages: UploadedImageState[] = filesArray.map(file => ({
+        id: `${file.name}-${file.lastModified}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        rotation: 0,
+        zoom: 1,
+      }));
+      setUploadedImages(prev => [...prev, ...newImages]);
+    }
+  };
+  
+  const handleImageUpdate = (id: string, updates: Partial<UploadedImageState>) => {
+    setUploadedImages(prev => prev.map(img => img.id === id ? {...img, ...updates} : img));
+  };
+
+  const handleGlobalImageAction = (action: 'zoomIn' | 'zoomOut' | 'rotate' | 'undo') => {
+      setUploadedImages(prev => prev.map(img => {
+          switch(action) {
+              case 'zoomIn': return {...img, zoom: Math.min(img.zoom + 0.2, 3)};
+              case 'zoomOut': return {...img, zoom: Math.max(img.zoom - 0.2, 0.5)};
+              case 'rotate': return {...img, rotation: (img.rotation + 90) % 360};
+              case 'undo': return {...img, zoom: 1, rotation: 0};
+              default: return img;
+          }
+      }));
+  };
+  
+  const handleClearAllImages = () => {
+    uploadedImages.forEach(img => URL.revokeObjectURL(img.previewUrl));
+    setUploadedImages([]);
   };
 
   const fetchEtapas = React.useCallback(async () => {
@@ -166,7 +246,6 @@ export default function RegistroContometroPage() {
       }
   }, [selectedCondominio, toast]);
   
-  // Fetch data for mass upload dropdowns when condominio is selected
   React.useEffect(() => {
       if (selectedCondominio?.id) {
           fetchEtapas();
@@ -426,6 +505,13 @@ export default function RegistroContometroPage() {
     }
   };
 
+  const isScopeSelected = !!(readingType && applyScope);
+  const showUploadButton = isScopeSelected && (
+    applyScope === 'condominio' ||
+    (applyScope === 'etapa' && !!selectedEtapaId) ||
+    (applyScope === 'torre' && !!selectedTorreId)
+  );
+
   const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
 
   return (
@@ -503,12 +589,11 @@ export default function RegistroContometroPage() {
             )}
             
             {modoRegistro === 'masiva' && (
+              <div className="w-full">
                 <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg"><UploadCloud className="h-5 w-5 text-primary"/>Carga Masiva de Lecturas</CardTitle>
-                        <CardDescription className="text-sm">
-                        Prepara tu archivo de Excel para subir múltiples lecturas de contómetro a la vez.
-                        </CardDescription>
+                        <CardTitle className="flex items-center gap-2 text-lg"><UploadCloud className="h-5 w-5 text-primary"/>Carga Masiva de Lecturas de Agua</CardTitle>
+                        <CardDescription className="text-sm">Paso 1: Configurar la Carga Masiva de Lecturas.</CardDescription>
                     </CardHeader>
                     <CardContent className="p-4">
                         <div className="space-y-4">
@@ -614,14 +699,74 @@ export default function RegistroContometroPage() {
                                     )}
                                 </div>
                             )}
-                            <p className="text-xs text-muted-foreground text-center pt-2">
-                                (El siguiente paso será descargar la plantilla y subir el archivo Excel. Funcionalidad en desarrollo.)
-                            </p>
                         </div>
                     </CardContent>
                 </Card>
-            )}
 
+                {showUploadButton && (
+                  <Card className="max-w-7xl mx-auto w-full shadow-lg rounded-2xl mt-4">
+                      <CardHeader>
+                          <CardTitle className="text-lg">Paso 2: Cargar y Asignar Imágenes</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                          <div className="flex justify-center mb-4">
+                            <input
+                              type="file"
+                              multiple
+                              accept="image/*"
+                              ref={masiveFileInputRef}
+                              onChange={handleImageFilesSelect}
+                              className="hidden"
+                            />
+                            <Button onClick={() => masiveFileInputRef.current?.click()} variant="outline">
+                              <UploadCloud className="mr-2 h-4 w-4"/>
+                              Cargar Imágenes de Lecturas
+                            </Button>
+                          </div>
+                          
+                          {uploadedImages.length > 0 && (
+                            <div className="space-y-4">
+                              <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                                <span className="text-sm font-semibold">Acciones Globales:</span>
+                                <Button onClick={() => handleGlobalImageAction('zoomIn')} variant="outline" size="sm"><ZoomIn className="mr-1 h-4 w-4"/> Acercar</Button>
+                                <Button onClick={() => handleGlobalImageAction('zoomOut')} variant="outline" size="sm"><ZoomOut className="mr-1 h-4 w-4"/> Alejar</Button>
+                                <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCw className="mr-1 h-4 w-4"/> Girar 90°</Button>
+                                <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
+                                <div className="flex-grow"/>
+                                <Button onClick={() => {}} size="sm"><UploadCloud className="mr-1 h-4 w-4"/>Subir Todo</Button>
+                                <Button onClick={handleClearAllImages} variant="destructive" size="sm"><Trash2 className="mr-1 h-4 w-4"/>Borrar Todo</Button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {uploadedImages.map(img => (
+                                  <Card key={img.id} className="overflow-hidden">
+                                    <CardContent className="p-2 space-y-2">
+                                      <div className="aspect-video w-full overflow-hidden bg-muted flex items-center justify-center rounded-md">
+                                        <img src={img.previewUrl} alt="Vista previa" className="w-full h-full object-contain transition-transform duration-200" style={{transform: `rotate(${img.rotation}deg) scale(${img.zoom})`}}/>
+                                      </div>
+                                      <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
+                                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
+                                        <SelectContent>
+                                          {departamentosParaCargaMasiva.map(d => <SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>)}
+                                        </SelectContent>
+                                      </Select>
+                                      <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
+                                      <div className="flex justify-between items-center gap-1">
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.min(img.zoom + 0.2, 3)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomIn className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.max(img.zoom - 0.2, 0.5)})} variant="ghost" size="icon" className="h-6 w-6"><ZoomOut className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6"><RotateCw className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6"><Undo2 className="h-4 w-4"/></Button>
+                                      </div>
+                                    </CardContent>
+                                  </Card>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                      </CardContent>
+                  </Card>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
