@@ -1,6 +1,7 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2 } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -32,7 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Input } from '@/components/ui/input';
-import { format, subMonths, getYear, getMonth } from 'date-fns';
+import { format, subMonths, getYear, getMonth, startOfMonth as startOfMonthFns } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 // --- TYPE DEFINITIONS FOR THIS PAGE ---
@@ -121,6 +122,7 @@ export default function RegistroContometroPage() {
   const [departamentosParaCargaMasiva, setDepartamentosParaCargaMasiva] = useState<DepartamentoInfo[]>([]);
   const [uploadedImages, setUploadedImages] = useState<UploadedImageState[]>([]);
   const masiveFileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAll, setIsUploadingAll] = useState(false);
   
   const yearOptions = useMemo(() => Array.from({ length: 3 }, (_, i) => getYear(new Date()) - i), []);
   const monthOptions = useMemo(() => {
@@ -187,9 +189,9 @@ export default function RegistroContometroPage() {
                  const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
                  deptosSnapshot.forEach(deptoDoc => {
                      const data = deptoDoc.data() as FirestoreDepartamentoData;
-                     const compositeId = `${etapaDoc.id}-${torreDoc.id}-${deptoDoc.id}`;
+                     const compositeId = `${etapaDoc.id}::${torreDoc.id}::${deptoDoc.id}`;
                      allDepts.push({
-                        id: compositeId, // Use composite ID
+                        id: deptoDoc.id, // Original Firestore ID
                         etapaId: etapaDoc.id,
                         torreId: torreDoc.id,
                         nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
@@ -562,6 +564,88 @@ export default function RegistroContometroPage() {
   const assignedDeptIds = useMemo(() => new Set(uploadedImages.map(img => img.assignedDeptId).filter(Boolean)), [uploadedImages]);
   const isUploadAllDisabled = uploadedImages.length === 0 || uploadedImages.some(img => !img.assignedDeptId || !img.meterReading);
 
+  const handleUploadAll = async () => {
+    if (!selectedCondominio || !readingType || !selectedPeriod) {
+        toast({ title: "Configuración Incompleta", description: "Por favor, selecciona el tipo de lectura y el período.", variant: "destructive" });
+        return;
+    }
+    setIsUploadingAll(true);
+    toast({ title: "Iniciando Carga Masiva...", description: `Procesando ${uploadedImages.length} imágenes.` });
+
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const image of uploadedImages) {
+        if (!image.assignedDeptId || !image.meterReading) {
+            failCount++;
+            continue;
+        }
+
+        try {
+            const [etapaId, torreId, deptoId] = image.assignedDeptId.split('::');
+            const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres", torreId, "departamentos", deptoId);
+            const dataToSave: Partial<FirestoreDepartamentoData> = {};
+
+            const fileExtension = image.file.name.split('.').pop() || 'jpg';
+            const randomSuffix = Math.random().toString(36).substring(2, 8);
+            const fileName = `${selectedCondominio.id}_${deptoId}_${readingType}_${Date.now()}_${randomSuffix}.${fileExtension}`;
+            const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${etapaId}/${torreId}/${deptoId}/${fileName}`;
+            const storageRef = storageFirebaseRef(storage, storagePath);
+            const uploadTask = uploadBytesResumable(storageRef, image.file);
+
+            await new Promise<void>((resolve, reject) => {
+                uploadTask.on('state_changed', () => { }, reject, async () => {
+                    try {
+                        const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                        const readingValue = parseFloat(image.meterReading!);
+
+                        if (readingType === 'actual') {
+                            dataToSave.lectura_actual_contometro = readingValue;
+                            dataToSave.fecha_lectura_actual = Timestamp.now();
+                            dataToSave.url_foto_lectura_actual = downloadURL;
+                            dataToSave.fecha_foto_lectura_actual = Timestamp.now();
+                        } else {
+                            const [year, month] = selectedPeriod.split('-').map(Number);
+                            const periodDate = startOfMonthFns(new Date(year, month));
+                            dataToSave.lectura_anterior_contometro = readingValue;
+                            dataToSave.fecha_lectura_anterior = Timestamp.fromDate(periodDate);
+                            dataToSave.url_foto_lectura_anterior = downloadURL;
+                            dataToSave.fecha_foto_lectura_anterior = Timestamp.fromDate(periodDate);
+                        }
+                        
+                        await updateDoc(departamentoDocRef, dataToSave);
+                        successCount++;
+                        resolve();
+                    } catch (error) {
+                        reject(error);
+                    }
+                });
+            });
+        } catch (error) {
+            failCount++;
+            console.error(`Error procesando imagen para depto ${image.assignedDeptId}:`, error);
+        }
+    }
+
+    setIsUploadingAll(false);
+    toast({
+        title: "Carga Masiva Completa",
+        description: `${successCount} lecturas guardadas correctamente. ${failCount} fallaron.`,
+        variant: failCount > 0 ? "destructive" : "default",
+        duration: 8000
+    });
+    
+    // Reset state after upload
+    setUploadedImages([]);
+    setReadingType(null);
+    setSelectedPeriod(undefined);
+    setApplyScope(null);
+    setSelectedEtapaId(undefined);
+    setSelectedTorreId(undefined);
+    fetchRegisteredDepartamentos(); // Refresh department list with new indicators
+  };
+
+
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
       <div className="flex flex-col gap-6">
@@ -644,12 +728,12 @@ export default function RegistroContometroPage() {
             {modoRegistro === 'masiva' && (
               <div className="w-full">
                 <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-lg"><UploadCloud className="h-5 w-5 text-primary"/>Carga Masiva de Lecturas de Agua</CardTitle>
+                    <CardHeader className="p-4">
+                        <CardTitle className="text-lg">Paso 1: Configurar la Carga</CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 space-y-4">
                         <div className="space-y-2">
-                           <Label className="font-semibold text-sm">Paso 1: ¿Qué tipo de lectura deseas subir?</Label>
+                           <Label className="font-semibold text-sm">¿Qué tipo de lectura deseas subir?</Label>
                            <RadioGroup
                                 value={readingType || ""}
                                 onValueChange={(value) => setReadingType(value as ReadingType)}
@@ -668,7 +752,7 @@ export default function RegistroContometroPage() {
                         
                         {readingType && (
                           <div className="space-y-2 pt-2 border-t">
-                            <Label className="font-semibold text-sm">Paso 2: ¿A qué período pertenecen estas lecturas?</Label>
+                            <Label className="font-semibold text-sm">¿A qué período pertenecen estas lecturas?</Label>
                              <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
                               <SelectTrigger id="period-select">
                                 <SelectValue placeholder="Seleccionar período" />
@@ -686,7 +770,7 @@ export default function RegistroContometroPage() {
 
                         {readingType && selectedPeriod && (
                             <div className="space-y-2 pt-2 border-t">
-                                <Label className="font-semibold text-sm">Paso 3: Aplicar carga a:</Label>
+                                <Label className="font-semibold text-sm">Aplicar carga a:</Label>
                                 <RadioGroup
                                     value={applyScope || ""}
                                     onValueChange={(value) => handleScopeChange(value as ApplyScope)}
@@ -774,7 +858,7 @@ export default function RegistroContometroPage() {
                 {showUploadButton && (
                   <Card className="max-w-7xl mx-auto w-full shadow-lg rounded-2xl mt-4">
                       <CardHeader>
-                          <CardTitle className="text-lg">Paso 4: Cargar y Asignar Imágenes</CardTitle>
+                          <CardTitle className="text-lg">Paso 2: Cargar y Asignar Imágenes</CardTitle>
                       </CardHeader>
                       <CardContent>
                           <div className="flex justify-center mb-4">
@@ -801,8 +885,9 @@ export default function RegistroContometroPage() {
                                 <Button onClick={() => handleGlobalImageAction('zoomOut')} variant="outline" size="sm"><ZoomOut className="mr-1 h-4 w-4"/> Alejar</Button>
                                 <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCw className="mr-1 h-4 w-4"/> Girar 90°</Button>
                                 <div className="flex-grow"/>
-                                <Button onClick={() => {}} size="sm" disabled={isUploadAllDisabled}>
-                                  <UploadCloud className="mr-1 h-4 w-4"/>Subir Todo
+                                <Button onClick={handleUploadAll} size="sm" disabled={isUploadAllDisabled || isUploadingAll}>
+                                  {isUploadingAll ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <UploadCloud className="mr-1 h-4 w-4"/>}
+                                  {isUploadingAll ? "Subiendo..." : "Subir Todo"}
                                 </Button>
                                 <Button onClick={handleClearAllImages} variant="destructive" size="sm"><Trash2 className="mr-1 h-4 w-4"/>Borrar Todo</Button>
                               </div>
@@ -810,7 +895,7 @@ export default function RegistroContometroPage() {
                                 {uploadedImages.map(img => {
                                   const isCardComplete = img.assignedDeptId && img.meterReading;
                                   const availableDepts = departamentosParaCargaMasiva.filter(
-                                    d => !assignedDeptIds.has(d.id) || d.id === img.assignedDeptId
+                                    d => !assignedDeptIds.has(`${d.etapaId}::${d.torreId}::${d.id}`) || `${d.etapaId}::${d.torreId}::${d.id}` === img.assignedDeptId
                                   );
 
                                   return (
@@ -824,7 +909,7 @@ export default function RegistroContometroPage() {
                                       <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
                                         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
                                         <SelectContent>
-                                          {availableDepts.map(d => <SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>)}
+                                          {availableDepts.map(d => <SelectItem key={`${d.etapaId}::${d.torreId}::${d.id}`} value={`${d.etapaId}::${d.torreId}::${d.id}`}>{d.nombreCompleto}</SelectItem>)}
                                         </SelectContent>
                                       </Select>
                                       <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
@@ -874,3 +959,4 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
+
