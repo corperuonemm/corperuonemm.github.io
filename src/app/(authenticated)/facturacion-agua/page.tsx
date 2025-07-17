@@ -1,8 +1,7 @@
 
 "use client";
-import * as React from 'react';
-import { Loader2, Building2, Upload, Droplets, Building, Layers, FileClock, FileUp } from "lucide-react";
-import Link from 'next/link';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Loader2, Building2, Droplets, Building, Layers, FileClock, FileUp, User, UploadCloud } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -32,12 +31,14 @@ import { Button } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 
 // --- TYPE DEFINITIONS FOR THIS PAGE ---
 
 type ReadingType = 'actual' | 'anterior';
 type ApplyScope = 'condominio' | 'etapa' | 'torre';
+type ModoRegistro = 'individual' | 'masiva'; // New type for mode selection
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
@@ -79,6 +80,9 @@ export default function RegistroContometroPage() {
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  
+  // New state for mode selection
+  const [modoRegistro, setModoRegistro] = useState<ModoRegistro>('individual');
 
   // State for individual reading form
   const [registeredDepartamentos, setRegisteredDepartamentos] = React.useState<DepartamentoInfo[]>([]);
@@ -114,7 +118,7 @@ export default function RegistroContometroPage() {
     return registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
   }, [selectedDepartamentoId, registeredDepartamentos]);
 
-  const isFormularioLecturasHabilitado = !!selectedCondominio;
+  const isFormularioHabilitado = !!selectedCondominio;
 
   // --- LOGIC FOR MASS UPLOAD FORM ---
   const handleScopeChange = (value: ApplyScope) => {
@@ -391,7 +395,7 @@ export default function RegistroContometroPage() {
   };
 
   const handleSubmitLecturaDepto = async () => {
-    if (!isFormularioLecturasHabilitado) { toast({ title: "Error", description: "El formulario no está habilitado.", variant: "destructive" }); return; }
+    if (!isFormularioHabilitado) { toast({ title: "Error", description: "El formulario no está habilitado.", variant: "destructive" }); return; }
     if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) { toast({ title: "Error", description: "Ingresa lectura actual o anterior.", variant: "destructive" }); return; }
 
     const hasCurrentReading = meterReading.trim() !== "";
@@ -422,9 +426,7 @@ export default function RegistroContometroPage() {
     }
   };
 
-
   const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
-
 
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
@@ -438,175 +440,187 @@ export default function RegistroContometroPage() {
         ) : (
           <>
             <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-6 w-6 text-primary" />
-                  Condominio Activo: {selectedCondominio.nombre}
-                </CardTitle>
-                <CardDescription>
-                  {selectedCondominio.direccion}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-
-            <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
-              'opacity-100': isFormularioLecturasHabilitado,
-              'opacity-50 pointer-events-none': !isFormularioLecturasHabilitado
-            })}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">Registrar Lectura de Contómetro Departamental</CardTitle>
-                <CardDescription className="text-sm">
-                  {!isFormularioLecturasHabilitado
-                    ? "El formulario de lecturas está deshabilitado. Asegúrate de que un condominio esté seleccionado."
-                    : "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
-                  }
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <FacturacionAguaForm
-                  registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
-                  selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
-                  currentDepartamento={currentDepartamento}
-
-                  meterReading={meterReading} setMeterReading={setMeterReading}
-                  previewUrl={previewUrl} setPreviewUrl={setPreviewUrl}
-                  handleFileChange={handleFileChange}
-                  fileInputRef={fileInputRef}
-                  fileInputCaptureRef={fileInputCaptureRef}
-                  handleRetakeOrReupload={handleRetakeOrReupload}
-
-                  showLecturaAnterior={showLecturaAnterior} setShowLecturaAnterior={setShowLecturaAnterior}
-                  meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
-                  previewUrlAnterior={previewUrlAnterior} setPreviewUrlAnterior={setPreviewUrlAnterior}
-                  handleFileChangeAnterior={handleFileChangeAnterior}
-                  fileInputRefAnterior={fileInputRefAnterior}
-                  fileInputCaptureRefAnterior={fileInputCaptureRefAnterior}
-                  handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
-                  fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
-                  setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
-
-                  handleSubmitReading={handleSubmitLecturaDepto} isSubmitting={isSubmittingLecturaDepto}
-                  condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
-                  isFormularioHabilitado={isFormularioLecturasHabilitado}
-                  isMobile={isMobile}
-                />
-              </CardContent>
-            </Card>
-            
-            <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">Paso 1: Configurar la Carga Masiva de Lecturas</CardTitle>
-              </CardHeader>
-              <CardContent className="p-4">
-                <div className="space-y-4">
-                    <div className="space-y-2">
-                        <Label className="font-semibold text-sm">¿Qué tipo de lectura deseas subir?</Label>
-                        <RadioGroup
-                            value={readingType || ""}
-                            onValueChange={(value) => setReadingType(value as ReadingType)}
-                            className="flex items-center gap-4"
-                        >
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="actual" id="tipo-actual" />
-                                <Label htmlFor="tipo-actual" className="cursor-pointer font-normal">Lectura Actual</Label>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="anterior" id="tipo-anterior" />
-                                <Label htmlFor="tipo-anterior" className="cursor-pointer font-normal">Lectura Anterior</Label>
-                            </div>
-                        </RadioGroup>
+                <CardHeader>
+                    <CardTitle>Seleccionar Modo de Registro</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-center space-x-2">
+                        <Label htmlFor="modo-registro-switch" className={cn(modoRegistro === 'individual' && 'text-primary font-semibold')}>Registro Individual</Label>
+                        <Switch
+                            id="modo-registro-switch"
+                            checked={modoRegistro === 'masiva'}
+                            onCheckedChange={(checked) => setModoRegistro(checked ? 'masiva' : 'individual')}
+                        />
+                        <Label htmlFor="modo-registro-switch" className={cn(modoRegistro === 'masiva' && 'text-primary font-semibold')}>Carga Masiva</Label>
                     </div>
-                    
-                    {readingType && (
-                        <div className="space-y-2 pt-2 border-t">
-                            <Label className="font-semibold text-sm">Aplicar carga a:</Label>
-                            <RadioGroup
-                                value={applyScope || ""}
-                                onValueChange={(value) => handleScopeChange(value as ApplyScope)}
-                                className="flex items-center gap-4"
-                            >
-                                <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="condominio" id="scope-condo" />
-                                    <Label htmlFor="scope-condo" className="cursor-pointer font-normal flex items-center gap-1.5"><Building className="h-4 w-4 text-muted-foreground"/>Todo el Condominio</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="etapa" id="scope-etapa" />
-                                    <Label htmlFor="scope-etapa" className="cursor-pointer font-normal flex items-center gap-1.5"><Layers className="h-4 w-4 text-muted-foreground"/>Etapa</Label>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <RadioGroupItem value="torre" id="scope-torre" />
-                                    <Label htmlFor="scope-torre" className="cursor-pointer font-normal flex items-center gap-1.5"><Building2 className="h-4 w-4 text-muted-foreground"/>Torre</Label>
-                                </div>
-                            </RadioGroup>
-                        </div>
-                    )}
-
-                    {applyScope === 'etapa' && (
-                        <div className="pt-2 space-y-1">
-                            <Label htmlFor="select-etapa" className="text-xs">Seleccionar Etapa</Label>
-                            <Select
-                                value={selectedEtapaId}
-                                onValueChange={setSelectedEtapaId}
-                                disabled={isLoadingEtapas}
-                            >
-                                <SelectTrigger id="select-etapa" className="h-9">
-                                    <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {etapasList.map(etapa => (
-                                        <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
-
-                    {applyScope === 'torre' && (
-                        <div className="pt-2 space-y-3">
-                            <div className="space-y-1">
-                                <Label htmlFor="select-etapa-for-torre" className="text-xs">1. Seleccionar Etapa</Label>
-                                <Select
-                                    value={selectedEtapaId}
-                                    onValueChange={handleEtapaChangeForTorres}
-                                    disabled={isLoadingEtapas}
-                                >
-                                    <SelectTrigger id="select-etapa-for-torre" className="h-9">
-                                        <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {etapasList.map(etapa => (
-                                            <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            {selectedEtapaId && (
-                            <div className="space-y-1">
-                                <Label htmlFor="select-torre" className="text-xs">2. Seleccionar Torre</Label>
-                                <Select
-                                    value={selectedTorreId}
-                                    onValueChange={setSelectedTorreId}
-                                    disabled={isLoadingTorres}
-                                >
-                                    <SelectTrigger id="select-torre" className="h-9">
-                                        <SelectValue placeholder={isLoadingTorres ? "Cargando torres..." : "Elige una torre"} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {torresList.map(torre => (
-                                            <SelectItem key={torre.id} value={torre.id}>{torre.nombre}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            )}
-                        </div>
-                    )}
-                     <p className="text-xs text-muted-foreground text-center pt-2">
-                        El siguiente paso será descargar la plantilla y subir el archivo Excel.
-                    </p>
-                </div>
-              </CardContent>
+                </CardContent>
             </Card>
+
+            {modoRegistro === 'individual' && (
+                <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl transition-opacity duration-300", {
+                'opacity-100': isFormularioHabilitado,
+                'opacity-50 pointer-events-none': !isFormularioHabilitado
+                })}>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg"><User className="h-5 w-5 text-primary"/>Registrar Lectura Individual</CardTitle>
+                    <CardDescription className="text-sm">
+                    {!isFormularioHabilitado
+                        ? "El formulario de lecturas está deshabilitado. Asegúrate de que un condominio esté seleccionado."
+                        : "Selecciona el departamento, ingresa las lecturas y adjunta las fotos."
+                    }
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <FacturacionAguaForm
+                    registeredDepartamentos={registeredDepartamentos} isLoadingDepartamentos={isLoadingDepartamentos}
+                    selectedDepartamentoId={selectedDepartamentoId} setSelectedDepartamentoId={setSelectedDepartamentoId}
+                    currentDepartamento={currentDepartamento}
+
+                    meterReading={meterReading} setMeterReading={setMeterReading}
+                    previewUrl={previewUrl} setPreviewUrl={setPreviewUrl}
+                    handleFileChange={handleFileChange}
+                    fileInputRef={fileInputRef}
+                    fileInputCaptureRef={fileInputCaptureRef}
+                    handleRetakeOrReupload={handleRetakeOrReupload}
+
+                    showLecturaAnterior={showLecturaAnterior} setShowLecturaAnterior={setShowLecturaAnterior}
+                    meterReadingAnterior={meterReadingAnterior} setMeterReadingAnterior={setMeterReadingAnterior}
+                    previewUrlAnterior={previewUrlAnterior} setPreviewUrlAnterior={setPreviewUrlAnterior}
+                    handleFileChangeAnterior={handleFileChangeAnterior}
+                    fileInputRefAnterior={fileInputRefAnterior}
+                    fileInputCaptureRefAnterior={fileInputCaptureRefAnterior}
+                    handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+                    fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
+                    setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
+
+                    handleSubmitReading={handleSubmitLecturaDepto} isSubmitting={isSubmittingLecturaDepto}
+                    condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
+                    isFormularioHabilitado={isFormularioHabilitado}
+                    isMobile={isMobile}
+                    />
+                </CardContent>
+                </Card>
+            )}
+            
+            {modoRegistro === 'masiva' && (
+                <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-lg"><UploadCloud className="h-5 w-5 text-primary"/>Carga Masiva de Lecturas</CardTitle>
+                        <CardDescription className="text-sm">
+                        Prepara tu archivo de Excel para subir múltiples lecturas de contómetro a la vez.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-4">
+                        <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Label className="font-semibold text-sm">¿Qué tipo de lectura deseas subir?</Label>
+                                <RadioGroup
+                                    value={readingType || ""}
+                                    onValueChange={(value) => setReadingType(value as ReadingType)}
+                                    className="flex items-center gap-4"
+                                >
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="actual" id="tipo-actual" />
+                                        <Label htmlFor="tipo-actual" className="cursor-pointer font-normal flex items-center gap-1.5"><FileUp className="h-4 w-4"/>Lectura Actual</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="anterior" id="tipo-anterior" />
+                                        <Label htmlFor="tipo-anterior" className="cursor-pointer font-normal flex items-center gap-1.5"><FileClock className="h-4 w-4"/>Lectura Anterior</Label>
+                                    </div>
+                                </RadioGroup>
+                            </div>
+                            
+                            {readingType && (
+                                <div className="space-y-2 pt-2 border-t">
+                                    <Label className="font-semibold text-sm">Aplicar carga a:</Label>
+                                    <RadioGroup
+                                        value={applyScope || ""}
+                                        onValueChange={(value) => handleScopeChange(value as ApplyScope)}
+                                        className="flex items-center gap-4"
+                                    >
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="condominio" id="scope-condo" />
+                                            <Label htmlFor="scope-condo" className="cursor-pointer font-normal flex items-center gap-1.5"><Building className="h-4 w-4 text-muted-foreground"/>Todo el Condominio</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="etapa" id="scope-etapa" />
+                                            <Label htmlFor="scope-etapa" className="cursor-pointer font-normal flex items-center gap-1.5"><Layers className="h-4 w-4 text-muted-foreground"/>Etapa</Label>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                            <RadioGroupItem value="torre" id="scope-torre" />
+                                            <Label htmlFor="scope-torre" className="cursor-pointer font-normal flex items-center gap-1.5"><Building2 className="h-4 w-4 text-muted-foreground"/>Torre</Label>
+                                        </div>
+                                    </RadioGroup>
+                                </div>
+                            )}
+
+                            {applyScope === 'etapa' && (
+                                <div className="pt-2 space-y-1">
+                                    <Label htmlFor="select-etapa" className="text-xs">Seleccionar Etapa</Label>
+                                    <Select
+                                        value={selectedEtapaId}
+                                        onValueChange={setSelectedEtapaId}
+                                        disabled={isLoadingEtapas}
+                                    >
+                                        <SelectTrigger id="select-etapa" className="h-9">
+                                            <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {etapasList.map(etapa => (
+                                                <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+
+                            {applyScope === 'torre' && (
+                                <div className="pt-2 space-y-3">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="select-etapa-for-torre" className="text-xs">1. Seleccionar Etapa</Label>
+                                        <Select
+                                            value={selectedEtapaId}
+                                            onValueChange={handleEtapaChangeForTorres}
+                                            disabled={isLoadingEtapas}
+                                        >
+                                            <SelectTrigger id="select-etapa-for-torre" className="h-9">
+                                                <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {etapasList.map(etapa => (
+                                                    <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    {selectedEtapaId && (
+                                    <div className="space-y-1">
+                                        <Label htmlFor="select-torre" className="text-xs">2. Seleccionar Torre</Label>
+                                        <Select
+                                            value={selectedTorreId}
+                                            onValueChange={setSelectedTorreId}
+                                            disabled={isLoadingTorres}
+                                        >
+                                            <SelectTrigger id="select-torre" className="h-9">
+                                                <SelectValue placeholder={isLoadingTorres ? "Cargando torres..." : "Elige una torre"} />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {torresList.map(torre => (
+                                                    <SelectItem key={torre.id} value={torre.id}>{torre.nombre}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    )}
+                                </div>
+                            )}
+                            <p className="text-xs text-muted-foreground text-center pt-2">
+                                (El siguiente paso será descargar la plantilla y subir el archivo Excel. Funcionalidad en desarrollo.)
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
 
           </>
         )}
@@ -638,3 +652,4 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
+
