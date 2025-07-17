@@ -1,6 +1,7 @@
+
 "use client";
 import * as React from 'react';
-import { Loader2, Building2, Upload } from "lucide-react";
+import { Loader2, Building2, Upload, FileClock, FileUp } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -426,15 +427,38 @@ export default function RegistroContometroPage() {
             <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-lg">Carga Masiva de Lecturas de Agua</CardTitle>
-                    <CardDescription>Sube un archivo para registrar múltiples lecturas de contómetro a la vez.</CardDescription>
+                    <CardDescription>Selecciona el tipo de carga masiva que deseas realizar.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Link href="/facturacion-agua/carga-masiva">
-                        <Button className="w-full">
-                            <Upload className="mr-2 h-4 w-4" />
-                            Ir a Carga Masiva
-                        </Button>
-                    </Link>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <Card className="shadow-md rounded-xl hover:shadow-lg transition-shadow">
+                        <CardHeader className="text-center pb-2">
+                          <div className="mx-auto bg-primary/10 p-2 rounded-full w-fit mb-2">
+                            <FileClock className="h-6 w-6 text-primary" />
+                          </div>
+                          <CardTitle className="text-lg font-bold">Carga Masiva ANTERIOR</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 text-center">
+                          <p className="text-xs text-muted-foreground">
+                            Sube las lecturas del mes pasado para establecer la base de consumo. (Funcionalidad en desarrollo).
+                          </p>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="shadow-md rounded-xl hover:shadow-lg transition-shadow">
+                        <CardHeader className="text-center pb-2">
+                          <div className="mx-auto bg-primary/10 p-2 rounded-full w-fit mb-2">
+                            <FileUp className="h-6 w-6 text-primary" />
+                          </div>
+                          <CardTitle className="text-lg font-bold">Carga Masiva ACTUAL</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 text-center">
+                          <p className="text-xs text-muted-foreground">
+                            Sube las lecturas del mes en curso para calcular la facturación. (Funcionalidad en desarrollo).
+                          </p>
+                        </CardContent>
+                      </Card>
+                  </div>
                 </CardContent>
             </Card>
           </>
