@@ -139,15 +139,6 @@ export default function RegistroContometroPage() {
     setUploadedImages([]); 
   };
   
-  useEffect(() => {
-    if(applyScope && selectedCondominio){
-      fetchDepartamentosParaCargaMasiva();
-    } else {
-      setDepartamentosParaCargaMasiva([]);
-    }
-  }, [applyScope, selectedEtapaId, selectedTorreId, selectedCondominio]);
-
-
   const fetchDepartamentosParaCargaMasiva = useCallback(async () => {
     if(!selectedCondominio || !applyScope) return;
     
@@ -162,8 +153,9 @@ export default function RegistroContometroPage() {
                  const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
                  deptosSnapshot.forEach(deptoDoc => {
                      const data = deptoDoc.data() as FirestoreDepartamentoData;
+                     const compositeId = `${etapaDoc.id}-${torreDoc.id}-${deptoDoc.id}`;
                      allDepts.push({
-                        id: deptoDoc.id,
+                        id: compositeId, // Use composite ID
                         etapaId: etapaDoc.id,
                         torreId: torreDoc.id,
                         nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
@@ -178,6 +170,15 @@ export default function RegistroContometroPage() {
         toast({ title: "Error", description: "No se pudieron cargar los departamentos para el alcance seleccionado.", variant: "destructive"});
     }
   }, [applyScope, selectedCondominio, selectedEtapaId, selectedTorreId, toast]);
+
+  useEffect(() => {
+    if(applyScope && selectedCondominio){
+      fetchDepartamentosParaCargaMasiva();
+    } else {
+      setDepartamentosParaCargaMasiva([]);
+    }
+  }, [applyScope, selectedEtapaId, selectedTorreId, selectedCondominio, fetchDepartamentosParaCargaMasiva]);
+
 
   const handleImageFilesSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
@@ -513,6 +514,8 @@ export default function RegistroContometroPage() {
   );
 
   const allowedRolesForPage: ("gerente" | "supervisor" | "administrador" | "agente_lecturas")[] = ['gerente', 'supervisor', 'administrador', 'agente_lecturas'];
+  
+  const assignedDeptIds = useMemo(() => new Set(uploadedImages.map(img => img.assignedDeptId).filter(Boolean)), [uploadedImages]);
 
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
@@ -737,7 +740,12 @@ export default function RegistroContometroPage() {
                                 <Button onClick={handleClearAllImages} variant="destructive" size="sm"><Trash2 className="mr-1 h-4 w-4"/>Borrar Todo</Button>
                               </div>
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                {uploadedImages.map(img => (
+                                {uploadedImages.map(img => {
+                                  const availableDepts = departamentosParaCargaMasiva.filter(
+                                    d => !assignedDeptIds.has(d.id) || d.id === img.assignedDeptId
+                                  );
+
+                                  return (
                                   <Card key={img.id} className="overflow-hidden">
                                     <CardContent className="p-2 space-y-2">
                                       <div className="aspect-video w-full overflow-hidden bg-muted flex items-center justify-center rounded-md">
@@ -746,7 +754,7 @@ export default function RegistroContometroPage() {
                                       <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
                                         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
                                         <SelectContent>
-                                          {departamentosParaCargaMasiva.map(d => <SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>)}
+                                          {availableDepts.map(d => <SelectItem key={d.id} value={d.id}>{d.nombreCompleto}</SelectItem>)}
                                         </SelectContent>
                                       </Select>
                                       <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
@@ -758,7 +766,7 @@ export default function RegistroContometroPage() {
                                       </div>
                                     </CardContent>
                                   </Card>
-                                ))}
+                                )})}
                               </div>
                             </div>
                           )}
@@ -797,4 +805,3 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
-
