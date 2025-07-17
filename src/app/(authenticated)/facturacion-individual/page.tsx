@@ -824,7 +824,7 @@ export default function FacturacionIndividualPage() {
     <>
       <div className="flex flex-col gap-5 w-full">
         <div className="flex flex-col gap-6 w-full items-center">
-            <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl">
+            <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
                 <div className="flex items-center gap-2">
                     <FileText className="h-6 w-6 text-primary" />
                     <h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1>
@@ -933,7 +933,7 @@ export default function FacturacionIndividualPage() {
           )}
 
           {modoFacturacion === 'agua' && selectedCondominio && (
-            <Card className="shadow-lg w-full mt-8 rounded-2xl">
+            <Card className="shadow-lg w-full mt-8">
               <CardHeader className="p-4">
                 <div className="flex items-center gap-2">
                   <History className="h-6 w-6 text-primary" />
@@ -1085,6 +1085,7 @@ export default function FacturacionIndividualPage() {
     
 
     
+
 
 
 

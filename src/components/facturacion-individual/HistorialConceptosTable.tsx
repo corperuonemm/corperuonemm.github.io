@@ -80,7 +80,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 
 
   return (
-    <Card className="shadow-lg w-full mt-8 max-w-5xl rounded-2xl">
+    <Card className="shadow-lg w-full mt-8 rounded-2xl">
       <CardHeader className="p-4">
         <div className="flex items-center gap-2">
           <History className="h-6 w-6 text-primary" />
