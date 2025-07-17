@@ -88,8 +88,8 @@ export default function CargaMasivaAguaPage() {
 
     return (
         <div className="flex flex-col h-full w-full items-center p-4 sm:p-6 md:p-8">
-            <header className="w-full max-w-2xl flex justify-between items-center mb-6">
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+            <header className="w-full max-w-xl flex justify-between items-center mb-4">
+                <h1 className="text-xl sm:text-2xl font-bold text-foreground">
                     Carga Masiva de Lecturas
                 </h1>
                 <Link href="/facturacion-agua" passHref>
@@ -99,69 +99,71 @@ export default function CargaMasivaAguaPage() {
                 </Link>
             </header>
 
-            <main className="w-full max-w-2xl flex-grow">
+            <main className="w-full max-w-xl flex-grow">
                  {isLoadingCondominio ? (
                     <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
                 ) : !selectedCondominio ? (
                     <Card className="shadow-md rounded-xl"><CardContent className="pt-6 text-center"><AlertTriangle className="mx-auto h-12 w-12 text-amber-500" /><p className="mt-4 font-semibold">Selecciona un condominio</p><p className="mt-1 text-sm text-muted-foreground">Debes seleccionar un condominio en la sección de gestión para continuar.</p></CardContent></Card>
                 ) : (
                 <Card className="shadow-md rounded-xl">
-                    <CardHeader>
-                        <CardTitle>Paso 1: Configurar la Carga</CardTitle>
-                        <CardDescription>
-                            Selecciona el tipo de lectura que vas a subir y a qué nivel del condominio se aplicará.
+                    <CardHeader className="p-4 border-b">
+                        <CardTitle className="text-lg">Paso 1: Configurar la Carga</CardTitle>
+                        <CardDescription className="text-sm">
+                            Selecciona el tipo de lectura y a qué nivel del condominio se aplicará.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="space-y-3">
-                            <Label className="font-semibold text-base">¿Qué tipo de lectura deseas subir?</Label>
+                    <CardContent className="space-y-4 p-4">
+                        <div className="space-y-2">
+                            <Label className="font-semibold text-sm">¿Qué tipo de lectura deseas subir?</Label>
                             <RadioGroup
                                 value={readingType || ""}
                                 onValueChange={(value) => setReadingType(value as ReadingType)}
+                                className="flex items-center gap-4"
                             >
                                 <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="actual" id="tipo-actual" />
-                                    <Label htmlFor="tipo-actual" className="cursor-pointer">Lectura Actual (del mes en curso)</Label>
+                                    <Label htmlFor="tipo-actual" className="cursor-pointer font-normal">Lectura Actual</Label>
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="anterior" id="tipo-anterior" />
-                                    <Label htmlFor="tipo-anterior" className="cursor-pointer">Lectura Anterior (del mes pasado)</Label>
+                                    <Label htmlFor="tipo-anterior" className="cursor-pointer font-normal">Lectura Anterior</Label>
                                 </div>
                             </RadioGroup>
                         </div>
                         
                         {readingType && (
-                            <div className="space-y-3 border-t pt-4">
-                                <Label className="font-semibold text-base">Aplicar carga a:</Label>
+                            <div className="space-y-2 pt-2 border-t">
+                                <Label className="font-semibold text-sm">Aplicar carga a:</Label>
                                 <RadioGroup
                                     value={applyScope || ""}
                                     onValueChange={(value) => handleScopeChange(value as ApplyScope)}
+                                    className="flex items-center gap-4"
                                 >
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="condominio" id="scope-condo" />
-                                        <Label htmlFor="scope-condo" className="cursor-pointer flex items-center gap-2"><Building className="h-4 w-4 text-muted-foreground"/>Todo el Condominio</Label>
+                                        <Label htmlFor="scope-condo" className="cursor-pointer font-normal flex items-center gap-1.5"><Building className="h-4 w-4 text-muted-foreground"/>Todo el Condominio</Label>
                                     </div>
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="etapa" id="scope-etapa" />
-                                        <Label htmlFor="scope-etapa" className="cursor-pointer flex items-center gap-2"><Layers className="h-4 w-4 text-muted-foreground"/>Etapa(s) Específica(s)</Label>
+                                        <Label htmlFor="scope-etapa" className="cursor-pointer font-normal flex items-center gap-1.5"><Layers className="h-4 w-4 text-muted-foreground"/>Etapa</Label>
                                     </div>
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="torre" id="scope-torre" />
-                                        <Label htmlFor="scope-torre" className="cursor-pointer flex items-center gap-2"><TowerIcon className="h-4 w-4 text-muted-foreground"/>Torre(s) Específica(s)</Label>
+                                        <Label htmlFor="scope-torre" className="cursor-pointer font-normal flex items-center gap-1.5"><TowerIcon className="h-4 w-4 text-muted-foreground"/>Torre</Label>
                                     </div>
                                 </RadioGroup>
                             </div>
                         )}
 
                         {applyScope === 'etapa' && (
-                            <div className="pl-6 pt-2 space-y-2">
-                                <Label htmlFor="select-etapa">Seleccionar Etapa</Label>
+                            <div className="pt-2 space-y-1">
+                                <Label htmlFor="select-etapa" className="text-xs">Seleccionar Etapa</Label>
                                 <Select
                                     value={selectedEtapaId}
                                     onValueChange={setSelectedEtapaId}
                                     disabled={isLoadingEtapas}
                                 >
-                                    <SelectTrigger id="select-etapa">
+                                    <SelectTrigger id="select-etapa" className="h-9">
                                         <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -174,15 +176,15 @@ export default function CargaMasivaAguaPage() {
                         )}
 
                         {applyScope === 'torre' && (
-                            <div className="pl-6 pt-2 space-y-4">
-                                <div className="space-y-2">
-                                    <Label htmlFor="select-etapa-for-torre">1. Seleccionar Etapa</Label>
+                            <div className="pt-2 space-y-3">
+                                <div className="space-y-1">
+                                    <Label htmlFor="select-etapa-for-torre" className="text-xs">1. Seleccionar Etapa</Label>
                                     <Select
                                         value={selectedEtapaId}
                                         onValueChange={handleEtapaChangeForTorres}
                                         disabled={isLoadingEtapas}
                                     >
-                                        <SelectTrigger id="select-etapa-for-torre">
+                                        <SelectTrigger id="select-etapa-for-torre" className="h-9">
                                             <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -193,14 +195,14 @@ export default function CargaMasivaAguaPage() {
                                     </Select>
                                 </div>
                                 {selectedEtapaId && (
-                                <div className="space-y-2">
-                                    <Label htmlFor="select-torre">2. Seleccionar Torre</Label>
+                                <div className="space-y-1">
+                                    <Label htmlFor="select-torre" className="text-xs">2. Seleccionar Torre</Label>
                                     <Select
                                         value={selectedTorreId}
                                         onValueChange={setSelectedTorreId}
                                         disabled={isLoadingTorres}
                                     >
-                                        <SelectTrigger id="select-torre">
+                                        <SelectTrigger id="select-torre" className="h-9">
                                             <SelectValue placeholder={isLoadingTorres ? "Cargando torres..." : "Elige una torre"} />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -214,9 +216,9 @@ export default function CargaMasivaAguaPage() {
                             </div>
                         )}
                     </CardContent>
-                    <CardFooter>
+                    <CardFooter className="p-4 border-t">
                          <p className="text-xs text-muted-foreground text-center w-full">
-                            Continuaremos con las siguientes instrucciones una vez configurada la carga.
+                            El siguiente paso será descargar la plantilla y subir el archivo Excel.
                         </p>
                     </CardFooter>
                 </Card>
