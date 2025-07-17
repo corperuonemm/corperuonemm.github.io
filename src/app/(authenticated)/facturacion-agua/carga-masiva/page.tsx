@@ -1,19 +1,90 @@
 
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Building, Layers, Building2 as TowerIcon } from "lucide-react";
+import { ArrowLeft, Building, Layers, Building2 as TowerIcon, Loader2, AlertTriangle } from "lucide-react";
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCondominio } from '@/contexts/CondominioContext';
+import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 
 type ReadingType = 'actual' | 'anterior';
 type ApplyScope = 'condominio' | 'etapa' | 'torre';
 
+interface EtapaInfo { id: string; nombre: string; }
+interface TorreInfo { id: string; nombre: string; }
+
 export default function CargaMasivaAguaPage() {
+    const { selectedCondominio, isLoadingCondominio } = useCondominio();
+    const { toast } = useToast();
+
     const [readingType, setReadingType] = useState<ReadingType | null>(null);
     const [applyScope, setApplyScope] = useState<ApplyScope | null>(null);
+
+    const [etapasList, setEtapasList] = useState<EtapaInfo[]>([]);
+    const [isLoadingEtapas, setIsLoadingEtapas] = useState(false);
+    const [selectedEtapaId, setSelectedEtapaId] = useState<string | undefined>();
+    
+    const [torresList, setTorresList] = useState<TorreInfo[]>([]);
+    const [isLoadingTorres, setIsLoadingTorres] = useState(false);
+    const [selectedTorreId, setSelectedTorreId] = useState<string | undefined>();
+
+    const handleScopeChange = (value: ApplyScope) => {
+        setApplyScope(value);
+        setSelectedEtapaId(undefined);
+        setSelectedTorreId(undefined);
+        setTorresList([]);
+    };
+    
+    const handleEtapaChangeForTorres = (etapaId: string) => {
+        setSelectedEtapaId(etapaId);
+        setSelectedTorreId(undefined);
+        fetchTorres(etapaId);
+    };
+
+    const fetchEtapas = useCallback(async () => {
+        if (!selectedCondominio?.id) return;
+        setIsLoadingEtapas(true);
+        try {
+            const etapasRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+            const q = query(etapasRef, orderBy("nombre", "asc"));
+            const snapshot = await getDocs(q);
+            const fetchedEtapas: EtapaInfo[] = snapshot.docs.map(doc => ({ id: doc.id, nombre: doc.data().nombre }));
+            setEtapasList(fetchedEtapas);
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudieron cargar las etapas.", variant: "destructive" });
+        } finally {
+            setIsLoadingEtapas(false);
+        }
+    }, [selectedCondominio, toast]);
+
+    const fetchTorres = useCallback(async (etapaId: string) => {
+        if (!selectedCondominio?.id) return;
+        setIsLoadingTorres(true);
+        try {
+            const torresRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres");
+            const q = query(torresRef, orderBy("nombre", "asc"));
+            const snapshot = await getDocs(q);
+            const fetchedTorres: TorreInfo[] = snapshot.docs.map(doc => ({ id: doc.id, nombre: doc.data().nombre }));
+            setTorresList(fetchedTorres);
+        } catch (error) {
+            toast({ title: "Error", description: "No se pudieron cargar las torres de la etapa seleccionada.", variant: "destructive" });
+        } finally {
+            setIsLoadingTorres(false);
+        }
+    }, [selectedCondominio, toast]);
+
+    useEffect(() => {
+        if (selectedCondominio?.id) {
+            fetchEtapas();
+        }
+    }, [selectedCondominio, fetchEtapas]);
+
 
     return (
         <div className="flex flex-col h-full w-full items-center p-4 sm:p-6 md:p-8">
@@ -29,6 +100,11 @@ export default function CargaMasivaAguaPage() {
             </header>
 
             <main className="w-full max-w-2xl flex-grow">
+                 {isLoadingCondominio ? (
+                    <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin" /></div>
+                ) : !selectedCondominio ? (
+                    <Card className="shadow-md rounded-xl"><CardContent className="pt-6 text-center"><AlertTriangle className="mx-auto h-12 w-12 text-amber-500" /><p className="mt-4 font-semibold">Selecciona un condominio</p><p className="mt-1 text-sm text-muted-foreground">Debes seleccionar un condominio en la sección de gestión para continuar.</p></CardContent></Card>
+                ) : (
                 <Card className="shadow-md rounded-xl">
                     <CardHeader>
                         <CardTitle>Paso 1: Configurar la Carga</CardTitle>
@@ -59,7 +135,7 @@ export default function CargaMasivaAguaPage() {
                                 <Label className="font-semibold text-base">Aplicar carga a:</Label>
                                 <RadioGroup
                                     value={applyScope || ""}
-                                    onValueChange={(value) => setApplyScope(value as ApplyScope)}
+                                    onValueChange={(value) => handleScopeChange(value as ApplyScope)}
                                 >
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="condominio" id="scope-condo" />
@@ -76,14 +152,77 @@ export default function CargaMasivaAguaPage() {
                                 </RadioGroup>
                             </div>
                         )}
+
+                        {applyScope === 'etapa' && (
+                            <div className="pl-6 pt-2 space-y-2">
+                                <Label htmlFor="select-etapa">Seleccionar Etapa</Label>
+                                <Select
+                                    value={selectedEtapaId}
+                                    onValueChange={setSelectedEtapaId}
+                                    disabled={isLoadingEtapas}
+                                >
+                                    <SelectTrigger id="select-etapa">
+                                        <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {etapasList.map(etapa => (
+                                            <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                        {applyScope === 'torre' && (
+                            <div className="pl-6 pt-2 space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="select-etapa-for-torre">1. Seleccionar Etapa</Label>
+                                    <Select
+                                        value={selectedEtapaId}
+                                        onValueChange={handleEtapaChangeForTorres}
+                                        disabled={isLoadingEtapas}
+                                    >
+                                        <SelectTrigger id="select-etapa-for-torre">
+                                            <SelectValue placeholder={isLoadingEtapas ? "Cargando etapas..." : "Elige una etapa"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {etapasList.map(etapa => (
+                                                <SelectItem key={etapa.id} value={etapa.id}>{etapa.nombre}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                {selectedEtapaId && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="select-torre">2. Seleccionar Torre</Label>
+                                    <Select
+                                        value={selectedTorreId}
+                                        onValueChange={setSelectedTorreId}
+                                        disabled={isLoadingTorres}
+                                    >
+                                        <SelectTrigger id="select-torre">
+                                            <SelectValue placeholder={isLoadingTorres ? "Cargando torres..." : "Elige una torre"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {torresList.map(torre => (
+                                                <SelectItem key={torre.id} value={torre.id}>{torre.nombre}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                )}
+                            </div>
+                        )}
                     </CardContent>
                     <CardFooter>
                          <p className="text-xs text-muted-foreground text-center w-full">
-                            Continuaremos con las siguientes instrucciones.
+                            Continuaremos con las siguientes instrucciones una vez configurada la carga.
                         </p>
                     </CardFooter>
                 </Card>
+                )}
             </main>
         </div>
     );
 }
+
