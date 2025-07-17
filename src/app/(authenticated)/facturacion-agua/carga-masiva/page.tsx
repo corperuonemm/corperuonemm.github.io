@@ -5,41 +5,70 @@ import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, UploadCloud } from 'lucide-react';
+import { ArrowLeft, UploadCloud, FileClock, FileUp } from 'lucide-react';
 import ProtectedRouteClient from '@/components/auth/ProtectedRouteClient';
 
 export default function CargaMasivaPage() {
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador', 'agente_lecturas']}>
-      <div className="flex flex-col items-center justify-center min-h-screen p-4 sm:p-6">
-        <Card className="w-full max-w-4xl shadow-2xl rounded-2xl">
-          <CardHeader className="text-center">
-            <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-4">
-               <UploadCloud className="h-8 w-8 text-primary" />
-            </div>
-            <CardTitle className="text-3xl font-bold">Carga Masiva de Lecturas de Agua</CardTitle>
-            <CardDescription className="text-muted-foreground text-lg">
-              Sube un archivo para registrar las lecturas de múltiples departamentos de forma rápida.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-8">
-            <div className="text-center space-y-6">
-              <p className="text-muted-foreground">
-                Esta sección está en desarrollo. Próximamente podrás descargar una plantilla de Excel,
-                llenarla con las lecturas y subirla aquí para un procesamiento automático.
-              </p>
+      <div className="flex flex-col min-h-screen p-4 sm:p-6 bg-transparent">
+        <header className="flex justify-between items-center mb-6">
+          <div className="flex items-center gap-3">
+            <UploadCloud className="h-8 w-8 text-primary" />
+            <h1 className="text-2xl sm:text-3xl font-bold">Carga Masiva de Lecturas</h1>
+          </div>
+          <Link href="/facturacion-agua">
+            <Button variant="outline" className="rounded-xl">
+              <ArrowLeft className="mr-2 h-5 w-5" />
+              Volver
+            </Button>
+          </Link>
+        </header>
+
+        <main className="flex-grow flex items-center justify-center">
+          <div className="w-full max-w-4xl space-y-8">
+            <p className="text-center text-muted-foreground">
+              Selecciona el tipo de carga masiva que deseas realizar.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
-              <div className="flex justify-center">
-                <Link href="/facturacion-agua">
-                  <Button variant="outline" size="lg" className="rounded-xl">
-                    <ArrowLeft className="mr-2 h-5 w-5" />
-                    Volver al Registro Individual
-                  </Button>
-                </Link>
-              </div>
+              <Card className="shadow-lg rounded-2xl hover:shadow-xl transition-shadow">
+                <CardHeader className="text-center">
+                  <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-3">
+                    <FileClock className="h-7 w-7 text-primary" />
+                  </div>
+                  <CardTitle className="text-xl font-bold">Carga Masiva ANTERIOR</CardTitle>
+                  <CardDescription className="text-muted-foreground">
+                    Sube las lecturas del mes pasado para establecer la base de consumo.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    (Funcionalidad en desarrollo: Aquí podrás subir tu archivo Excel con las lecturas anteriores).
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="shadow-lg rounded-2xl hover:shadow-xl transition-shadow">
+                <CardHeader className="text-center">
+                  <div className="mx-auto bg-primary/10 p-3 rounded-full w-fit mb-3">
+                    <FileUp className="h-7 w-7 text-primary" />
+                  </div>
+                  <CardTitle className="text-xl font-bold">Carga Masiva ACTUAL</CardTitle>
+                  <CardDescription className="text-muted-foreground">
+                    Sube las lecturas del mes en curso para calcular la facturación.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    (Funcionalidad en desarrollo: Aquí podrás subir tu archivo Excel con las lecturas actuales).
+                  </p>
+                </CardContent>
+              </Card>
+
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </main>
       </div>
     </ProtectedRouteClient>
   );
