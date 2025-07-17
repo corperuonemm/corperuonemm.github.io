@@ -1,6 +1,7 @@
 "use client";
 import * as React from 'react';
-import { Loader2, Building2 } from "lucide-react";
+import { Loader2, Building2, Upload } from "lucide-react";
+import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -26,6 +27,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from '@/components/ui/button';
+
 
 export interface DepartamentoInfo {
   id: string;
@@ -418,6 +421,21 @@ export default function RegistroContometroPage() {
                   isMobile={isMobile}
                 />
               </CardContent>
+            </Card>
+
+            <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">Carga Masiva de Lecturas de Agua</CardTitle>
+                    <CardDescription>Sube un archivo para registrar múltiples lecturas de contómetro a la vez.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Link href="/facturacion-agua/carga-masiva">
+                        <Button className="w-full">
+                            <Upload className="mr-2 h-4 w-4" />
+                            Ir a Carga Masiva
+                        </Button>
+                    </Link>
+                </CardContent>
             </Card>
           </>
         )}
