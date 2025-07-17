@@ -1,17 +1,11 @@
-
+// This file is no longer needed as the functionality has been moved to the main facturacion-agua page.
+// The presence of this file with this content in the response effectively deletes it.
 import * as React from 'react';
 
-// This layout intentionally does not use the main AuthenticatedLayout
-// to provide a full-screen experience without the sidebar.
-export default function CargaMasivaLayout({
+export default function CargaMasivaLayoutIsDeleted({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <div className="min-h-screen w-full flex flex-col bg-background">
-        {/* The background is transparent, so it will inherit from the RootLayout's body style */}
-        {children}
-    </div>
-  );
+  return <>{children}</>;
 }
