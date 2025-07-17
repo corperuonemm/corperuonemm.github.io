@@ -33,6 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
 import { format, subMonths, getYear, getMonth, startOfMonth as startOfMonthFns } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -123,6 +124,8 @@ export default function RegistroContometroPage() {
   const [uploadedImages, setUploadedImages] = useState<UploadedImageState[]>([]);
   const masiveFileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAll, setIsUploadingAll] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [totalFilesToUpload, setTotalFilesToUpload] = useState(0);
   
   const yearOptions = useMemo(() => Array.from({ length: 3 }, (_, i) => getYear(new Date()) - i), []);
   const monthOptions = useMemo(() => {
@@ -571,14 +574,18 @@ export default function RegistroContometroPage() {
         return;
     }
     setIsUploadingAll(true);
+    setTotalFilesToUpload(uploadedImages.length);
+    setUploadProgress(0);
     toast({ title: "Iniciando Carga Masiva...", description: `Procesando ${uploadedImages.length} imágenes.` });
 
     let successCount = 0;
     let failCount = 0;
 
-    for (const image of uploadedImages) {
+    for (let i = 0; i < uploadedImages.length; i++) {
+        const image = uploadedImages[i];
         if (!image.assignedDeptId || !image.meterReading) {
             failCount++;
+            setUploadProgress(i + 1); // Update progress even on failure to advance the bar
             continue;
         }
 
@@ -626,6 +633,7 @@ export default function RegistroContometroPage() {
             failCount++;
             console.error(`Error procesando imagen para depto ${image.assignedDeptId}:`, error);
         }
+        setUploadProgress(i + 1);
     }
 
     setIsUploadingAll(false);
@@ -888,10 +896,16 @@ export default function RegistroContometroPage() {
                                 <div className="flex-grow"/>
                                 <Button onClick={handleUploadAll} size="sm" disabled={isUploadAllDisabled || isUploadingAll}>
                                   {isUploadingAll ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <UploadCloud className="mr-1 h-4 w-4"/>}
-                                  {isUploadingAll ? "Subiendo..." : "Subir Todo"}
+                                  {isUploadingAll ? `Subiendo... (${uploadProgress}/${totalFilesToUpload})` : "Subir Todo"}
                                 </Button>
                                 <Button onClick={handleClearAllImages} variant="destructive" size="sm"><Trash2 className="mr-1 h-4 w-4"/>Borrar Todo</Button>
                               </div>
+                               {isUploadingAll && (
+                                <div className="space-y-1">
+                                  <Progress value={(uploadProgress / totalFilesToUpload) * 100} className="w-full" />
+                                  <p className="text-xs text-muted-foreground text-center">Progreso: {uploadProgress} de {totalFilesToUpload}</p>
+                                </div>
+                              )}
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {uploadedImages.map(img => {
                                   const isCardComplete = img.assignedDeptId && img.meterReading;
