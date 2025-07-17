@@ -822,226 +822,227 @@ export default function FacturacionIndividualPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-5 mx-auto max-w-3xl w-full">
-        <div className="bg-secondary p-3 rounded-2xl shadow-md w-full">
-            <div className="flex items-center gap-2">
-                <FileText className="h-6 w-6 text-primary" />
-                <h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1>
+      <div className="flex flex-col gap-5 w-full">
+        <div className="flex flex-col gap-6 w-full items-center">
+            <div className="bg-secondary p-3 rounded-2xl shadow-md w-full max-w-5xl">
+                <div className="flex items-center gap-2">
+                    <FileText className="h-6 w-6 text-primary" />
+                    <h1 className="text-xl font-bold text-foreground">Facturación Individual y Conceptos de Gasto</h1>
+                </div>
             </div>
-        </div>
-        <ModoFacturacionSelector modoFacturacion={modoFacturacion} setModoFacturacion={setModoFacturacion} />
+            <ModoFacturacionSelector modoFacturacion={modoFacturacion} setModoFacturacion={setModoFacturacion} />
 
-        {modoFacturacion === 'general' && (
-          <FormularioConceptoGeneral
-            selectedCondominio={selectedCondominio} role={role} formKey={formKeyConceptoGeneral} methodsCreate={methodsCreate}
-            etapasDisponibles={etapasDisponibles} torresDisponibles={torresDisponibles}
-            isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres}
-            proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
-            onSubmitConcepto={onSubmitConcepto}
-            isNombreTipoSectionValid={isNombreTipoSectionValid}
-            isAlcanceSelectionValid={isAlcanceSelectionValid}
-            isMontoGastoValid={isMontoGastoValid}
-            isNumeroDeptosValid={isNumeroDeptosValid}
-            isMontoSectionValid={isMontoSectionValid}
-            isSubmitEnabled={isSubmitEnabled}
-            suministrosAguaDisponibles={suministrosAguaDisponibles}
-            isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-          />
-        )}
-
-        {modoFacturacion === 'agua' && (
-          <FormularioSuministroAgua
-            key={formKeySuministro}
-            selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
-            historialSuministrosAgua={historialSuministrosAgua}
-            etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
-            memoizedDropdownOptionsEtapas={memoizedDropdownOptionsEtapasLogic}
-            isLoadingEtapas={isLoadingEtapas}
-            areasComunesFields={areasComunesFields} appendAreaComun={appendAreaComun} removeAreaComun={removeAreaComun}
-            memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic}
-            garitasFields={garitasFields} appendGarita={appendGarita} removeGarita={removeGarita}
-            memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}
-            consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
-            precioM3CalculadoSuministro={precioM3CalculadoSuministro}
-            costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
-            handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
-            onNumeroSuministroBlur={handleNumeroSuministroBlur}
-            suministroPrincipalExistsError={suministroPrincipalExistsError}
-            isLoadingSuministroCheck={isLoadingSuministroCheck}
-            isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
-            isEditingExistingSuministro={!!suministroAguaForm.getValues("isEditingExistingSuministro")}
-            initialAnteriorShouldBeLocked={initialAnteriorShouldBeLocked}
-            forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
-          />
-        )}
-      </div>
-
-      <div className="w-full">
-        {modoFacturacion === 'general' && selectedCondominio && (
-          <>
-            <HistorialConceptosTable
-              conceptos={historialConceptos}
-              condominioNombre={selectedCondominio?.nombre}
-              isLoadingConceptos={isLoadingConceptos}
-              onEdit={handleEditConcepto}
-              onDelete={handleOpenDeleteDialog}
-            />
-            {conceptoToEdit && (
-              <EditConceptoDialog
-                isOpen={isEditDialogOpen}
-                onOpenChange={setIsEditDialogOpen}
-                editForm={methodsEdit}
-                onSubmitEdit={onSubmitEditConcepto}
-                conceptoToEdit={conceptoToEdit}
-                etapasDisponibles={etapasDisponibles}
-                torresDisponibles={torresDisponibles}
-                isLoadingEtapas={isLoadingEtapas}
-                isLoadingTorres={isLoadingTorres}
-                condominioNombre={selectedCondominio.nombre}
-                fetchEtapasParaDialog={fetchEtapasForDialog}
-                fetchTorresParaDialog={fetchTorresForDialog}
-                proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-                isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+            {modoFacturacion === 'general' && (
+              <FormularioConceptoGeneral
+                selectedCondominio={selectedCondominio} role={role} formKey={formKeyConceptoGeneral} methodsCreate={methodsCreate}
+                etapasDisponibles={etapasDisponibles} torresDisponibles={torresDisponibles}
+                isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres}
+                proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                onSubmitConcepto={onSubmitConcepto}
+                isNombreTipoSectionValid={isNombreTipoSectionValid}
+                isAlcanceSelectionValid={isAlcanceSelectionValid}
+                isMontoGastoValid={isMontoGastoValid}
+                isNumeroDeptosValid={isNumeroDeptosValid}
+                isMontoSectionValid={isMontoSectionValid}
+                isSubmitEnabled={isSubmitEnabled}
                 suministrosAguaDisponibles={suministrosAguaDisponibles}
                 isLoadingSuministrosAgua={isLoadingSuministrosAgua}
               />
             )}
-            <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-              <AlertDialogPrimContent>
-                <AlertDialogPrimHeader>
-                  <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogPrimTitle>
-                  <AlertDialogPrimDescription asChild>
-                    <div className="text-justify space-y-2">
-                      <div>Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong>.</div>
-                      <div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div>
-                    </div>
-                  </AlertDialogPrimDescription>
-                </AlertDialogPrimHeader>
-                <div className="py-2">
-                  <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label>
-                  <Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" />
-                </div>
-                <AlertDialogPrimFooter>
-                  <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={confirmDeleteConcepto} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>
-                    {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}Eliminar Concepto
-                  </AlertDialogAction>
-                </AlertDialogPrimFooter>
-              </AlertDialogPrimContent>
-            </AlertDialog>
-          </>
-        )}
 
-        {modoFacturacion === 'agua' && selectedCondominio && (
-          <Card className="shadow-lg w-full mt-8 rounded-2xl">
-            <CardHeader className="p-4">
-              <div className="flex items-center gap-2">
-                <History className="h-6 w-6 text-primary" />
-                <CardTitle className="text-lg">Historial de Suministros de Agua</CardTitle>
-              </div>
-              <CardDescription className="text-sm">
-                Listado de los registros de suministro de agua para el condominio: {selectedCondominio?.nombre || "N/A"}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-4">
-              {isLoadingHistorialSuministros ? (
-                 <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando historial...</p></div>
-              ) : historialSuministrosAgua.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">No hay registros de suministro de agua.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader><TableRow><TableHead>N° Suministro</TableHead><TableHead>Estado</TableHead><TableHead>Fecha Reg.</TableHead><TableHead className="text-right">Monto Recibo (S/.)</TableHead><TableHead className="text-right">Precio m³ (S/.)</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {historialSuministrosAgua.map((suministro) => (
-                        <TableRow key={suministro.numeroSuministroPrincipal}>
-                          <TableCell className="font-medium">{suministro.numeroSuministroPrincipal}</TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={
-                                suministro.estadoSuministro === 'Activo' ? 'default' :
-                                suministro.estadoSuministro === 'Emitido' ? 'outline' :
-                                'secondary'
-                              }
-                              className={cn(
-                                "text-white",
-                                suministro.estadoSuministro === 'Activo' && 'bg-green-600 hover:bg-green-700',
-                                suministro.estadoSuministro === 'Pendiente' && 'bg-amber-500 hover:bg-amber-600',
-                                suministro.estadoSuministro === 'Emitido' && 'bg-slate-500 hover:bg-slate-600 text-slate-100 border-slate-600',
-                                !suministro.estadoSuministro && 'bg-amber-500 hover:bg-amber-600'
-                              )}
-                            >
-                                {suministro.estadoSuministro === 'Activo' && <CheckSquare className="mr-1 h-3.5 w-3.5" />}
-                                {suministro.estadoSuministro === 'Pendiente' && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
-                                {suministro.estadoSuministro === 'Emitido' && <Square className="mr-1 h-3.5 w-3.5" />}
-                                {!suministro.estadoSuministro && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
-                                {suministro.estadoSuministro || 'Pendiente'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{suministro.datosReciboAguaUpdatedAt ? format(suministro.datosReciboAguaUpdatedAt.toDate(), 'dd/MM/yyyy HH:mm') : 'N/A'}</TableCell>
-                          <TableCell className="text-right">{suministro.montoTotalReciboAgua?.toFixed(2) ?? 'N/A'}</TableCell>
-                          <TableCell className="text-right">{suministro.precioAguaM3Calculado?.toFixed(3) ?? 'N/A'}</TableCell>
-                          <TableCell className="text-center">
-                            <div className="flex items-center justify-center gap-2">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                className="h-7 w-7"
-                                onClick={() => handleRequestEditSuministroAgua(suministro)}
-                                disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
-                              ><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
-                              <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+            {modoFacturacion === 'agua' && (
+              <FormularioSuministroAgua
+                key={formKeySuministro}
+                selectedCondominio={selectedCondominio} suministroAguaForm={suministroAguaForm}
+                historialSuministrosAgua={historialSuministrosAgua}
+                etapasLecturasFields={etapasLecturasFields} appendEtapaLectura={appendEtapaLectura} removeEtapaLectura={removeEtapaLectura}
+                memoizedDropdownOptionsEtapas={memoizedDropdownOptionsEtapasLogic}
+                isLoadingEtapas={isLoadingEtapas}
+                areasComunesFields={areasComunesFields} appendAreaComun={appendAreaComun} removeAreaComun={removeAreaComun}
+                memoizedDropdownOptionsAreasComunes={memoizedDropdownOptionsAreasComunesLogic}
+                garitasFields={garitasFields} appendGarita={appendGarita} removeGarita={removeGarita}
+                memoizedDropdownOptionsGaritas={memoizedDropdownOptionsGaritasLogic}
+                consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
+                precioM3CalculadoSuministro={precioM3CalculadoSuministro}
+                costoEstimadoPorUnidadSinLectura={costoEstimadoPorUnidadSinLectura}
+                handleTriggerSuministroSave={handleTriggerSuministroSave} isSubmittingSuministro={isSubmittingSuministro}
+                onNumeroSuministroBlur={handleNumeroSuministroBlur}
+                suministroPrincipalExistsError={suministroPrincipalExistsError}
+                isLoadingSuministroCheck={isLoadingSuministroCheck}
+                isSuministroPrincipalCerrado={isSuministroPrincipalCerrado}
+                isEditingExistingSuministro={!!suministroAguaForm.getValues("isEditingExistingSuministro")}
+                initialAnteriorShouldBeLocked={initialAnteriorShouldBeLocked}
+                forceUnlockAllSubUnitAnteriores={forceUnlockAllSubUnitAnteriores}
+              />
+            )}
+        </div>
+        <div className="w-full">
+          {modoFacturacion === 'general' && selectedCondominio && (
+            <>
+              <HistorialConceptosTable
+                conceptos={historialConceptos}
+                condominioNombre={selectedCondominio?.nombre}
+                isLoadingConceptos={isLoadingConceptos}
+                onEdit={handleEditConcepto}
+                onDelete={handleOpenDeleteDialog}
+              />
+              {conceptoToEdit && (
+                <EditConceptoDialog
+                  isOpen={isEditDialogOpen}
+                  onOpenChange={setIsEditDialogOpen}
+                  editForm={methodsEdit}
+                  onSubmitEdit={onSubmitEditConcepto}
+                  conceptoToEdit={conceptoToEdit}
+                  etapasDisponibles={etapasDisponibles}
+                  torresDisponibles={torresDisponibles}
+                  isLoadingEtapas={isLoadingEtapas}
+                  isLoadingTorres={isLoadingTorres}
+                  condominioNombre={selectedCondominio.nombre}
+                  fetchEtapasParaDialog={fetchEtapasForDialog}
+                  fetchTorresParaDialog={fetchTorresForDialog}
+                  proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                  isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                  suministrosAguaDisponibles={suministrosAguaDisponibles}
+                  isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                />
               )}
-            </CardContent>
-          </Card>
-        )}
+              <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <AlertDialogPrimContent>
+                  <AlertDialogPrimHeader>
+                    <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive" />¿Confirmar Eliminación de Concepto?</AlertDialogPrimTitle>
+                    <AlertDialogPrimDescription asChild>
+                      <div className="text-justify space-y-2">
+                        <div>Estás a punto de eliminar el concepto <strong className="text-foreground">{conceptoAEliminar?.nombre}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong>.</div>
+                        <div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div>
+                      </div>
+                    </AlertDialogPrimDescription>
+                  </AlertDialogPrimHeader>
+                  <div className="py-2">
+                    <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label>
+                    <Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" />
+                  </div>
+                  <AlertDialogPrimFooter>
+                    <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={confirmDeleteConcepto} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>
+                      {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2 h-4 w-4" />}Eliminar Concepto
+                    </AlertDialogAction>
+                  </AlertDialogPrimFooter>
+                </AlertDialogPrimContent>
+              </AlertDialog>
+            </>
+          )}
+
+          {modoFacturacion === 'agua' && selectedCondominio && (
+            <Card className="shadow-lg w-full mt-8 rounded-2xl">
+              <CardHeader className="p-4">
+                <div className="flex items-center gap-2">
+                  <History className="h-6 w-6 text-primary" />
+                  <CardTitle className="text-lg">Historial de Suministros de Agua</CardTitle>
+                </div>
+                <CardDescription className="text-sm">
+                  Listado de los registros de suministro de agua para el condominio: {selectedCondominio?.nombre || "N/A"}.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4">
+                {isLoadingHistorialSuministros ? (
+                  <div className="flex justify-center items-center py-8"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando historial...</p></div>
+                ) : historialSuministrosAgua.length === 0 ? (
+                  <p className="text-muted-foreground text-center py-4">No hay registros de suministro de agua.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>N° Suministro</TableHead><TableHead>Estado</TableHead><TableHead>Fecha Reg.</TableHead><TableHead className="text-right">Monto Recibo (S/.)</TableHead><TableHead className="text-right">Precio m³ (S/.)</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {historialSuministrosAgua.map((suministro) => (
+                          <TableRow key={suministro.numeroSuministroPrincipal}>
+                            <TableCell className="font-medium">{suministro.numeroSuministroPrincipal}</TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  suministro.estadoSuministro === 'Activo' ? 'default' :
+                                  suministro.estadoSuministro === 'Emitido' ? 'outline' :
+                                  'secondary'
+                                }
+                                className={cn(
+                                  "text-white",
+                                  suministro.estadoSuministro === 'Activo' && 'bg-green-600 hover:bg-green-700',
+                                  suministro.estadoSuministro === 'Pendiente' && 'bg-amber-500 hover:bg-amber-600',
+                                  suministro.estadoSuministro === 'Emitido' && 'bg-slate-500 hover:bg-slate-600 text-slate-100 border-slate-600',
+                                  !suministro.estadoSuministro && 'bg-amber-500 hover:bg-amber-600'
+                                )}
+                              >
+                                  {suministro.estadoSuministro === 'Activo' && <CheckSquare className="mr-1 h-3.5 w-3.5" />}
+                                  {suministro.estadoSuministro === 'Pendiente' && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
+                                  {suministro.estadoSuministro === 'Emitido' && <Square className="mr-1 h-3.5 w-3.5" />}
+                                  {!suministro.estadoSuministro && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
+                                  {suministro.estadoSuministro || 'Pendiente'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{suministro.datosReciboAguaUpdatedAt ? format(suministro.datosReciboAguaUpdatedAt.toDate(), 'dd/MM/yyyy HH:mm') : 'N/A'}</TableCell>
+                            <TableCell className="text-right">{suministro.montoTotalReciboAgua?.toFixed(2) ?? 'N/A'}</TableCell>
+                            <TableCell className="text-right">{suministro.precioAguaM3Calculado?.toFixed(3) ?? 'N/A'}</TableCell>
+                            <TableCell className="text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => handleRequestEditSuministroAgua(suministro)}
+                                  disabled={isDeletingSuministroAgua || suministro.estadoSuministro === 'Emitido'}
+                                ><Edit className="h-3.5 w-3.5" /><span className="sr-only">Editar</span></Button>
+                                <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleDeleteSuministroAguaRequest(suministro)} disabled={isDeletingSuministroAgua}><TrashIcon className="h-3.5 w-3.5" /><span className="sr-only">Eliminar</span></Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
 
       <AlertDialog open={isDeleteSuministroAguaDialogOpen} onOpenChange={setIsDeleteSuministroAguaDialogOpen}>
-          <AlertDialogPrimContent>
-              <AlertDialogPrimHeader>
-                  <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogPrimTitle>
-                  <AlertDialogPrimDescription>
-                      Estás a punto de eliminar el registro del suministro N° <strong className="text-foreground">{suministroAguaAEliminar?.numeroSuministroPrincipal}</strong>. Esta acción no se puede deshacer. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
-                  </AlertDialogPrimDescription>
-              </AlertDialogPrimHeader>
-              <div className="py-2">
-                  <Label htmlFor="delete-suministro-confirm-input" className="sr-only">Confirmar</Label>
-                  <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
-              </div>
-              <AlertDialogPrimFooter>
-                  <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
-                      {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
-                  </AlertDialogAction>
-              </AlertDialogPrimFooter>
-          </AlertDialogPrimContent>
+        <AlertDialogPrimContent>
+          <AlertDialogPrimHeader>
+            <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>¿Confirmar Eliminación?</AlertDialogPrimTitle>
+            <AlertDialogPrimDescription>
+              Estás a punto de eliminar el registro del suministro N° <strong className="text-foreground">{suministroAguaAEliminar?.numeroSuministroPrincipal}</strong>. Esta acción no se puede deshacer. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.
+            </AlertDialogPrimDescription>
+          </AlertDialogPrimHeader>
+          <div className="py-2">
+            <Label htmlFor="delete-suministro-confirm-input" className="sr-only">Confirmar</Label>
+            <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
+          </div>
+          <AlertDialogPrimFooter>
+            <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
+              {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
+            </AlertDialogAction>
+          </AlertDialogPrimFooter>
+        </AlertDialogPrimContent>
       </AlertDialog>
 
       <AlertDialog open={isPreEditConfirmOpen} onOpenChange={setIsPreEditConfirmOpen}>
-          <AlertDialogPrimContent>
-              <AlertDialogPrimHeader>
-                  <AlertDialogPrimTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500"/>¿Confirmar Edición?</AlertDialogPrimTitle>
-                  <AlertDialogPrimDescription>
-                      Vas a editar el suministro N° <strong className="text-foreground">{suministroForPreEditConfirm?.numeroSuministroPrincipal}</strong>.
-                      Cualquier cambio podría afectar cálculos o reportes previos basados en los datos actuales.
-                      ¿Estás seguro de que deseas continuar?
-                  </AlertDialogPrimDescription>
-              </AlertDialogPrimHeader>
-              <AlertDialogPrimFooter>
-                  <AlertDialogCancel onClick={handleCancelPreEditConfirmation}>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleConfirmAndProceedWithEdit}>
-                      Continuar Editando
-                  </AlertDialogAction>
-              </AlertDialogPrimFooter>
-          </AlertDialogPrimContent>
+        <AlertDialogPrimContent>
+          <AlertDialogPrimHeader>
+            <AlertDialogPrimTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-amber-500"/>¿Confirmar Edición?</AlertDialogPrimTitle>
+            <AlertDialogPrimDescription>
+              Vas a editar el suministro N° <strong className="text-foreground">{suministroForPreEditConfirm?.numeroSuministroPrincipal}</strong>.
+              Cualquier cambio podría afectar cálculos o reportes previos basados en los datos actuales.
+              ¿Estás seguro de que deseas continuar?
+            </AlertDialogPrimDescription>
+          </AlertDialogPrimHeader>
+          <AlertDialogPrimFooter>
+            <AlertDialogCancel onClick={handleCancelPreEditConfirmation}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmAndProceedWithEdit}>
+              Continuar Editando
+            </AlertDialogAction>
+          </AlertDialogPrimFooter>
+        </AlertDialogPrimContent>
       </AlertDialog>
 
       {dataForConfirmation && (
@@ -1084,6 +1085,8 @@ export default function FacturacionIndividualPage() {
     
 
     
+
+
 
 
 
