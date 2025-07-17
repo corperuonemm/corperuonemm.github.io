@@ -358,7 +358,7 @@ export default function RegistroContometroPage() {
     }
   }, [selectedCondominio, toast]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     fetchRegisteredDepartamentos();
   }, [fetchRegisteredDepartamentos]);
 
@@ -905,7 +905,7 @@ export default function RegistroContometroPage() {
                                     )}>
                                     <CardContent className="p-2 space-y-2">
                                       <div className="aspect-video w-full overflow-hidden bg-muted flex items-center justify-center rounded-md">
-                                        <img src={img.previewUrl} alt="Vista previa" className="w-full h-full object-contain transition-transform duration-200" style={{transform: `rotate(${img.rotation}deg) scale(${img.zoom})`}}/>
+                                        <img src={img.previewUrl} alt="Vista previa" className="w-full h-full object-cover transition-transform duration-200" style={{transform: `rotate(${img.rotation}deg) scale(${img.zoom})`}}/>
                                       </div>
                                       <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
                                         <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
@@ -916,6 +916,7 @@ export default function RegistroContometroPage() {
                                       <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
                                       <div className="flex justify-between items-center gap-1">
                                          <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6" title="Deshacer cambios"><Undo2 className="h-4 w-4"/></Button>
+                                         <Button onClick={() => {/* Placeholder for crop functionality */}} variant="ghost" size="icon" className="h-6 w-6" title="Recortar"><Crop className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6" title="Girar 90°"><RotateCw className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive" title="Eliminar"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
