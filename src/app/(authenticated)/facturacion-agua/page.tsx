@@ -1,7 +1,7 @@
 
 "use client";
 import * as React from 'react';
-import { Loader2, Building2, Upload, Droplets, Building, Layers, TowerIcon as TowerIconLucide, FileClock, FileUp } from "lucide-react";
+import { Loader2, Building2, Upload, Droplets, Building, Layers, FileClock, FileUp } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -495,9 +495,9 @@ export default function RegistroContometroPage() {
             
             <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">Carga Masiva de Lecturas de Agua</CardTitle>
+                <CardTitle className="flex items-center gap-2 text-lg">Paso 1: Configurar la Carga Masiva de Lecturas</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-4">
                 <div className="space-y-4">
                     <div className="space-y-2">
                         <Label className="font-semibold text-sm">¿Qué tipo de lectura deseas subir?</Label>
@@ -535,7 +535,7 @@ export default function RegistroContometroPage() {
                                 </div>
                                 <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="torre" id="scope-torre" />
-                                    <Label htmlFor="scope-torre" className="cursor-pointer font-normal flex items-center gap-1.5"><TowerIconLucide className="h-4 w-4 text-muted-foreground"/>Torre</Label>
+                                    <Label htmlFor="scope-torre" className="cursor-pointer font-normal flex items-center gap-1.5"><Building2 className="h-4 w-4 text-muted-foreground"/>Torre</Label>
                                 </div>
                             </RadioGroup>
                         </div>
