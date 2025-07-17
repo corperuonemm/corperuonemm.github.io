@@ -1,3 +1,4 @@
+
 // CÓDIGO FINAL, POTENTE Y FORMATEADO
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
@@ -15,20 +16,39 @@ const deleteCollectionByPath = async (collectionPath, batchSize) => {
   const collectionRef = db.collection(collectionPath);
   const query = collectionRef.orderBy("__name__").limit(batchSize);
 
-  let snapshot = await query.get();
-
-  while (snapshot.size > 0) {
-    const batch = db.batch();
-    snapshot.docs.forEach((doc) => {
-      batch.delete(doc.ref);
-    });
-
-    await batch.commit();
-    snapshot = await query.get();
-  }
+  return new Promise((resolve, reject) => {
+    deleteQueryBatch(query, resolve).catch(reject);
+  });
 };
 
+/**
+ * Recursively deletes documents in a query batch.
+ * @param {FirebaseFirestore.Query} query The query to delete.
+ * @param {Function} resolve The promise resolve function.
+ */
+async function deleteQueryBatch(query, resolve) {
+  const snapshot = await query.get();
 
+  if (snapshot.size === 0) {
+    resolve();
+    return;
+  }
+
+  const batch = db.batch();
+  snapshot.docs.forEach((doc) => {
+    batch.delete(doc.ref);
+  });
+
+  await batch.commit();
+
+  process.nextTick(() => {
+    deleteQueryBatch(query, resolve);
+  });
+}
+
+/**
+ * Enhanced recursive deletion Cloud Function.
+ */
 exports.recursivelyDeleteCondominio = functions.runWith({
   timeoutSeconds: 540,
   memory: "1GB",
@@ -36,8 +56,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   // --- PERMISSION CHECK ---
   if (!context.auth) {
     throw new functions.https.HttpsError(
-        "unauthenticated",
-        "La función solo puede ser llamada por un usuario autenticado.",
+        "unauthenticated", "Solo usuarios autenticados pueden llamar a esta función.",
     );
   }
 
@@ -46,22 +65,17 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   try {
     const userDoc = await userDocRef.get();
     if (!userDoc.exists) {
-      throw new functions.https.HttpsError(
-          "not-found", "No se encontró el perfil de usuario.",
-      );
+      throw new functions.https.HttpsError("not-found", "Perfil de usuario no encontrado.");
     }
     userRole = userDoc.data().role;
   } catch (e) {
-    const msg = `Could not fetch user role for UID ${context.auth.uid}`;
-    functions.logger.error(msg, e);
-    throw new functions.https.HttpsError(
-        "internal", "Error al verificar permisos de usuario.",
-    );
+    functions.logger.error(`Could not fetch user role for UID ${context.auth.uid}`, e);
+    throw new functions.https.HttpsError("internal", "Error al verificar permisos.");
   }
 
   if (userRole !== "gerente") {
     throw new functions.https.HttpsError(
-        "permission-denied", "Solo los gerentes pueden realizar esta acción.",
+        "permission-denied", "Solo los gerentes pueden ejecutar esta acción.",
     );
   }
   // --- END PERMISSION CHECK ---
@@ -69,70 +83,41 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   const condominioId = data.condominioId;
   if (!condominioId || typeof condominioId !== "string") {
     throw new functions.https.HttpsError(
-        "invalid-argument",
-        "Se debe proporcionar un \"condominioId\" válido.",
+        "invalid-argument", "Se debe proporcionar un 'condominioId' válido.",
     );
   }
 
-  const logMsg = `Iniciando borrado de "${condominioId}" por ` +
-    `el gerente ${context.auth.uid}.`;
+  const logMsg = `Iniciando borrado recursivo de "${condominioId}" por el gerente ${context.auth.uid}.`;
   functions.logger.info(logMsg);
 
   // --- 1. DELETE ENTIRE STORAGE FOLDER FOR THIS CONDOMINIO ---
   const storagePrefix = `condominios/${condominioId}/`;
   try {
-    await storage.deleteFiles({prefix: storagePrefix});
-    functions.logger.info(
-        `Archivos de Storage eliminados en: ${storagePrefix}`,
-    );
+    await storage.deleteFiles({prefix: storagePrefix, force: true});
+    functions.logger.info(`Archivos de Storage eliminados en: ${storagePrefix}`);
   } catch (error) {
-    functions.logger.error(
-        `Error al borrar en Storage para ${storagePrefix}. ` +
-      "Proceso continuará.",
-        error,
-    );
+    functions.logger.error(`Error al borrar en Storage para ${storagePrefix}. El proceso continuará.`, error);
   }
 
   // --- 2. RECURSIVELY DELETE FIRESTORE DATA ---
-  const condominioPath = `condominios/${condominioId}`;
-  const condominioDocRef = db.doc(condominioPath);
+  const condominioDocRef = db.doc(`condominios/${condominioId}`);
 
-  // Delete nested collections
-  const etapasPath = `${condominioPath}/etapas`;
-  const etapasSnapshot = await db.collection(etapasPath).get();
+  // Fetch all top-level subcollections dynamically
+  const subcollections = await condominioDocRef.listCollections();
 
-  for (const etapaDoc of etapasSnapshot.docs) {
-    const etapaPath = etapaDoc.ref.path;
-    const torresPath = `${etapaPath}/torres`;
-    const torresSnapshot = await db.collection(torresPath).get();
-
-    for (const torreDoc of torresSnapshot.docs) {
-      const torrePath = torreDoc.ref.path;
-      const departamentosPath = `${torrePath}/departamentos`;
-      await deleteCollectionByPath(departamentosPath, 500);
-    }
-    await deleteCollectionByPath(torresPath, 500);
-    await deleteCollectionByPath(`${etapaPath}/garitas`, 500);
-    await deleteCollectionByPath(`${etapaPath}/areas_comunes`, 500);
-  }
-  await deleteCollectionByPath(etapasPath, 500);
-
-  // Delete top-level subcollections
-  const topLevelSubcollections = [
-    "Agua", "conceptos_gasto", "configuracion", "alquileres_sum",
-  ];
-  for (const subcollection of topLevelSubcollections) {
-    await deleteCollectionByPath(`${condominioPath}/${subcollection}`, 500);
+  for (const subcollection of subcollections) {
+    const subcollectionPath = `${condominioDocRef.path}/${subcollection.id}`;
+    functions.logger.info(`Eliminando subcolección: ${subcollectionPath}`);
+    await deleteCollectionByPath(subcollectionPath, 500);
   }
 
-  // Finally, delete the main condominio document
+  // Delete the main condominio document itself
   await condominioDocRef.delete();
 
-  functions.logger.info(`Borrado completo de "${condominioId}" finalizado.`);
+  functions.logger.info(`Borrado completo de Firestore para "${condominioId}" finalizado.`);
 
   return {
     success: true,
-    message: `Condominio "${condominioId}" y todos sus datos ` +
-      `(incluyendo archivos) han sido eliminados.`,
+    message: `El condominio "${condominioId}" y todos sus datos han sido eliminados.`,
   };
 });

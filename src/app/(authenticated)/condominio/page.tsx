@@ -329,7 +329,7 @@ export default function CondominioPage() {
         if (selectedCondominio && selectedCondominio.id === condominioToDeleteName) {
           clearSelectedCondominio();
         }
-        await refreshCondominios(); // Refresh the list from context
+        await refreshCondominios();
       } else {
          throw new Error(data.message || 'La función de borrado no tuvo éxito.');
       }
