@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -48,8 +47,9 @@ interface ReceiptInfo {
   periodo: string;
   fechaVencimiento: Timestamp;
   fechaInicioMorosidad?: Timestamp; 
+  fechaCorte?: Timestamp;
   montoTotal: number;
-  estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
+  estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día';
   morasAcumuladas?: number;
 }
 
@@ -228,7 +228,7 @@ export default function MisRecibosPage() {
 
   const handleSelectAllPending = (deptoId: string, receipts: ReceiptInfo[]) => {
     const pendingReceiptIds = receipts
-      .filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido')
+      .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día')
       .map(r => r.id);
     
     setSelectedReceipts(prev => {
@@ -261,6 +261,7 @@ export default function MisRecibosPage() {
       );
       const recibosSnapshot = await getDocs(recibosQuery);
       const receiptsByDepto: { [key: string]: GroupedReceipt } = {};
+      const today = startOfDay(new Date());
 
       for (const reciboDoc of recibosSnapshot.docs) {
         const reciboData = reciboDoc.data();
@@ -270,25 +271,35 @@ export default function MisRecibosPage() {
         const deptoCompositeId = `${deptoInfoFromSnapshot.etapaId}-${deptoInfoFromSnapshot.torreId}-${deptoInfoFromSnapshot.id}`;
         
         const montoTotal = Number(reciboData.montoTotal || 0);
-        let estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Al día';
+        let estado: ReceiptInfo['estado'];
         const isPaid = reciboData.estado === 'Pagado';
-        const isOverdue = !isPaid && reciboData.fechaVencimiento && isPast(reciboData.fechaVencimiento.toDate());
         
-        if (montoTotal < 0.01 && reciboData.estado !== 'Pagado') estado = 'Al día';
-        else if (isPaid) estado = 'Pagado';
-        else if (isOverdue) estado = 'Vencido';
-        else estado = 'Pendiente';
+        if (montoTotal < 0.01 && !isPaid) {
+          estado = 'Al día';
+        } else if (isPaid) {
+          estado = 'Pagado';
+        } else {
+          const fechaCorte = reciboData.fechaCorte?.toDate();
+          const fechaMorosidad = reciboData.fechaInicioMorosidad?.toDate();
+          const fechaVencimiento = reciboData.fechaVencimiento?.toDate();
+
+          if (fechaCorte && today >= startOfDay(fechaCorte)) {
+            estado = 'Corte';
+          } else if (fechaMorosidad && today >= startOfDay(fechaMorosidad)) {
+            estado = 'Moroso';
+          } else if (fechaVencimiento && today > startOfDay(fechaVencimiento)) {
+            estado = 'Vencido';
+          } else {
+            estado = 'Pendiente';
+          }
+        }
         
         let morasAcumuladas = 0;
-        if (estado === 'Vencido' && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && reciboData.fechaInicioMorosidad) {
+        if ((estado === 'Vencido' || estado === 'Moroso' || estado === 'Corte') && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && reciboData.fechaInicioMorosidad) {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate();
-            const today = new Date();
-
-            const startOfToday = startOfDay(today);
             const startOfMoraDate = startOfDay(fechaInicioMoraDate);
-
-            if (startOfToday >= startOfMoraDate) {
-                const daysPastDue = differenceInDays(startOfToday, startOfMoraDate);
+            if (today >= startOfMoraDate) {
+                const daysPastDue = differenceInDays(today, startOfMoraDate);
                 morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria;
             }
         }
@@ -298,6 +309,7 @@ export default function MisRecibosPage() {
           periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'),
           fechaVencimiento: reciboData.fechaVencimiento,
           fechaInicioMorosidad: reciboData.fechaInicioMorosidad,
+          fechaCorte: reciboData.fechaCorte,
           montoTotal: montoTotal,
           estado: estado,
           morasAcumuladas: morasAcumuladas,
@@ -531,7 +543,7 @@ export default function MisRecibosPage() {
                         const totalSeleccionado = group.receipts.reduce((sum, recibo) => deptoSelections.has(recibo.id) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
                         
                         const deudaAcumulada = group.receipts.reduce((sum, recibo) => {
-                          if (recibo.estado === 'Pendiente' || recibo.estado === 'Vencido') {
+                          if (recibo.estado !== 'Pagado' && recibo.estado !== 'Al día') {
                             return sum + recibo.montoTotal + (recibo.morasAcumuladas || 0);
                           }
                           return sum;
@@ -541,7 +553,9 @@ export default function MisRecibosPage() {
                         const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
 
                         let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
-                        if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
+                        if (group.receipts.some(r => r.estado === 'Corte')) estadoGeneral = 'Corte';
+                        else if (group.receipts.some(r => r.estado === 'Moroso')) estadoGeneral = 'Moroso';
+                        else if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido';
                         else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente';
                         else if (group.receipts.every(r => r.estado === 'Pagado' || r.estado === 'Al día')) estadoGeneral = 'Al día';
 
@@ -551,7 +565,7 @@ export default function MisRecibosPage() {
 
                         return (
                           <React.Fragment key={group.deptoInfo.id}>
-                            <TableRow className={estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
+                            <TableRow className={estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
                               <TableCell className="font-medium">
                                 <div className="flex items-center gap-1">
                                   {hasOlderReceipts && (
@@ -567,7 +581,7 @@ export default function MisRecibosPage() {
                               <TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell>
                               <TableCell className={cn("text-right font-bold", deudaAcumulada > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${deudaAcumulada.toFixed(2)}`}</TableCell>
                               <TableCell className="text-center">
-                                <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={(estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : ''}>
+                                <Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'Corte' ? 'destructive' : estadoGeneral === 'Moroso' ? 'destructive' : estadoGeneral === 'Vencido' ? 'destructive' : 'secondary'} className={cn((estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') ? 'bg-green-600' : '', (estadoGeneral === 'Moroso') && 'bg-orange-600', (estadoGeneral === 'Corte') && 'bg-red-800')}>
                                   {estadoGeneral}
                                 </Badge>
                               </TableCell>
@@ -585,7 +599,7 @@ export default function MisRecibosPage() {
                                   <TableHeader>
                                     <TableRow>
                                       <TableHead className="h-8 w-12"><Checkbox
-                                          checked={group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').length > 0 && group.receipts.filter(r => r.estado === 'Pendiente' || r.estado === 'Vencido').every(r => deptoSelections.has(r.id))}
+                                          checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día').length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día').every(r => deptoSelections.has(r.id))}
                                           onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}
                                           aria-label="Seleccionar todos los pendientes"
                                       /></TableHead>
@@ -598,7 +612,7 @@ export default function MisRecibosPage() {
                                   </TableHeader>
                                   <TableBody>
                                     {group.receipts.map(recibo => {
-                                        const isPendiente = recibo.estado === 'Pendiente' || recibo.estado === 'Vencido';
+                                        const isPendiente = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día';
                                         return (
                                             <TableRow key={recibo.id}>
                                                 <TableCell className="py-1"><Checkbox
@@ -611,7 +625,7 @@ export default function MisRecibosPage() {
                                                 <TableCell className="py-1 text-xs text-right font-medium">{recibo.montoTotal.toFixed(2)}</TableCell>
                                                 <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
                                                 <TableCell className="py-1 text-xs text-center">
-                                                    <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600')}>
+                                                    <Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'Corte' ? 'destructive' : recibo.estado === 'Moroso' ? 'destructive' : recibo.estado === 'Vencido' ? 'destructive' : 'secondary'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800')}>
                                                         {recibo.estado}
                                                     </Badge>
                                                 </TableCell>
@@ -708,4 +722,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-

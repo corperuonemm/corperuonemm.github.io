@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
@@ -42,6 +41,7 @@ interface BillingConfig {
   diaEmision?: number;
   diaVencimiento?: number;
   diaInicioMorosidad?: number;
+  plazoCorteServicio?: number;
 }
 
 export default function EmisionRecibosGeneralesPage() {
@@ -615,23 +615,29 @@ export default function EmisionRecibosGeneralesPage() {
       let emissionDate: Date | null = null;
       let dueDate: Date | null = null;
       let morosidadDate: Date | null = null;
+      let corteDate: Date | null = null;
 
       if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingConfig.diaInicioMorosidad && billingPeriod) {
           const refDate = billingPeriod.referenceDate;
+          const { diaEmision, diaVencimiento, diaInicioMorosidad, plazoCorteServicio } = billingConfig;
           
-          emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaEmision);
+          emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), diaEmision);
           
-          let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), billingConfig.diaVencimiento);
+          let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), diaVencimiento);
           if (vencimientoTempDate < emissionDate) {
             vencimientoTempDate = addMonths(vencimientoTempDate, 1);
           }
           dueDate = vencimientoTempDate;
           
-          let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), billingConfig.diaInicioMorosidad);
+          let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), diaInicioMorosidad);
           if (morosidadTempDate <= dueDate) {
             morosidadTempDate = addMonths(morosidadTempDate, 1);
           }
           morosidadDate = morosidadTempDate;
+          
+          if (plazoCorteServicio !== undefined) {
+             corteDate = addDays(dueDate, plazoCorteServicio);
+          }
       }
 
       for (const item of cierreMesData) {
@@ -644,6 +650,8 @@ export default function EmisionRecibosGeneralesPage() {
             `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`, billingPeriod.yearMonth
         );
         
+        const { url_foto_lectura_actual, url_foto_lectura_anterior, ...deptoInfoToSave } = deptoInfo;
+
         const dataToSave = {
             condominioIdAplicable: selectedCondominio.id,
             fechaGeneracion: Timestamp.now(),
@@ -653,11 +661,12 @@ export default function EmisionRecibosGeneralesPage() {
             fechaEmision: emissionDate ? Timestamp.fromDate(emissionDate) : Timestamp.now(),
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
+            fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
             montoTotal: receiptDetails.montoTotalReciboSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
             costoAguaSoles: receiptDetails.costoAguaSoles,
             conceptosAplicados: receiptDetails.conceptosAplicados,
-            deptoInfoSnapshot: deptoInfo,
+            deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
             precioAguaM3: precioAguaMesActual,
         };
@@ -830,4 +839,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
