@@ -130,7 +130,7 @@ export async function appendReceiptToDocument(
     
     const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
     const logoBoxWidth = 60; // Increased width
-    const logoBoxHeight = 45; // Kept height
+    const logoBoxHeight = 55; // Increased height
     const logoX = margin + 15;
     const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
 
