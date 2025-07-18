@@ -12,15 +12,14 @@ import { doc, setDoc } from 'firebase/firestore';
 import { Settings, PlusCircle, Trash2, Loader2, Save } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
-const GENERAL_CONFIG_PATH = "config/reciboSettings";
-
 interface LugarPagoSettingsProps {
   initialLugaresDePago: string[];
   isLoading: boolean;
   onLugaresPagoUpdate: () => void;
+  selectedCondominioId: string | undefined; // Added prop
 }
 
-const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugaresDePago, isLoading, onLugaresPagoUpdate }) => {
+const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugaresDePago, isLoading, onLugaresPagoUpdate, selectedCondominioId }) => {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [lugares, setLugares] = useState<string[]>([]);
@@ -48,9 +47,14 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugaresDeP
   };
 
   const handleSaveChanges = async () => {
+    if (!selectedCondominioId) {
+        toast({ title: "Error", description: "No hay un condominio seleccionado para guardar la configuración.", variant: "destructive" });
+        return;
+    }
+
     setIsSaving(true);
     try {
-      const configDocRef = doc(db, GENERAL_CONFIG_PATH);
+      const configDocRef = doc(db, `condominios/${selectedCondominioId}/configuracion/reciboSettings`);
       await setDoc(configDocRef, { lugaresDePago: lugares.filter(l => l.trim() !== "") }, { merge: true });
       toast({ title: "Guardado", description: "La lista de lugares de pago ha sido actualizada." });
       onLugaresPagoUpdate(); // Notify parent to re-fetch
@@ -65,7 +69,7 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugaresDeP
 
   return (
     <>
-      <Button variant="outline" className="rounded-md" onClick={() => setIsDialogOpen(true)} disabled={isLoading}>
+      <Button variant="outline" className="rounded-md" onClick={() => setIsDialogOpen(true)} disabled={isLoading || !selectedCondominioId}>
         <Settings className="mr-2 h-4 w-4" />
         Configurar Lugares de Pago
       </Button>
@@ -75,7 +79,7 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugaresDeP
           <DialogHeader>
             <DialogTitle>Gestionar Lugares de Pago</DialogTitle>
             <DialogDescription>
-              Añade, edita o elimina los lugares de pago que aparecerán en todos los recibos.
+              Añade, edita o elimina los lugares de pago que aparecerán en todos los recibos para este condominio.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 max-h-[50vh] overflow-y-auto pr-2 space-y-3">

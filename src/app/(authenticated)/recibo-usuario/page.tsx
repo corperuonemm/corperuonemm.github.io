@@ -138,9 +138,14 @@ export default function ReciboUsuarioPage() {
 
   // Fetch lugares de pago
   const fetchLugaresDePago = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+        setLugaresDePago([]);
+        setIsLoadingLugaresPago(false);
+        return;
+    }
     setIsLoadingLugaresPago(true);
     try {
-      const configDocRef = doc(db, "config", "reciboSettings");
+      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/reciboSettings`);
       const docSnap = await getDoc(configDocRef);
       if (docSnap.exists() && Array.isArray(docSnap.data().lugaresDePago)) {
         setLugaresDePago(docSnap.data().lugaresDePago);
@@ -153,7 +158,7 @@ export default function ReciboUsuarioPage() {
     } finally {
       setIsLoadingLugaresPago(false);
     }
-  }, []);
+  }, [selectedCondominio?.id]);
 
   useEffect(() => {
     fetchLugaresDePago();
@@ -489,6 +494,7 @@ export default function ReciboUsuarioPage() {
                     onLugaresPagoUpdate={fetchLugaresDePago} 
                     initialLugaresDePago={lugaresDePago}
                     isLoading={isLoadingLugaresPago}
+                    selectedCondominioId={selectedCondominio?.id}
                 />
             </CardContent>
         </Card>
