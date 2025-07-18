@@ -88,9 +88,13 @@ export async function appendReceiptToDocument(
 
     const computedStyle = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
     const getThemeColor = (cssVar: string, fallbackHsl: string): [number, number, number] => {
-      const colorStr = computedStyle?.getPropertyValue(cssVar).trim();
-      const rgb = hslToRgb(colorStr || fallbackHsl);
-      return rgb || hslToRgb(fallbackHsl)!;
+        const colorStr = computedStyle?.getPropertyValue(cssVar).trim();
+        const rgb = hslToRgb(colorStr || fallbackHsl);
+        // Ensure a valid RGB array is always returned
+        if (Array.isArray(rgb) && rgb.length === 3 && rgb.every(c => typeof c === 'number' && !isNaN(c))) {
+            return rgb;
+        }
+        return hslToRgb(fallbackHsl);
     };
   
     const themeColors = {
@@ -129,8 +133,8 @@ export async function appendReceiptToDocument(
     currentY = headerBoxY + 15;
     
     const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-    const logoBoxWidth = 60; // Increased width
-    const logoBoxHeight = 55; // Increased height
+    const logoBoxWidth = 65; 
+    const logoBoxHeight = 55; 
     const logoX = margin + 15;
     const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
 
