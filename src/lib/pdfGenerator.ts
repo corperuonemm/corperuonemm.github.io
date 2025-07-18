@@ -60,7 +60,7 @@ export async function appendReceiptToDocument(
     totalAPagar,
     precioAguaM3,
     isHistorical = false,
-    lugarDePago, // Changed from array to single string
+    lugarDePago,
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -70,12 +70,11 @@ export async function appendReceiptToDocument(
     totalAPagar: string;
     precioAguaM3: number | null;
     isHistorical?: boolean;
-    lugarDePago?: string; // Changed from array to single string
+    lugarDePago?: string;
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
       console.error("PDF Appending: Missing essential data for a receipt.");
-      // Draw an error page instead of throwing
       doc.setFontSize(12).text("Error: Faltan datos para generar este recibo.", 30, 30);
       return;
     }
@@ -90,16 +89,10 @@ export async function appendReceiptToDocument(
   
     const themeColors = {
         primary: getThemeColor('--primary', '39 91% 55%'),
-        primaryForeground: getThemeColor('--primary-foreground', '0 0% 100%'),
-        secondaryRgb: getThemeColor('--secondary', '210 40% 96.1%'),
-        secondaryForeground: getThemeColor('--secondary-foreground', '222.2 47.4% 11.2%'),
+        foregroundRgb: getThemeColor('--foreground', '222.2 84% 4.9%'),
         mutedRgb: getThemeColor('--muted', '210 40% 96.1%'),
         mutedForeground: getThemeColor('--muted-foreground', '215.4 16.3% 46.9%'),
-        accent: getThemeColor('--accent', '210 40% 96.1%'),
-        accentForeground: getThemeColor('--accent-foreground', '222.2 47.4% 11.2%'),
-        foregroundRgb: getThemeColor('--foreground', '222.2 84% 4.9%'),
         borderRgb: getThemeColor('--border', '214.3 31.8% 91.4%'),
-        card: getThemeColor('--card', '0 0% 100%'),
         destructive: getThemeColor('--destructive', '0 84.2% 60.2%'),
     };
     const tableLineColor: [number, number, number] = [226, 232, 240];
@@ -186,7 +179,6 @@ export async function appendReceiptToDocument(
 
     currentY = Math.max(leftColumnY, rightColumnY) + 25;
     
-    // --- FOTO VERIFICACION ---
     if (!isHistorical) {
       const photoBoxWidth = mainColumnWidth;
       const photoBoxHeight = photoBoxWidth * (3 / 4);
@@ -196,7 +188,7 @@ export async function appendReceiptToDocument(
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
       doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(margin, currentY + 10, photoBoxWidth, photoBoxHeight, 5, 5, 'S').setLineDashPattern([], 0);
       if (imgAnteriorBase64) {
-        doc.addImage(imgAnteriorBase64, 'JPEG', margin, currentY + 10, photoBoxWidth, photoBoxHeight);
+        doc.addImage(imgAnteriorBase64, 'JPEG', margin + 2, currentY + 12, photoBoxWidth - 4, photoBoxHeight - 4);
       } else {
         doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ANTERIOR", margin + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
       }
@@ -206,7 +198,7 @@ export async function appendReceiptToDocument(
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
       doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 5, 5, 'S').setLineDashPattern([], 0);
        if (imgActualBase64) {
-        doc.addImage(imgActualBase64, 'JPEG', rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight);
+        doc.addImage(imgActualBase64, 'JPEG', rightColumnX + 2, currentY + 12, photoBoxWidth - 4, photoBoxHeight - 4);
       } else {
         doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ACTUAL", rightColumnX + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
       }
@@ -214,11 +206,9 @@ export async function appendReceiptToDocument(
       currentY += photoBoxHeight + 25;
     }
 
-    // --- TABLAS DE CONSUMO/UNIDADES Y CARGOS ---
     const tablesStartY = currentY;
     let leftTableEndY = tablesStartY;
     
-    // --- CONSUMO ---
     const displayPrecioAguaM3 = precioAguaM3 !== null && precioAguaM3 > 0 
         ? `S/. ${precioAguaM3.toFixed(3)} / m³` 
         : 'N/A';
@@ -240,8 +230,6 @@ export async function appendReceiptToDocument(
     });
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
 
-
-    // --- UNIDADES ---
     if (!condominio.mancomunado && departamento.unidades && departamento.unidades.length > 0) {
       autoTable(doc, {
         startY: leftTableEndY,
@@ -260,7 +248,6 @@ export async function appendReceiptToDocument(
       leftTableEndY = (doc as any).lastAutoTable.finalY;
     }
 
-    // --- CARGOS ---
     autoTable(doc, {
       startY: tablesStartY,
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
@@ -275,11 +262,10 @@ export async function appendReceiptToDocument(
 
     currentY = Math.max(leftTableEndY, rightTableEndY) + 15;
     
-    // --- TOTAL ---
     doc.setDrawColor(...themeColors.primary);
     doc.setLineWidth(4);
     doc.setFillColor(...themeColors.primary.map(c => Math.min(255, c + (255-c) * 0.95)) as [number, number, number]);
-    doc.roundedRect(margin, currentY, pageWidth - 2 * margin, 35, roundedCornerRadius, roundedCornerRadius, 'FD'); // FD is Fill then Stroke
+    doc.roundedRect(margin, currentY, pageWidth - 2 * margin, 35, roundedCornerRadius, roundedCornerRadius, 'FD');
     doc.setTextColor(...themeColors.primary);
     doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold');
     doc.text("TOTAL A PAGAR", margin + 15, currentY + 22);
@@ -287,7 +273,6 @@ export async function appendReceiptToDocument(
     
     currentY += 35 + 25;
 
-    // --- DATOS DE PAGO ---
     const datosPago = (() => {
         if (!condominio || !departamento) return null;
         const nivel = condominio.cobros;
@@ -300,22 +285,20 @@ export async function appendReceiptToDocument(
         return { titular: condominio.nombreTitularCuenta, banco: condominio.bancoRecaudacion, cuenta: condominio.cuentaRecaudacion, cci: condominio.cci };
     })();
     
-    // --- LUGARES DE PAGO ---
     let leftPayY = currentY;
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LUGAR DE PAGO", margin, leftPayY);
     doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(margin, leftPayY + 3, margin + 80, leftPayY + 3);
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugarPagoAMostrar = lugarDePago || 'No especificado';
-    doc.text(`- ${lugarPagoAMostrar}`, margin + 5, leftPayY);
-    leftPayY += 14;
-
-    leftPayY += 6;
+    const lugarDePagoHtml = lugarDePago || '<p>No especificado</p>';
+    (doc as any).fromHTML(lugarDePagoHtml, margin, leftPayY - 10, { width: mainColumnWidth });
+    const textLines = doc.splitTextToSize(lugarDePagoHtml.replace(/<[^>]*>?/gm, ''), mainColumnWidth); 
+    leftPayY += (textLines.length * 12) + 10;
+    
     doc.setFontSize(fontSizeSmall).setTextColor(...themeColors.mutedForeground);
     doc.text("Conserve este recibo para cualquier reclamo.", margin, leftPayY);
 
-    // --- DATOS PARA PAGO BOX ---
     let rightPayY = currentY;
     doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(rightColumnX, rightPayY, mainColumnWidth, 70, roundedCornerRadius, roundedCornerRadius, 'S');
     rightPayY += 15;
@@ -327,9 +310,6 @@ export async function appendReceiptToDocument(
     doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
     doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, rightColumnX + 10, rightPayY);
 
-    currentY = Math.max(leftPayY, rightPayY) + 20;
-
-    // --- FOOTER ---
     currentY = pageHeight - margin - 10;
     doc.setDrawColor(...themeColors.foregroundRgb).setLineWidth(1).line(margin, currentY, pageWidth - margin, currentY);
     currentY += 12;
