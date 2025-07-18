@@ -15,7 +15,6 @@ import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, delete
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import ResumenCierre from '@/components/otros-abonos/ResumenCierre';
 import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
-import ImpresionRecibos from '@/components/otros-abonos/ImpresionRecibos'; // New Component
 import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 
@@ -812,12 +811,6 @@ export default function EmisionRecibosGeneralesPage() {
               isClosingMonth={isClosingMonth}
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
-            />
-            <ImpresionRecibos
-              cierreMesData={cierreMesData}
-              isLoading={isLoadingCierre}
-              billingPeriod={billingPeriod}
-              selectedCondominio={selectedCondominio}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
