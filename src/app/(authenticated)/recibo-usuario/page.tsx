@@ -297,7 +297,9 @@ export default function ReciboUsuarioPage() {
 
         if (aplica && typeof concepto.montoGasto === 'number') {
           let montoConceptoParaDepto = 0;
-          if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion) {
+          if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
+              montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
+          } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion) {
             const participacionNum = parseFloat(depto.participacion);
             if (!isNaN(participacionNum)) {
               montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
