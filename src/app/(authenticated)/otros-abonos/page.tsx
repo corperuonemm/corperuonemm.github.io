@@ -8,7 +8,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
-import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths } from 'date-fns';
+import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import jsPDF from 'jspdf';
@@ -332,24 +332,8 @@ export default function EmisionRecibosGeneralesPage() {
           }
         });
 
-        // CORRECTED: Add previous debt calculation
-        let deudaAnteriorTotal = 0;
-        if (depto.etapaId && depto.torreId && depto.id) {
-            const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-            const qHistorical = firestoreQuery(historicalReceiptsRef, where('estado', '==', 'Vencido'));
-            const historicalSnapshot = await getDocs(qHistorical);
-
-            historicalSnapshot.forEach(doc => {
-                const reciboData = doc.data();
-                deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-            });
-        }
-        if (deudaAnteriorTotal > 0) {
-          conceptosAplicadosAlDepto.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
-        }
-        
         // Final calculation
-        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles + deudaAnteriorTotal;
+        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles;
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
