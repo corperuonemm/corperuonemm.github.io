@@ -114,7 +114,7 @@ export async function appendReceiptToDocument(
     const columnGap = 20;
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
-    const fontSizeTitle = 14, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
+    const fontSizeTitle = 10, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
           fontSizeSectionTitle = 10, fontSizeRegular = 9, fontSizeSmall = 8, fontSizeTable = 8,
           fontSizeTotal = 12, fontSizeFooter = 8;
 
@@ -129,18 +129,20 @@ export async function appendReceiptToDocument(
     currentY = headerBoxY + 15;
     
     const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-    const logoBoxSize = 45;
-    const logoX = margin + 15, logoY = headerBoxY + (headerHeight - logoBoxSize) / 2;
+    const logoBoxWidth = 60; // Increased width
+    const logoBoxHeight = 45; // Kept height
+    const logoX = margin + 15;
+    const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
 
     if (logoBase64Data?.dataUrl) {
       const imageMimeType = logoBase64Data.dataUrl.substring(logoBase64Data.dataUrl.indexOf(':') + 1, logoBase64Data.dataUrl.indexOf(';'));
       const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
-      doc.addImage(logoBase64Data.dataUrl, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
+      doc.addImage(logoBase64Data.dataUrl, imageFormat, logoX, logoY, logoBoxWidth, logoBoxHeight);
     } else {
-      doc.setTextColor(...themeColors.primary).setFontSize(12).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center', baseline: 'middle' });
+      doc.setTextColor(...themeColors.primary).setFontSize(12).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxWidth / 2, logoY + (logoBoxHeight / 2), { align: 'center', baseline: 'middle' });
     }
 
-    const brandBlockX = logoX + logoBoxSize + 15;
+    const brandBlockX = logoX + logoBoxWidth + 15;
     let brandY = headerBoxY + (headerHeight / 2) - (fontSizeBrand * 0.7 + fontSizeBrandSub * 0.9 + fontSizeBrandSmall * 0.9)/2 + 5;
     doc.setTextColor(...themeColors.primary).setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
     brandY += fontSizeBrand * 0.9;
