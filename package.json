@@ -46,6 +46,7 @@
     "dotenv": "^16.5.0",
     "firebase": "^11.9.1",
     "firebase-admin": "^13.4.0",
+    "framer-motion": "^11.2.12",
     "genkit": "^1.8.0",
     "jspdf": "^2.5.1",
     "jspdf-autotable": "^3.8.2",
