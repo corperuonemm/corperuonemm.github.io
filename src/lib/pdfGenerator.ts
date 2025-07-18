@@ -60,7 +60,7 @@ export async function appendReceiptToDocument(
     totalAPagar,
     precioAguaM3,
     isHistorical = false,
-    lugarDePago,
+    lugaresDePago, // Changed from lugarDePago to lugaresDePago
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -70,7 +70,7 @@ export async function appendReceiptToDocument(
     totalAPagar: string;
     precioAguaM3: number | null;
     isHistorical?: boolean;
-    lugarDePago?: string;
+    lugaresDePago?: string[]; // Changed to array of strings
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -291,8 +291,8 @@ export async function appendReceiptToDocument(
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugarDePagoTexto = lugarDePago || 'No especificado';
-    const textLines = doc.splitTextToSize(lugarDePagoTexto, mainColumnWidth); 
+    const lugaresDePagoTexto = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago : ['No especificado'];
+    const textLines = doc.splitTextToSize(lugaresDePagoTexto.join('\n'), mainColumnWidth); 
     doc.text(textLines, margin, leftPayY);
     leftPayY += (textLines.length * 12) + 10;
     

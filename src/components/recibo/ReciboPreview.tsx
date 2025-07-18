@@ -37,7 +37,7 @@ export interface ReciboPreviewProps {
   verificacionImagenUrlAnterior?: string | null; 
   precioAguaM3: number | null;
   isHistorical?: boolean;
-  lugarDePago?: string;
+  lugaresDePago?: string[];
 }
 
 const ReciboPreview: React.FC<ReciboPreviewProps> = ({
@@ -54,7 +54,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   verificacionImagenUrlAnterior,
   precioAguaM3,
   isHistorical = false,
-  lugarDePago,
+  lugaresDePago,
 }) => {
 
   const getDatosPago = () => {
@@ -141,7 +141,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 
         <BarraTotal total={totalAPagarData} />
         
-        <SeccionPagos datos={datosPagoParaSeccion} lugarDePago={lugarDePago} />
+        <SeccionPagos datos={datosPagoParaSeccion} lugaresDePago={lugaresDePago} />
 
         <FooterRecibo />
       </div>

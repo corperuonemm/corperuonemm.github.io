@@ -8,11 +8,11 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
-import { Settings, Loader2, Save } from "lucide-react";
-import { Textarea } from '@/components/ui/textarea'; // Import Textarea
+import { Settings, Loader2, Save, PlusCircle, Trash2 } from "lucide-react";
+import { Input } from '@/components/ui/input';
 
 interface LugarPagoSettingsProps {
-  initialLugarDePago: string;
+  initialLugarDePago: string[];
   isLoading: boolean;
   onLugarDePagoUpdate: () => void;
   selectedCondominioId: string | undefined;
@@ -21,15 +21,29 @@ interface LugarPagoSettingsProps {
 const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePago, isLoading, onLugarDePagoUpdate, selectedCondominioId }) => {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [lugar, setLugar] = useState<string>("");
+  const [lugares, setLugares] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isDialogOpen) {
-      setLugar(initialLugarDePago);
+      setLugares(initialLugarDePago || []);
     }
   }, [initialLugarDePago, isDialogOpen]);
 
+  const handleLugarChange = (index: number, value: string) => {
+    const newLugares = [...lugares];
+    newLugares[index] = value;
+    setLugares(newLugares);
+  };
+
+  const handleAddLugar = () => {
+    setLugares([...lugares, ""]);
+  };
+
+  const handleRemoveLugar = (index: number) => {
+    const newLugares = lugares.filter((_, i) => i !== index);
+    setLugares(newLugares);
+  };
 
   const handleSaveChanges = async () => {
     if (!selectedCondominioId) {
@@ -40,12 +54,14 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePag
     setIsSaving(true);
     try {
       const configDocRef = doc(db, `condominios/${selectedCondominioId}/configuracion/reciboSettings`);
-      await setDoc(configDocRef, { lugarDePago: lugar.trim() }, { merge: true });
-      toast({ title: "Guardado", description: "El lugar de pago ha sido actualizado." });
+      // Filter out empty strings before saving
+      const lugaresToSave = lugares.filter(l => l.trim() !== '');
+      await setDoc(configDocRef, { lugaresDePago: lugaresToSave }, { merge: true });
+      toast({ title: "Guardado", description: "Los lugares de pago han sido actualizados." });
       onLugarDePagoUpdate();
       setIsDialogOpen(false);
     } catch (error: any) {
-      console.error("Error saving lugar de pago:", error);
+      console.error("Error saving lugares de pago:", error);
       toast({ title: "Error", description: "No se pudo guardar la configuración.", variant: "destructive" });
     } finally {
       setIsSaving(false);
@@ -62,25 +78,34 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePag
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Gestionar Lugar de Pago</DialogTitle>
+            <DialogTitle>Gestionar Lugares de Pago</DialogTitle>
             <DialogDescription>
-              Define el texto que aparecerá en la sección "Lugar de Pago" de los recibos para este condominio.
+              Añade, edita o elimina los lugares de pago que aparecerán en todos los recibos para este condominio.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-3">
+          <div className="py-4 space-y-3 max-h-[60vh] overflow-y-auto">
             {isLoading ? (
-                <div className="flex justify-center items-center h-40"><Loader2 className="h-6 w-6 animate-spin"/></div>
+                <div className="flex justify-center items-center h-24"><Loader2 className="h-6 w-6 animate-spin"/></div>
             ) : (
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="lugar-pago-editor">Contenido</Label>
-                    <Textarea
-                        id="lugar-pago-editor"
-                        value={lugar}
-                        onChange={(e) => setLugar(e.target.value)}
-                        placeholder="Ej: Pagar en la oficina de administración de Lunes a Viernes de 9am a 5pm."
-                        className="min-h-[120px]"
+              <>
+                {lugares.map((lugar, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <Input
+                      value={lugar}
+                      onChange={(e) => handleLugarChange(index, e.target.value)}
+                      placeholder={`Línea de pago ${index + 1}`}
+                      className="flex-grow"
                     />
-                </div>
+                    <Button variant="ghost" size="icon" onClick={() => handleRemoveLugar(index)} className="flex-shrink-0">
+                      <Trash2 className="h-4 w-4 text-destructive"/>
+                    </Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={handleAddLugar} className="mt-2">
+                  <PlusCircle className="mr-2 h-4 w-4"/>
+                  Añadir Lugar
+                </Button>
+              </>
             )}
           </div>
           <DialogFooter>

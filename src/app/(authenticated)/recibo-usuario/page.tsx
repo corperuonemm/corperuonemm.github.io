@@ -133,13 +133,13 @@ export default function ReciboUsuarioPage() {
   const [isDownloading, setIsDownloading] = useState(false);
 
   // NEW state for lugar de pago
-  const [lugarDePago, setLugarDePago] = useState<string>("");
+  const [lugaresDePago, setLugaresDePago] = useState<string[]>([]);
   const [isLoadingLugarPago, setIsLoadingLugarPago] = useState(true);
 
   // Fetch lugar de pago
-  const fetchLugarDePago = useCallback(async () => {
+  const fetchLugaresDePago = useCallback(async () => {
     if (!selectedCondominio?.id) {
-        setLugarDePago("");
+        setLugaresDePago([]);
         setIsLoadingLugarPago(false);
         return;
     }
@@ -147,22 +147,22 @@ export default function ReciboUsuarioPage() {
     try {
       const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/reciboSettings`);
       const docSnap = await getDoc(configDocRef);
-      if (docSnap.exists() && typeof docSnap.data().lugarDePago === 'string') {
-        setLugarDePago(docSnap.data().lugarDePago);
+      if (docSnap.exists() && Array.isArray(docSnap.data().lugaresDePago)) {
+        setLugaresDePago(docSnap.data().lugaresDePago);
       } else {
-        setLugarDePago("");
+        setLugaresDePago([]);
       }
     } catch (error) {
       console.warn("Could not fetch lugar de pago setting:", error);
-      setLugarDePago(""); 
+      setLugaresDePago([]); 
     } finally {
       setIsLoadingLugarPago(false);
     }
   }, [selectedCondominio?.id]);
 
   useEffect(() => {
-    fetchLugarDePago();
-  }, [fetchLugarDePago]);
+    fetchLugaresDePago();
+  }, [fetchLugaresDePago]);
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -389,7 +389,7 @@ export default function ReciboUsuarioPage() {
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
             isHistorical: true,
-            lugarDePago: lugarDePago || undefined,
+            lugaresDePago: lugaresDePago,
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
         pdfData = {
@@ -400,7 +400,7 @@ export default function ReciboUsuarioPage() {
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
             isHistorical: false,
-            lugarDePago: lugarDePago || undefined,
+            lugaresDePago: lugaresDePago,
         };
     } else {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
@@ -491,8 +491,8 @@ export default function ReciboUsuarioPage() {
             </CardHeader>
             <CardContent>
                 <LugarPagoSettings 
-                    onLugarDePagoUpdate={fetchLugarDePago} 
-                    initialLugarDePago={lugarDePago}
+                    onLugarDePagoUpdate={fetchLugaresDePago} 
+                    initialLugarDePago={lugaresDePago}
                     isLoading={isLoadingLugarPago}
                     selectedCondominioId={selectedCondominio?.id}
                 />
@@ -545,7 +545,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
                     precioAguaM3={precioAguaM3}
                     isHistorical={false}
-                    lugarDePago={lugarDePago}
+                    lugaresDePago={lugaresDePago}
                  />
               ) : selectedDepartamentoId ? (
                 <p className="text-center text-muted-foreground py-6">Seleccionado, pero no se pudieron calcular los datos del recibo.</p>
@@ -609,7 +609,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
                     precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                     isHistorical={true}
-                    lugarDePago={lugarDePago}
+                    lugaresDePago={lugaresDePago}
                  />
                 </>
              ) : selectedDeptIdForHistory ? (
