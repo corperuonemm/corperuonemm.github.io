@@ -312,7 +312,6 @@ export default function EmisionRecibosGeneralesPage() {
           
           if (aplica) {
             let montoConceptoParaDepto = 0;
-            // CORRECTED: Handle fractioned costs
             if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                 montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
             } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
@@ -332,7 +331,7 @@ export default function EmisionRecibosGeneralesPage() {
           }
         });
 
-        // Final calculation
+        // Final calculation for this month's charges only
         const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles;
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
@@ -361,14 +360,40 @@ export default function EmisionRecibosGeneralesPage() {
 
 
   const handleGenerateAndUploadPdf = async (item: CalculoReciboItem): Promise<{success: boolean, filePath?: string}> => {
-    const { deptoInfo, consumoAguaM3, conceptosAplicados, montoTotalReciboSoles } = item;
+    const { deptoInfo, consumoAguaM3 } = item;
+    let conceptosAplicados = [...item.conceptosAplicados];
     
     if (!selectedCondominio || !selectedCondominio.id || !deptoInfo || !calculatedReceiptDates || !deptoInfo.etapaId || !deptoInfo.torreId || !deptoInfo.id || !billingPeriod) {
         toast({ title: "Error de Datos", description: "Faltan IDs o período de facturación para generar la ruta.", variant: "destructive"});
         return {success: false};
     }
-
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+
+    // --- Start: Add previous debt logic for PDF generation ---
+    let deudaAnteriorTotal = 0;
+    try {
+      const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`);
+      const qHistorical = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Moroso', 'Corte']));
+      const historicalSnapshot = await getDocs(qHistorical);
+      
+      historicalSnapshot.forEach(doc => {
+          const reciboData = doc.data();
+          deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+      });
+
+      if (deudaAnteriorTotal > 0) {
+        conceptosAplicados.push({
+          nombre: 'Deuda Anterior y Moras',
+          monto: deudaAnteriorTotal,
+        });
+      }
+    } catch (e) {
+      console.error("Error fetching previous debt for PDF generation:", e);
+    }
+    // --- End: Add previous debt logic for PDF generation ---
+    
+    const montoTotalReciboSolesConDeuda = item.montoTotalReciboSoles + deudaAnteriorTotal;
+
 
     try {
       const condominioDataForPDF: CondominioInfoPDF = { ...selectedCondominio, logoReciboUrl: generalLogoUrl };
@@ -378,7 +403,7 @@ export default function EmisionRecibosGeneralesPage() {
       };
       
       const cargosDataForPDF: CargoItem[] = conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) }));
-      const totalAPagarDataForPDF = montoTotalReciboSoles.toFixed(2);
+      const totalAPagarDataForPDF = montoTotalReciboSolesConDeuda.toFixed(2);
       
       const pdfDoc = await generateReciboPDF({
         condominio: condominioDataForPDF, departamento: deptoInfo,
@@ -407,7 +432,7 @@ export default function EmisionRecibosGeneralesPage() {
         generatedAt: Timestamp.now(),
         notifiedAt: null,
         deptoInfo: { id: deptoInfo.id, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, nombre: deptoInfo.nombreCliente, correo: deptoInfo.correo },
-        montoTotal: montoTotalReciboSoles,
+        montoTotal: item.montoTotalReciboSoles, // The monthly total, not including previous debt
       };
       await setDoc(reciboDocRef, reciboData, { merge: true });
       
@@ -858,3 +883,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
