@@ -12,7 +12,7 @@ interface DatosPagoParaRecibo {
 
 interface SeccionPagosProps {
   datos: DatosPagoParaRecibo | null;
-  lugarDePago?: string; // Changed from array to single string
+  lugarDePago?: string;
 }
 
 const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos, lugarDePago }) => {

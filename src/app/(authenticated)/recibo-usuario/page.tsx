@@ -389,7 +389,7 @@ export default function ReciboUsuarioPage() {
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
             isHistorical: true,
-            lugarDePago: lugarDePago || undefined, // Pass single location
+            lugarDePago: lugarDePago || undefined,
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
         pdfData = {
@@ -400,7 +400,7 @@ export default function ReciboUsuarioPage() {
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
             isHistorical: false,
-            lugarDePago: lugarDePago || undefined, // Pass single location
+            lugarDePago: lugarDePago || undefined,
         };
     } else {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
