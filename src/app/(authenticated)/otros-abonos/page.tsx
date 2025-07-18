@@ -8,7 +8,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
-import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths, addDays } from 'date-fns';
+import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths, addDays, differenceInDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import jsPDF from 'jspdf';
@@ -286,7 +286,7 @@ export default function EmisionRecibosGeneralesPage() {
       }
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
       
-      // 5. Calculate receipt for each department (REPLICATING LOGIC FROM recibo-usuario)
+      // 5. Calculate receipt for each department
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
         // Water consumption calculation
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
@@ -312,7 +312,7 @@ export default function EmisionRecibosGeneralesPage() {
           
           if (aplica) {
             let montoConceptoParaDepto = 0;
-            if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
+             if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                 montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
             } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
               const participacionNum = parseFloat(depto.participacion);
@@ -369,7 +369,7 @@ export default function EmisionRecibosGeneralesPage() {
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
-    // --- Start: Add previous debt logic for PDF generation ---
+    // --- Add previous debt logic for PDF generation ---
     let deudaAnteriorTotal = 0;
     try {
       const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`);
@@ -390,7 +390,7 @@ export default function EmisionRecibosGeneralesPage() {
     } catch (e) {
       console.error("Error fetching previous debt for PDF generation:", e);
     }
-    // --- End: Add previous debt logic for PDF generation ---
+    // --- End: Add previous debt logic ---
     
     const montoTotalReciboSolesConDeuda = item.montoTotalReciboSoles + deudaAnteriorTotal;
 
@@ -410,6 +410,8 @@ export default function EmisionRecibosGeneralesPage() {
         receiptDates: calculatedReceiptDates,
         consumo: consumoDataForPDF, cargos: cargosDataForPDF,
         totalAPagar: totalAPagarDataForPDF,
+        precioAguaM3: precioAguaMesActual,
+        isHistorical: false, // This is always for the current month
       });
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
@@ -432,7 +434,7 @@ export default function EmisionRecibosGeneralesPage() {
         generatedAt: Timestamp.now(),
         notifiedAt: null,
         deptoInfo: { id: deptoInfo.id, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, nombre: deptoInfo.nombreCliente, correo: deptoInfo.correo },
-        montoTotal: item.montoTotalReciboSoles, // The monthly total, not including previous debt
+        montoTotal: item.montoTotalReciboSoles,
       };
       await setDoc(reciboDocRef, reciboData, { merge: true });
       
@@ -534,6 +536,8 @@ export default function EmisionRecibosGeneralesPage() {
                 },
                 cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
                 totalAPagar: item.montoTotalReciboSoles.toFixed(2),
+                precioAguaM3: precioAguaMesActual,
+                isHistorical: false, // This is always for the current month
             });
         }
         
@@ -883,4 +887,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
