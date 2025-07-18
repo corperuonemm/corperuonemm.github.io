@@ -187,7 +187,7 @@ export async function appendReceiptToDocument(
       body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual], [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold'}}]],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin },
-      styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
       columnStyles: { 1: { halign: 'right' } }
     });
@@ -204,7 +204,7 @@ export async function appendReceiptToDocument(
         ],
         theme: 'grid', tableWidth: mainColumnWidth,
         margin: { left: margin },
-        styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+        styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
         headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
         footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
         columnStyles: { 2: { halign: 'right' } }
@@ -219,7 +219,7 @@ export async function appendReceiptToDocument(
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: rightColumnX },
-      styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
       columnStyles: { 1: { halign: 'right' } }
     });
