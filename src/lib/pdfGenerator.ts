@@ -135,9 +135,10 @@ export async function appendReceiptToDocument(
     doc.setFontSize(fontSizeBrandSmall).setFont('helvetica', 'normal').text("EDIFICIOS Y CONDOMINIOS", brandBlockX, brandY);
 
     let rightHeaderY = 24;
-    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", pageWidth - margin, rightHeaderY, { align: 'right' });
-    rightHeaderY += fontSizeCondoName + 4;
     doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, rightHeaderY, { align: 'right' });
+    rightHeaderY += fontSizeTitle + 4;
+    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", pageWidth - margin, rightHeaderY, { align: 'right' });
+
 
     currentY = 60 + 20;
 
@@ -178,7 +179,7 @@ export async function appendReceiptToDocument(
       body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual], [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold' as 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold' as 'bold'}}]],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin },
-      styles: { fontSize: fontSizeTable, cellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeSectionTitle - 1, lineColor: tableLineColor, lineWidth: tableLineWidth },
       columnStyles: { 1: { halign: 'right' } }
     });
@@ -191,7 +192,7 @@ export async function appendReceiptToDocument(
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: rightColumnX },
-      styles: { fontSize: fontSizeTable, cellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeSectionTitle - 1, lineColor: tableLineColor, lineWidth: tableLineWidth },
       columnStyles: { 1: { halign: 'right' } }
     });
@@ -220,4 +221,3 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
-
