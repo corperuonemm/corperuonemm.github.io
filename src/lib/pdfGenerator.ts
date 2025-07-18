@@ -60,7 +60,7 @@ export async function appendReceiptToDocument(
     totalAPagar,
     precioAguaM3,
     isHistorical = false,
-    lugarDePago,
+    lugaresDePago,
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -70,7 +70,7 @@ export async function appendReceiptToDocument(
     totalAPagar: string;
     precioAguaM3: number | null;
     isHistorical?: boolean;
-    lugarDePago?: string;
+    lugaresDePago?: string[];
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -85,7 +85,7 @@ export async function appendReceiptToDocument(
     const getThemeColor = (cssVar: string, fallbackHsl: string): [number, number, number] => {
       const colorStr = computedStyle?.getPropertyValue(cssVar).trim();
       const rgb = hslToRgb(colorStr || fallbackHsl);
-      return rgb || hslToRgb(fallbackHsl)!; // Fallback to a known good HSL if everything fails
+      return rgb || hslToRgb(fallbackHsl)!;
     };
   
     const themeColors = {
@@ -293,22 +293,24 @@ export async function appendReceiptToDocument(
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugaresDePagoTexto = lugarDePago || 'No especificado';
+    const lugaresDePagoTexto = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago.join('\n') : 'No especificado';
     const textLines = doc.splitTextToSize(lugaresDePagoTexto, mainColumnWidth); 
     doc.text(textLines, margin, leftPayY);
     leftPayY += (textLines.length * 12) + 10;
     
-
     let rightPayY = currentY;
-    doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(rightColumnX, rightPayY, mainColumnWidth, 70, roundedCornerRadius, roundedCornerRadius, 'S');
+    const paymentBoxHeight = 70;
+    const paymentBoxX = rightColumnX;
+    const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
+    doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, rightPayY, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
     rightPayY += 15;
-    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", rightColumnX + mainColumnWidth / 2, rightPayY, { align: 'center' });
+    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += 12;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
-    doc.text(`Titular: ${datosPago?.titular || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
-    doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
-    doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
-    doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, rightColumnX + 10, rightPayY);
+    doc.text(`Titular: ${datosPago?.titular || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
+    doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
+    doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
+    doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' });
 
     currentY = pageHeight - margin - 10;
     doc.setDrawColor(...themeColors.foregroundRgb).setLineWidth(1).line(margin, currentY, pageWidth - margin, currentY);
