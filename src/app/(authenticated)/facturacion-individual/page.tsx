@@ -210,6 +210,7 @@ export interface SuministroActivo {
 }
 export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHook, 'montoGasto' | 'etapaSeleccionadaId' | 'torreSeleccionadaId' | 'nombreEtapaAplicable' | 'nombreTorreAplicable' | 'numeroSuministro' | 'lecturasDetalladasSuministro'> {
   montoGasto: number | null;
+  montoPorDepartamentoFraccionado?: number | null;
   numeroSuministro?: string | null;
   suministrosParaConcepto?: SuministroSeleccionadoParaConcepto[];
   etapasSeleccionadasIds?: string[] | null;
@@ -674,7 +675,7 @@ export default function FacturacionIndividualPage() {
         estadoSuministro: estadoSuministroFinal,
         saldoAFavor: saldoAFavorNumerico,
         consumoMedidorGeneral: data.consumoMedidorGeneral,
-        montoTotalReciboAgua: data.montoTotalRecibo,
+        montoTotalRecibo: data.montoTotalRecibo,
         precioAguaM3Calculado: precioM3CalculadoSuministro,
       };
       
@@ -1085,6 +1086,7 @@ export default function FacturacionIndividualPage() {
     
 
     
+
 
 
 

@@ -353,6 +353,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           tipoCalculoMonto: data.tipoCalculoMonto || undefined,
           tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
+          montoPorDepartamentoFraccionado: data.montoPorDepartamentoFraccionado,
           numeroDepartamentosParaDivision: (typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision)) ? data.numeroDepartamentosParaDivision : null,
           montoPorDepartamentoCalculado: (typeof data.montoPorDepartamentoCalculado === 'number' && !isNaN(data.montoPorDepartamentoCalculado)) ? data.montoPorDepartamentoCalculado : null,
           etapasSeleccionadasIds: data.etapasSeleccionadasIds || null,
@@ -414,6 +415,12 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         montoPorDepartamentoCalculado = null;
     }
 
+    let montoPorDepartamentoFraccionado: number | null = null;
+    if (data.frecuencia === 'fraccionado' && montoPorDepartamentoCalculado !== null && data.numeroMesesFraccionamiento && data.numeroMesesFraccionamiento > 0) {
+        montoPorDepartamentoFraccionado = parseFloat((montoPorDepartamentoCalculado / data.numeroMesesFraccionamiento).toFixed(2));
+    }
+
+
     const conceptoFinalParaGuardar: Partial<Omit<ConceptoHistorialItem, 'id'>> = {
       fechaCreacion: Timestamp.now(),
       condominioIdAplicable: selectedCondominio.id,
@@ -431,6 +438,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
+      montoPorDepartamentoFraccionado: montoPorDepartamentoFraccionado,
       aplicableA: data.aplicableA!,
       frecuencia: data.frecuencia!,
       estado: 'pendiente',
@@ -525,6 +533,12 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         montoPorDepartamentoCalculado = null;
     }
 
+    let montoPorDepartamentoFraccionado: number | null = null;
+    if (data.frecuencia === 'fraccionado' && montoPorDepartamentoCalculado !== null && data.numeroMesesFraccionamiento && data.numeroMesesFraccionamiento > 0) {
+        montoPorDepartamentoFraccionado = parseFloat((montoPorDepartamentoCalculado / data.numeroMesesFraccionamiento).toFixed(2));
+    }
+
+
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral, tipoConcepto: tipoConcepto!, aplicableA: aplicableA!, frecuencia: frecuencia!, tipoCalculoMonto: tipoCalculoMonto!,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
@@ -533,6 +547,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
+        montoPorDepartamentoFraccionado: montoPorDepartamentoFraccionado,
         etapasSeleccionadasIds: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds || []) : null,
         nombresEtapasAplicables: data.aplicableA === 'etapa' ? (data.etapasMultiplesIds?.map(id => etapasDisponibles.find(e => e.id === id)?.nombre || id) || []) : null,
         etapaUnicaFiltroTorresId: data.aplicableA === 'torre' ? (data.etapaUnicaFiltroTorresId || null) : null,
@@ -630,4 +645,3 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     
 
     
-
