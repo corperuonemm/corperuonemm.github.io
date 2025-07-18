@@ -25,7 +25,7 @@ const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos }) => {
         </ul>
         <p className="text-[10px] text-muted-foreground/80 mt-2">Conserva este recibo para cualquier reclamo.</p>
       </div>
-      <div className="border-2 border-primary rounded-2xl p-2 sm:p-3 text-center bg-primary/10 shadow-sm print:border-black print:bg-gray-100 min-w-0">
+      <div className="border-2 border-primary rounded-2xl p-2 sm:p-3 text-center bg-card shadow-sm print:border-black print:bg-gray-100 min-w-0">
         <h3 className="text-xs font-bold uppercase text-primary mb-1 print:text-black">Datos para Pago</h3>
         <p className="text-xs"><span className="font-semibold">Titular:</span> <span className="font-medium text-foreground">{datos?.nombreTitularCuenta || "N/A"}</span></p>
         <p className="text-xs"><span className="font-semibold">Banco:</span> <span className="font-medium text-foreground">{datos?.bancoRecaudacion || "N/A"}</span></p>
