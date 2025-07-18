@@ -336,7 +336,9 @@ export default function ReciboUsuarioPage() {
   const handleDownloadPdf = async () => {
     setIsGeneratingPdf(true);
     let pdfData;
-    if (historicalReceiptToPreview) {
+    const isHistorical = !!historicalReceiptToPreview;
+
+    if (isHistorical) {
         const deptoInfoSnapshot = historicalReceiptToPreview.deptoInfoSnapshot;
         pdfData = {
             condominio: { ...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl },
@@ -353,6 +355,7 @@ export default function ReciboUsuarioPage() {
             },
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
+            isHistorical: true,
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
         pdfData = {
@@ -362,6 +365,7 @@ export default function ReciboUsuarioPage() {
             consumo: calculatedReceiptData.consumo,
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
+            isHistorical: false,
         };
     } else {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
@@ -563,4 +567,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-

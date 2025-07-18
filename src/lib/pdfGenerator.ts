@@ -58,6 +58,7 @@ export async function appendReceiptToDocument(
     consumo,
     cargos,
     totalAPagar,
+    isHistorical = false, // Add isHistorical flag
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -65,6 +66,7 @@ export async function appendReceiptToDocument(
     consumo: ConsumoData;
     cargos: CargoItem[];
     totalAPagar: string;
+    isHistorical?: boolean; // Make it optional
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -175,6 +177,25 @@ export async function appendReceiptToDocument(
     doc.text(`Participación: ${participacionNum}%`, rightColumnX, rightColumnY);
 
     currentY = Math.max(leftColumnY, rightColumnY) + 25;
+    
+    // --- FOTO VERIFICACION ---
+    if (!isHistorical) {
+      const photoBoxWidth = mainColumnWidth;
+      const photoBoxHeight = photoBoxWidth * (3 / 4);
+
+      // LECTURA ANTERIOR
+      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
+      doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).rect(margin, currentY + 10, photoBoxWidth, photoBoxHeight, 'S').setLineDashPattern([], 0);
+      doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ANTERIOR", margin + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+
+      // LECTURA ACTUAL
+      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
+      doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).rect(rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 'S').setLineDashPattern([], 0);
+      doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ACTUAL", rightColumnX + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+
+      currentY += photoBoxHeight + 25;
+    }
+
 
     // --- TABLAS DE CONSUMO/UNIDADES Y CARGOS ---
     const tablesStartY = currentY;
@@ -200,7 +221,7 @@ export async function appendReceiptToDocument(
         head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
         body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]),
         foot: [
-            [{ content: 'TOTAL ÁREA', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
         ],
         theme: 'grid', tableWidth: mainColumnWidth,
         margin: { left: margin },
