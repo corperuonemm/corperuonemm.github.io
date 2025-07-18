@@ -86,26 +86,17 @@ export async function appendReceiptToDocument(
     
     const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
 
-    const computedStyle = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-    const getThemeColor = (cssVar: string, fallbackHsl: string): [number, number, number] => {
-        const colorStr = computedStyle?.getPropertyValue(cssVar).trim();
-        const rgb = hslToRgb(colorStr || fallbackHsl);
-        // Ensure a valid RGB array is always returned
-        if (Array.isArray(rgb) && rgb.length === 3 && rgb.every(c => typeof c === 'number' && !isNaN(c))) {
-            return rgb;
-        }
-        return hslToRgb(fallbackHsl);
-    };
-  
+    // Hardcoded light theme colors to ensure consistency
     const themeColors = {
-        primary: getThemeColor('--primary', '39 91% 55%'),
-        foregroundRgb: getThemeColor('--foreground', '222.2 84% 4.9%'),
-        mutedRgb: getThemeColor('--muted', '210 40% 96.1%'),
-        mutedForeground: getThemeColor('--muted-foreground', '215.4 16.3% 46.9%'),
-        borderRgb: getThemeColor('--border', '214.3 31.8% 91.4%'),
-        destructive: getThemeColor('--destructive', '0 84.2% 60.2%'),
-        card: getThemeColor('--card', '0 0% 100%'),
+        primary: hslToRgb('190 70% 50%'), 
+        foregroundRgb: hslToRgb('210 30% 18%'),
+        mutedRgb: hslToRgb('220 30% 95%'),
+        mutedForeground: hslToRgb('210 30% 38%'),
+        borderRgb: hslToRgb('220 30% 90%'),
+        destructive: hslToRgb('0 80% 55%'),
+        card: hslToRgb('0 0% 100%'),
     };
+
     const tableLineColor: [number, number, number] = [226, 232, 240];
     const tableLineWidth = 0.5;
     const roundedCornerRadius = 10;
@@ -132,11 +123,12 @@ export async function appendReceiptToDocument(
     doc.roundedRect(margin, headerBoxY, pageWidth - 2 * margin, headerHeight, roundedCornerRadius, roundedCornerRadius, 'S');
     currentY = headerBoxY + 15;
     
-    const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
     const logoBoxWidth = 65; 
-    const logoBoxHeight = 55; 
+    const logoBoxHeight = 55;
     const logoX = margin + 15;
     const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
+    
+    const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
 
     if (logoBase64Data?.dataUrl) {
       const imageMimeType = logoBase64Data.dataUrl.substring(logoBase64Data.dataUrl.indexOf(':') + 1, logoBase64Data.dataUrl.indexOf(';'));
