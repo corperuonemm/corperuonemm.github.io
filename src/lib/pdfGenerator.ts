@@ -291,13 +291,11 @@ export async function appendReceiptToDocument(
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugarDePagoHtml = lugarDePago || '<p>No especificado</p>';
-    (doc as any).fromHTML(lugarDePagoHtml, margin, leftPayY - 10, { width: mainColumnWidth });
-    const textLines = doc.splitTextToSize(lugarDePagoHtml.replace(/<[^>]*>?/gm, ''), mainColumnWidth); 
+    const lugarDePagoTexto = lugarDePago || 'No especificado';
+    const textLines = doc.splitTextToSize(lugarDePagoTexto, mainColumnWidth); 
+    doc.text(textLines, margin, leftPayY);
     leftPayY += (textLines.length * 12) + 10;
     
-    doc.setFontSize(fontSizeSmall).setTextColor(...themeColors.mutedForeground);
-    doc.text("Conserve este recibo para cualquier reclamo.", margin, leftPayY);
 
     let rightPayY = currentY;
     doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(rightColumnX, rightPayY, mainColumnWidth, 70, roundedCornerRadius, roundedCornerRadius, 'S');

@@ -2,7 +2,6 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import dynamic from 'next/dynamic';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -10,13 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, setDoc } from 'firebase/firestore';
 import { Settings, Loader2, Save } from "lucide-react";
-import 'react-quill/dist/quill.snow.css'; // Import Quill styles
-
-// Dynamically import ReactQuill to ensure it's only loaded on the client side
-const ReactQuill = dynamic(() => import('react-quill'), { 
-  ssr: false,
-  loading: () => <div className="flex justify-center items-center h-40 bg-muted rounded-md"><Loader2 className="h-6 w-6 animate-spin"/></div>
-});
+import { Textarea } from '@/components/ui/textarea'; // Import Textarea
 
 interface LugarPagoSettingsProps {
   initialLugarDePago: string;
@@ -59,23 +52,6 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePag
     }
   };
 
-  const quillModules = {
-    toolbar: [
-      [{ 'header': [1, 2, false] }],
-      ['bold', 'italic', 'underline','strike'],
-      [{'list': 'ordered'}, {'list': 'bullet'}],
-      ['link'],
-      ['clean']
-    ],
-  };
-
-  const quillFormats = [
-    'header',
-    'bold', 'italic', 'underline', 'strike',
-    'list', 'bullet',
-    'link'
-  ];
-
   return (
     <>
       <Button variant="outline" className="rounded-md" onClick={() => setIsDialogOpen(true)} disabled={isLoading || !selectedCondominioId}>
@@ -88,7 +64,7 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePag
           <DialogHeader>
             <DialogTitle>Gestionar Lugar de Pago</DialogTitle>
             <DialogDescription>
-              Define el contenido que aparecerá en la sección "Lugar de Pago" de los recibos. Puedes usar formato de texto.
+              Define el texto que aparecerá en la sección "Lugar de Pago" de los recibos para este condominio.
             </DialogDescription>
           </DialogHeader>
           <div className="py-4 space-y-3">
@@ -97,17 +73,13 @@ const LugarPagoSettings: React.FC<LugarPagoSettingsProps> = ({ initialLugarDePag
             ) : (
                 <div className="flex flex-col gap-2">
                     <Label htmlFor="lugar-pago-editor">Contenido</Label>
-                    <div className="bg-background rounded-md">
-                      <ReactQuill
+                    <Textarea
                         id="lugar-pago-editor"
-                        theme="snow"
                         value={lugar}
-                        onChange={setLugar}
-                        modules={quillModules}
-                        formats={quillFormats}
+                        onChange={(e) => setLugar(e.target.value)}
                         placeholder="Ej: Pagar en la oficina de administración de Lunes a Viernes de 9am a 5pm."
-                      />
-                    </div>
+                        className="min-h-[120px]"
+                    />
                 </div>
             )}
           </div>
