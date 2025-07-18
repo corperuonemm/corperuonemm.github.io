@@ -83,8 +83,8 @@ export async function appendReceiptToDocument(
     };
   
     const themeColors = {
-        primary: getThemeColor('--primary', '222.2 47.4% 11.2%'),
-        primaryForeground: getThemeColor('--primary-foreground', '210 40% 98%'),
+        primary: getThemeColor('--primary', '39 91% 55%'),
+        primaryForeground: getThemeColor('--primary-foreground', '0 0% 100%'),
         secondaryRgb: getThemeColor('--secondary', '210 40% 96.1%'),
         secondaryForeground: getThemeColor('--secondary-foreground', '222.2 47.4% 11.2%'),
         mutedRgb: getThemeColor('--muted', '210 40% 96.1%'),
@@ -93,123 +93,161 @@ export async function appendReceiptToDocument(
         accentForeground: getThemeColor('--accent-foreground', '222.2 47.4% 11.2%'),
         foregroundRgb: getThemeColor('--foreground', '222.2 84% 4.9%'),
         borderRgb: getThemeColor('--border', '214.3 31.8% 91.4%'),
+        card: getThemeColor('--card', '0 0% 100%'),
+        destructive: getThemeColor('--destructive', '0 84.2% 60.2%'),
     };
-    const tableLineColor: [number, number, number] = [0, 0, 0];
+    const tableLineColor: [number, number, number] = [226, 232, 240];
     const tableLineWidth = 0.5;
 
     const pageHeight = doc.internal.pageSize.getHeight();
     const pageWidth = doc.internal.pageSize.getWidth();
     const margin = 30;
-    let currentY = margin;
+    let currentY = 0;
     const columnGap = 20;
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
-    const fontSizeTitle = 18, fontSizeCondoName = 12, fontSizeBrand = 16, fontSizeBrandSub = 10, fontSizeBrandSmall = 8,
-          fontSizeSectionTitle = 11, fontSizeRegular = 10, fontSizeSmall = 9, fontSizeTable = 9.5,
-          fontSizeTotal = 13, fontSizeFooter = 8, tableCellPadding = 4;
+    const fontSizeTitle = 16, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
+          fontSizeSectionTitle = 10, fontSizeRegular = 9, fontSizeSmall = 8, fontSizeTable = 8,
+          fontSizeTotal = 12, fontSizeFooter = 8, tableCellPadding = 4;
 
     doc.setFont('helvetica', 'normal');
 
     // --- HEADER ---
-    doc.setFillColor(...themeColors.primary);
-    doc.rect(0, 0, pageWidth, 60, 'F');
+    doc.setDrawColor(...themeColors.primary);
+    doc.setLineWidth(2);
+    doc.rect(margin, margin, pageWidth - 2 * margin, 65, 'S'); // 'S' is for Stroke (border)
+    currentY = margin + 15;
+    
     const logoBase64 = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-    const logoBoxSize = 40;
-    const logoX = margin, logoY = (60 - logoBoxSize) / 2;
+    const logoBoxSize = 45;
+    const logoX = margin + 15, logoY = margin + (65 - logoBoxSize) / 2;
 
     if (logoBase64) {
       const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
       const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
       doc.addImage(logoBase64, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
     } else {
-      doc.setTextColor(...themeColors.primaryForeground).setFontSize(12).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center' });
+      doc.setTextColor(...themeColors.primary).setFontSize(12).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center' });
     }
 
-    doc.setTextColor(...themeColors.primaryForeground);
-    const brandBlockX = logoX + logoBoxSize + 10;
-    let brandY = 24;
-    doc.setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
+    const brandBlockX = logoX + logoBoxSize + 15;
+    let brandY = margin + 22;
+    doc.setTextColor(...themeColors.primary).setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
     brandY += fontSizeBrand * 0.7;
-    doc.setFontSize(fontSizeBrandSub).setFont('helvetica', 'bold').text("ADMINISTRACION", brandBlockX, brandY);
+    doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeBrandSub).setFont('helvetica', 'bold').text("ADMINISTRACION", brandBlockX, brandY);
     brandY += fontSizeBrandSub * 0.9;
     doc.setFontSize(fontSizeBrandSmall).setFont('helvetica', 'normal').text("EDIFICIOS Y CONDOMINIOS", brandBlockX, brandY);
 
-    let rightHeaderY = 24;
-    doc.setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin, rightHeaderY, { align: 'right' });
+    let rightHeaderY = margin + 20;
+    doc.setTextColor(...themeColors.primary).setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", pageWidth - margin - 15, rightHeaderY, { align: 'right' });
     rightHeaderY += fontSizeTitle + 4;
-    doc.setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", pageWidth - margin, rightHeaderY, { align: 'right' });
+    doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", pageWidth - margin - 15, rightHeaderY, { align: 'right' });
 
-
-    currentY = 60 + 20;
+    currentY = margin + 65 + 20;
 
     // --- INFO & DETALLES ---
     let leftColumnY = currentY, rightColumnY = currentY;
     const rightColumnX = margin + mainColumnWidth + columnGap;
     
+    // --- CLIENTE ---
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("CLIENTE", margin, leftColumnY);
-    leftColumnY += 3;
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(margin, leftColumnY, margin + mainColumnWidth, leftColumnY);
-    leftColumnY += 10;
+    doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(margin, leftColumnY + 3, margin + 80, leftColumnY + 3);
+    leftColumnY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     doc.text(`Nombre: ${departamento.nombreCliente || "N/A"}`, margin, leftColumnY); leftColumnY += 14;
-    doc.text(`Ubicación: ${(departamento.etapaNombre || "") + (departamento.torreNombre ? ` / ${departamento.torreNombre}` : "") || "N/A"}`, margin, leftColumnY); leftColumnY += 14;
+    const ubicacionString = `${departamento.etapaNombre || ""}${departamento.torreNombre ? ` / ${departamento.torreNombre}` : ""}` || "N/A";
+    doc.text(`Ubicación: ${ubicacionString}`, margin, leftColumnY); leftColumnY += 14;
     doc.text(`Dpto: ${departamento.numeroDepto || "N/A"}`, margin, leftColumnY);
-
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DETALLES DEL RECIBO", pageWidth - margin, rightColumnY, { align: 'right' });
-    rightColumnY += 3;
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).line(rightColumnX, rightColumnY, pageWidth - margin, rightColumnY);
-    rightColumnY += 10;
+    
+    // --- DETALLES ---
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DETALLES DEL RECIBO", rightColumnX, rightColumnY);
+    doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(rightColumnX, rightColumnY + 3, rightColumnX + 80, rightColumnY + 3);
+    rightColumnY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
-    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, pageWidth - margin, rightColumnY, { align: 'right' }); rightColumnY += 14;
-    doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, pageWidth - margin, rightColumnY, { align: 'right' }); rightColumnY += 14;
-    let participacionNum = "0.0000";
+    doc.text(`Fecha Emisión: ${receiptDates.currentMonthEmissionDate || "N/A"}`, rightColumnX, rightColumnY); rightColumnY += 14;
+    doc.setFont('helvetica', 'bold').setTextColor(...themeColors.destructive).text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, rightColumnX, rightColumnY); rightColumnY += 14;
+    doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
+    let participacionNum = "0.00";
     if (departamento.participacion) {
         const num = parseFloat(departamento.participacion);
-        if (!isNaN(num)) participacionNum = num.toFixed(4);
+        if (!isNaN(num)) participacionNum = num.toFixed(2);
     }
-    doc.text(`Participación: ${participacionNum}%`, pageWidth - margin, rightColumnY, { align: 'right' });
+    doc.text(`Participación: ${participacionNum}%`, rightColumnX, rightColumnY);
 
-    currentY = Math.max(leftColumnY, rightColumnY) + 20;
+    currentY = Math.max(leftColumnY, rightColumnY) + 25;
 
-    // --- TABLAS DE CONSUMO Y CARGOS ---
+    // --- TABLAS DE CONSUMO/UNIDADES Y CARGOS ---
     const tablesStartY = currentY;
+    let leftTableEndY = tablesStartY;
+
+    // --- CONSUMO ---
     autoTable(doc, {
-      startY: tablesStartY,
+      startY: leftTableEndY,
       head: [['DETALLE DE CONSUMO (AGUA)', 'Valor']],
-      body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual], [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold' as 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold' as 'bold'}}]],
+      body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual], [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold'}}]],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
-      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeSectionTitle - 1, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
       columnStyles: { 1: { halign: 'right' } }
     });
+    leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
 
-    const consumoTableEndY = (doc as any).lastAutoTable.finalY;
+    // --- UNIDADES ---
+    if (!condominio.mancomunado && departamento.unidades && departamento.unidades.length > 0) {
+      autoTable(doc, {
+        startY: leftTableEndY,
+        head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
+        body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]),
+        foot: [
+            [{ content: 'TOTAL ÁREA', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
+        ],
+        theme: 'grid', tableWidth: mainColumnWidth,
+        margin: { left: margin },
+        styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+        headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
+        footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
+        columnStyles: { 2: { halign: 'right' } }
+      });
+      leftTableEndY = (doc as any).lastAutoTable.finalY;
+    }
 
+    // --- CARGOS ---
     autoTable(doc, {
       startY: tablesStartY,
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
       body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: rightColumnX },
-      styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, textColor: themeColors.foregroundRgb, lineColor: tableLineColor, lineWidth: tableLineWidth },
-      headStyles: { fillColor: themeColors.secondaryRgb, textColor: themeColors.secondaryForeground, fontStyle: 'bold', fontSize: fontSizeSectionTitle - 1, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      styles: { fontSize: fontSizeTable, cellPadding, lineColor: tableLineColor, lineWidth: tableLineWidth },
+      headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall },
       columnStyles: { 1: { halign: 'right' } }
     });
-    
-    currentY = Math.max(consumoTableEndY, (doc as any).lastAutoTable.finalY) + 15;
+    const rightTableEndY = (doc as any).lastAutoTable.finalY;
+
+    currentY = Math.max(leftTableEndY, rightTableEndY) + 15;
     
     // --- TOTAL ---
-    const totalBarHeight = 30;
-    doc.setFillColor(...themeColors.primary);
-    doc.rect(margin, currentY, pageWidth - 2 * margin, totalBarHeight, 'F');
-    doc.setTextColor(...themeColors.primaryForeground);
+    doc.setDrawColor(...themeColors.primary);
+    doc.setLineWidth(4);
+    doc.setFillColor(...[...themeColors.primary.map(c => Math.min(255, c + (255 - c) * 0.95))]); // Lighter primary bg
+    doc.rect(margin, currentY, pageWidth - 2 * margin, 35, 'FD'); // FD is Fill then Stroke
+    doc.setTextColor(...themeColors.primary);
     doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold');
-    doc.text("TOTAL A PAGAR", margin + 10, currentY + totalBarHeight / 2, { baseline: 'middle' });
-    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 10, currentY + totalBarHeight / 2, { align: 'right', baseline: 'middle' });
+    doc.text("TOTAL A PAGAR", margin + 15, currentY + 22);
+    doc.text(`S/. ${totalAPagar}`, pageWidth - margin - 15, currentY + 22, { align: 'right' });
     
-    currentY += totalBarHeight + 20;
+    currentY += 35 + 25;
+
+    // --- FOOTER INFO ---
+    doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
+    // Add logic here for payment data if needed, similar to the web component.
+
+    currentY = pageHeight - margin - 10;
+    doc.setFontSize(fontSizeFooter).setTextColor(...themeColors.mutedForeground);
+    doc.text("Corperuone Servicios Generales S.a.C.S. - Este es un recibo de ejemplo.", pageWidth / 2, currentY, { align: 'center' });
 }
+
 
 export async function generateReciboPDF(options: Parameters<typeof appendReceiptToDocument>[1]): Promise<jsPDF | null> {
   try {
