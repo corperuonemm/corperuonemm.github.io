@@ -58,7 +58,7 @@ export async function appendReceiptToDocument(
     consumo,
     cargos,
     totalAPagar,
-    isHistorical = false, // Add isHistorical flag
+    isHistorical = false,
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -66,7 +66,7 @@ export async function appendReceiptToDocument(
     consumo: ConsumoData;
     cargos: CargoItem[];
     totalAPagar: string;
-    isHistorical?: boolean; // Make it optional
+    isHistorical?: boolean;
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -117,7 +117,7 @@ export async function appendReceiptToDocument(
     // --- HEADER ---
     doc.setDrawColor(...themeColors.primary);
     doc.setLineWidth(2);
-    doc.rect(margin, margin, pageWidth - 2 * margin, 65, 'S'); // 'S' is for Stroke (border)
+    doc.rect(margin, margin, pageWidth - 2 * margin, 65, 'S');
     currentY = margin + 15;
     
     const logoBase64 = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
@@ -184,14 +184,24 @@ export async function appendReceiptToDocument(
       const photoBoxHeight = photoBoxWidth * (3 / 4);
 
       // LECTURA ANTERIOR
+      const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
       doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).rect(margin, currentY + 10, photoBoxWidth, photoBoxHeight, 'S').setLineDashPattern([], 0);
-      doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ANTERIOR", margin + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+      if (imgAnteriorBase64) {
+        doc.addImage(imgAnteriorBase64, 'JPEG', margin, currentY + 10, photoBoxWidth, photoBoxHeight);
+      } else {
+        doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ANTERIOR", margin + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+      }
 
       // LECTURA ACTUAL
+      const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
       doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).rect(rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 'S').setLineDashPattern([], 0);
-      doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ACTUAL", rightColumnX + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+       if (imgActualBase64) {
+        doc.addImage(imgActualBase64, 'JPEG', rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight);
+      } else {
+        doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ACTUAL", rightColumnX + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
+      }
 
       currentY += photoBoxHeight + 25;
     }
