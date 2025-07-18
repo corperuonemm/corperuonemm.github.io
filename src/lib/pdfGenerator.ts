@@ -108,7 +108,7 @@ export async function appendReceiptToDocument(
 
     const fontSizeTitle = 16, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
           fontSizeSectionTitle = 10, fontSizeRegular = 9, fontSizeSmall = 8, fontSizeTable = 8,
-          fontSizeTotal = 12, fontSizeFooter = 8, tableCellPadding = 4;
+          tableCellPadding = 4, fontSizeTotal = 12, fontSizeFooter = 8;
 
     doc.setFont('helvetica', 'normal');
 
@@ -230,7 +230,7 @@ export async function appendReceiptToDocument(
     // --- TOTAL ---
     doc.setDrawColor(...themeColors.primary);
     doc.setLineWidth(4);
-    doc.setFillColor(...[...themeColors.primary.map(c => Math.min(255, c + (255 - c) * 0.95))]); // Lighter primary bg
+    doc.setFillColor(...themeColors.primary.map(c => Math.min(255, c + (255-c) * 0.95)) as [number, number, number]);
     doc.rect(margin, currentY, pageWidth - 2 * margin, 35, 'FD'); // FD is Fill then Stroke
     doc.setTextColor(...themeColors.primary);
     doc.setFontSize(fontSizeTotal).setFont('helvetica', 'bold');
@@ -239,13 +239,52 @@ export async function appendReceiptToDocument(
     
     currentY += 35 + 25;
 
-    // --- FOOTER INFO ---
-    doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
-    // Add logic here for payment data if needed, similar to the web component.
+    // --- DATOS DE PAGO ---
+    const datosPago = (() => {
+        if (!condominio || !departamento) return null;
+        const nivel = condominio.cobros;
+        if (nivel === 'etapa') {
+            return { titular: departamento.etapaNombreTitularCuenta, banco: departamento.etapaBancoRecaudacion, cuenta: departamento.etapaCuentaRecaudacion, cci: departamento.etapaCci };
+        }
+        if (nivel === 'torre') {
+            return { titular: departamento.torreNombreTitularCuenta, banco: departamento.torreBancoRecaudacion, cuenta: departamento.torreCuentaRecaudacion, cci: departamento.torreCci };
+        }
+        return { titular: condominio.nombreTitularCuenta, banco: condominio.bancoRecaudacion, cuenta: condominio.cuentaRecaudacion, cci: condominio.cci };
+    })();
+    
+    // --- LUGARES DE PAGO ---
+    let leftPayY = currentY;
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LUGARES DE PAGO", margin, leftPayY);
+    doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(margin, leftPayY + 3, margin + 80, leftPayY + 3);
+    leftPayY += 15;
+    doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
+    doc.text("- Administración del Condominio", margin + 5, leftPayY);
+    leftPayY += 14;
+    doc.text("- Banca por Internet (BCP, Interbank, etc.)", margin + 5, leftPayY);
+    leftPayY += 20;
+    doc.setFontSize(fontSizeSmall).setTextColor(...themeColors.mutedForeground);
+    doc.text("Conserve este recibo para cualquier reclamo.", margin, leftPayY);
 
+    // --- DATOS PARA PAGO BOX ---
+    let rightPayY = currentY;
+    doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).rect(rightColumnX, rightPayY, mainColumnWidth, 70, 'S');
+    rightPayY += 15;
+    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", rightColumnX + mainColumnWidth / 2, rightPayY, { align: 'center' });
+    rightPayY += 12;
+    doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
+    doc.text(`Titular: ${datosPago?.titular || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
+    doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
+    doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, rightColumnX + 10, rightPayY); rightPayY += 12;
+    doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, rightColumnX + 10, rightPayY);
+
+    currentY = Math.max(leftPayY, rightPayY) + 20;
+
+    // --- FOOTER ---
     currentY = pageHeight - margin - 10;
+    doc.setDrawColor(...themeColors.foregroundRgb).setLineWidth(1).line(margin, currentY, pageWidth - margin, currentY);
+    currentY += 12;
     doc.setFontSize(fontSizeFooter).setTextColor(...themeColors.mutedForeground);
-    doc.text("Corperuone Servicios Generales S.a.C.S. - Este es un recibo de ejemplo.", pageWidth / 2, currentY, { align: 'center' });
+    doc.text("Corperuone Servicios Generales S.a.C.S. - Todos los derechos reservados.", pageWidth / 2, currentY, { align: 'center' });
 }
 
 
