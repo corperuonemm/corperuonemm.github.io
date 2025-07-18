@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
@@ -10,6 +11,7 @@ import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, o
 import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
+import jsPDF from 'jspdf';
 
 // Component Imports
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -23,7 +25,7 @@ import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenti
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
-import { generateReciboPDF } from '@/lib/pdfGenerator';
+import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
 interface CalculoReciboItem {
@@ -374,7 +376,7 @@ export default function EmisionRecibosGeneralesPage() {
       
       const pdfDoc = await generateReciboPDF({
         condominio: condominioDataForPDF, departamento: deptoInfo,
-        receiptDates: calculatedReceiptDates, totalArea: deptoInfo.unidades.reduce((s, u) => s + u.area, 0),
+        receiptDates: calculatedReceiptDates,
         consumo: consumoDataForPDF, cargos: cargosDataForPDF,
         totalAPagar: totalAPagarDataForPDF,
       });
@@ -419,8 +421,8 @@ export default function EmisionRecibosGeneralesPage() {
         toast({ title: "Nada que generar", description: "Todos los recibos ya tienen un PDF generado.", variant: "default" });
         return;
     }
-    if (!selectedCondominio?.id) {
-        toast({ title: "Error", description: "Condominio no seleccionado.", variant: "destructive" });
+    if (!selectedCondominio?.id || !billingPeriod) {
+        toast({ title: "Error", description: "Condominio o período no seleccionado.", variant: "destructive" });
         return;
     }
 
@@ -429,45 +431,27 @@ export default function EmisionRecibosGeneralesPage() {
     try {
         const twoMonthsAgo = startOfMonth(subMonths(new Date(), 2));
         const cutoffYearMonth = format(twoMonthsAgo, 'yyyy-MM');
-
-        // Firestore cleanup
         const recibosCollectionRef = collection(db, `condominios/${selectedCondominio.id}/recibos`);
         const q = firestoreQuery(recibosCollectionRef);
         const oldRecibosDocs = await getDocs(q);
-
         for (const docSnap of oldRecibosDocs.docs) {
-            const docId = docSnap.id; // This is the YYYY-MM
-            if (docId < cutoffYearMonth) {
-                // Delete subcollection first
-                const deptoSubcollectionRef = collection(db, `condominios/${selectedCondominio.id}/recibos/${docId}/departamentos`);
+            if (docSnap.id < cutoffYearMonth) {
+                const deptoSubcollectionRef = collection(db, docSnap.ref.path, "departamentos");
                 const deptoSnapshot = await getDocs(deptoSubcollectionRef);
-                if (!deptoSnapshot.empty) {
-                    const deleteBatch = writeBatch(db);
-                    deptoSnapshot.forEach(docToDelete => {
-                        deleteBatch.delete(docToDelete.ref);
-                    });
-                    await deleteBatch.commit();
-                }
-                
-                // Then delete parent document
+                const deleteBatch = writeBatch(db);
+                deptoSnapshot.forEach(docToDelete => deleteBatch.delete(docToDelete.ref));
+                await deleteBatch.commit();
                 await deleteDoc(docSnap.ref);
-
-                // Storage cleanup
-                const storageFolderRef = storageRefFirebase(storage, `condominios/${selectedCondominio.id}/Recibos/${docId}`);
+                const storageFolderRef = storageRefFirebase(storage, `condominios/${selectedCondominio.id}/Recibos/${docSnap.id}`);
                 const res = await listAll(storageFolderRef);
                 const deletePromises = res.items.map(itemRef => deleteObject(itemRef));
                 await Promise.all(deletePromises);
-                
-                toast({ title: "Limpieza", description: `Se eliminaron los recibos antiguos de ${docId}.` });
+                toast({ title: "Limpieza", description: `Se eliminaron los recibos antiguos de ${docSnap.id}.` });
             }
         }
-    } catch (cleanupError: any) {
+    } catch (cleanupError) {
         console.error("Error during old receipts cleanup:", cleanupError);
-        toast({
-            title: "Error de Limpieza",
-            description: "No se pudieron eliminar los recibos antiguos. El proceso continuará.",
-            variant: "destructive",
-        });
+        toast({ title: "Error de Limpieza", description: "No se pudieron eliminar los recibos antiguos. El proceso continuará.", variant: "destructive" });
     }
 
     // --- EXISTING PDF GENERATION LOGIC ---
@@ -476,6 +460,7 @@ export default function EmisionRecibosGeneralesPage() {
     setGenerationProgress(0);
     let successCount = 0;
     let failCount = 0;
+    let generatedPdfDocs: jsPDF[] = [];
 
     for (let i = 0; i < itemsToGenerate.length; i++) {
         const item = itemsToGenerate[i];
@@ -495,6 +480,36 @@ export default function EmisionRecibosGeneralesPage() {
         variant: failCount > 0 ? "destructive" : "default",
         duration: 7000,
     });
+    
+    // --- NEW: GENERATE AND DOWNLOAD CONSOLIDATED PDF ---
+    if(cierreMesData.length > 0) {
+        toast({title: "Consolidando PDF...", description: "Preparando un archivo con todos los recibos para la descarga."});
+        const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+        
+        for (let i = 0; i < cierreMesData.length; i++) {
+            const item = cierreMesData[i];
+            if (i > 0) {
+                masterDoc.addPage();
+            }
+            await appendReceiptToDocument(masterDoc, {
+                condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
+                departamento: item.deptoInfo,
+                receiptDates: calculatedReceiptDates,
+                consumo: {
+                  anterior: `${item.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                  actual: `${item.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                  total: `${item.consumoAguaM3.toFixed(3)} m³`,
+                  totalNumerico: item.consumoAguaM3,
+                },
+                cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
+                totalAPagar: item.montoTotalReciboSoles.toFixed(2),
+            });
+        }
+        
+        const consolidatedFileName = `Recibos_Consolidados_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${billingPeriod.yearMonth}.pdf`;
+        masterDoc.save(consolidatedFileName);
+        toast({title: "Descarga Iniciada", description: `Se está descargando "${consolidatedFileName}".`});
+    }
   };
 
   const handleNotifyAllByEmail = async () => {
