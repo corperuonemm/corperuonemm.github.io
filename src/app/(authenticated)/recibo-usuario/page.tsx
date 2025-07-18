@@ -19,7 +19,7 @@ import { es } from 'date-fns/locale';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
-import LugarPagoSettings from '@/components/settings/LugarPagoSettings'; // Import the new component
+import LugarPagoSettings from '@/components/settings/LugarPagoSettings'; 
 
 
 export interface UnidadInmobiliariaPDF {
@@ -132,37 +132,37 @@ export default function ReciboUsuarioPage() {
   } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
-  // NEW state for lugares de pago
-  const [lugaresDePago, setLugaresDePago] = useState<string[]>([]);
-  const [isLoadingLugaresPago, setIsLoadingLugaresPago] = useState(true);
+  // NEW state for lugar de pago
+  const [lugarDePago, setLugarDePago] = useState<string>("");
+  const [isLoadingLugarPago, setIsLoadingLugarPago] = useState(true);
 
-  // Fetch lugares de pago
-  const fetchLugaresDePago = useCallback(async () => {
+  // Fetch lugar de pago
+  const fetchLugarDePago = useCallback(async () => {
     if (!selectedCondominio?.id) {
-        setLugaresDePago([]);
-        setIsLoadingLugaresPago(false);
+        setLugarDePago("");
+        setIsLoadingLugarPago(false);
         return;
     }
-    setIsLoadingLugaresPago(true);
+    setIsLoadingLugarPago(true);
     try {
       const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/reciboSettings`);
       const docSnap = await getDoc(configDocRef);
-      if (docSnap.exists() && Array.isArray(docSnap.data().lugaresDePago)) {
-        setLugaresDePago(docSnap.data().lugaresDePago);
+      if (docSnap.exists() && typeof docSnap.data().lugarDePago === 'string') {
+        setLugarDePago(docSnap.data().lugarDePago);
       } else {
-        setLugaresDePago([]); // Default to empty array if not found
+        setLugarDePago("");
       }
     } catch (error) {
-      console.warn("Could not fetch lugares de pago settings:", error);
-      setLugaresDePago([]); // Default on error
+      console.warn("Could not fetch lugar de pago setting:", error);
+      setLugarDePago(""); 
     } finally {
-      setIsLoadingLugaresPago(false);
+      setIsLoadingLugarPago(false);
     }
   }, [selectedCondominio?.id]);
 
   useEffect(() => {
-    fetchLugaresDePago();
-  }, [fetchLugaresDePago]);
+    fetchLugarDePago();
+  }, [fetchLugarDePago]);
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -389,7 +389,7 @@ export default function ReciboUsuarioPage() {
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
             isHistorical: true,
-            lugaresDePago, // Add to historical
+            lugarDePago: lugarDePago || undefined, // Pass single location
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
         pdfData = {
@@ -400,7 +400,7 @@ export default function ReciboUsuarioPage() {
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
             isHistorical: false,
-            lugaresDePago, // Add to current
+            lugarDePago: lugarDePago || undefined, // Pass single location
         };
     } else {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
@@ -491,9 +491,9 @@ export default function ReciboUsuarioPage() {
             </CardHeader>
             <CardContent>
                 <LugarPagoSettings 
-                    onLugaresPagoUpdate={fetchLugaresDePago} 
-                    initialLugaresDePago={lugaresDePago}
-                    isLoading={isLoadingLugaresPago}
+                    onLugarDePagoUpdate={fetchLugarDePago} 
+                    initialLugarDePago={lugarDePago}
+                    isLoading={isLoadingLugarPago}
                     selectedCondominioId={selectedCondominio?.id}
                 />
             </CardContent>
@@ -545,7 +545,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
                     precioAguaM3={precioAguaM3}
                     isHistorical={false}
-                    lugaresDePago={lugaresDePago}
+                    lugarDePago={lugarDePago}
                  />
               ) : selectedDepartamentoId ? (
                 <p className="text-center text-muted-foreground py-6">Seleccionado, pero no se pudieron calcular los datos del recibo.</p>
@@ -609,7 +609,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
                     precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                     isHistorical={true}
-                    lugaresDePago={lugaresDePago}
+                    lugarDePago={lugarDePago}
                  />
                 </>
              ) : selectedDeptIdForHistory ? (
