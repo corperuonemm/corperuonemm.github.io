@@ -12,12 +12,12 @@ import type {
 } from '@/app/(authenticated)/recibo-usuario/page';
 
 // HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
-const hslToRgb = (hslStr: string): [number, number, number] | null => {
-    if (!hslStr || typeof hslStr !== 'string') return null;
+const hslToRgb = (hslStr: string): [number, number, number] => {
+    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0]; // Fallback to black
     const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
-    if (!parts || parts.length < 3) return null;
+    if (!parts || parts.length < 3) return [0, 0, 0]; // Fallback
     const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
-    if (isNaN(h) || isNaN(s) || isNaN(l)) return null;
+    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0]; // Fallback
     let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
     if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
     r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
@@ -25,7 +25,7 @@ const hslToRgb = (hslStr: string): [number, number, number] | null => {
 };
 
 
-async function getImageAsBase64(url: string): Promise<string | null> {
+async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: number, height: number} | null> {
   if (!url) return null;
   try {
     const response = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
@@ -35,11 +35,16 @@ async function getImageAsBase64(url: string): Promise<string | null> {
       console.error(`PDF Generator: Proxy error body for ${url}: ${errorBody}`);
       return null;
     }
-    const data = await response.json();
-    if (data.dataUrl) {
-      return data.dataUrl;
+    const { dataUrl } = await response.json();
+    if (dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve({ dataUrl, width: img.width, height: img.height });
+        img.onerror = () => resolve(null); // Resolve with null if the data URL is invalid
+        img.src = dataUrl;
+      });
     } else {
-      console.error(`PDF Generator: Proxy for ${url} did not return dataUrl. Response:`, data);
+      console.error(`PDF Generator: Proxy for ${url} did not return dataUrl. Response:`, dataUrl);
       return null;
     }
   } catch (error: any) {
@@ -116,38 +121,40 @@ export async function appendReceiptToDocument(
     doc.setFont('helvetica', 'normal');
 
     // --- HEADER ---
+    const headerHeight = 65;
+    const headerBoxY = margin;
     doc.setDrawColor(...themeColors.primary);
     doc.setLineWidth(2);
-    doc.roundedRect(margin, margin, pageWidth - 2 * margin, 65, roundedCornerRadius, roundedCornerRadius, 'S');
-    currentY = margin + 15;
+    doc.roundedRect(margin, headerBoxY, pageWidth - 2 * margin, headerHeight, roundedCornerRadius, roundedCornerRadius, 'S');
+    currentY = headerBoxY + 15;
     
-    const logoBase64 = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
+    const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
     const logoBoxSize = 45;
-    const logoX = margin + 15, logoY = margin + (65 - logoBoxSize) / 2;
+    const logoX = margin + 15, logoY = headerBoxY + (headerHeight - logoBoxSize) / 2;
 
-    if (logoBase64) {
-      const imageMimeType = logoBase64.substring(logoBase64.indexOf(':') + 1, logoBase64.indexOf(';'));
+    if (logoBase64Data?.dataUrl) {
+      const imageMimeType = logoBase64Data.dataUrl.substring(logoBase64Data.dataUrl.indexOf(':') + 1, logoBase64Data.dataUrl.indexOf(';'));
       const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
-      doc.addImage(logoBase64, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
+      doc.addImage(logoBase64Data.dataUrl, imageFormat, logoX, logoY, logoBoxSize, logoBoxSize);
     } else {
       doc.setTextColor(...themeColors.primary).setFontSize(12).setFont('helvetica', 'bold').text("LOGO", logoX + logoBoxSize / 2, logoY + (logoBoxSize / 2), { align: 'center', baseline: 'middle' });
     }
 
     const brandBlockX = logoX + logoBoxSize + 15;
-    let brandY = margin + 22;
+    let brandY = headerBoxY + (headerHeight / 2) - (fontSizeBrand * 0.7 + fontSizeBrandSub * 0.9 + fontSizeBrandSmall * 0.9)/2;
     doc.setTextColor(...themeColors.primary).setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
-    brandY += fontSizeBrand * 0.7;
+    brandY += fontSizeBrand * 0.9;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeBrandSub).setFont('helvetica', 'bold').text("ADMINISTRACION", brandBlockX, brandY);
-    brandY += fontSizeBrandSub * 0.9;
+    brandY += fontSizeBrandSub * 1.1;
     doc.setFontSize(fontSizeBrandSmall).setFont('helvetica', 'normal').text("EDIFICIOS Y CONDOMINIOS", brandBlockX, brandY);
 
     const rightEdgeX = pageWidth - margin - 15;
-    let rightHeaderY = margin + 20;
+    let rightHeaderY = headerBoxY + (headerHeight / 2) - (fontSizeTitle + 4 + fontSizeCondoName) / 2 + (fontSizeTitle/2);
     doc.setTextColor(...themeColors.primary).setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", rightEdgeX, rightHeaderY, { align: 'right' });
     rightHeaderY += fontSizeTitle + 4;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", rightEdgeX, rightHeaderY, { align: 'right' });
 
-    currentY = margin + 65 + 20;
+    currentY = headerBoxY + headerHeight + 20;
 
     // --- INFO & DETALLES ---
     let leftColumnY = currentY, rightColumnY = currentY;
@@ -185,25 +192,34 @@ export async function appendReceiptToDocument(
       const photoBoxWidth = mainColumnWidth;
       const photoBoxHeight = photoBoxWidth * (3 / 4);
 
+      // Function to draw image centered
+      const drawCenteredImage = (imageData: {dataUrl: string, width: number, height: number} | null, x: number, y: number, boxWidth: number, boxHeight: number, text: string) => {
+        doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(x, y, boxWidth, boxHeight, 5, 5, 'S').setLineDashPattern([], 0);
+        if (imageData) {
+            const aspectRatio = imageData.width / imageData.height;
+            let imgWidth = boxWidth;
+            let imgHeight = boxWidth / aspectRatio;
+            if (imgHeight > boxHeight) {
+                imgHeight = boxHeight;
+                imgWidth = boxHeight * aspectRatio;
+            }
+            const imgX = x + (boxWidth - imgWidth) / 2;
+            const imgY = y + (boxHeight - imgHeight) / 2;
+            doc.addImage(imageData.dataUrl, 'JPEG', imgX, imgY, imgWidth, imgHeight);
+        } else {
+            doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text(text, x + boxWidth / 2, y + boxHeight / 2, { align: 'center', baseline: 'middle'});
+        }
+      };
+
       // LECTURA ANTERIOR
-      const imgAnteriorBase64 = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
+      const imgAnteriorData = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
-      doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(margin, currentY + 10, photoBoxWidth, photoBoxHeight, 5, 5, 'S').setLineDashPattern([], 0);
-      if (imgAnteriorBase64) {
-        doc.addImage(imgAnteriorBase64, 'JPEG', margin + 2, currentY + 12, photoBoxWidth - 4, photoBoxHeight - 4);
-      } else {
-        doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ANTERIOR", margin + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
-      }
+      drawCenteredImage(imgAnteriorData, margin, currentY + 10, photoBoxWidth, photoBoxHeight, 'FOTO ANTERIOR');
 
       // LECTURA ACTUAL
-      const imgActualBase64 = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
+      const imgActualData = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
-      doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 5, 5, 'S').setLineDashPattern([], 0);
-       if (imgActualBase64) {
-        doc.addImage(imgActualBase64, 'JPEG', rightColumnX + 2, currentY + 12, photoBoxWidth - 4, photoBoxHeight - 4);
-      } else {
-        doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text("FOTO ACTUAL", rightColumnX + photoBoxWidth/2, currentY + 10 + photoBoxHeight/2, { align: 'center', baseline: 'middle'});
-      }
+      drawCenteredImage(imgActualData, rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 'FOTO ACTUAL');
 
       currentY += photoBoxHeight + 25;
     }
