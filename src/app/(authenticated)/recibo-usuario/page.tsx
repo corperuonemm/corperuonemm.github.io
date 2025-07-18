@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download, History, Eye, CheckCircle } from "lucide-react";
+import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download, History, Eye, CheckCircle, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +19,7 @@ import { es } from 'date-fns/locale';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
+import LugarPagoSettings from '@/components/settings/LugarPagoSettings'; // Import the new component
 
 
 export interface UnidadInmobiliariaPDF {
@@ -130,6 +131,33 @@ export default function ReciboUsuarioPage() {
       montoTotalReciboSoles: number;
   } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+
+  // NEW state for lugares de pago
+  const [lugaresDePago, setLugaresDePago] = useState<string[]>([]);
+  const [isLoadingLugaresPago, setIsLoadingLugaresPago] = useState(true);
+
+  // Fetch lugares de pago
+  const fetchLugaresDePago = useCallback(async () => {
+    setIsLoadingLugaresPago(true);
+    try {
+      const configDocRef = doc(db, "config", "reciboSettings");
+      const docSnap = await getDoc(configDocRef);
+      if (docSnap.exists() && Array.isArray(docSnap.data().lugaresDePago)) {
+        setLugaresDePago(docSnap.data().lugaresDePago);
+      } else {
+        setLugaresDePago([]); // Default to empty array if not found
+      }
+    } catch (error) {
+      console.warn("Could not fetch lugares de pago settings:", error);
+      setLugaresDePago([]); // Default on error
+    } finally {
+      setIsLoadingLugaresPago(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLugaresDePago();
+  }, [fetchLugaresDePago]);
 
   useEffect(() => {
     const fetchLogo = async () => {
@@ -356,6 +384,7 @@ export default function ReciboUsuarioPage() {
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
             isHistorical: true,
+            lugaresDePago, // Add to historical
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
         pdfData = {
@@ -366,6 +395,7 @@ export default function ReciboUsuarioPage() {
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
             isHistorical: false,
+            lugaresDePago, // Add to current
         };
     } else {
         toast({ title: "Error", description: "No hay datos de recibo para generar el PDF.", variant: "destructive" });
@@ -446,6 +476,24 @@ export default function ReciboUsuarioPage() {
       <div className="bg-secondary p-4 rounded-2xl shadow-md print:hidden">
         <div className="flex items-center gap-3"><ScrollText className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Recibo de Usuario</h1></div>
       </div>
+      
+      {/* Settings Card */}
+      {role === 'gerente' && (
+        <Card className="mx-auto w-full shadow-lg max-w-4xl print:hidden">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Settings className="h-5 w-5 text-primary"/>Configuración General de Recibos</CardTitle>
+                <CardDescription>Define configuraciones que se aplicarán a todos los recibos.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <LugarPagoSettings 
+                    onLugaresPagoUpdate={fetchLugaresDePago} 
+                    initialLugaresDePago={lugaresDePago}
+                    isLoading={isLoadingLugaresPago}
+                />
+            </CardContent>
+        </Card>
+      )}
+
       <Card className="mx-auto w-full shadow-lg max-w-4xl print:shadow-none print:border-none print:max-w-full">
         <CardHeader className="print:hidden">
           <CardTitle>Visualización y Descarga de Recibo (Mes Actual)</CardTitle>
@@ -491,6 +539,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
                     precioAguaM3={precioAguaM3}
                     isHistorical={false}
+                    lugaresDePago={lugaresDePago}
                  />
               ) : selectedDepartamentoId ? (
                 <p className="text-center text-muted-foreground py-6">Seleccionado, pero no se pudieron calcular los datos del recibo.</p>
@@ -554,6 +603,7 @@ export default function ReciboUsuarioPage() {
                     verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
                     precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                     isHistorical={true}
+                    lugaresDePago={lugaresDePago}
                  />
                 </>
              ) : selectedDeptIdForHistory ? (

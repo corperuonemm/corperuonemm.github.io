@@ -12,16 +12,21 @@ interface DatosPagoParaRecibo {
 
 interface SeccionPagosProps {
   datos: DatosPagoParaRecibo | null;
+  lugaresDePago?: string[]; // Make it optional
 }
 
-const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos }) => {
+const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos, lugaresDePago }) => {
+  const defaultLugares = ["Administración del Condominio", "Banca por Internet (BCP, Interbank, etc.)"];
+  const lugaresAMostrar = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago : defaultLugares;
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 mb-4">
       <div className="min-w-0">
         <h3 className="text-sm font-bold uppercase text-primary mb-1 pb-0.5 border-b-2 border-primary/20 print:text-black print:border-black">Lugares de Pago</h3>
         <ul className="list-disc list-inside pl-1 space-y-0.5 text-xs text-muted-foreground">
-          <li>Administración del Condominio</li>
-          <li>Banca por Internet (BCP, Interbank, etc.)</li>
+           {lugaresAMostrar.map((lugar, index) => (
+             <li key={index}>{lugar}</li>
+           ))}
         </ul>
         <p className="text-[10px] text-muted-foreground/80 mt-2">Conserva este recibo para cualquier reclamo.</p>
       </div>
