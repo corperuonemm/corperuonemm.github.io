@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -32,8 +31,8 @@ const CabeceraRecibo: React.FC<CabeceraReciboProps> = ({ condominio, logoUrl }) 
         </div>
       </div>
       <div className="text-right min-w-0">
-        <p className="text-sm sm:text-base font-bold truncate">{condominio?.nombre || "Nombre del Condominio"}</p>
         <p className="text-base sm:text-lg md:text-xl font-semibold truncate text-primary print:text-black">RECIBO DE SERVICIOS</p>
+        <p className="text-sm sm:text-base font-bold truncate">{condominio?.nombre || "Nombre del Condominio"}</p>
       </div>
     </div>
   );
