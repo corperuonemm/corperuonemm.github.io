@@ -307,7 +307,7 @@ export async function appendReceiptToDocument(
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugarPagoAMostrar = lugarDePago || "Administración del Condominio";
+    const lugarPagoAMostrar = lugarDePago || 'No especificado';
     doc.text(`- ${lugarPagoAMostrar}`, margin + 5, leftPayY);
     leftPayY += 14;
 

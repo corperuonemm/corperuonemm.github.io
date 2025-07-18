@@ -22,7 +22,7 @@ const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos, lugarDePago }) => {
       <div className="min-w-0">
         <h3 className="text-sm font-bold uppercase text-primary mb-1 pb-0.5 border-b-2 border-primary/20 print:text-black print:border-black">Lugar de Pago</h3>
         <p className="text-xs text-muted-foreground">
-            {lugarDePago || 'Administración del Condominio'}
+            {lugarDePago || 'No especificado'}
         </p>
         <p className="text-[10px] text-muted-foreground/80 mt-2">Conserva este recibo para cualquier reclamo.</p>
       </div>
