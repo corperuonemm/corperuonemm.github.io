@@ -114,7 +114,7 @@ export async function appendReceiptToDocument(
     const columnGap = 20;
     const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
 
-    const fontSizeTitle = 16, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
+    const fontSizeTitle = 14, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
           fontSizeSectionTitle = 10, fontSizeRegular = 9, fontSizeSmall = 8, fontSizeTable = 8,
           fontSizeTotal = 12, fontSizeFooter = 8;
 
@@ -141,7 +141,7 @@ export async function appendReceiptToDocument(
     }
 
     const brandBlockX = logoX + logoBoxSize + 15;
-    let brandY = headerBoxY + (headerHeight / 2) - (fontSizeBrand * 0.7 + fontSizeBrandSub * 0.9 + fontSizeBrandSmall * 0.9)/2;
+    let brandY = headerBoxY + (headerHeight / 2) - (fontSizeBrand * 0.7 + fontSizeBrandSub * 0.9 + fontSizeBrandSmall * 0.9)/2 + 5;
     doc.setTextColor(...themeColors.primary).setFontSize(fontSizeBrand).setFont('helvetica', 'bold').text("CORPERUONE", brandBlockX, brandY);
     brandY += fontSizeBrand * 0.9;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeBrandSub).setFont('helvetica', 'bold').text("ADMINISTRACION", brandBlockX, brandY);
@@ -149,7 +149,7 @@ export async function appendReceiptToDocument(
     doc.setFontSize(fontSizeBrandSmall).setFont('helvetica', 'normal').text("EDIFICIOS Y CONDOMINIOS", brandBlockX, brandY);
 
     const rightEdgeX = pageWidth - margin - 15;
-    let rightHeaderY = headerBoxY + (headerHeight / 2) - (fontSizeTitle + 4 + fontSizeCondoName) / 2 + (fontSizeTitle/2);
+    let rightHeaderY = headerBoxY + (headerHeight / 2) - (fontSizeTitle + 4 + fontSizeCondoName) / 2 + (fontSizeTitle/2) + 5;
     doc.setTextColor(...themeColors.primary).setFontSize(fontSizeTitle).setFont('helvetica', 'bold').text("RECIBO DE SERVICIOS", rightEdgeX, rightHeaderY, { align: 'right' });
     rightHeaderY += fontSizeTitle + 4;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeCondoName).setFont('helvetica', 'bold').text(condominio.nombre || "Nombre del Condominio", rightEdgeX, rightHeaderY, { align: 'right' });
@@ -318,7 +318,7 @@ export async function appendReceiptToDocument(
     const paymentBoxHeight = 70;
     const paymentBoxX = rightColumnX;
     const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
-    doc.setDrawColor(...themeColors.primary).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, rightPayY, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, rightPayY, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
     rightPayY += 15;
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += 12;
