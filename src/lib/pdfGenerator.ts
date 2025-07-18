@@ -12,12 +12,12 @@ import type {
 } from '@/app/(authenticated)/recibo-usuario/page';
 
 // HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
-const hslToRgb = (hslStr: string): [number, number, number] => {
-    if (!hslStr || typeof hslStr !== 'string') return [0, 0, 0];
+const hslToRgb = (hslStr: string): [number, number, number] | null => {
+    if (!hslStr || typeof hslStr !== 'string') return null;
     const parts = hslStr.match(/(\d+(\.?\d+)?)/g);
-    if (!parts || parts.length < 3) return [0, 0, 0];
+    if (!parts || parts.length < 3) return null;
     const h = parseFloat(parts[0]), s = parseFloat(parts[1]) / 100, l = parseFloat(parts[2]) / 100;
-    if (isNaN(h) || isNaN(s) || isNaN(l)) return [0, 0, 0];
+    if (isNaN(h) || isNaN(s) || isNaN(l)) return null;
     let c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, r = 0, g = 0, b = 0;
     if (0 <= h && h < 60) { r = c; g = x; b = 0; } else if (60 <= h && h < 120) { r = x; g = c; b = 0; } else if (120 <= h && h < 180) { r = 0; g = c; b = x; } else if (180 <= h && h < 240) { r = 0; g = x; b = c; } else if (240 <= h && h < 300) { r = x; g = 0; b = c; } else if (300 <= h && h < 360) { r = c; g = 0; b = x; }
     r = Math.round((r + m) * 255); g = Math.round((g + m) * 255); b = Math.round((b + m) * 255);
@@ -60,7 +60,7 @@ export async function appendReceiptToDocument(
     totalAPagar,
     precioAguaM3,
     isHistorical = false,
-    lugaresDePago, // Changed from lugarDePago to lugaresDePago
+    lugarDePago,
   }: {
     condominio: CondominioInfoPDF | null;
     departamento: DepartamentoInfoPDF | undefined;
@@ -70,7 +70,7 @@ export async function appendReceiptToDocument(
     totalAPagar: string;
     precioAguaM3: number | null;
     isHistorical?: boolean;
-    lugaresDePago?: string[]; // Changed to array of strings
+    lugarDePago?: string;
   }
 ): Promise<void> {
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -82,9 +82,10 @@ export async function appendReceiptToDocument(
     const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
 
     const computedStyle = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-    const getThemeColor = (cssVar: string, fallback: string): [number, number, number] => {
-      const colorStr = computedStyle?.getPropertyValue(cssVar).trim() || fallback;
-      return hslToRgb(colorStr);
+    const getThemeColor = (cssVar: string, fallbackHsl: string): [number, number, number] => {
+      const colorStr = computedStyle?.getPropertyValue(cssVar).trim();
+      const rgb = hslToRgb(colorStr || fallbackHsl);
+      return rgb || hslToRgb(fallbackHsl)!; // Fallback to a known good HSL if everything fails
     };
   
     const themeColors = {
@@ -94,6 +95,7 @@ export async function appendReceiptToDocument(
         mutedForeground: getThemeColor('--muted-foreground', '215.4 16.3% 46.9%'),
         borderRgb: getThemeColor('--border', '214.3 31.8% 91.4%'),
         destructive: getThemeColor('--destructive', '0 84.2% 60.2%'),
+        card: getThemeColor('--card', '0 0% 100%'),
     };
     const tableLineColor: [number, number, number] = [226, 232, 240];
     const tableLineWidth = 0.5;
@@ -291,8 +293,8 @@ export async function appendReceiptToDocument(
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
-    const lugaresDePagoTexto = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago : ['No especificado'];
-    const textLines = doc.splitTextToSize(lugaresDePagoTexto.join('\n'), mainColumnWidth); 
+    const lugaresDePagoTexto = lugarDePago || 'No especificado';
+    const textLines = doc.splitTextToSize(lugaresDePagoTexto, mainColumnWidth); 
     doc.text(textLines, margin, leftPayY);
     leftPayY += (textLines.length * 12) + 10;
     
