@@ -281,9 +281,9 @@ export default function MiCondominioPage() {
       return null;
     }
     
-    // The reference month is now determined by closure status.
     const today = new Date();
-    let referenceDate = isMonthClosed ? addMonths(today, 1) : today;
+    // If the month is closed, the reference date for the next cycle is next month. Otherwise, it's this month.
+    const referenceDate = isMonthClosed ? addMonths(today, 1) : today;
     
     const nextMonthYear = referenceDate.getFullYear();
     const nextMonth = referenceDate.getMonth();
@@ -520,3 +520,4 @@ export default function MiCondominioPage() {
     </ProtectedRouteClient>
   );
 }
+

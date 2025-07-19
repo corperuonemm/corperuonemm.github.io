@@ -122,24 +122,6 @@ export default function EmisionRecibosGeneralesPage() {
 
 
   useEffect(() => {
-    const fetchConfig = async () => {
-      if (!selectedCondominio?.id) {
-        setBillingConfig(null);
-        return;
-      }
-      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
-      try {
-        const docSnap = await getDoc(configDocRef);
-        setBillingConfig(docSnap.exists() ? (docSnap.data() as BillingConfig) : null);
-      } catch (error) {
-        setBillingConfig(null);
-        console.error("Error fetching billing config:", error);
-      }
-    };
-    fetchConfig();
-  }, [selectedCondominio]);
-
-  useEffect(() => {
     const fetchConfigAndSetPeriod = async () => {
       let currentBillingConfig: BillingConfig | null = null;
       if (selectedCondominio?.id) {
@@ -153,12 +135,18 @@ export default function EmisionRecibosGeneralesPage() {
         } catch (error) { console.error("Error fetching config for period:", error); }
       }
 
+      // Determine reference date based on closure status
       const today = new Date();
-      const emissionDay = currentBillingConfig?.diaEmision || 1;
+      const currentYearMonth = format(today, 'yyyy-MM');
       let refDate = today;
 
-      if (today.getDate() < emissionDay) {
-          refDate = addMonths(today, -1);
+      if (selectedCondominio?.id) {
+        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${currentYearMonth}`);
+        const cierreDocSnap = await getDoc(cierreDocRef);
+        if (cierreDocSnap.exists() && cierreDocSnap.data()?.cerrado === true) {
+            // If current month is closed, the billing period is next month
+            refDate = addMonths(today, 1);
+        }
       }
       
       const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
@@ -781,7 +769,6 @@ export default function EmisionRecibosGeneralesPage() {
             fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
             montoTotal: receiptDetails.montoTotalReciboSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
-            costoAguaSoles: receiptDetails.costoAguaSoles,
             conceptosAplicados: receiptDetails.conceptosAplicados,
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
@@ -967,3 +954,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
