@@ -247,20 +247,37 @@ export default function ReciboUsuarioPage() {
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
     if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
+    
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
-        let dt = new Date(year, month, day);
-        if (dt.getMonth() !== month) {
-            dt = endOfMonth(new Date(year, month, 1));
-        }
-        return dt;
+      let dt = new Date(year, month, day);
+      if (dt.getMonth() !== month) {
+        dt = endOfMonth(new Date(year, month, 1));
+      }
+      return dt;
     };
-    const today = new Date(); const currentYear = today.getFullYear(); const currentMonth = today.getMonth();
-    const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
-    let vencimientoDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
-    if(vencimientoDate < emissionDate) {
+    
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonth = today.getMonth();
+    const emissionDay = billingConfig.diaEmision;
+    
+    let emissionDate = calculateSafeDate(currentYear, currentMonth, emissionDay);
+    
+    // If emission day for this month has already passed, calculate for next month's cycle.
+    if (isPast(emissionDate) && dfnsGetDate(today) >= emissionDay) {
+        const nextMonthDate = addMonths(today, 1);
+        emissionDate = calculateSafeDate(nextMonthDate.getFullYear(), nextMonthDate.getMonth(), emissionDay);
+    }
+    
+    let vencimientoDate = calculateSafeDate(emissionDate.getFullYear(), emissionDate.getMonth(), billingConfig.diaVencimiento);
+    
+    // If due day is before emission day, it's for the next month relative to emission.
+    if (vencimientoDate < emissionDate) {
       vencimientoDate = addMonths(vencimientoDate, 1);
     }
+
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
+    
     return {
       currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
       currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(vencimientoDate),
@@ -348,7 +365,7 @@ export default function ReciboUsuarioPage() {
               const reciboData = doc.data();
               const reciboId = doc.id;
               
-              if (reciboId.startsWith(currentPeriodId) && reciboData.periodo?.toLowerCase().includes('cuota')) {
+              if (reciboId.startsWith(currentPeriodId) && reciboData.nombreConcepto?.toLowerCase().includes('refinanciado')) {
                   deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
               } else if (reciboData.periodo?.toLowerCase() !== currentPeriodString.toLowerCase()) {
                   deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
@@ -642,3 +659,5 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
+    
