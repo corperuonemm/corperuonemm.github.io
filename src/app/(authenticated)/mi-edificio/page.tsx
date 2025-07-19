@@ -257,13 +257,20 @@ export default function MiCondominioPage() {
     if (isLoadingClosureStatus || isLoadingConfig) {
       return { display: "Cargando...", emissionHasPassed: false };
     }
-    const referenceDate = isMonthClosed ? new Date() : subMonths(new Date(), 1);
+    
+    // The reference date is ALWAYS the emission date set by the user, if available.
+    // If not, we fallback to a logic based on month closure.
+    const referenceDate = billingConfig.fechaEmision 
+        ? billingConfig.fechaEmision 
+        : isMonthClosed ? new Date() : subMonths(new Date(), 1);
+
     const display = format(referenceDate, 'MMMM yyyy', { locale: es });
     
     let emissionHasPassed = false;
     if (billingConfig.fechaEmision) {
       const today = startOfDay(new Date());
       const emissionDate = startOfDay(billingConfig.fechaEmision);
+      // Check if the configured emission date is in the past, AND the current month hasn't been closed.
       if (today > emissionDate && !isMonthClosed) {
         emissionHasPassed = true;
       }
