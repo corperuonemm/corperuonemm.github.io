@@ -834,12 +834,29 @@ export default function EmisionRecibosGeneralesPage() {
       }
   
       const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
-      const qConceptos = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
-      const conceptosSnapshot = await getDocs(qConceptos);
-      conceptosSnapshot.forEach(docSnap => {
+
+      // Eliminar conceptos "eliminar_al_facturar"
+      const qEliminar = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
+      const eliminarSnapshot = await getDocs(qEliminar);
+      eliminarSnapshot.forEach(docSnap => {
           nextBatch();
           batches[currentBatchIndex].delete(docSnap.ref);
           operationsInCurrentBatch++;
+      });
+      
+      // Actualizar conceptos "fraccionado"
+      const qFraccionado = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "fraccionado"));
+      const fraccionadoSnapshot = await getDocs(qFraccionado);
+      fraccionadoSnapshot.forEach(docSnap => {
+        nextBatch();
+        const concepto = docSnap.data();
+        const mesesRestantes = (concepto.mesesRestantesFraccionamiento || 1) - 1;
+        if (mesesRestantes <= 0) {
+          batches[currentBatchIndex].delete(docSnap.ref);
+        } else {
+          batches[currentBatchIndex].update(docSnap.ref, { mesesRestantesFraccionamiento: mesesRestantes });
+        }
+        operationsInCurrentBatch++;
       });
   
       const suministrosPath = `condominios/${selectedCondominio.id}/Agua`;
@@ -944,3 +961,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
