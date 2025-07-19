@@ -20,7 +20,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch } from 'firebase/firestore';
-import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate } from 'date-fns';
+import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -179,6 +179,8 @@ export default function MisRecibosPage() {
     if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
     
     const today = new Date();
+    // Si el mes actual ya se cerró, el ciclo activo es el siguiente mes.
+    // Si no, el ciclo activo es el mes actual.
     const referenceDate = isMonthClosedForCycle ? addMonths(today, 1) : today;
     const currentYear = referenceDate.getFullYear(); const currentMonth = referenceDate.getMonth();
     
