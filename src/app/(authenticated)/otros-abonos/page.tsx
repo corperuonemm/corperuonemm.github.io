@@ -247,7 +247,7 @@ export default function EmisionRecibosGeneralesPage() {
       const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
       
       const qConceptos = firestoreQuery(conceptosCollRef, 
-        where("fechaCreacion", "<=", endOfMonth(startOfBillingMonth)), // Concepts created anytime up to the end of the billing month
+        where("fechaCreacion", "<=", endOfMonth(startOfBillingMonth)),
         orderBy("fechaCreacion", "desc")
       );
       const conceptosSnap = await getDocs(qConceptos);
@@ -256,7 +256,6 @@ export default function EmisionRecibosGeneralesPage() {
         .filter(c => {
             const creacion = (c.fechaCreacion as Timestamp)?.toDate();
             if (!creacion) return false;
-            // Filter out concepts created in the future relative to the billing period, but allow older ones that might still be active
             return creacion <= endOfMonth(billingPeriod.referenceDate);
         });
 
@@ -377,7 +376,8 @@ export default function EmisionRecibosGeneralesPage() {
           conceptosAplicadosAlDepto.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
         }
         
-        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles + deudaAnteriorTotal + deudaFraccionadaMes;
+        // **MODIFICATION HERE**
+        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles + deudaFraccionadaMes; // Exclude deudaAnteriorTotal
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
@@ -413,11 +413,9 @@ export default function EmisionRecibosGeneralesPage() {
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
-    let deudaAnteriorTotal = 0;
-    let conceptosConDeuda = [...item.conceptosAplicados];
-    
-    const montoTotalReciboSolesConDeuda = item.montoTotalReciboSoles; // The total already includes debt from calculation
-    
+    // The total to display on the PDF should include everything, even past debts
+    const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
+
     try {
       const pdfData = {
           condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
@@ -429,8 +427,8 @@ export default function EmisionRecibosGeneralesPage() {
               total: `${consumoAguaM3.toFixed(3)} m³`,
               totalNumerico: consumoAguaM3,
           },
-          cargos: conceptosConDeuda.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
-          totalAPagar: montoTotalReciboSolesConDeuda.toFixed(2),
+          cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
+          totalAPagar: montoTotalConDeuda.toFixed(2),
           precioAguaM3: precioAguaMesActual,
           isHistorical: false, 
           lugaresDePago: lugaresDePago,
@@ -545,7 +543,7 @@ export default function EmisionRecibosGeneralesPage() {
                 masterDoc.addPage();
             }
             
-            const montoTotalConDeuda = item.montoTotalReciboSoles;
+            const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
 
             await appendReceiptToDocument(masterDoc, {
                 condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
@@ -612,11 +610,13 @@ export default function EmisionRecibosGeneralesPage() {
 
         const nombreArchivo = pdfStoragePath ? pdfStoragePath.split('/').pop() : `recibo_${item.deptoInfo.id}.pdf`;
 
+        const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
+
         const emailBodyData = {
           nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
           nombreCliente: item.deptoInfo.nombreCliente,
           numeroDepto: item.deptoInfo.numeroDepto,
-          montoTotal: item.montoTotalReciboSoles,
+          montoTotal: montoTotalConDeuda,
           conceptos: item.conceptosAplicados,
         };
 
