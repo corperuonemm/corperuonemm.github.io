@@ -15,7 +15,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
-import { format, startOfDay } from 'date-fns';
+import { format, startOfDay, isPast, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from "@/lib/utils";
@@ -82,10 +82,14 @@ export default function MiCondominioPage() {
     setIsLoadingConfig(true); setIsLoadingClosureStatus(true);
     
     try {
-      const docRef = doc(db, path);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        const data = docSnap.data() as FirestoreBillingConfig;
+      const configDocRef = doc(db, path);
+      const [configSnap, cierreSnap] = await Promise.all([
+        getDoc(configDocRef),
+        getDoc(doc(db, `condominios/${selectedCondominio!.id}/cierres_mes/${format(new Date(), 'yyyy-MM')}`))
+      ]);
+
+      if (configSnap.exists()) {
+        const data = configSnap.data() as FirestoreBillingConfig;
         const loadedPlazo = data.plazoCorteServicio;
         const isPlazoPredefined = plazoOptions.some(opt => typeof opt.value === 'number' && opt.value === loadedPlazo);
 
@@ -105,13 +109,16 @@ export default function MiCondominioPage() {
         setBillingConfig({ montoMoraDiaria: 0, plazoCorteServicio: 30 });
         setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
       }
+
+      setIsMonthClosed(cierreSnap.exists() && cierreSnap.data()?.cerrado === true);
     } catch (error) {
       console.error("Error fetching billing config:", error);
       toast({ title: "Error", description: "No se pudo cargar la configuración de facturación.", variant: "destructive" });
     } finally {
       setIsLoadingConfig(false);
+      setIsLoadingClosureStatus(false);
     }
-  }, [configDocPath, toast]);
+  }, [configDocPath, toast, selectedCondominio]);
 
   useEffect(() => {
     if (selectedCondominio?.id) {
@@ -245,6 +252,25 @@ export default function MiCondominioPage() {
       setIsLoadingConfig(false);
     }
   };
+  
+  const workingMonthInfo = useMemo(() => {
+    if (isLoadingClosureStatus || isLoadingConfig) {
+      return { display: "Cargando...", emissionHasPassed: false };
+    }
+    const referenceDate = isMonthClosed ? new Date() : subMonths(new Date(), 1);
+    const display = format(referenceDate, 'MMMM yyyy', { locale: es });
+    
+    let emissionHasPassed = false;
+    if (billingConfig.fechaEmision) {
+      const today = startOfDay(new Date());
+      const emissionDate = startOfDay(billingConfig.fechaEmision);
+      if (today > emissionDate && !isMonthClosed) {
+        emissionHasPassed = true;
+      }
+    }
+
+    return { display, emissionHasPassed };
+  }, [billingConfig.fechaEmision, isMonthClosed, isLoadingConfig, isLoadingClosureStatus]);
 
   if (isLoadingCondominio || authLoading) {
     return (
@@ -285,6 +311,25 @@ export default function MiCondominioPage() {
                   {selectedCondominio.direccion}
                 </CardDescription>
               </CardHeader>
+            </Card>
+
+            <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><CalendarDays className="h-6 w-6 text-primary"/>Estado del Ciclo</CardTitle>
+                </CardHeader>
+                <CardContent className="text-center">
+                    <p className="text-muted-foreground mb-2">Actualmente trabajando en la facturación de:</p>
+                    <p className="text-3xl font-bold text-foreground capitalize mb-4">{workingMonthInfo.display}</p>
+                    {workingMonthInfo.emissionHasPassed && (
+                        <Alert variant="destructive" className="max-w-md mx-auto">
+                            <AlertTriangle className="h-4 w-4"/>
+                            <AlertTitle>¡Cierre de Mes Retrasado!</AlertTitle>
+                            <AlertDescription>
+                                La fecha de emisión para {workingMonthInfo.display} ya pasó. Debes ir a "Proceso de Facturación" para cerrar el mes.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                </CardContent>
             </Card>
 
             <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
