@@ -20,7 +20,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch } from 'firebase/firestore';
-import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set } from 'date-fns';
+import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -125,6 +125,9 @@ export default function MisRecibosPage() {
   const [fraccionamientoInfo, setFraccionamientoInfo] = useState<{ deptoInfo: DeptoInfo, totalDeuda: number, recibosIds: string[] } | null>(null);
   const [isProcessingFraccionamiento, setIsProcessingFraccionamiento] = useState(false);
 
+  const [isMonthClosedForCycle, setIsMonthClosedForCycle] = useState(false);
+  const [isLoadingClosureStatus, setIsLoadingClosureStatus] = useState(true);
+
   const pagoForm = useForm<PagoFormValues>({
     resolver: zodResolver(pagoSchema),
     defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" }
@@ -135,28 +138,50 @@ export default function MisRecibosPage() {
     defaultValues: { numeroCuotas: 3, fechaPrimeraCuota: addMonths(new Date(), 1) }
   });
 
-  useEffect(() => {
-    if (!selectedCondominio?.id) { setBillingConfig(null); setIsLoadingConfig(false); return; }
-    const fetchConfig = async () => {
-      setIsLoadingConfig(true);
-      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
-      try {
-        const docSnap = await getDoc(configDocRef);
-        setBillingConfig(docSnap.exists() ? docSnap.data() as BillingConfig : null);
-      } catch (error) { console.error("Error fetching billing config:", error); setBillingConfig(null); } 
-      finally { setIsLoadingConfig(false); }
-    };
-    fetchConfig();
-  }, [selectedCondominio]);
+  const fetchConfigAndClosure = useCallback(async () => {
+    if (!selectedCondominio?.id) {
+        setBillingConfig(null);
+        setIsLoadingConfig(false);
+        setIsMonthClosedForCycle(false);
+        setIsLoadingClosureStatus(false);
+        return;
+    }
+    setIsLoadingConfig(true);
+    setIsLoadingClosureStatus(true);
+    try {
+        const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+        const configSnap = await getDoc(configDocRef);
+        setBillingConfig(configSnap.exists() ? configSnap.data() as BillingConfig : null);
 
+        const yearMonth = format(new Date(), 'yyyy-MM');
+        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
+        const cierreSnap = await getDoc(cierreDocRef);
+        setIsMonthClosedForCycle(cierreSnap.exists() && cierreSnap.data()?.cerrado === true);
+
+    } catch (error) {
+        console.error("Error fetching config or closure status:", error);
+        toast({ title: "Error", description: "No se pudo cargar la configuración de facturación.", variant: "destructive" });
+        setBillingConfig(null);
+        setIsMonthClosedForCycle(false);
+    } finally {
+        setIsLoadingConfig(false);
+        setIsLoadingClosureStatus(false);
+    }
+  }, [selectedCondominio, toast]);
+
+  useEffect(() => {
+    fetchConfigAndClosure();
+  }, [fetchConfigAndClosure]);
 
   const cycleDates = useMemo(() => {
-    if (!billingConfig) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    if (isLoadingClosureStatus || !billingConfig) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
     const { diaVencimiento, diaInicioMorosidad, plazoCorteServicio, diaEmision } = billingConfig;
     if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    
     const today = new Date();
-    const referenceDate = today.getDate() < diaEmision ? addMonths(today, -1) : today;
+    const referenceDate = isMonthClosedForCycle ? addMonths(today, 1) : today;
     const currentYear = referenceDate.getFullYear(); const currentMonth = referenceDate.getMonth();
+    
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
       let dt = new Date(year, month, day);
       if (dt.getMonth() !== month) dt = endOfMonth(new Date(year, month, 1));
@@ -169,7 +194,7 @@ export default function MisRecibosPage() {
     const corteDate = addDays(vencimientoDate, plazoCorteServicio);
     const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
     return { vencimiento: formatDateFns(vencimientoDate), morosidad: formatDateFns(morosidadDate), corte: formatDateFns(corteDate) };
-  }, [billingConfig]);
+  }, [billingConfig, isMonthClosedForCycle, isLoadingClosureStatus]);
 
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
@@ -225,7 +250,7 @@ export default function MisRecibosPage() {
     finally { setIsLoadingRecibos(false); }
   }, [selectedCondominio, toast, billingConfig]);
 
-  useEffect(() => { if (!isLoadingCondominio) fetchReceipts(); }, [isLoadingCondominio, selectedCondominio, fetchReceipts]);
+  useEffect(() => { if (!isLoadingCondominio && !isLoadingConfig) fetchReceipts(); }, [isLoadingCondominio, isLoadingConfig, selectedCondominio, fetchReceipts]);
 
   const handleOpenPagoDialog = (deptoInfo: DeptoInfo, totalAPagar: number, recibosIds: string[]) => { setPagoInfo({ deptoInfo, totalSeleccionado: totalAPagar, recibosIds }); pagoForm.reset({ montoPagado: parseFloat(totalAPagar.toFixed(2)), metodoPago: undefined, numeroOperacion: "" }); setIsPagoDialogOpen(true); };
   
