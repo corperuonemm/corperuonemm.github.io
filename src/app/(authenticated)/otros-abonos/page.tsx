@@ -267,9 +267,15 @@ export default function EmisionRecibosGeneralesPage() {
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
       const endOfBillingMonth = endOfMonth(billingPeriod.referenceDate);
-      const qConceptos = firestoreQuery(conceptosCollRef, where("fechaCreacion", ">=", startOfBillingMonth), where("fechaCreacion", "<=", endOfBillingMonth), orderBy("fechaCreacion", "desc"));
+      
+      const qConceptos = firestoreQuery(conceptosCollRef, 
+        where("fechaCreacion", ">=", startOfBillingMonth),
+        where("fechaCreacion", "<=", endOfBillingMonth),
+        orderBy("fechaCreacion", "desc")
+      );
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
+      console.log(`[DEBUG] Cierre Mes: Fetched ${fetchedConceptos.length} conceptos for period ${billingPeriod.yearMonth}`);
 
       // 3. Fetch already saved receipts to know their status
       const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
@@ -340,7 +346,7 @@ export default function EmisionRecibosGeneralesPage() {
           
           if (aplica) {
             let montoConceptoParaDepto = 0;
-             if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
+            if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                 montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
             } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
               const participacionNum = parseFloat(depto.participacion);
@@ -961,4 +967,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
