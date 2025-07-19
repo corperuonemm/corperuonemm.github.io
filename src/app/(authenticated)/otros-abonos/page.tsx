@@ -43,6 +43,7 @@ interface BillingConfig {
   diaVencimiento?: number;
   diaInicioMorosidad?: number;
   plazoCorteServicio?: number;
+  montoMoraDiaria?: number;
 }
 
 export default function EmisionRecibosGeneralesPage() {
@@ -409,8 +410,11 @@ export default function EmisionRecibosGeneralesPage() {
       });
 
       if (deudaAnteriorTotal > 0) {
+        const nombreDeuda = (billingConfig?.montoMoraDiaria ?? 0) > 0 
+            ? 'Deuda Anterior y Moras' 
+            : 'Deuda Anterior';
         conceptosConDeuda.push({
-          nombre: 'Deuda Anterior y Moras',
+          nombre: nombreDeuda,
           monto: deudaAnteriorTotal,
         });
       }
@@ -565,7 +569,8 @@ export default function EmisionRecibosGeneralesPage() {
                         deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
                     });
                      if (deudaAnteriorTotal > 0) {
-                        conceptosConDeuda.push({ nombre: 'Deuda Anterior y Moras', monto: deudaAnteriorTotal });
+                        const nombreDeuda = (billingConfig?.montoMoraDiaria ?? 0) > 0 ? 'Deuda Anterior y Moras' : 'Deuda Anterior';
+                        conceptosConDeuda.push({ nombre: nombreDeuda, monto: deudaAnteriorTotal });
                     }
                 } catch (e) {
                     console.error("Error fetching previous debt for consolidated PDF:", e);
@@ -582,9 +587,9 @@ export default function EmisionRecibosGeneralesPage() {
                   anterior: `${item.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
                   actual: `${item.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
                   total: `${item.consumoAguaM3.toFixed(3)} m³`,
-                  totalNumerico: item.consumoAguaM3,
+                  totalNumerico: item.consumoAguaM3 ?? 0,
                 },
-                cargos: conceptosConDeuda.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
+                cargos: conceptosConDeuda.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
                 totalAPagar: montoTotalConDeuda.toFixed(2),
                 precioAguaM3: precioAguaMesActual,
                 isHistorical: false, // This is always for the current month
