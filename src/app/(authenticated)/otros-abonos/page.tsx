@@ -760,6 +760,7 @@ export default function EmisionRecibosGeneralesPage() {
           ...deptoInfoToSaveRaw,
           lectura_actual_contometro: deptoInfo.lectura_actual_contometro ?? null,
           lectura_anterior_contometro: deptoInfo.lectura_anterior_contometro ?? null,
+          participacion: deptoInfo.participacion ?? null,
         };
 
         const dataToSave = {
