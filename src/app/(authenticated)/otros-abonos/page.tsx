@@ -299,18 +299,17 @@ export default function EmisionRecibosGeneralesPage() {
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
       
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
+        const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
+        
+        // --- 1. Calcular cargos del mes actual ---
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
-        
-        const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
-        let totalOtrosConceptosSoles = 0;
         
         if (costoAguaSoles > 0 && precioM3 !== null) {
           conceptosAplicadosAlDepto.push({
             nombre: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`,
             monto: costoAguaSoles,
           });
-          totalOtrosConceptosSoles += costoAguaSoles;
         }
         
         conceptosDelPeriodo.forEach(concepto => {
@@ -336,46 +335,62 @@ export default function EmisionRecibosGeneralesPage() {
             }
 
             conceptosAplicadosAlDepto.push({ nombre: nombreConceptoDisplay, monto: montoConceptoParaDepto });
-            totalOtrosConceptosSoles += montoConceptoParaDepto;
           }
         });
         
-        // --- Deudas Anteriores y Refinanciamiento ---
+        const montoTotalReciboSoles = conceptosAplicadosAlDepto.reduce((sum, cargo) => sum + cargo.monto, 0);
+        
+        // --- 2. Añadir deudas anteriores y refinanciamientos para la visualización ---
+        let deudaAnteriorTotal = 0;
+        let conceptosRefinanciados: { nombre: string; monto: number }[] = [];
+
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
-          const historicosSnapshot = await getDocs(qHistoricos);
-          
-          let deudaAnteriorTotal = 0;
-          
-          historicosSnapshot.forEach(docSnap => {
-            const reciboData = docSnap.data();
-            const periodoHistorico = reciboData.periodo || "";
-            const billingPeriodLower = billingPeriod.displayMonth.toLowerCase();
 
-            // Check for refinanced debt of the current month
-            if (reciboData.tipo === "REF" && reciboData.estado === "Pendiente" && periodoHistorico.toLowerCase() === billingPeriodLower) {
-              const montoCuota = Number(reciboData.montoTotal) || 0;
-              conceptosAplicadosAlDepto.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${periodoHistorico})`, monto: montoCuota });
-            } 
-            // Sum up other past due debts (not refinanced)
-            else if (reciboData.estado === "Vencido" && reciboData.tipo !== "REF") {
+          // Query for past due debts
+          const qVencidos = firestoreQuery(historicalReceiptsRef, where('estado', '==', 'Vencido'));
+          const vencidosSnapshot = await getDocs(qVencidos);
+          vencidosSnapshot.forEach(docSnap => {
+            const reciboData = docSnap.data();
+            if (reciboData.tipo !== 'REF') { // Ensure not to double-count refinanced debt as regular debt
               deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
             }
           });
-          
-          if (deudaAnteriorTotal > 0) {
-            conceptosAplicadosAlDepto.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
-          }
+
+          // Query for current month's refinance installment
+          const qRefinanciado = firestoreQuery(historicalReceiptsRef, where('tipo', '==', 'REF'), where('estado', '==', 'Pendiente'));
+          const refinanciadoSnapshot = await getDocs(qRefinanciado);
+          refinanciadoSnapshot.forEach(docSnap => {
+            const reciboData = docSnap.data();
+            const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
+            const billingPeriodLower = billingPeriod.displayMonth.toLowerCase();
+            if (periodoHistoricoLower === billingPeriodLower) {
+              const montoCuota = Number(reciboData.montoTotal) || 0;
+              conceptosRefinanciados.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: montoCuota });
+            }
+          });
         }
         
-        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles; 
+        // Create a final list of concepts for display, separate from the actual monthly total
+        const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
+        conceptosParaDisplay.push(...conceptosRefinanciados);
+        if (deudaAnteriorTotal > 0) {
+          conceptosParaDisplay.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
+        }
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
 
-        return { deptoInfo: depto, consumoAguaM3, costoAguaSoles, totalOtrosConceptosSoles, montoTotalReciboSoles, estadoEmision, conceptosAplicados: conceptosAplicadosAlDepto };
+        return { 
+          deptoInfo: depto, 
+          consumoAguaM3, 
+          costoAguaSoles: conceptosAplicadosAlDepto.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
+          totalOtrosConceptosSoles: conceptosAplicadosAlDepto.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
+          montoTotalReciboSoles, // This is ONLY for the current month's charges
+          estadoEmision, 
+          conceptosAplicados: conceptosParaDisplay // This includes past debts for visual clarity
+        };
       });
       
       const calculosRecibos = await Promise.all(calculosRecibosPromises);
@@ -901,5 +916,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
