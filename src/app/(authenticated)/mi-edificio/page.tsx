@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Building, AlertTriangle, Loader2, Save, Edit3, Trash2, Settings2, CalendarDays, Coins } from "lucide-react"; // Changed DollarSign to Coins
+import { Building, AlertTriangle, Loader2, Save, Edit3, Trash2, Settings2, CalendarDays, Coins } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,37 +15,30 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc, deleteDoc, Timestamp } from 'firebase/firestore';
-import { format, addMonths, setDate, isPast, endOfMonth, addDays, getDate as dfnsGetDate, startOfDay } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 
 interface BillingConfig {
-  diaEmision?: number; // 1-31
-  diaVencimiento?: number; // 1-31
-  diaInicioMorosidad?: number; // 1-31
+  fechaEmision?: Date;
+  fechaVencimiento?: Date;
+  fechaInicioMorosidad?: Date;
   montoMoraDiaria?: number;
-  plazoCorteServicio?: number; // 0 for Inmediato, 30, 60, 90, or custom days
+  plazoCorteServicio?: number;
 }
 
 interface FirestoreBillingConfig {
-  diaEmision?: number;
-  diaVencimiento?: number;
-  diaInicioMorosidad?: number;
+  fechaEmision?: Timestamp;
+  fechaVencimiento?: Timestamp;
+  fechaInicioMorosidad?: Timestamp;
   montoMoraDiaria?: number;
   plazoCorteServicio?: number;
   updatedAt: Timestamp;
 }
 
-interface NextCycleDates {
-  emision?: string;
-  vencimiento?: string;
-  morosidad?: string;
-  corte?: string;
-  rawEmisionDate?: Date;
-}
-
-const dayOptions = Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: (i + 1).toString() }));
 const plazoOptions = [
   { value: 0, label: "Inmediato" },
   { value: 30, label: "30 días" },
@@ -80,7 +73,7 @@ export default function MiCondominioPage() {
   const fetchPageData = useCallback(async () => {
     const path = configDocPath();
     if (!path) {
-      setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
+      setBillingConfig({ montoMoraDiaria: 0, plazoCorteServicio: 30 });
       setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
       setIsMonthClosed(false); setIsLoadingClosureStatus(false);
       return;
@@ -88,7 +81,6 @@ export default function MiCondominioPage() {
     
     setIsLoadingConfig(true); setIsLoadingClosureStatus(true);
     
-    // Fetch Billing Config
     try {
       const docRef = doc(db, path);
       const docSnap = await getDoc(docRef);
@@ -97,13 +89,20 @@ export default function MiCondominioPage() {
         const loadedPlazo = data.plazoCorteServicio;
         const isPlazoPredefined = plazoOptions.some(opt => typeof opt.value === 'number' && opt.value === loadedPlazo);
 
-        setBillingConfig({ diaEmision: data.diaEmision, diaVencimiento: data.diaVencimiento, diaInicioMorosidad: data.diaInicioMorosidad, montoMoraDiaria: data.montoMoraDiaria, plazoCorteServicio: loadedPlazo });
+        setBillingConfig({
+          fechaEmision: data.fechaEmision?.toDate(),
+          fechaVencimiento: data.fechaVencimiento?.toDate(),
+          fechaInicioMorosidad: data.fechaInicioMorosidad?.toDate(),
+          montoMoraDiaria: data.montoMoraDiaria,
+          plazoCorteServicio: loadedPlazo
+        });
+
         setIsCustomPlazoActive(!isPlazoPredefined && typeof loadedPlazo === 'number');
         setCustomPlazoValue((!isPlazoPredefined && typeof loadedPlazo === 'number') ? loadedPlazo.toString() : "");
 
         setIsEditingDates(false); setHasEstablishedDates(true);
       } else {
-        setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
+        setBillingConfig({ montoMoraDiaria: 0, plazoCorteServicio: 30 });
         setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
       }
     } catch (error) {
@@ -112,32 +111,22 @@ export default function MiCondominioPage() {
     } finally {
       setIsLoadingConfig(false);
     }
-
-    // Fetch Closure Status
-    const yearMonth = format(new Date(), 'yyyy-MM');
-    const cierreDocRef = doc(db, `condominios/${selectedCondominio!.id}/cierres_mes/${yearMonth}`);
-    try {
-      const cierreDocSnap = await getDoc(cierreDocRef);
-      const data = cierreDocSnap.data();
-      setIsMonthClosed(cierreDocSnap.exists() && data?.cerrado === true);
-    } catch (error) {
-      console.error("Error checking for month closure:", error);
-      setIsMonthClosed(false);
-    } finally {
-      setIsLoadingClosureStatus(false);
-    }
-  }, [configDocPath, toast, selectedCondominio]);
+  }, [configDocPath, toast]);
 
   useEffect(() => {
     if (selectedCondominio?.id) {
       fetchPageData();
     } else {
-      setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
+      setBillingConfig({ montoMoraDiaria: 0, plazoCorteServicio: 30 });
       setIsEditingDates(true); setHasEstablishedDates(false); setIsCustomPlazoActive(false); setCustomPlazoValue("");
-      setIsMonthClosed(false); setIsLoadingClosureStatus(true);
+      setIsLoadingClosureStatus(true);
     }
   }, [selectedCondominio?.id, fetchPageData]);
 
+  const handleDateChange = (field: keyof BillingConfig, value: Date | undefined) => {
+    setBillingConfig(prev => ({ ...prev, [field]: value }));
+  };
+  
   const handleConfigChange = (field: keyof BillingConfig, value: number | undefined | string) => {
     if (field === 'plazoCorteServicio') {
       if (value === "otro") {
@@ -168,7 +157,6 @@ export default function MiCondominioPage() {
     }
   };
 
-
   const handleSetDates = async () => {
     const path = configDocPath();
     if (!path) {
@@ -186,21 +174,29 @@ export default function MiCondominioPage() {
         finalPlazoCorteServicio = customDays;
     }
 
-    if (!billingConfig.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || finalPlazoCorteServicio === undefined || finalPlazoCorteServicio < 0) {
-      toast({ title: "Validación", description: "Todos los campos de configuración de días y plazos son obligatorios y deben ser válidos.", variant: "destructive" });
+    if (!billingConfig.fechaEmision || !billingConfig.fechaVencimiento || !billingConfig.fechaInicioMorosidad || finalPlazoCorteServicio === undefined || finalPlazoCorteServicio < 0) {
+      toast({ title: "Validación", description: "Todas las fechas y el plazo de corte son obligatorios y deben ser válidos.", variant: "destructive" });
       return;
     }
     if (billingConfig.montoMoraDiaria !== undefined && (isNaN(billingConfig.montoMoraDiaria) || billingConfig.montoMoraDiaria < 0)) {
         toast({ title: "Validación", description: "El monto de mora diaria debe ser un número válido (0 o mayor).", variant: "destructive"});
         return;
     }
+    if (billingConfig.fechaVencimiento <= billingConfig.fechaEmision) {
+        toast({ title: "Validación", description: "La fecha de vencimiento debe ser posterior a la fecha de emisión.", variant: "destructive"});
+        return;
+    }
+     if (billingConfig.fechaInicioMorosidad <= billingConfig.fechaVencimiento) {
+        toast({ title: "Validación", description: "La fecha de inicio de morosidad debe ser posterior a la fecha de vencimiento.", variant: "destructive"});
+        return;
+    }
 
     setIsLoadingConfig(true);
     try {
       const dataToSave: FirestoreBillingConfig = {
-        diaEmision: billingConfig.diaEmision,
-        diaVencimiento: billingConfig.diaVencimiento,
-        diaInicioMorosidad: billingConfig.diaInicioMorosidad,
+        fechaEmision: Timestamp.fromDate(billingConfig.fechaEmision),
+        fechaVencimiento: Timestamp.fromDate(billingConfig.fechaVencimiento),
+        fechaInicioMorosidad: Timestamp.fromDate(billingConfig.fechaInicioMorosidad),
         montoMoraDiaria: billingConfig.montoMoraDiaria === undefined || isNaN(billingConfig.montoMoraDiaria) ? 0 : billingConfig.montoMoraDiaria,
         plazoCorteServicio: finalPlazoCorteServicio,
         updatedAt: Timestamp.now(),
@@ -236,7 +232,7 @@ export default function MiCondominioPage() {
     setIsLoadingConfig(true);
     try {
       await deleteDoc(doc(db, path));
-      setBillingConfig({ diaEmision: 1, diaVencimiento: 5, diaInicioMorosidad: 6, montoMoraDiaria: 0, plazoCorteServicio: 30 });
+      setBillingConfig({ montoMoraDiaria: 0, plazoCorteServicio: 30 });
       setIsEditingDates(true);
       setHasEstablishedDates(false);
       setIsCustomPlazoActive(false);
@@ -249,90 +245,6 @@ export default function MiCondominioPage() {
       setIsLoadingConfig(false);
     }
   };
-
-  const configFields: {
-    label: string;
-    field: keyof BillingConfig;
-    type: 'day' | 'plazo' | 'currency'; 
-    options?: { value: number | string; label: string }[]; 
-    isCustomActive?: boolean;
-    customValue?: string;
-    onCustomValueChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    customInputPlaceholder?: string;
-  }[] = [
-    { label: "DÍA DE EMISIÓN DE RECIBOS", field: "diaEmision", type: 'day' },
-    { label: "DÍA DE VENCIMIENTO DE RECIBOS", field: "diaVencimiento", type: 'day' },
-    { label: "DÍA DE INICIO DE MOROSIDAD", field: "diaInicioMorosidad", type: 'day' },
-    { label: "MONTO DE MORA DIARIA (S/.)", field: "montoMoraDiaria", type: 'currency', customInputPlaceholder: "Ej: 1.50" },
-    { 
-      label: "PLAZO CORTE DE SERVICIOS (tras vencimiento)", 
-      field: "plazoCorteServicio", 
-      type: 'plazo', 
-      options: plazoOptions,
-      isCustomActive: isCustomPlazoActive,
-      customValue: customPlazoValue,
-      onCustomValueChange: handleCustomPlazoChange,
-      customInputPlaceholder: "Ej: 45"
-    },
-  ];
-
-  const nextCycleDates = useMemo<NextCycleDates | null>(() => {
-    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingConfig.diaInicioMorosidad || billingConfig.plazoCorteServicio === undefined) {
-      return null;
-    }
-    
-    const today = new Date();
-    // If the month is closed, the reference date for the next cycle is next month. Otherwise, it's this month.
-    const referenceDate = isMonthClosed ? addMonths(today, 1) : today;
-    
-    const nextMonthYear = referenceDate.getFullYear();
-    const nextMonth = referenceDate.getMonth();
-    
-    const calculateSafeDate = (year: number, month: number, day: number): Date => {
-        const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-        const safeDay = Math.min(day, lastDayOfMonth);
-        return new Date(year, month, safeDay);
-    };
-
-    const emisionDate = calculateSafeDate(nextMonthYear, nextMonth, billingConfig.diaEmision);
-
-    let vencimientoMonth = emisionDate.getMonth();
-    let vencimientoYear = emisionDate.getFullYear();
-    if (billingConfig.diaVencimiento < billingConfig.diaEmision) {
-        const nextVencimientoMonthDate = addMonths(new Date(vencimientoYear, vencimientoMonth, 1), 1);
-        vencimientoMonth = nextVencimientoMonthDate.getMonth();
-        vencimientoYear = nextVencimientoMonthDate.getFullYear();
-    }
-    const vencimientoDate = calculateSafeDate(vencimientoYear, vencimientoMonth, billingConfig.diaVencimiento);
-
-    let morosidadMonth = vencimientoDate.getMonth();
-    let morosidadYear = vencimientoDate.getFullYear();
-    if (billingConfig.diaInicioMorosidad <= billingConfig.diaVencimiento) {
-        const nextMorosidadMonthDate = addMonths(new Date(morosidadYear, morosidadMonth, 1), 1);
-        morosidadMonth = nextMorosidadMonthDate.getMonth();
-        morosidadYear = nextMorosidadMonthDate.getFullYear();
-    }
-    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, billingConfig.diaInicioMorosidad);
-    
-    const corteDate = addDays(vencimientoDate, billingConfig.plazoCorteServicio);
-    const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
-
-    return {
-      emision: formatDateFns(emisionDate),
-      vencimiento: formatDateFns(vencimientoDate),
-      morosidad: formatDateFns(morosidadDate),
-      corte: formatDateFns(corteDate),
-      rawEmisionDate: emisionDate,
-    };
-  }, [billingConfig, isMonthClosed]);
-
-  const isEmissionDateOverdue = useMemo(() => {
-    if (!nextCycleDates?.rawEmisionDate || isMonthClosed) {
-      return false;
-    }
-    return isPast(nextCycleDates.rawEmisionDate) && startOfDay(new Date()) >= startOfDay(nextCycleDates.rawEmisionDate);
-  }, [nextCycleDates, isMonthClosed]);
-
 
   if (isLoadingCondominio || authLoading) {
     return (
@@ -377,8 +289,8 @@ export default function MiCondominioPage() {
 
             <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Ciclo de Facturación Mensual</CardTitle>
-                <CardDescription>Establece los parámetros para el ciclo de facturación del condominio: <span className="font-semibold text-foreground">{selectedCondominio.nombre}</span>.</CardDescription>
+                <CardTitle className="flex items-center gap-2"><Settings2 className="h-6 w-6 text-primary"/>Configuración de Ciclo de Facturación</CardTitle>
+                <CardDescription>Establece las fechas y parámetros clave para el ciclo de facturación del condominio.</CardDescription>
               </CardHeader>
               <CardContent>
                 {isLoadingConfig ? (
@@ -392,63 +304,71 @@ export default function MiCondominioPage() {
                         <AlertDescription>No se han establecido los parámetros de facturación para este condominio. Por favor, configúralos a continuación.</AlertDescription>
                       </Alert>
                     )}
-                    <Table>
-                      <TableBody>
-                        {configFields.map((item) => (
-                          <TableRow key={item.field}>
-                            <TableCell className="font-medium w-2/5 py-3 align-top">
-                              <Label htmlFor={item.field} className="pt-2 block">{item.label}</Label>
-                            </TableCell>
-                            <TableCell className="py-3 align-top w-3/5">
-                              {item.type === 'day' || item.type === 'plazo' ? (
-                                <>
-                                  <Select
-                                    value={item.isCustomActive ? "otro" : (billingConfig[item.field]?.toString() || "")}
-                                    onValueChange={(value) => handleConfigChange(item.field, value)}
-                                    disabled={!isEditingDates || isLoadingConfig}
-                                  >
-                                    <SelectTrigger id={item.field} className="max-w-xs rounded-xl">
-                                      <SelectValue placeholder={`Seleccionar ${item.type === 'day' ? 'día' : 'plazo'}`} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {(item.type === 'day' ? dayOptions : item.options)?.map(opt => (
-                                        <SelectItem key={String(opt.value)} value={String(opt.value)}>{opt.label}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                  {item.isCustomActive && (
-                                    <Input
-                                      type="number"
-                                      placeholder={item.customInputPlaceholder || "Días"}
-                                      value={item.customValue}
-                                      onChange={item.onCustomValueChange}
-                                      disabled={!isEditingDates || isLoadingConfig}
-                                      className="mt-2 max-w-xs rounded-xl"
-                                      min="0"
-                                    />
-                                  )}
-                                </>
-                              ) : item.type === 'currency' ? (
-                                 <div className="relative max-w-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Fecha de Emisión */}
+                        <div className="space-y-1">
+                            <Label>FECHA DE EMISIÓN</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !billingConfig.fechaEmision && "text-muted-foreground")} disabled={!isEditingDates}>
+                                        <CalendarDays className="mr-2 h-4 w-4" />
+                                        {billingConfig.fechaEmision ? format(billingConfig.fechaEmision, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={billingConfig.fechaEmision} onSelect={(date) => handleDateChange('fechaEmision', date)} initialFocus /></PopoverContent>
+                            </Popover>
+                        </div>
+                        {/* Fecha de Vencimiento */}
+                        <div className="space-y-1">
+                            <Label>FECHA DE VENCIMIENTO</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !billingConfig.fechaVencimiento && "text-muted-foreground")} disabled={!isEditingDates}>
+                                        <CalendarDays className="mr-2 h-4 w-4" />
+                                        {billingConfig.fechaVencimiento ? format(billingConfig.fechaVencimiento, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={billingConfig.fechaVencimiento} onSelect={(date) => handleDateChange('fechaVencimiento', date)} disabled={(date) => billingConfig.fechaEmision ? date <= billingConfig.fechaEmision : false} initialFocus /></PopoverContent>
+                            </Popover>
+                        </div>
+                        {/* Fecha de Morosidad */}
+                        <div className="space-y-1">
+                             <Label>FECHA DE INICIO DE MORA</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className={cn("w-full justify-start text-left font-normal", !billingConfig.fechaInicioMorosidad && "text-muted-foreground")} disabled={!isEditingDates}>
+                                        <CalendarDays className="mr-2 h-4 w-4" />
+                                        {billingConfig.fechaInicioMorosidad ? format(billingConfig.fechaInicioMorosidad, "PPP", { locale: es }) : <span>Seleccionar fecha</span>}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={billingConfig.fechaInicioMorosidad} onSelect={(date) => handleDateChange('fechaInicioMorosidad', date)} disabled={(date) => billingConfig.fechaVencimiento ? date <= billingConfig.fechaVencimiento : false} initialFocus /></PopoverContent>
+                            </Popover>
+                        </div>
+                    </div>
+
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                            <Label>MONTO DE MORA DIARIA (S/.)</Label>
+                             <div className="relative">
                                   <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                  <Input
-                                      id={item.field}
-                                      type="number"
-                                      step="0.01"
-                                      placeholder={item.customInputPlaceholder || "0.00"}
-                                      value={billingConfig[item.field]?.toString() || ""}
-                                      onChange={(e) => handleConfigChange(item.field, e.target.value ? parseFloat(e.target.value) : undefined)}
-                                      disabled={!isEditingDates || isLoadingConfig}
-                                      className="pl-10 rounded-xl"
-                                      min="0"
-                                  />
-                                 </div>
-                              ) : null}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                                  <Input type="number" step="0.01" placeholder="Ej: 1.50" value={billingConfig.montoMoraDiaria?.toString() || ""} onChange={(e) => handleConfigChange('montoMoraDiaria', e.target.value ? parseFloat(e.target.value) : undefined)} disabled={!isEditingDates || isLoadingConfig} className="pl-10" min="0" />
+                             </div>
+                        </div>
+                         <div className="space-y-1">
+                             <Label>PLAZO CORTE DE SERVICIOS (días tras vencimiento)</Label>
+                            <div className="flex gap-2">
+                              <Select value={isCustomPlazoActive ? "otro" : (billingConfig.plazoCorteServicio?.toString() || "")} onValueChange={(value) => handleConfigChange('plazoCorteServicio', value)} disabled={!isEditingDates || isLoadingConfig}>
+                                <SelectTrigger><SelectValue placeholder="Seleccionar plazo" /></SelectTrigger>
+                                <SelectContent>
+                                  {plazoOptions.map(opt => <SelectItem key={String(opt.value)} value={String(opt.value)}>{opt.label}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                              {isCustomPlazoActive && (
+                                <Input type="number" placeholder="Ej: 45" value={customPlazoValue} onChange={handleCustomPlazoChange} disabled={!isEditingDates || isLoadingConfig} className="w-24" min="0" />
+                              )}
+                            </div>
+                         </div>
+                     </div>
 
                     <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t">
                       {isEditingDates ? (
@@ -473,51 +393,9 @@ export default function MiCondominioPage() {
                 )}
               </CardContent>
             </Card>
-
-            {hasEstablishedDates && !isEditingDates && nextCycleDates && (
-              <Card className={cn("max-w-3xl mx-auto w-full shadow-lg rounded-2xl transition-all", isEmissionDateOverdue && "border-destructive bg-destructive/5")}>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <CalendarDays className="h-6 w-6 text-primary"/>
-                    Fechas para el Ciclo Siguiente (Estimado)
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {isEmissionDateOverdue && (
-                      <Alert variant="destructive" className="rounded-xl">
-                        <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>Emisión Vencida</AlertTitle>
-                        <AlertDescription>
-                          La fecha de emisión estimada para este ciclo ha pasado. Por favor, realiza el <Link href="/otros-abonos" className="font-bold underline">Cierre de Mes</Link> para continuar con el siguiente ciclo.
-                        </AlertDescription>
-                      </Alert>
-                  )}
-                  <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Parámetros Configurados:</h4>
-                    <ul className="list-disc list-inside space-y-1 text-sm">
-                      <li>Día de Emisión: <span className="font-medium">{billingConfig.diaEmision}</span></li>
-                      <li>Día de Vencimiento: <span className="font-medium">{billingConfig.diaVencimiento}</span></li>
-                      <li>Día de Inicio de Morosidad: <span className="font-medium">{billingConfig.diaInicioMorosidad}</span></li>
-                      <li>Monto de Mora Diaria: <span className="font-medium">S/. {billingConfig.montoMoraDiaria?.toFixed(2) || "0.00"}</span></li>
-                      <li>Plazo para Corte de Servicio: <span className="font-medium">{billingConfig.plazoCorteServicio === 0 ? "Inmediato" : `${billingConfig.plazoCorteServicio} día(s)`}</span> (después del vencimiento)</li>
-                    </ul>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-muted-foreground mb-2">Fechas Estimadas:</h4>
-                    <ul className="list-disc list-inside space-y-1 text-sm">
-                      <li>Fecha de Emisión: <span className="font-medium text-primary">{nextCycleDates.emision}</span></li>
-                      <li>Fecha de Vencimiento: <span className="font-medium text-destructive">{nextCycleDates.vencimiento}</span></li>
-                      <li>Inicio de Morosidad: <span className="font-medium text-orange-600">{nextCycleDates.morosidad}</span></li>
-                      <li>Corte de Servicio (Estimado): <span className="font-medium text-red-700">{nextCycleDates.corte}</span></li>
-                    </ul>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
           </>
         )}
       </div>
     </ProtectedRouteClient>
   );
 }
-
