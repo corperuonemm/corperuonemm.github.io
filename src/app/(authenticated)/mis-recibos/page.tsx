@@ -73,9 +73,9 @@ interface GroupedReceipt {
 }
 
 interface BillingConfig {
-  diaEmision?: number;
-  diaVencimiento?: number;
-  diaInicioMorosidad?: number;
+  fechaEmision?: Timestamp; // Changed from number to Timestamp
+  fechaVencimiento?: Timestamp;
+  fechaInicioMorosidad?: Timestamp;
   plazoCorteServicio?: number;
   montoMoraDiaria?: number;
 }
@@ -175,27 +175,24 @@ export default function MisRecibosPage() {
 
   const cycleDates = useMemo(() => {
     if (isLoadingClosureStatus || !billingConfig) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
-    const { diaVencimiento, diaInicioMorosidad, plazoCorteServicio, diaEmision } = billingConfig;
-    if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
     
-    // Si el mes actual NO está cerrado, la referencia es el mes PASADO.
-    // Si el mes actual SÍ está cerrado, la referencia es el mes ACTUAL.
+    // Determine the reference date based on whether the current month is closed
     const referenceDate = isMonthClosedForCycle ? new Date() : subMonths(new Date(), 1);
     
-    const currentYear = referenceDate.getFullYear(); const currentMonth = referenceDate.getMonth();
-    
-    const calculateSafeDate = (year: number, month: number, day: number): Date => {
-      let dt = new Date(year, month, day);
-      if (dt.getMonth() !== month) dt = endOfMonth(new Date(year, month, 1));
-      return dt;
-    };
-    const vencimientoDate = calculateSafeDate(currentYear, currentMonth, diaVencimiento);
-    let morosidadMonth = currentMonth; let morosidadYear = currentYear;
-    if (diaInicioMorosidad <= diaVencimiento) { const nextMorosidadMonthDate = addMonths(new Date(currentYear, currentMonth, 1), 1); morosidadMonth = nextMorosidadMonthDate.getMonth(); morosidadYear = nextMorosidadMonthDate.getFullYear(); }
-    const morosidadDate = calculateSafeDate(morosidadYear, morosidadMonth, diaInicioMorosidad);
-    const corteDate = addDays(vencimientoDate, plazoCorteServicio);
+    // Get the dates from the config, converting from Timestamps
+    const vencimientoDate = billingConfig.fechaVencimiento?.toDate();
+    const morosidadDate = billingConfig.fechaInicioMorosidad?.toDate();
+    const plazoCorteServicio = billingConfig.plazoCorteServicio;
+
+    // Format dates if they exist
     const formatDateFns = (date?: Date) => date ? format(date, "PPP", { locale: es }) : "N/A";
-    return { vencimiento: formatDateFns(vencimientoDate), morosidad: formatDateFns(morosidadDate), corte: formatDateFns(corteDate) };
+    const corteDate = (vencimientoDate && plazoCorteServicio !== undefined) ? addDays(vencimientoDate, plazoCorteServicio) : undefined;
+    
+    return { 
+      vencimiento: formatDateFns(vencimientoDate), 
+      morosidad: formatDateFns(morosidadDate), 
+      corte: formatDateFns(corteDate) 
+    };
   }, [billingConfig, isMonthClosedForCycle, isLoadingClosureStatus]);
 
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
@@ -417,3 +414,5 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
+    

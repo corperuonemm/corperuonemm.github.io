@@ -300,8 +300,6 @@ export default function EmisionRecibosGeneralesPage() {
       
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
-        
-        // --- 1. Calcular cargos del mes actual ---
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
         
@@ -339,42 +337,32 @@ export default function EmisionRecibosGeneralesPage() {
         });
         
         const montoTotalReciboSoles = conceptosAplicadosAlDepto.reduce((sum, cargo) => sum + cargo.monto, 0);
-        
-        // --- 2. Añadir deudas anteriores y refinanciamientos para la visualización ---
-        // Este bloque es solo para la vista previa y el PDF, no afecta a montoTotalReciboSoles
         const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
-        let deudaAnteriorTotal = 0;
         
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-
-          // Query for past due debts
-          const qVencidos = firestoreQuery(historicalReceiptsRef, where('estado', '==', 'Vencido'));
-          const vencidosSnapshot = await getDocs(qVencidos);
-          vencidosSnapshot.forEach(docSnap => {
+          
+          const qVencidosYPendientes = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
+          const snapshotHistoricos = await getDocs(qVencidosYPendientes);
+          
+          let deudaAnteriorTotal = 0;
+          
+          snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
-              // Ahora incluimos los tipo 'REF' que estén vencidos
-              deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+              if (reciboData.estado === 'Vencido') {
+                 deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+              } else if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente') {
+                  const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
+                  const billingPeriodLower = (billingPeriod.displayMonth || "").toLowerCase();
+                  if (periodoHistoricoLower === billingPeriodLower) {
+                      conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: Number(reciboData.montoTotal) || 0 });
+                  }
+              }
           });
+
           if (deudaAnteriorTotal > 0) {
             conceptosParaDisplay.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
           }
-          
-          // Query for current month's refinance installment
-          const qRefinanciado = firestoreQuery(historicalReceiptsRef, where('tipo', '==', 'REF'), where('estado', '==', 'Pendiente'));
-          const refinanciadoSnapshot = await getDocs(qRefinanciado);
-          
-          const billingPeriodLower = billingPeriod.displayMonth.toLowerCase();
-
-          refinanciadoSnapshot.forEach(docSnap => {
-            const reciboData = docSnap.data();
-            const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
-
-            if (periodoHistoricoLower === billingPeriodLower) {
-              const montoCuota = Number(reciboData.montoTotal) || 0;
-              conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: montoCuota });
-            }
-          });
         }
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
@@ -386,9 +374,9 @@ export default function EmisionRecibosGeneralesPage() {
           consumoAguaM3, 
           costoAguaSoles: conceptosAplicadosAlDepto.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
           totalOtrosConceptosSoles: conceptosAplicadosAlDepto.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
-          montoTotalReciboSoles, // Este es SOLO para los cargos del mes actual
+          montoTotalReciboSoles,
           estadoEmision, 
-          conceptosAplicados: conceptosParaDisplay // Este incluye deudas para la visualización
+          conceptosAplicados: conceptosParaDisplay
         };
       });
       
@@ -419,7 +407,6 @@ export default function EmisionRecibosGeneralesPage() {
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
-    // The total to display on the PDF should include everything, even past debts
     const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
 
     try {
@@ -671,7 +658,7 @@ export default function EmisionRecibosGeneralesPage() {
    } : null;
 
   const confirmCierreMes = async () => {
-    if (!selectedCondominio?.id || !user?.email || !billingPeriod) {
+    if (!selectedCondominio?.id || !user?.email || !billingPeriod || !billingConfig) {
       toast({ title: "Error", description: "Faltan datos de condominio, usuario o período de facturación.", variant: "destructive" });
       return;
     }
@@ -789,7 +776,6 @@ export default function EmisionRecibosGeneralesPage() {
   
       const conceptosPath = `condominios/${selectedCondominio.id}/conceptos_gasto`;
 
-      // Eliminar conceptos "eliminar_al_facturar"
       const qEliminar = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "eliminar_al_facturar"));
       const eliminarSnapshot = await getDocs(qEliminar);
       eliminarSnapshot.forEach(docSnap => {
@@ -798,7 +784,6 @@ export default function EmisionRecibosGeneralesPage() {
           operationsInCurrentBatch++;
       });
       
-      // Actualizar conceptos "fraccionado"
       const qFraccionado = firestoreQuery(collection(db, conceptosPath), where("frecuencia", "==", "fraccionado"));
       const fraccionadoSnapshot = await getDocs(qFraccionado);
       fraccionadoSnapshot.forEach(docSnap => {
@@ -838,6 +823,24 @@ export default function EmisionRecibosGeneralesPage() {
       const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${billingPeriod.yearMonth}`);
       batches[currentBatchIndex].set(cierreDocRef, { cerrado: true, cerradoEn: Timestamp.now(), cerradoPor: user.email });
       operationsInCurrentBatch++;
+
+      // Advance billing dates for next cycle
+      const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+      if (billingConfig?.fechaEmision && billingConfig?.fechaVencimiento && billingConfig?.fechaInicioMorosidad) {
+        nextBatch();
+        const newFechaEmision = addMonths(billingConfig.fechaEmision.toDate(), 1);
+        const newFechaVencimiento = addMonths(billingConfig.fechaVencimiento.toDate(), 1);
+        const newFechaInicioMorosidad = addMonths(billingConfig.fechaInicioMorosidad.toDate(), 1);
+        const updatedConfig = {
+          ...billingConfig,
+          fechaEmision: Timestamp.fromDate(newFechaEmision),
+          fechaVencimiento: Timestamp.fromDate(newFechaVencimiento),
+          fechaInicioMorosidad: Timestamp.fromDate(newFechaInicioMorosidad),
+          updatedAt: Timestamp.now(),
+        };
+        batches[currentBatchIndex].set(configDocRef, updatedConfig, { merge: true });
+        operationsInCurrentBatch++;
+      }
   
       for (const batch of batches) {
         await batch.commit();
@@ -915,3 +918,5 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
