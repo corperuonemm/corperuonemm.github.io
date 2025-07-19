@@ -178,10 +178,10 @@ export default function MisRecibosPage() {
     const { diaVencimiento, diaInicioMorosidad, plazoCorteServicio, diaEmision } = billingConfig;
     if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
     
-    const today = new Date();
-    // If current month is not closed, the reference is LAST month.
-    // If current month IS closed, the reference is THIS month.
-    const referenceDate = isMonthClosedForCycle ? today : subMonths(today, 1);
+    // Si el mes actual NO está cerrado, la referencia es el mes PASADO.
+    // Si el mes actual SÍ está cerrado, la referencia es el mes ACTUAL.
+    const referenceDate = isMonthClosedForCycle ? new Date() : subMonths(new Date(), 1);
+    
     const currentYear = referenceDate.getFullYear(); const currentMonth = referenceDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
@@ -327,7 +327,9 @@ export default function MisRecibosPage() {
           fechaVencimiento: Timestamp.fromDate(fechaVencimientoCuota),
           fechaInicioMorosidad: Timestamp.fromDate(fechaInicioMorosidadCuota),
           montoTotal: montoCuota,
-          periodo: `Cuota ${i+1}/${numeroCuotas} de Refinanciamiento`,
+          tipo: "REF", // New field as requested
+          periodo: format(fechaVencimientoCuota, "MMMM yyyy", { locale: es }), // New field content
+          nombreConcepto: `Refinanciado (Cuota ${i+1}/${numeroCuotas})`, // New field
         });
       }
 
