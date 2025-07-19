@@ -345,36 +345,32 @@ export default function ReciboUsuarioPage() {
       
       let deudaAnteriorTotal = 0;
       let deudaFraccionadaMes = 0;
+      let nombreConceptoFraccionado = "";
 
       if (depto.etapaId && depto.torreId && depto.id) {
-          const today = new Date();
-          const emissionDay = billingConfig?.diaEmision || 1;
-          let refDate = today;
-          if (today.getDate() < emissionDay) {
-              refDate = addMonths(today, -1);
-          }
-          const currentPeriodString = format(refDate, "MMMM yyyy", { locale: es });
-          const currentPeriodId = format(new Date(), 'yyyy-MM');
-
-
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const qHistorical = query(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
-          const historicalSnapshot = await getDocs(qHistorical);
-
-          historicalSnapshot.forEach(doc => {
+          const currentPeriodId = format(new Date(), 'yyyy-MM');
+          
+          // Query for past due debts
+          const qVencidos = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
+          const vencidosSnapshot = await getDocs(qVencidos);
+          vencidosSnapshot.forEach(doc => {
               const reciboData = doc.data();
-              const reciboId = doc.id;
-              
-              if (reciboId.startsWith(currentPeriodId) && reciboData.nombreConcepto?.toLowerCase().includes('refinanciado')) {
-                  deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
-              } else if (reciboData.periodo?.toLowerCase() !== currentPeriodString.toLowerCase()) {
-                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-              }
+              deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+          });
+
+          // Query for this month's refinanced installment
+          const qRefinanciado = query(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', format(new Date(), 'MMMM yyyy', { locale: es })));
+          const refinanciadoSnapshot = await getDocs(qRefinanciado);
+          refinanciadoSnapshot.forEach(doc => {
+            const reciboData = doc.data();
+            deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
+            nombreConceptoFraccionado = reciboData.nombreConcepto || 'Cuota de Refinanciamiento';
           });
       }
 
       if (deudaFraccionadaMes > 0) {
-        cargos.push({ concepto: 'Cuota de Refinanciamiento', monto: deudaFraccionadaMes.toFixed(2)});
+        cargos.push({ concepto: nombreConceptoFraccionado, monto: deudaFraccionadaMes.toFixed(2)});
       }
 
       if (deudaAnteriorTotal > 0) {
@@ -659,5 +655,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-
     
