@@ -179,9 +179,9 @@ export default function MisRecibosPage() {
     if (!diaVencimiento || !diaInicioMorosidad || plazoCorteServicio === undefined || !diaEmision) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
     
     const today = new Date();
-    // Si el mes actual ya se cerró, el ciclo activo es el siguiente mes.
-    // Si no, el ciclo activo es el mes actual.
-    const referenceDate = isMonthClosedForCycle ? addMonths(today, 1) : today;
+    // If current month is not closed, the reference is LAST month.
+    // If current month IS closed, the reference is THIS month.
+    const referenceDate = isMonthClosedForCycle ? today : subMonths(today, 1);
     const currentYear = referenceDate.getFullYear(); const currentMonth = referenceDate.getMonth();
     
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
