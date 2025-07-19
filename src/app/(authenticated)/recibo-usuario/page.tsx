@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
-import { useToast } from '@/hooks/use-toast';
+import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
 import { generateReciboPDF } from '@/lib/pdfGenerator';
@@ -247,14 +247,23 @@ export default function ReciboUsuarioPage() {
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
     if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
-    const calculateSafeDate = (year: number, month: number, day: number): Date => new Date(year, month + (day < dfnsGetDate(new Date(year, month, 1)) ? 1 : 0), day);
+    const calculateSafeDate = (year: number, month: number, day: number): Date => {
+        let dt = new Date(year, month, day);
+        if (dt.getMonth() !== month) {
+            dt = endOfMonth(new Date(year, month, 1));
+        }
+        return dt;
+    };
     const today = new Date(); const currentYear = today.getFullYear(); const currentMonth = today.getMonth();
     const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
-    const dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+    let vencimientoDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+    if(vencimientoDate < emissionDate) {
+      vencimientoDate = addMonths(vencimientoDate, 1);
+    }
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
     return {
       currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
-      currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(dueDate),
+      currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(vencimientoDate),
     };
   }, [billingConfig]);
 
@@ -318,6 +327,8 @@ export default function ReciboUsuarioPage() {
       });
       
       let deudaAnteriorTotal = 0;
+      let deudaFraccionadaMes = 0;
+
       if (depto.etapaId && depto.torreId && depto.id) {
           const today = new Date();
           const emissionDay = billingConfig?.diaEmision || 1;
@@ -326,18 +337,27 @@ export default function ReciboUsuarioPage() {
               refDate = addMonths(today, -1);
           }
           const currentPeriodString = format(refDate, "MMMM yyyy", { locale: es });
+          const currentPeriodId = format(new Date(), 'yyyy-MM');
+
 
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const qHistorical = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
+          const qHistorical = query(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
           const historicalSnapshot = await getDocs(qHistorical);
 
           historicalSnapshot.forEach(doc => {
               const reciboData = doc.data();
-              const reciboPeriodo = reciboData.periodo?.toLowerCase() || '';
-              if (reciboPeriodo && reciboPeriodo !== currentPeriodString.toLowerCase()) {
+              const reciboId = doc.id;
+              
+              if (reciboId.startsWith(currentPeriodId) && reciboData.periodo?.toLowerCase().includes('cuota')) {
+                  deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
+              } else if (reciboData.periodo?.toLowerCase() !== currentPeriodString.toLowerCase()) {
                   deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
               }
           });
+      }
+
+      if (deudaFraccionadaMes > 0) {
+        cargos.push({ concepto: 'Cuota de Refinanciamiento', monto: deudaFraccionadaMes.toFixed(2)});
       }
 
       if (deudaAnteriorTotal > 0) {
@@ -607,9 +627,6 @@ export default function ReciboUsuarioPage() {
                     }}
                     cargosData={(historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) }))}
                     totalAPagarData={(historicalReceiptToPreview.montoTotal ?? 0).toFixed(2)}
-                    verificacionImagenUrl={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_actual}
-                    verificacionImagenUrlAnterior={historicalReceiptToPreview.deptoInfoSnapshot?.url_foto_lectura_anterior}
-                    precioAguaM3={historicalReceiptToPreview.precioAguaM3 ?? null}
                     isHistorical={true}
                     lugaresDePago={lugaresDePago}
                  />
