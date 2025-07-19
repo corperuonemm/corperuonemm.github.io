@@ -23,8 +23,8 @@ import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
+import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
+import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -39,9 +39,9 @@ interface CalculoReciboItem {
 }
 
 interface BillingConfig {
-  diaEmision?: number;
-  diaVencimiento?: number;
-  diaInicioMorosidad?: number;
+  fechaEmision?: Timestamp;
+  fechaVencimiento?: Timestamp;
+  fechaInicioMorosidad?: Timestamp;
   plazoCorteServicio?: number;
   montoMoraDiaria?: number;
 }
@@ -123,46 +123,45 @@ export default function EmisionRecibosGeneralesPage() {
 
   useEffect(() => {
     const fetchConfigAndSetPeriod = async () => {
-      let currentBillingConfig: BillingConfig | null = null;
-      let refDate: Date;
-      const today = new Date();
-      let monthIsClosed = false;
-
-      if (selectedCondominio?.id) {
-        const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
-        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${format(today, 'yyyy-MM')}`);
-        
-        try {
-          const [configSnap, cierreSnap] = await Promise.all([getDoc(configDocRef), getDoc(cierreDocRef)]);
-          if (configSnap.exists()) {
-            currentBillingConfig = configSnap.data() as BillingConfig;
-            setBillingConfig(currentBillingConfig);
-          }
-          
-          monthIsClosed = cierreSnap.exists() && cierreSnap.data()?.cerrado === true;
-
-        } catch (error) { 
-          console.error("Error fetching config for period:", error); 
-        }
+      if (!selectedCondominio?.id) {
+          setBillingPeriod(null);
+          setBillingConfig(null);
+          return;
       }
-      
-      // If current month is closed, the billing cycle to process is this month.
-      // If not, the billing cycle to process is the previous month.
-      refDate = monthIsClosed ? today : subMonths(today, 1);
-      
-      const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
-
-      setBillingPeriod({
-          yearMonth: format(refDate, 'yyyy-MM'),
-          displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
-          referenceDate: refDate,
-      });
+      try {
+        const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+        const configSnap = await getDoc(configDocRef);
+        if (configSnap.exists()) {
+            const configData = configSnap.data() as BillingConfig;
+            setBillingConfig(configData);
+            if (configData.fechaEmision) {
+                const refDate = configData.fechaEmision.toDate();
+                const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
+                setBillingPeriod({
+                    yearMonth: format(refDate, 'yyyy-MM'),
+                    displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
+                    referenceDate: refDate,
+                });
+            } else {
+                 setBillingPeriod(null);
+                 toast({ title: "Configuración Incompleta", description: "No se ha definido una fecha de emisión en la configuración de facturación.", variant: "destructive" });
+            }
+        } else {
+          setBillingConfig(null);
+          setBillingPeriod(null);
+          toast({ title: "Sin Configuración", description: "No se encontraron configuraciones de facturación para este condominio.", variant: "destructive" });
+        }
+      } catch (error) {
+        console.error("Error fetching config for period:", error);
+        setBillingPeriod(null);
+        setBillingConfig(null);
+      }
     };
 
     if (selectedCondominio) {
       fetchConfigAndSetPeriod();
     }
-  }, [selectedCondominio]);
+  }, [selectedCondominio, toast]);
 
 
   useEffect(() => {
@@ -194,26 +193,12 @@ export default function EmisionRecibosGeneralesPage() {
     checkCierre();
   }, [selectedCondominio, billingPeriod]);
 
-  const calculateSafeDate = (year: number, month: number, day: number): Date => {
-    const date = new Date(year, month, day);
-    if (date.getMonth() !== month) {
-        return new Date(year, month + 1, 0);
-    }
-    return date;
-  };
-
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
-    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento || !billingPeriod) return null;
-    const refDate = billingPeriod.referenceDate;
-    const currentYear = refDate.getFullYear();
-    const currentMonth = refDate.getMonth();
-    const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
+    if (!billingConfig?.fechaEmision || !billingConfig.fechaVencimiento || !billingPeriod) return null;
     
-    let dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
-    if(dueDate < emissionDate) {
-        dueDate = addMonths(dueDate, 1);
-    }
-
+    const emissionDate = billingConfig.fechaEmision.toDate();
+    const dueDate = billingConfig.fechaVencimiento.toDate();
+    
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
     return {
         currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
@@ -260,15 +245,20 @@ export default function EmisionRecibosGeneralesPage() {
       // 2. Fetch Expense Concepts for the billing month
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
-      const endOfBillingMonth = endOfMonth(billingPeriod.referenceDate);
       
       const qConceptos = firestoreQuery(conceptosCollRef, 
-        where("fechaCreacion", ">=", startOfBillingMonth),
-        where("fechaCreacion", "<=", endOfBillingMonth),
+        where("fechaCreacion", "<=", endOfMonth(startOfBillingMonth)), // Concepts created anytime up to the end of the billing month
         orderBy("fechaCreacion", "desc")
       );
       const conceptosSnap = await getDocs(qConceptos);
-      const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
+      const conceptosDelPeriodo: ConceptoGastoData[] = conceptosSnap.docs
+        .map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData))
+        .filter(c => {
+            const creacion = (c.fechaCreacion as Timestamp)?.toDate();
+            if (!creacion) return false;
+            // Filter out concepts created in the future relative to the billing period, but allow older ones that might still be active
+            return creacion <= endOfMonth(billingPeriod.referenceDate);
+        });
 
       // 3. Fetch already saved receipts to know their status
       const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
@@ -315,7 +305,6 @@ export default function EmisionRecibosGeneralesPage() {
       
       // 5. Calculate receipt for each department
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
-        // Water consumption calculation
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
         
@@ -330,7 +319,7 @@ export default function EmisionRecibosGeneralesPage() {
         
         // Expense concepts calculation
         let totalOtrosConceptosSoles = 0;
-        fetchedConceptos.forEach(concepto => {
+        conceptosDelPeriodo.forEach(concepto => {
           let aplica = false;
           if (concepto.aplicableA === 'condominio') aplica = true;
           else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId || '')) aplica = true;
@@ -696,32 +685,13 @@ export default function EmisionRecibosGeneralesPage() {
         }
       };
       
-      let emissionDate: Date | null = null;
-      let dueDate: Date | null = null;
-      let morosidadDate: Date | null = null;
+      let emissionDate: Date | null = billingConfig?.fechaEmision?.toDate() || null;
+      let dueDate: Date | null = billingConfig?.fechaVencimiento?.toDate() || null;
+      let morosidadDate: Date | null = billingConfig?.fechaInicioMorosidad?.toDate() || null;
       let corteDate: Date | null = null;
 
-      if (billingConfig?.diaEmision && billingConfig.diaVencimiento && billingConfig.diaInicioMorosidad && billingPeriod) {
-          const refDate = billingPeriod.referenceDate;
-          const { diaEmision, diaVencimiento, diaInicioMorosidad, plazoCorteServicio } = billingConfig;
-          
-          emissionDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), diaEmision);
-          
-          let vencimientoTempDate = calculateSafeDate(refDate.getFullYear(), refDate.getMonth(), diaVencimiento);
-          if (vencimientoTempDate < emissionDate) {
-            vencimientoTempDate = addMonths(vencimientoTempDate, 1);
-          }
-          dueDate = vencimientoTempDate;
-          
-          let morosidadTempDate = calculateSafeDate(dueDate.getFullYear(), dueDate.getMonth(), diaInicioMorosidad);
-          if (morosidadTempDate <= dueDate) {
-            morosidadTempDate = addMonths(morosidadTempDate, 1);
-          }
-          morosidadDate = morosidadTempDate;
-          
-          if (plazoCorteServicio !== undefined) {
-             corteDate = addDays(dueDate, plazoCorteServicio);
-          }
+      if (dueDate && billingConfig?.plazoCorteServicio !== undefined) {
+          corteDate = addDays(dueDate, billingConfig.plazoCorteServicio);
       }
 
       for (const item of cierreMesData) {
@@ -881,8 +851,8 @@ export default function EmisionRecibosGeneralesPage() {
   const nextCycleStartDate = useMemo(() => {
     if (!billingPeriod) return null;
     const nextMonth = addMonths(billingPeriod.referenceDate, 1);
-    const emissionDay = billingConfig?.diaEmision || 1;
-    const firstDayOfNextCycle = calculateSafeDate(nextMonth.getFullYear(), nextMonth.getMonth(), emissionDay);
+    const emissionDay = billingConfig?.fechaEmision?.toDate().getDate() || 1;
+    const firstDayOfNextCycle = setDate(nextMonth, emissionDay);
     return format(firstDayOfNextCycle, "PPP", { locale: es });
   }, [billingPeriod, billingConfig]);
 

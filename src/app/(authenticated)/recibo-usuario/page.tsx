@@ -84,8 +84,8 @@ export interface CargoItem {
 export type { CondominioInfoPDF, DepartamentoInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem };
 
 interface BillingConfig {
-    diaEmision?: number;
-    diaVencimiento?: number;
+    fechaEmision?: Timestamp;
+    fechaVencimiento?: Timestamp;
 }
 
 interface HistoricalReceipt {
@@ -246,34 +246,16 @@ export default function ReciboUsuarioPage() {
   }, [selectedCondominio, toast]);
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
-    if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
-
-    const calculateSafeDate = (year: number, month: number, day: number): Date => {
-      let dt = new Date(year, month, day);
-      if (dt.getMonth() !== month) {
-        dt = endOfMonth(new Date(year, month, 1));
-      }
-      return dt;
-    };
-
-    // The preview should reflect the cycle being processed, which is the previous month.
-    const referenceDate = subMonths(new Date(), 1);
-    const currentYear = referenceDate.getFullYear();
-    const currentMonth = referenceDate.getMonth();
+    if (!billingConfig?.fechaEmision || !billingConfig.fechaVencimiento) return null;
     
-    let emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
+    const emissionDate = billingConfig.fechaEmision.toDate();
+    const dueDate = billingConfig.fechaVencimiento.toDate();
     
-    let vencimientoDate = calculateSafeDate(emissionDate.getFullYear(), emissionDate.getMonth(), billingConfig.diaVencimiento);
-    
-    if (vencimientoDate < emissionDate) {
-      vencimientoDate = addMonths(vencimientoDate, 1);
-    }
-
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
     
     return {
       currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
-      currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(vencimientoDate),
+      currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(dueDate),
     };
   }, [billingConfig]);
 
@@ -304,7 +286,9 @@ export default function ReciboUsuarioPage() {
       }
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const today = new Date(); const start = startOfMonth(today); const end = endOfMonth(today);
+      const refDate = billingConfig.fechaEmision ? billingConfig.fechaEmision.toDate() : new Date();
+      const start = startOfMonth(refDate);
+      const end = endOfMonth(refDate);
       const qConceptos = query(conceptosCollRef, where("fechaCreacion", ">=", start), where("fechaCreacion", "<=", end), orderBy("fechaCreacion", "desc"));
       const conceptosSnap = await getDocs(qConceptos);
 
@@ -340,22 +324,23 @@ export default function ReciboUsuarioPage() {
       let deudaAnteriorTotal = 0;
       let deudaFraccionadaMes = 0;
       let nombreConceptoFraccionado = "";
+      
+      const referenceMonth = format(refDate, "MMMM yyyy", { locale: es });
 
       if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const currentPeriodId = format(new Date(), 'yyyy-MM');
           
           const qVencidos = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
           const vencidosSnapshot = await getDocs(qVencidos);
-          vencidosSnapshot.forEach(doc => {
-              const reciboData = doc.data();
+          vencidosSnapshot.forEach(docSnap => {
+              const reciboData = docSnap.data();
               deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
           });
 
-          const qRefinanciado = query(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', format(new Date(), 'MMMM yyyy', { locale: es })));
+          const qRefinanciado = query(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', referenceMonth));
           const refinanciadoSnapshot = await getDocs(qRefinanciado);
-          refinanciadoSnapshot.forEach(doc => {
-            const reciboData = doc.data();
+          refinanciadoSnapshot.forEach(docSnap => {
+            const reciboData = docSnap.data();
             deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
             nombreConceptoFraccionado = reciboData.nombreConcepto || 'Cuota de Refinanciamiento';
           });
