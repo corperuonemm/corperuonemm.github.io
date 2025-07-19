@@ -124,29 +124,31 @@ export default function EmisionRecibosGeneralesPage() {
   useEffect(() => {
     const fetchConfigAndSetPeriod = async () => {
       let currentBillingConfig: BillingConfig | null = null;
+      let refDate: Date;
+      const today = new Date();
+
       if (selectedCondominio?.id) {
         const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
+        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${format(today, 'yyyy-MM')}`);
+        
         try {
-          const docSnap = await getDoc(configDocRef);
-          if (docSnap.exists()) {
-            currentBillingConfig = docSnap.data() as BillingConfig;
+          const [configSnap, cierreSnap] = await Promise.all([getDoc(configDocRef), getDoc(cierreDocRef)]);
+          if (configSnap.exists()) {
+            currentBillingConfig = configSnap.data() as BillingConfig;
             setBillingConfig(currentBillingConfig);
           }
-        } catch (error) { console.error("Error fetching config for period:", error); }
-      }
-
-      // Determine reference date based on closure status
-      const today = new Date();
-      const currentYearMonth = format(today, 'yyyy-MM');
-      let refDate = today;
-
-      if (selectedCondominio?.id) {
-        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${currentYearMonth}`);
-        const cierreDocSnap = await getDoc(cierreDocRef);
-        if (cierreDocSnap.exists() && cierreDocSnap.data()?.cerrado === true) {
-            // If current month is closed, the billing period is next month
-            refDate = addMonths(today, 1);
+          
+          if (cierreSnap.exists() && cierreSnap.data()?.cerrado === true) {
+            refDate = today; // El mes actual ya se cerró, así que el ciclo es para el mes actual
+          } else {
+            refDate = subMonths(today, 1); // El mes actual no se ha cerrado, el ciclo es para el mes anterior
+          }
+        } catch (error) { 
+          console.error("Error fetching config for period:", error); 
+          refDate = subMonths(today, 1); // Fallback to previous month
         }
+      } else {
+        refDate = subMonths(today, 1); // No condo selected, default to previous month
       }
       
       const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
@@ -207,7 +209,12 @@ export default function EmisionRecibosGeneralesPage() {
     const currentYear = refDate.getFullYear();
     const currentMonth = refDate.getMonth();
     const emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
-    const dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+    
+    let dueDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaVencimiento);
+    if(dueDate < emissionDate) {
+        dueDate = addMonths(dueDate, 1);
+    }
+
     const formatOptions: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
     return {
         currentMonthEmissionDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(emissionDate),
@@ -241,7 +248,7 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      // 1. Fetch Price of Water
+      // 1. Fetch Price of Water for the billing period
       let precioM3: number | null = null;
       const suministrosAguaQuery = firestoreQuery( collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc") );
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
@@ -251,7 +258,7 @@ export default function EmisionRecibosGeneralesPage() {
       }
       setPrecioAguaMesActual(precioM3);
 
-      // 2. Fetch Expense Concepts for the current billing month
+      // 2. Fetch Expense Concepts for the billing month
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
       const endOfBillingMonth = endOfMonth(billingPeriod.referenceDate);
@@ -263,7 +270,6 @@ export default function EmisionRecibosGeneralesPage() {
       );
       const conceptosSnap = await getDocs(qConceptos);
       const fetchedConceptos: ConceptoGastoData[] = conceptosSnap.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData));
-      console.log(`[DEBUG] Cierre Mes: Fetched ${fetchedConceptos.length} conceptos for period ${billingPeriod.yearMonth}`);
 
       // 3. Fetch already saved receipts to know their status
       const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
@@ -316,7 +322,6 @@ export default function EmisionRecibosGeneralesPage() {
         
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
         
-        // Add water cost to concepts if applicable
         if (costoAguaSoles > 0 && precioM3 !== null) {
           conceptosAplicadosAlDepto.push({
             nombre: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`,
@@ -353,8 +358,38 @@ export default function EmisionRecibosGeneralesPage() {
           }
         });
 
-        // Final calculation for this month's charges only
-        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles;
+        // Add past due and installments
+        let deudaAnteriorTotal = 0;
+        let deudaFraccionadaMes = 0;
+        let nombreConceptoFraccionado = "";
+        
+        if (depto.etapaId && depto.torreId && depto.id) {
+          const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
+          
+          const qVencidos = firestoreQuery(historicalReceiptsRef, where('estado', '==', 'Vencido'));
+          const vencidosSnapshot = await getDocs(qVencidos);
+          vencidosSnapshot.forEach(docSnap => {
+            const reciboData = docSnap.data();
+            deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+          });
+          
+          const qRefinanciado = firestoreQuery(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', billingPeriod.displayMonth));
+          const refinanciadoSnapshot = await getDocs(qRefinanciado);
+          refinanciadoSnapshot.forEach(docSnap => {
+            const reciboData = docSnap.data();
+            deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
+            nombreConceptoFraccionado = reciboData.nombreConcepto || `Refinanciado (Cuota)`;
+          });
+        }
+        
+        if (deudaFraccionadaMes > 0) {
+          conceptosAplicadosAlDepto.push({ nombre: nombreConceptoFraccionado, monto: deudaFraccionadaMes });
+        }
+        if (deudaAnteriorTotal > 0) {
+          conceptosAplicadosAlDepto.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
+        }
+        
+        const montoTotalReciboSoles = costoAguaSoles + totalOtrosConceptosSoles + deudaAnteriorTotal + deudaFraccionadaMes;
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
@@ -390,37 +425,12 @@ export default function EmisionRecibosGeneralesPage() {
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
-    // --- Start: Gather previous debt logic ---
     let deudaAnteriorTotal = 0;
     let conceptosConDeuda = [...item.conceptosAplicados];
-    try {
-      const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.id}/recibos_historicos`);
-      const qHistorical = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Moroso', 'Corte']));
-      const historicalSnapshot = await getDocs(qHistorical);
-      
-      historicalSnapshot.forEach(doc => {
-          const reciboData = doc.data();
-          deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-      });
-
-      if (deudaAnteriorTotal > 0) {
-        const nombreDeuda = (billingConfig?.montoMoraDiaria ?? 0) > 0 
-            ? 'Deuda Anterior y Moras' 
-            : 'Deuda Anterior';
-        conceptosConDeuda.push({
-          nombre: nombreDeuda,
-          monto: deudaAnteriorTotal,
-        });
-      }
-    } catch (e) {
-      console.error("Error fetching previous debt for PDF generation:", e);
-    }
-    // --- End: Gather previous debt logic ---
     
-    const montoTotalReciboSolesConDeuda = item.montoTotalReciboSoles + deudaAnteriorTotal;
+    const montoTotalReciboSolesConDeuda = item.montoTotalReciboSoles; // The total already includes debt from calculation
     
     try {
-      // Use the full data object expected by generateReciboPDF, matching recibo-usuario
       const pdfData = {
           condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
           departamento: deptoInfo,
@@ -434,7 +444,7 @@ export default function EmisionRecibosGeneralesPage() {
           cargos: conceptosConDeuda.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
           totalAPagar: montoTotalReciboSolesConDeuda.toFixed(2),
           precioAguaM3: precioAguaMesActual,
-          isHistorical: false, // This is always for the current month
+          isHistorical: false, 
           lugaresDePago: lugaresDePago,
       };
 
@@ -485,7 +495,6 @@ export default function EmisionRecibosGeneralesPage() {
         return;
     }
 
-    // --- NEW CLEANUP LOGIC ---
     toast({ title: "Iniciando proceso...", description: "Limpiando recibos antiguos (de más de 2 meses)..." });
     try {
         const twoMonthsAgo = startOfMonth(subMonths(new Date(), 2));
@@ -513,13 +522,11 @@ export default function EmisionRecibosGeneralesPage() {
         toast({ title: "Error de Limpieza", description: "No se pudieron eliminar los recibos antiguos. El proceso continuará.", variant: "destructive" });
     }
 
-    // --- EXISTING PDF GENERATION LOGIC ---
     setIsGeneratingAll(true);
     setGenerationTotal(itemsToGenerate.length);
     setGenerationProgress(0);
     let successCount = 0;
     let failCount = 0;
-    let generatedPdfDocs: jsPDF[] = [];
 
     for (let i = 0; i < itemsToGenerate.length; i++) {
         const item = itemsToGenerate[i];
@@ -540,7 +547,6 @@ export default function EmisionRecibosGeneralesPage() {
         duration: 7000,
     });
     
-    // --- NEW: GENERATE AND DOWNLOAD CONSOLIDATED PDF ---
     if(cierreMesData.length > 0) {
         toast({title: "Consolidando PDF...", description: "Preparando un archivo con todos los recibos para la descarga."});
         const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
@@ -550,28 +556,8 @@ export default function EmisionRecibosGeneralesPage() {
             if (i > 0) {
                 masterDoc.addPage();
             }
-            // Logic to get full debt for this item for the PDF
-            let deudaAnteriorTotal = 0;
-            let conceptosConDeuda = [...item.conceptosAplicados];
-             if (item.deptoInfo.etapaId && item.deptoInfo.torreId && item.deptoInfo.id) {
-                try {
-                    const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${item.deptoInfo.etapaId}/torres/${item.deptoInfo.torreId}/departamentos/${item.deptoInfo.id}/recibos_historicos`);
-                    const qHistorical = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Moroso', 'Corte']));
-                    const historicalSnapshot = await getDocs(qHistorical);
-                    historicalSnapshot.forEach(doc => {
-                        const reciboData = doc.data();
-                        deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-                    });
-                     if (deudaAnteriorTotal > 0) {
-                        const nombreDeuda = (billingConfig?.montoMoraDiaria ?? 0) > 0 ? 'Deuda Anterior y Moras' : 'Deuda Anterior';
-                        conceptosConDeuda.push({ nombre: nombreDeuda, monto: deudaAnteriorTotal });
-                    }
-                } catch (e) {
-                    console.error("Error fetching previous debt for consolidated PDF:", e);
-                }
-            }
-            const montoTotalConDeuda = item.montoTotalReciboSoles + deudaAnteriorTotal;
-
+            
+            const montoTotalConDeuda = item.montoTotalReciboSoles;
 
             await appendReceiptToDocument(masterDoc, {
                 condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
@@ -583,10 +569,10 @@ export default function EmisionRecibosGeneralesPage() {
                   total: `${item.consumoAguaM3.toFixed(3)} m³`,
                   totalNumerico: item.consumoAguaM3 ?? 0,
                 },
-                cargos: conceptosConDeuda.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
+                cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
                 totalAPagar: montoTotalConDeuda.toFixed(2),
                 precioAguaM3: precioAguaMesActual,
-                isHistorical: false, // This is always for the current month
+                isHistorical: false,
                 lugaresDePago,
             });
         }
@@ -954,4 +940,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
