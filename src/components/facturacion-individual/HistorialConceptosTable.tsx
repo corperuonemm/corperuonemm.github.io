@@ -121,13 +121,11 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
               </TableHeader>
               <TableBody>
                 {conceptos.map((concepto) => {
-                  const montoFraccionado = 
+                  const montoFraccionado =
                     concepto.frecuencia === 'fraccionado' &&
-                    typeof concepto.montoPorDepartamentoCalculado === 'number' &&
-                    typeof concepto.mesesRestantesFraccionamiento === 'number' &&
-                    concepto.mesesRestantesFraccionamiento > 0
-                    ? (concepto.montoPorDepartamentoCalculado / concepto.mesesRestantesFraccionamiento).toFixed(2)
-                    : null;
+                    typeof concepto.montoPorDepartamentoFraccionado === 'number'
+                      ? `S/. ${concepto.montoPorDepartamentoFraccionado.toFixed(2)}`
+                      : '-';
 
                   return (
                     <TableRow key={concepto.id}>
@@ -138,7 +136,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                       <TableCell className="text-right">{concepto.montoGasto?.toFixed(2) || '0.00'}</TableCell>
                       <TableCell className="text-center">{concepto.numeroDepartamentosParaDivision ?? '-'}</TableCell>
                       <TableCell className="text-right">{concepto.montoPorDepartamentoCalculado?.toFixed(2) || '-'}</TableCell>
-                      <TableCell className="text-right font-semibold text-blue-600">{montoFraccionado ? `S/. ${montoFraccionado}` : '-'}</TableCell>
+                      <TableCell className="text-right font-semibold text-blue-600">{montoFraccionado}</TableCell>
                       <TableCell>{getFrecuenciaDisplay(concepto.frecuencia)}</TableCell>
                       <TableCell className="text-center font-medium">
                         {concepto.frecuencia === 'fraccionado' ? (concepto.mesesRestantesFraccionamiento ?? '-') : '-'}
