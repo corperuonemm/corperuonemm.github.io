@@ -126,6 +126,7 @@ export default function EmisionRecibosGeneralesPage() {
       let currentBillingConfig: BillingConfig | null = null;
       let refDate: Date;
       const today = new Date();
+      let monthIsClosed = false;
 
       if (selectedCondominio?.id) {
         const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
@@ -138,18 +139,16 @@ export default function EmisionRecibosGeneralesPage() {
             setBillingConfig(currentBillingConfig);
           }
           
-          if (cierreSnap.exists() && cierreSnap.data()?.cerrado === true) {
-            refDate = today; // El mes actual ya se cerró, así que el ciclo es para el mes actual
-          } else {
-            refDate = subMonths(today, 1); // El mes actual no se ha cerrado, el ciclo es para el mes anterior
-          }
+          monthIsClosed = cierreSnap.exists() && cierreSnap.data()?.cerrado === true;
+
         } catch (error) { 
           console.error("Error fetching config for period:", error); 
-          refDate = subMonths(today, 1); // Fallback to previous month
         }
-      } else {
-        refDate = subMonths(today, 1); // No condo selected, default to previous month
       }
+      
+      // If current month is closed, the billing cycle to process is this month.
+      // If not, the billing cycle to process is the previous month.
+      refDate = monthIsClosed ? today : subMonths(today, 1);
       
       const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
 

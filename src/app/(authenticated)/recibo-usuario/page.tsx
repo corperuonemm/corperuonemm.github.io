@@ -13,7 +13,7 @@ import { db } from '@/lib/firebase';
 import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
 import { generateReciboPDF } from '@/lib/pdfGenerator';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
-import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth } from 'date-fns';
+import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
@@ -247,7 +247,7 @@ export default function ReciboUsuarioPage() {
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
     if (!billingConfig?.diaEmision || !billingConfig.diaVencimiento) return null;
-    
+
     const calculateSafeDate = (year: number, month: number, day: number): Date => {
       let dt = new Date(year, month, day);
       if (dt.getMonth() !== month) {
@@ -255,23 +255,16 @@ export default function ReciboUsuarioPage() {
       }
       return dt;
     };
+
+    // The preview should reflect the cycle being processed, which is the previous month.
+    const referenceDate = subMonths(new Date(), 1);
+    const currentYear = referenceDate.getFullYear();
+    const currentMonth = referenceDate.getMonth();
     
-    const today = new Date();
-    const currentYear = today.getFullYear();
-    const currentMonth = today.getMonth();
-    const emissionDay = billingConfig.diaEmision;
-    
-    let emissionDate = calculateSafeDate(currentYear, currentMonth, emissionDay);
-    
-    // If emission day for this month has already passed, calculate for next month's cycle.
-    if (isPast(emissionDate) && dfnsGetDate(today) >= emissionDay) {
-        const nextMonthDate = addMonths(today, 1);
-        emissionDate = calculateSafeDate(nextMonthDate.getFullYear(), nextMonthDate.getMonth(), emissionDay);
-    }
+    let emissionDate = calculateSafeDate(currentYear, currentMonth, billingConfig.diaEmision);
     
     let vencimientoDate = calculateSafeDate(emissionDate.getFullYear(), emissionDate.getMonth(), billingConfig.diaVencimiento);
     
-    // If due day is before emission day, it's for the next month relative to emission.
     if (vencimientoDate < emissionDate) {
       vencimientoDate = addMonths(vencimientoDate, 1);
     }
@@ -283,6 +276,7 @@ export default function ReciboUsuarioPage() {
       currentMonthDueDate: new Intl.DateTimeFormat('es-ES', formatOptions).format(vencimientoDate),
     };
   }, [billingConfig]);
+
 
   const calculateReceiptForDepartment = useCallback(async (depto: DepartamentoInfoPDF) => {
     if (!selectedCondominio?.id || !billingConfig) {
@@ -351,7 +345,6 @@ export default function ReciboUsuarioPage() {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           const currentPeriodId = format(new Date(), 'yyyy-MM');
           
-          // Query for past due debts
           const qVencidos = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
           const vencidosSnapshot = await getDocs(qVencidos);
           vencidosSnapshot.forEach(doc => {
@@ -359,7 +352,6 @@ export default function ReciboUsuarioPage() {
               deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
           });
 
-          // Query for this month's refinanced installment
           const qRefinanciado = query(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', format(new Date(), 'MMMM yyyy', { locale: es })));
           const refinanciadoSnapshot = await getDocs(qRefinanciado);
           refinanciadoSnapshot.forEach(doc => {
