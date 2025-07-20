@@ -70,6 +70,7 @@ export default function EmisionRecibosGeneralesPage() {
   const [isClosingMonth, setIsClosingMonth] = useState(false);
   const [isMonthClosed, setIsMonthClosed] = useState(false);
   const [monthClosedAt, setMonthClosedAt] = useState<string | null>(null);
+  const [emissionDateHasPassed, setEmissionDateHasPassed] = useState(false);
 
   const [billingPeriod, setBillingPeriod] = useState<{
     yearMonth: string;
@@ -126,35 +127,50 @@ export default function EmisionRecibosGeneralesPage() {
       if (!selectedCondominio?.id) {
           setBillingPeriod(null);
           setBillingConfig(null);
+          setEmissionDateHasPassed(false);
           return;
       }
       try {
         const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
         const configSnap = await getDoc(configDocRef);
+        
         if (configSnap.exists()) {
             const configData = configSnap.data() as BillingConfig;
             setBillingConfig(configData);
+            
             if (configData.fechaEmision) {
-                const refDate = configData.fechaEmision.toDate();
+                const today = startOfDay(new Date());
+                let refDate = configData.fechaEmision.toDate();
+                
+                // If today is before the emission day of the current month,
+                // it means we are still in the cycle of the *previous* month.
+                if (today < refDate) {
+                  refDate = subMonths(refDate, 1);
+                }
+
                 const formattedDisplayMonth = format(refDate, "MMMM yyyy", { locale: es });
                 setBillingPeriod({
                     yearMonth: format(refDate, 'yyyy-MM'),
                     displayMonth: formattedDisplayMonth.charAt(0).toUpperCase() + formattedDisplayMonth.slice(1),
                     referenceDate: refDate,
                 });
+                setEmissionDateHasPassed(today >= configData.fechaEmision.toDate());
             } else {
                  setBillingPeriod(null);
+                 setEmissionDateHasPassed(false);
                  toast({ title: "Configuración Incompleta", description: "No se ha definido una fecha de emisión en la configuración de facturación.", variant: "destructive" });
             }
         } else {
           setBillingConfig(null);
           setBillingPeriod(null);
+          setEmissionDateHasPassed(false);
           toast({ title: "Sin Configuración", description: "No se encontraron configuraciones de facturación para este condominio.", variant: "destructive" });
         }
       } catch (error) {
         console.error("Error fetching config for period:", error);
         setBillingPeriod(null);
         setBillingConfig(null);
+        setEmissionDateHasPassed(false);
       }
     };
 
@@ -245,16 +261,19 @@ export default function EmisionRecibosGeneralesPage() {
       const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
       
       const qConceptos = firestoreQuery(conceptosCollRef, 
-        where("fechaCreacion", "<=", endOfMonth(startOfBillingMonth)),
         orderBy("fechaCreacion", "desc")
       );
       const conceptosSnap = await getDocs(qConceptos);
       const conceptosDelPeriodo: ConceptoGastoData[] = conceptosSnap.docs
         .map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData))
         .filter(c => {
+            if (c.frecuencia === 'renovar_mensual') return true;
+            if (c.frecuencia === 'fraccionado' && (c.mesesRestantesFraccionamiento ?? 0) > 0) return true;
             const creacion = (c.fechaCreacion as Timestamp)?.toDate();
-            if (!creacion) return false;
-            return creacion <= endOfMonth(billingPeriod.referenceDate);
+            if (creacion && c.frecuencia === 'eliminar_al_facturar') {
+                return creacion >= startOfBillingMonth && creacion <= endOfMonth(billingPeriod.referenceDate);
+            }
+            return false;
         });
 
       const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
@@ -336,27 +355,25 @@ export default function EmisionRecibosGeneralesPage() {
           }
         });
         
-        const montoTotalReciboSoles = conceptosAplicadosAlDepto.reduce((sum, cargo) => sum + cargo.monto, 0);
         const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
         
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
-          const qVencidosYPendientes = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
-          const snapshotHistoricos = await getDocs(qVencidosYPendientes);
+          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
+          const snapshotHistoricos = await getDocs(qHistoricos);
           
           let deudaAnteriorTotal = 0;
           
           snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
-              if (reciboData.estado === 'Vencido') {
+              const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
+              const billingPeriodLower = (billingPeriod.displayMonth || "").toLowerCase();
+
+              if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente' && periodoHistoricoLower === billingPeriodLower) {
+                conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: Number(reciboData.montoTotal) || 0 });
+              } else if (reciboData.estado === 'Vencido') {
                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-              } else if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente') {
-                  const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
-                  const billingPeriodLower = (billingPeriod.displayMonth || "").toLowerCase();
-                  if (periodoHistoricoLower === billingPeriodLower) {
-                      conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: Number(reciboData.montoTotal) || 0 });
-                  }
               }
           });
 
@@ -365,6 +382,7 @@ export default function EmisionRecibosGeneralesPage() {
           }
         }
         
+        const montoTotalReciboSoles = conceptosParaDisplay.reduce((sum, cargo) => sum + cargo.monto, 0);
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
@@ -372,8 +390,8 @@ export default function EmisionRecibosGeneralesPage() {
         return { 
           deptoInfo: depto, 
           consumoAguaM3, 
-          costoAguaSoles: conceptosAplicadosAlDepto.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
-          totalOtrosConceptosSoles: conceptosAplicadosAlDepto.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
+          costoAguaSoles: conceptosParaDisplay.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
+          totalOtrosConceptosSoles: conceptosParaDisplay.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
           montoTotalReciboSoles,
           estadoEmision, 
           conceptosAplicados: conceptosParaDisplay
@@ -859,8 +877,8 @@ export default function EmisionRecibosGeneralesPage() {
 
   const nextCycleStartDate = useMemo(() => {
     if (!billingPeriod) return null;
-    const nextMonth = addMonths(billingPeriod.referenceDate, 1);
     const emissionDay = billingConfig?.fechaEmision?.toDate().getDate() || 1;
+    const nextMonth = addMonths(billingPeriod.referenceDate, 1);
     const firstDayOfNextCycle = setDate(nextMonth, emissionDay);
     return format(firstDayOfNextCycle, "PPP", { locale: es });
   }, [billingPeriod, billingConfig]);
@@ -897,6 +915,7 @@ export default function EmisionRecibosGeneralesPage() {
               isClosingMonth={isClosingMonth}
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
+              emissionDateHasPassed={emissionDateHasPassed}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -918,5 +937,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
-    

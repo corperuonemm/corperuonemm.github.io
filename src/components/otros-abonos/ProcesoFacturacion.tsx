@@ -35,6 +35,7 @@ interface ProcesoFacturacionProps {
   isClosingMonth: boolean;
   displayMonth: string | null | undefined;
   nextCycleStartDate: string | null;
+  emissionDateHasPassed: boolean;
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
@@ -42,11 +43,25 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   isGeneratingAll, generationProgress, generationTotal, handleGenerateAllPdfs,
   isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
   confirmCierreMes,
-  isClosingMonth, displayMonth, nextCycleStartDate,
+  isClosingMonth, displayMonth, nextCycleStartDate, emissionDateHasPassed,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
-  const disableCierreButton = isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || resumen.recibosPendientes > 0;
   
+  const disableCierreButton = useMemo(() => {
+    return isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || resumen.recibosPendientes > 0 || !emissionDateHasPassed;
+  }, [isMonthClosed, isClosingMonth, isGeneratingAll, isNotifyingAll, resumen.numeroRecibos, resumen.recibosPendientes, emissionDateHasPassed]);
+
+  const cierreTooltipContent = useMemo(() => {
+    if (!emissionDateHasPassed && !isMonthClosed) {
+      return "El cierre se habilitará en la fecha de emisión configurada.";
+    }
+    if (resumen.recibosPendientes > 0) {
+      return "Debes generar todos los PDFs pendientes antes de cerrar el mes.";
+    }
+    return null;
+  }, [emissionDateHasPassed, isMonthClosed, resumen.recibosPendientes]);
+
+
   return (
     <>
       <Card className="shadow-lg rounded-2xl">
@@ -126,9 +141,9 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                         </Button>
                       </div>
                     </TooltipTrigger>
-                    {disableCierreButton && resumen.recibosPendientes > 0 && (
+                    {cierreTooltipContent && (
                       <TooltipContent>
-                        <p>Debes generar todos los PDFs pendientes antes de cerrar el mes.</p>
+                        <p>{cierreTooltipContent}</p>
                       </TooltipContent>
                     )}
                   </Tooltip>
