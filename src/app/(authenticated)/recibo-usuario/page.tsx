@@ -287,13 +287,22 @@ export default function ReciboUsuarioPage() {
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const refDate = billingConfig.fechaEmision ? billingConfig.fechaEmision.toDate() : new Date();
-      const start = startOfMonth(refDate);
-      const end = endOfMonth(refDate);
-      const qConceptos = query(conceptosCollRef, where("fechaCreacion", ">=", start), where("fechaCreacion", "<=", end), orderBy("fechaCreacion", "desc"));
+      const startOfBillingMonth = startOfMonth(refDate);
+
+      const qConceptos = query(conceptosCollRef, orderBy("fechaCreacion", "desc"));
       const conceptosSnap = await getDocs(qConceptos);
 
-      conceptosSnap.docs.forEach(docSnap => {
-        const concepto = docSnap.data() as ConceptoHistorialItem;
+      const conceptosAplicablesDelPeriodo = conceptosSnap.docs.map(d => ({id: d.id, ...d.data()} as ConceptoHistorialItem)).filter(c => {
+        if (c.frecuencia === 'renovar_mensual') return true;
+        if (c.frecuencia === 'fraccionado' && (c.mesesRestantesFraccionamiento ?? 0) > 0) return true;
+        const creacion = (c.fechaCreacion as Timestamp)?.toDate();
+        if (creacion && c.frecuencia === 'eliminar_al_facturar') {
+            return creacion >= startOfBillingMonth && creacion <= endOfMonth(refDate);
+        }
+        return false;
+      });
+
+      conceptosAplicablesDelPeriodo.forEach(concepto => {
         let aplica = false;
         if (concepto.aplicableA === 'condominio') aplica = true;
         else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(depto.etapaId || '')) aplica = true;
@@ -325,24 +334,25 @@ export default function ReciboUsuarioPage() {
       let deudaFraccionadaMes = 0;
       let nombreConceptoFraccionado = "";
       
-      const referenceMonth = format(refDate, "MMMM yyyy", { locale: es });
+      const referenceMonthLower = format(refDate, "MMMM yyyy", { locale: es }).toLowerCase();
 
       if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
-          const qVencidos = query(historicalReceiptsRef, where('estado', '==', 'Vencido'));
-          const vencidosSnapshot = await getDocs(qVencidos);
-          vencidosSnapshot.forEach(docSnap => {
+          const qHistoricos = query(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
+          const snapshotHistoricos = await getDocs(qHistoricos);
+          
+          snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
-              deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-          });
-
-          const qRefinanciado = query(historicalReceiptsRef, where('tipo', '==', 'REF'), where('periodo', '==', referenceMonth));
-          const refinanciadoSnapshot = await getDocs(qRefinanciado);
-          refinanciadoSnapshot.forEach(docSnap => {
-            const reciboData = docSnap.data();
-            deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
-            nombreConceptoFraccionado = reciboData.nombreConcepto || 'Cuota de Refinanciamiento';
+              if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente') {
+                  const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
+                  if (periodoHistoricoLower === referenceMonthLower) {
+                      deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
+                      nombreConceptoFraccionado = reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`;
+                  }
+              } else if (reciboData.estado === 'Vencido') {
+                 deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
+              }
           });
       }
 
