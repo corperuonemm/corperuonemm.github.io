@@ -125,9 +125,6 @@ export default function MisRecibosPage() {
   const [fraccionamientoInfo, setFraccionamientoInfo] = useState<{ deptoInfo: DeptoInfo, totalDeuda: number, recibosIds: string[] } | null>(null);
   const [isProcessingFraccionamiento, setIsProcessingFraccionamiento] = useState(false);
 
-  const [isMonthClosedForCycle, setIsMonthClosedForCycle] = useState(false);
-  const [isLoadingClosureStatus, setIsLoadingClosureStatus] = useState(true);
-
   const pagoForm = useForm<PagoFormValues>({
     resolver: zodResolver(pagoSchema),
     defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" }
@@ -142,30 +139,20 @@ export default function MisRecibosPage() {
     if (!selectedCondominio?.id) {
         setBillingConfig(null);
         setIsLoadingConfig(false);
-        setIsMonthClosedForCycle(false);
-        setIsLoadingClosureStatus(false);
         return;
     }
     setIsLoadingConfig(true);
-    setIsLoadingClosureStatus(true);
     try {
         const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
         const configSnap = await getDoc(configDocRef);
         setBillingConfig(configSnap.exists() ? configSnap.data() as BillingConfig : null);
 
-        const yearMonth = format(new Date(), 'yyyy-MM');
-        const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${yearMonth}`);
-        const cierreSnap = await getDoc(cierreDocRef);
-        setIsMonthClosedForCycle(cierreSnap.exists() && cierreSnap.data()?.cerrado === true);
-
     } catch (error) {
-        console.error("Error fetching config or closure status:", error);
+        console.error("Error fetching config:", error);
         toast({ title: "Error", description: "No se pudo cargar la configuración de facturación.", variant: "destructive" });
         setBillingConfig(null);
-        setIsMonthClosedForCycle(false);
     } finally {
         setIsLoadingConfig(false);
-        setIsLoadingClosureStatus(false);
     }
   }, [selectedCondominio, toast]);
 
@@ -174,14 +161,18 @@ export default function MisRecibosPage() {
   }, [fetchConfigAndClosure]);
 
   const cycleDates = useMemo(() => {
-    if (isLoadingClosureStatus || !billingConfig) return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    if (isLoadingConfig || !billingConfig) {
+        return { vencimiento: "No configurado", morosidad: "No configurado", corte: "No configurado" };
+    }
     
-    // Determine the reference date based on whether the current month is closed
-    const referenceDate = isMonthClosedForCycle ? new Date() : subMonths(new Date(), 1);
+    // Function to subtract one month from a given date
+    const getPreviousMonthDate = (date?: Date): Date | undefined => {
+        return date ? subMonths(date, 1) : undefined;
+    };
     
     // Get the dates from the config, converting from Timestamps
-    const vencimientoDate = billingConfig.fechaVencimiento?.toDate();
-    const morosidadDate = billingConfig.fechaInicioMorosidad?.toDate();
+    const vencimientoDate = getPreviousMonthDate(billingConfig.fechaVencimiento?.toDate());
+    const morosidadDate = getPreviousMonthDate(billingConfig.fechaInicioMorosidad?.toDate());
     const plazoCorteServicio = billingConfig.plazoCorteServicio;
 
     // Format dates if they exist
@@ -193,7 +184,7 @@ export default function MisRecibosPage() {
       morosidad: formatDateFns(morosidadDate), 
       corte: formatDateFns(corteDate) 
     };
-  }, [billingConfig, isMonthClosedForCycle, isLoadingClosureStatus]);
+  }, [billingConfig, isLoadingConfig]);
 
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
@@ -414,5 +405,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
