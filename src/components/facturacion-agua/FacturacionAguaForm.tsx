@@ -50,6 +50,11 @@ interface FacturacionAguaFormProps {
   isFormularioHabilitado: boolean;
   isMobile: boolean;
   IndicadorLectura: React.ComponentType<{ estado: 'completo' | 'parcial' | 'pendiente'; tipo: 'actual' | 'anterior' }>;
+  // New props for lifted state
+  showUploadOptionsActual: boolean;
+  setShowUploadOptionsActual: (show: boolean) => void;
+  showUploadOptionsAnterior: boolean;
+  setShowUploadOptionsAnterior: (show: boolean) => void;
 }
 
 
@@ -89,6 +94,11 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   isFormularioHabilitado,
   isMobile,
   IndicadorLectura,
+  // New props for lifted state
+  showUploadOptionsActual,
+  setShowUploadOptionsActual,
+  showUploadOptionsAnterior,
+  setShowUploadOptionsAnterior,
 }) => {
 
   useEffect(() => {
@@ -236,6 +246,8 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
           isMobile={isMobile}
+          showUploadOptions={showUploadOptionsActual}
+          setShowUploadOptions={setShowUploadOptionsActual}
         />
 
         <div className="flex items-center space-x-2 py-3">
@@ -267,6 +279,8 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               isSubmitting={isSubmitting}
               isDepartamentoSelected={!!selectedDepartamentoId}
               isMobile={isMobile}
+              showUploadOptions={showUploadOptionsAnterior}
+              setShowUploadOptions={setShowUploadOptionsAnterior}
             />
             {/* "Consumo Calculado" ya se movió arriba */}
           </>
@@ -275,7 +289,15 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
         <Button
           type="submit"
           className="w-full mt-8"
-          disabled={!selectedDepartamentoId || (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) || isSubmitting || !isFormularioHabilitado || (showLecturaAnterior && consumoCalculadoForm === "Inválido")}
+          disabled={
+            !selectedDepartamentoId ||
+            (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) ||
+            isSubmitting ||
+            !isFormularioHabilitado ||
+            (showLecturaAnterior && consumoCalculadoForm === "Inválido") ||
+            showUploadOptionsActual || // Disable save button if upload options are open
+            showUploadOptionsAnterior // Disable save button if upload options are open
+          }
         >
           {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           {isSubmitting ? "Guardando Lectura(s)..." : "Guardar Lectura(s)"}

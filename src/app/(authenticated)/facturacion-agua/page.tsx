@@ -136,6 +136,10 @@ export default function RegistroContometroPage() {
   const [isConfirmDeletePhotoOpen, setIsConfirmDeletePhotoOpen] = useState(false);
   const [photoToDelete, setPhotoToDelete] = useState<'actual' | 'anterior' | null>(null);
 
+  // New state to control upload options visibility, lifted up from child components
+  const [showUploadOptionsActual, setShowUploadOptionsActual] = React.useState(false);
+  const [showUploadOptionsAnterior, setShowUploadOptionsAnterior] = React.useState(false);
+
 
   // State for mass upload form
   const [readingType, setReadingType] = React.useState<ReadingType | null>(null);
@@ -186,6 +190,12 @@ export default function RegistroContometroPage() {
     if (!selectedDepartamentoId) return undefined;
     return registeredDepartamentos.find(d => `${d.etapaId}-${d.torreId}-${d.id}` === selectedDepartamentoId);
   }, [selectedDepartamentoId, registeredDepartamentos]);
+
+  useEffect(() => {
+    // Reset upload options when department changes
+    setShowUploadOptionsActual(false);
+    setShowUploadOptionsAnterior(false);
+  }, [selectedDepartamentoId]);
 
   const isFormularioHabilitado = !!selectedCondominio;
 
@@ -559,8 +569,7 @@ export default function RegistroContometroPage() {
 
     const hasActualReadingInput = meterReading.trim() !== "";
     const hasAnteriorReadingInput = showLecturaAnterior && meterReadingAnterior.trim() !== "";
-
-    // The logic to show the dialog needs to be more precise
+    
     const shouldWarnForCurrent = hasActualReadingInput && !selectedFile && !currentDepartamento?.url_foto_lectura_actual;
     const shouldWarnForAnterior = hasAnteriorReadingInput && !selectedFileAnterior && !currentDepartamento?.url_foto_lectura_anterior;
 
@@ -800,6 +809,10 @@ export default function RegistroContometroPage() {
                     isFormularioHabilitado={isFormularioHabilitado}
                     isMobile={isMobile}
                     IndicadorLectura={IndicadorLectura} // Pass the component
+                    showUploadOptionsActual={showUploadOptionsActual}
+                    setShowUploadOptionsActual={setShowUploadOptionsActual}
+                    showUploadOptionsAnterior={showUploadOptionsAnterior}
+                    setShowUploadOptionsAnterior={setShowUploadOptionsAnterior}
                     />
                 </CardContent>
                 </Card>

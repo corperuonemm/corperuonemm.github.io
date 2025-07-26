@@ -1,3 +1,4 @@
+
 "use client";
 import React from 'react';
 import { Camera, Upload, RotateCcw, Trash2, XCircle } from "lucide-react";
@@ -16,6 +17,8 @@ interface LecturaActualSectionProps {
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
   isMobile: boolean;
+  showUploadOptions: boolean;
+  setShowUploadOptions: (show: boolean) => void;
 }
 
 const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
@@ -30,9 +33,9 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   isSubmitting,
   isDepartamentoSelected,
   isMobile,
+  showUploadOptions,
+  setShowUploadOptions,
 }) => {
-  const [showUploadOptions, setShowUploadOptions] = React.useState(false);
-
   const handleShowOptions = () => {
     handleRetakeOrReupload(); // Clear local file selection
     setShowUploadOptions(true);

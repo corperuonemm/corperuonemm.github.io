@@ -25,6 +25,8 @@ interface LecturaAnteriorSectionProps {
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
   isMobile: boolean;
+  showUploadOptions: boolean;
+  setShowUploadOptions: (show: boolean) => void;
 }
 
 const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
@@ -41,9 +43,10 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   isSubmitting,
   isDepartamentoSelected,
   isMobile,
+  showUploadOptions,
+  setShowUploadOptions,
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [showUploadOptions, setShowUploadOptions] = useState(false);
 
   const handleShowOptions = () => {
     handleRetakeOrReuploadAnterior(); // Clear local file selection
