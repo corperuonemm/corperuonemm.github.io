@@ -302,8 +302,8 @@ export async function appendReceiptToDocument(
     })();
     
     let leftPayY = currentY;
-    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LUGAR DE PAGO", margin, leftPayY);
-    doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(margin, leftPayY + 3, margin + 80, leftPayY + 3);
+    doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("NOTA:", margin, leftPayY);
+    doc.setDrawColor(...themeColors.primary).setLineWidth(0.5).line(margin, leftPayY + 3, margin + 40, leftPayY + 3);
     leftPayY += 15;
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
