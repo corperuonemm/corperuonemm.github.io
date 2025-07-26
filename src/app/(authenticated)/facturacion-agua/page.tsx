@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -10,6 +10,7 @@ import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile';
+import * as XLSX from 'xlsx';
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import FacturacionAguaHeader from '@/components/facturacion-agua/FacturacionAguaHeader';
@@ -654,6 +655,47 @@ export default function RegistroContometroPage() {
     fetchRegisteredDepartamentos(); // Refresh department list with new indicators
   };
 
+  const handleDownloadReport = () => {
+    if (!selectedCondominio) {
+      toast({ title: "Error", description: "Selecciona un condominio primero.", variant: "destructive" });
+      return;
+    }
+    
+    const dataForSheet = registeredDepartamentos.map(depto => {
+      const consumo = (depto.lectura_actual_contometro !== null && depto.lectura_actual_contometro !== undefined && depto.lectura_anterior_contometro !== null && depto.lectura_anterior_contometro !== undefined && depto.lectura_actual_contometro >= depto.lectura_anterior_contometro)
+        ? depto.lectura_actual_contometro - depto.lectura_anterior_contometro
+        : 0;
+
+      return {
+        "Etapa": depto.etapaNombre || 'N/A',
+        "Torre": depto.torreNombre || 'N/A',
+        "Departamento": depto.numeroDepto || 'N/A',
+        "Lectura Anterior (m³)": depto.lectura_anterior_contometro?.toFixed(3) || "0.000",
+        "Lectura Actual (m³)": depto.lectura_actual_contometro?.toFixed(3) || "0.000",
+        "Consumo del Mes (m³)" : consumo.toFixed(3),
+        "Fecha Registro Actual": depto.fecha_lectura_actual ? format(depto.fecha_lectura_actual.toDate(), 'dd/MM/yyyy HH:mm') : 'N/A'
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Lecturas Contometro");
+
+    // Adjust column widths
+    worksheet['!cols'] = [
+      { wch: 25 }, // Etapa
+      { wch: 25 }, // Torre
+      { wch: 15 }, // Departamento
+      { wch: 20 }, // Lectura Anterior
+      { wch: 20 }, // Lectura Actual
+      { wch: 20 }, // Consumo
+      { wch: 20 }, // Fecha Registro
+    ];
+
+    XLSX.writeFile(workbook, `Reporte_Lecturas_Contometro_${selectedCondominio.nombre.replace(/\s+/g, '_')}.xlsx`);
+    toast({ title: "Reporte Generado", description: "El archivo Excel con las lecturas ha sido descargado." });
+  };
+
 
   return (
     <ProtectedRouteClient allowedRoles={allowedRolesForPage}>
@@ -686,6 +728,19 @@ export default function RegistroContometroPage() {
                         </div>
                     </RadioGroup>
                 </CardContent>
+            </Card>
+
+            <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle>Descargar Reporte de Lecturas</CardTitle>
+                <CardDescription>Obtén un archivo Excel con todas las lecturas de contómetro registradas para el condominio activo.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button onClick={handleDownloadReport} disabled={isLoadingDepartamentos || registeredDepartamentos.length === 0}>
+                  <Download className="mr-2 h-4 w-4"/>
+                  Descargar Reporte Excel
+                </Button>
+              </CardContent>
             </Card>
 
             {modoRegistro === 'individual' && (
@@ -975,3 +1030,5 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
