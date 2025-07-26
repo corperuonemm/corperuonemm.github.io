@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download, Trash, Info } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download, Trash, Info, XCircle } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -502,6 +502,16 @@ export default function RegistroContometroPage() {
         dataToSave.fecha_lectura_actual = Timestamp.now();
       }
       if (selectedFile) { // User uploaded a NEW photo
+        if (currentDepartamento.url_foto_lectura_actual) { // Delete old photo if it exists
+          try {
+              const oldPhotoRef = storageFirebaseRef(storage, currentDepartamento.url_foto_lectura_actual);
+              await deleteObject(oldPhotoRef);
+          } catch (deleteError: any) {
+              if (deleteError.code !== 'storage/object-not-found') {
+                  console.warn("Could not delete old 'actual' photo, continuing upload...", deleteError);
+              }
+          }
+        }
         const randomSuffix = Math.random().toString(36).substring(2, 8);
         const fileNameActual = `${selectedCondominio.id}_${currentDepartamento.id}_actual_${Date.now()}_${randomSuffix}.${selectedFile.name.split('.').pop()}`;
         const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameActual}`;
@@ -528,6 +538,16 @@ export default function RegistroContometroPage() {
             dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
         }
         if (selectedFileAnterior) { // User uploaded a NEW photo for anterior
+          if (currentDepartamento.url_foto_lectura_anterior) { // Delete old photo if it exists
+            try {
+                const oldPhotoRef = storageFirebaseRef(storage, currentDepartamento.url_foto_lectura_anterior);
+                await deleteObject(oldPhotoRef);
+            } catch (deleteError: any) {
+                if (deleteError.code !== 'storage/object-not-found') {
+                    console.warn("Could not delete old 'anterior' photo, continuing upload...", deleteError);
+                }
+            }
+          }
           const randomSuffix = Math.random().toString(36).substring(2, 8);
           const fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffix}.${selectedFileAnterior.name.split('.').pop()}`;
           const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
@@ -570,6 +590,7 @@ export default function RegistroContometroPage() {
     const hasActualReadingInput = meterReading.trim() !== "";
     const hasAnteriorReadingInput = showLecturaAnterior && meterReadingAnterior.trim() !== "";
     
+    // Warn only if entering a new reading for a field that does NOT already have a photo
     const shouldWarnForCurrent = hasActualReadingInput && !selectedFile && !currentDepartamento?.url_foto_lectura_actual;
     const shouldWarnForAnterior = hasAnteriorReadingInput && !selectedFileAnterior && !currentDepartamento?.url_foto_lectura_anterior;
 
