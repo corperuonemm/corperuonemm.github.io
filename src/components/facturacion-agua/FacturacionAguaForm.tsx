@@ -48,18 +48,8 @@ interface FacturacionAguaFormProps {
   condominioId: string | undefined;
   isFormularioHabilitado: boolean;
   isMobile: boolean;
+  IndicadorLectura: React.ComponentType<{ estado: 'completo' | 'parcial' | 'pendiente'; tipo: 'actual' | 'anterior' }>;
 }
-
-const IndicadorLectura: React.FC<{ tieneLectura?: boolean; tipo: 'actual' | 'anterior' }> = ({ tieneLectura, tipo }) => {
-  const colorClass = tieneLectura ? 'bg-green-500' : 'bg-red-500';
-  const triangleBorderColor = tieneLectura ? '#22c55e' : '#ef4444';
-
-  if (tipo === 'actual') {
-    return <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
-  } else {
-    return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
-  }
-};
 
 
 const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
@@ -96,6 +86,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   condominioNombre,
   isFormularioHabilitado,
   isMobile,
+  IndicadorLectura,
 }) => {
 
   useEffect(() => {
@@ -177,8 +168,8 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
                 return (
                   <SelectItem key={uniqueId} value={uniqueId}>
                     <div className="flex items-center gap-1.5">
-                      <IndicadorLectura tieneLectura={depto.tieneLecturaAnterior} tipo="anterior" />
-                      <IndicadorLectura tieneLectura={depto.tieneLecturaActual} tipo="actual" />
+                      <IndicadorLectura estado={depto.estadoLecturaAnterior} tipo="anterior" />
+                      <IndicadorLectura estado={depto.estadoLecturaActual} tipo="actual" />
                       <span className="ml-1">{depto.nombreCompleto}</span>
                     </div>
                   </SelectItem>
@@ -186,14 +177,12 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               })}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground mt-1">
-            Leyenda:
-            <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #22c55e' }} className="inline-block mx-0.5" />
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500 mr-1 align-middle" />
-            Registrada.
-            <span style={{ width: 0, height: 0, borderLeft: '3px solid transparent', borderRight: '3px solid transparent', borderBottom: '5px solid #ef4444' }} className="inline-block ml-2 mx-0.5" />
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 mr-1 align-middle" />
-            Pendiente. (Triángulo: Anterior, Círculo: Actual)
+          <p className="text-xs text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 items-center">
+            <span>Leyenda:</span>
+            <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-green-500"/> Completo</span>
+            <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-yellow-500"/> Parcial</span>
+            <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-red-500"/> Pendiente</span>
+            <span>(Triángulo: Anterior, Círculo: Actual)</span>
           </p>
         </div>
 

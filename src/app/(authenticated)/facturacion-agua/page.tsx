@@ -43,6 +43,7 @@ import { es } from 'date-fns/locale';
 type ReadingType = 'actual' | 'anterior';
 type ApplyScope = 'condominio' | 'etapa' | 'torre';
 type ModoRegistro = 'individual' | 'masiva'; 
+type ReadingStatus = 'completo' | 'parcial' | 'pendiente';
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
@@ -56,8 +57,8 @@ export interface DepartamentoInfo {
   torreNombre?: string;
   numeroDepto?: string;
   propietarioNombre?: string;
-  tieneLecturaActual?: boolean;
-  tieneLecturaAnterior?: boolean;
+  estadoLecturaActual: ReadingStatus;
+  estadoLecturaAnterior: ReadingStatus;
   lectura_actual_contometro?: number | null;
   lectura_anterior_contometro?: number | null;
   fecha_lectura_actual?: Timestamp | null;
@@ -82,6 +83,28 @@ interface Period {
   year: number;
   month: number; // 0-11
 }
+
+const IndicadorLectura: React.FC<{ estado: ReadingStatus; tipo: 'actual' | 'anterior' }> = ({ estado, tipo }) => {
+  const colorMap: Record<ReadingStatus, string> = {
+    completo: 'bg-green-500',
+    parcial: 'bg-yellow-500',
+    pendiente: 'bg-red-500',
+  };
+  const borderColorMap: Record<ReadingStatus, string> = {
+    completo: '#22c55e',
+    parcial: '#eab308',
+    pendiente: '#ef4444',
+  };
+
+  const colorClass = colorMap[estado] || 'bg-gray-400';
+  const triangleBorderColor = borderColorMap[estado] || '#9ca3af';
+
+  if (tipo === 'actual') {
+    return <span className={cn("h-2 w-2 rounded-full flex-shrink-0", colorClass)} />;
+  } else {
+    return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
+  }
+};
 
 
 export default function RegistroContometroPage() {
@@ -199,6 +222,8 @@ export default function RegistroContometroPage() {
                         etapaId: etapaDoc.id,
                         torreId: torreDoc.id,
                         nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
+                        estadoLecturaActual: 'pendiente', // Placeholder
+                        estadoLecturaAnterior: 'pendiente', // Placeholder
                      });
                  });
             }
@@ -304,6 +329,12 @@ export default function RegistroContometroPage() {
   }, [selectedCondominio, fetchEtapas]);
 
   // --- LOGIC FOR INDIVIDUAL READING FORM ---
+  const getReadingStatus = (hasReading: boolean, hasPhoto: boolean): ReadingStatus => {
+    if (hasReading && hasPhoto) return 'completo';
+    if (hasReading || hasPhoto) return 'parcial';
+    return 'pendiente';
+  };
+
   const fetchRegisteredDepartamentos = useCallback(async () => {
     if (!selectedCondominio?.id) {
       setIsLoadingDepartamentos(false); setRegisteredDepartamentos([]); setSelectedDepartamentoId(undefined);
@@ -332,6 +363,12 @@ export default function RegistroContometroPage() {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
             const etapaNombreCompleto = etapaData.nombre || 'N/A';
             const torreNombreCompleto = torreData.nombre || 'N/A';
+
+            const hasLecturaActual = data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null;
+            const hasFotoActual = !!data.url_foto_lectura_actual;
+            const hasLecturaAnterior = data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null;
+            const hasFotoAnterior = !!data.url_foto_lectura_anterior;
+
             allDepts.push({
               id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
               etapaNombre: etapaNombreCompleto, 
@@ -346,8 +383,8 @@ export default function RegistroContometroPage() {
               url_foto_lectura_anterior: data.url_foto_lectura_anterior,
               fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
               fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
-              tieneLecturaActual: data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null,
-              tieneLecturaAnterior: data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null,
+              estadoLecturaActual: getReadingStatus(hasLecturaActual, hasFotoActual),
+              estadoLecturaAnterior: getReadingStatus(hasLecturaAnterior, hasFotoAnterior),
             });
           });
         }
@@ -387,14 +424,7 @@ export default function RegistroContometroPage() {
                 url_foto_lectura_anterior: null,
                 fecha_foto_lectura_anterior: null,
             });
-
-            setRegisteredDepartamentos(prev =>
-                prev.map(dep =>
-                    dep.id === currentDepartamento.id
-                        ? { ...dep, url_foto_lectura_anterior: null, fecha_foto_lectura_anterior: null }
-                        : dep
-                )
-            );
+            await fetchRegisteredDepartamentos(); // Refresh all data
             
             toast({
                 title: "Foto Anterior Eliminada",
@@ -409,13 +439,7 @@ export default function RegistroContometroPage() {
                     url_foto_lectura_anterior: null,
                     fecha_foto_lectura_anterior: null,
                 });
-                setRegisteredDepartamentos(prev =>
-                    prev.map(dep =>
-                        dep.id === currentDepartamento.id
-                            ? { ...dep, url_foto_lectura_anterior: null, fecha_foto_lectura_anterior: null }
-                            : dep
-                    )
-                );
+                await fetchRegisteredDepartamentos(); // Refresh all data
                 toast({
                     title: "Referencia de Foto Eliminada",
                     description: "La foto no se encontró en el almacenamiento, pero la referencia ha sido eliminada.",
@@ -440,15 +464,14 @@ export default function RegistroContometroPage() {
     try {
       const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
       const dataToSave: Partial<FirestoreDepartamentoData> = {};
-      let actualReadingWasSavedInThisOperation = false;
-      let anteriorReadingWasSavedInThisOperation = false;
+      
+      const hasActualReadingInput = meterReading.trim() !== "";
+      const hasAnteriorReadingInput = showLecturaAnterior && meterReadingAnterior.trim() !== "";
 
       // Logic for Lectura Actual
-      if (meterReading.trim()) {
+      if (hasActualReadingInput) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading);
         dataToSave.fecha_lectura_actual = Timestamp.now();
-        actualReadingWasSavedInThisOperation = true;
-        
         if (selectedFile) { // User uploaded a NEW photo
           const randomSuffix = Math.random().toString(36).substring(2, 8);
           const fileNameActual = `${selectedCondominio.id}_${currentDepartamento.id}_actual_${Date.now()}_${randomSuffix}.${selectedFile.name.split('.').pop()}`;
@@ -464,7 +487,7 @@ export default function RegistroContometroPage() {
               } catch (error) { reject(error); }
             });
           });
-        } else if (currentDepartamento.url_foto_lectura_actual) { // User did NOT upload new photo, but one EXISTS
+        } else if (currentDepartamento.url_foto_lectura_actual) { // Preserve existing photo if no new one is provided
             dataToSave.url_foto_lectura_actual = currentDepartamento.url_foto_lectura_actual;
             dataToSave.fecha_foto_lectura_actual = currentDepartamento.fecha_foto_lectura_actual;
         } else { // No new photo, no existing photo
@@ -474,55 +497,45 @@ export default function RegistroContometroPage() {
       }
       
       // Logic for Lectura Anterior
-      if (showLecturaAnterior && meterReadingAnterior.trim()) {
-        dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
-        dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
-        anteriorReadingWasSavedInThisOperation = true;
-        
-        if (selectedFileAnterior) { // User uploaded a NEW photo for anterior
-          const randomSuffix = Math.random().toString(36).substring(2, 8);
-          const fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffix}.${selectedFileAnterior.name.split('.').pop()}`;
-          const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
-          const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
-          const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
-          await new Promise<void>((resolve, reject) => {
-            uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
-              try {
-                dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
-                dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
-                resolve();
-              } catch (error) { reject(error); }
-            });
-          });
-        } else if (currentDepartamento.url_foto_lectura_anterior) { // User did NOT upload new photo, but one EXISTS
-          dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
-          dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
-        } else { // No new photo, no existing photo
-          dataToSave.url_foto_lectura_anterior = null;
-          dataToSave.fecha_foto_lectura_anterior = null;
-        }
-      } else if (showLecturaAnterior && !meterReadingAnterior.trim()) {
-          // If the anterior section is shown but the input is cleared, erase the data
+      if (showLecturaAnterior) {
+        if (hasAnteriorReadingInput) {
+            dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
+            dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
+            if (selectedFileAnterior) { // User uploaded a NEW photo for anterior
+              const randomSuffix = Math.random().toString(36).substring(2, 8);
+              const fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffix}.${selectedFileAnterior.name.split('.').pop()}`;
+              const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
+              const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
+              const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
+              await new Promise<void>((resolve, reject) => {
+                uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
+                  try {
+                    dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
+                    dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
+                    resolve();
+                  } catch (error) { reject(error); }
+                });
+              });
+            } else if (currentDepartamento.url_foto_lectura_anterior) { // Preserve existing photo
+              dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
+              dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
+            } else { // No new photo, no existing photo
+              dataToSave.url_foto_lectura_anterior = null;
+              dataToSave.fecha_foto_lectura_anterior = null;
+            }
+        } else { // If the anterior section is shown but the input is cleared, erase the data
           dataToSave.lectura_anterior_contometro = null;
           dataToSave.fecha_lectura_anterior = null;
           dataToSave.url_foto_lectura_anterior = null;
           dataToSave.fecha_foto_lectura_anterior = null;
+        }
       }
 
 
       if (Object.keys(dataToSave).length > 0) {
         await updateDoc(departamentoDocRef, dataToSave);
         toast({ title: "Lectura(s) Guardada(s)", description: `Lectura(s) para depto. ${currentDepartamento.numeroDepto} guardada(s).` });
-
-        setRegisteredDepartamentos(prev => prev.map(dep => {
-           if (dep.id === currentDepartamento?.id && dep.etapaId === currentDepartamento?.etapaId && dep.torreId === currentDepartamento?.torreId) {
-             return { ...dep, ...dataToSave, 
-                tieneLecturaActual: dataToSave.lectura_actual_contometro !== undefined && dataToSave.lectura_actual_contometro !== null,
-                tieneLecturaAnterior: dataToSave.lectura_anterior_contometro !== undefined && dataToSave.lectura_anterior_contometro !== null,
-             };
-           }
-           return dep;
-        }));
+        await fetchRegisteredDepartamentos(); // Refresh all data to update indicators
       } else {
         toast({ title: "Sin cambios", description: "No se ingresaron datos nuevos para guardar.", variant: "default" });
       }
@@ -537,11 +550,11 @@ export default function RegistroContometroPage() {
     if (!isFormularioHabilitado) { toast({ title: "Error", description: "El formulario no está habilitado.", variant: "destructive" }); return; }
     if (!meterReading.trim() && (!showLecturaAnterior || !meterReadingAnterior.trim())) { toast({ title: "Error", description: "Ingresa lectura actual o anterior.", variant: "destructive" }); return; }
 
-    const hasCurrentReadingInput = meterReading.trim() !== "";
+    const hasActualReadingInput = meterReading.trim() !== "";
     const hasAnteriorReadingInput = showLecturaAnterior && meterReadingAnterior.trim() !== "";
 
     // The logic to show the dialog needs to be more precise
-    const shouldWarnForCurrent = hasCurrentReadingInput && !selectedFile && !currentDepartamento?.url_foto_lectura_actual;
+    const shouldWarnForCurrent = hasActualReadingInput && !selectedFile && !currentDepartamento?.url_foto_lectura_actual;
     const shouldWarnForAnterior = hasAnteriorReadingInput && !selectedFileAnterior && !currentDepartamento?.url_foto_lectura_anterior;
 
     if (shouldWarnForCurrent || shouldWarnForAnterior) {
@@ -778,6 +791,7 @@ export default function RegistroContometroPage() {
                     condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
                     isFormularioHabilitado={isFormularioHabilitado}
                     isMobile={isMobile}
+                    IndicadorLectura={IndicadorLectura} // Pass the component
                     />
                 </CardContent>
                 </Card>
@@ -1024,3 +1038,4 @@ export default function RegistroContometroPage() {
     </ProtectedRouteClient>
   );
 }
+
