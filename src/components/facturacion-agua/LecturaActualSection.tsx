@@ -1,7 +1,7 @@
 
 "use client";
 import type React from 'react';
-import { Camera, Upload, RotateCcw } from "lucide-react";
+import { Camera, Upload, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Label } from "@/components/ui/label";
 
@@ -13,6 +13,7 @@ interface LecturaActualSectionProps {
   fileInputRef: React.RefObject<HTMLInputElement>;
   fileInputCaptureRef: React.RefObject<HTMLInputElement>;
   handleRetakeOrReupload: () => void;
+  handleDeletePhoto: (type: 'actual' | 'anterior') => void;
   isSubmitting: boolean;
   isDepartamentoSelected: boolean;
   isMobile: boolean;
@@ -26,6 +27,7 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   fileInputRef,
   fileInputCaptureRef,
   handleRetakeOrReupload,
+  handleDeletePhoto,
   isSubmitting,
   isDepartamentoSelected,
   isMobile,
@@ -92,9 +94,14 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
             <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrl} alt="Vista previa del medidor actual" className="w-full h-full object-contain" />
             </div>
-            <Button type="button" variant="outline" onClick={handleRetakeOrReupload} className="w-full" disabled={isSubmitting}>
-              <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra (Actual)
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-2">
+                <Button type="button" variant="outline" onClick={handleRetakeOrReupload} className="flex-1" disabled={isSubmitting}>
+                    <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra
+                </Button>
+                <Button type="button" variant="destructive" onClick={() => handleDeletePhoto('actual')} className="flex-1" disabled={isSubmitting}>
+                    <Trash2 className="mr-2 h-4 w-4" /> Eliminar Foto
+                </Button>
+            </div>
           </div>
         )}
       </div>

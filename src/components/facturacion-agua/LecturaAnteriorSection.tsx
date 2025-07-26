@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState } from 'react';
-import { Camera, Upload, RotateCcw, CalendarIcon } from "lucide-react";
+import { Camera, Upload, RotateCcw, CalendarIcon, Trash2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ interface LecturaAnteriorSectionProps {
   fileInputRefAnterior: React.RefObject<HTMLInputElement>;
   fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>;
   handleRetakeOrReuploadAnterior: () => void;
+  handleDeletePhoto: (type: 'actual' | 'anterior') => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
   isSubmitting: boolean;
@@ -34,6 +35,7 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   fileInputRefAnterior,
   fileInputCaptureRefAnterior,
   handleRetakeOrReuploadAnterior,
+  handleDeletePhoto,
   fechaLecturaAnteriorSeleccionada,
   setFechaLecturaAnteriorSeleccionada,
   isSubmitting,
@@ -138,9 +140,14 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
             <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrlAnterior} alt="Vista previa del medidor anterior" className="w-full h-full object-contain" />
             </div>
-            <Button type="button" variant="outline" onClick={handleRetakeOrReuploadAnterior} className="w-full" disabled={isSubmitting}>
-              <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra (Anterior)
-            </Button>
+             <div className="flex flex-col sm:flex-row gap-2">
+                <Button type="button" variant="outline" onClick={handleRetakeOrReuploadAnterior} className="flex-1" disabled={isSubmitting}>
+                    <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra
+                </Button>
+                 <Button type="button" variant="destructive" onClick={() => handleDeletePhoto('anterior')} className="flex-1" disabled={isSubmitting}>
+                    <Trash2 className="mr-2 h-4 w-4" /> Eliminar Foto
+                </Button>
+            </div>
           </div>
         )}
       </div>

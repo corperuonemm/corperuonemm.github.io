@@ -39,6 +39,7 @@ interface FacturacionAguaFormProps {
   fileInputRefAnterior: React.RefObject<HTMLInputElement>;
   fileInputCaptureRefAnterior: React.RefObject<HTMLInputElement>;
   handleRetakeOrReuploadAnterior: () => void;
+  handleDeletePhoto: (type: 'actual' | 'anterior') => void;
   fechaLecturaAnteriorSeleccionada: Date | undefined;
   setFechaLecturaAnteriorSeleccionada: (date: Date | undefined) => void;
 
@@ -78,6 +79,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
   fileInputRefAnterior,
   fileInputCaptureRefAnterior,
   handleRetakeOrReuploadAnterior,
+  handleDeletePhoto,
   fechaLecturaAnteriorSeleccionada,
   setFechaLecturaAnteriorSeleccionada,
 
@@ -230,6 +232,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
           fileInputRef={fileInputRef}
           fileInputCaptureRef={fileInputCaptureRef}
           handleRetakeOrReupload={handleRetakeOrReupload}
+          handleDeletePhoto={handleDeletePhoto}
           isSubmitting={isSubmitting}
           isDepartamentoSelected={!!selectedDepartamentoId}
           isMobile={isMobile}
@@ -258,6 +261,7 @@ const FacturacionAguaForm: React.FC<FacturacionAguaFormProps> = ({
               fileInputRefAnterior={fileInputRefAnterior}
               fileInputCaptureRefAnterior={fileInputCaptureRefAnterior}
               handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+              handleDeletePhoto={handleDeletePhoto}
               fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
               setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
               isSubmitting={isSubmitting}

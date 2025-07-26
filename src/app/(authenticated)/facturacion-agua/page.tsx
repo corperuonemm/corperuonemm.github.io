@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download, Trash, Info } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
@@ -133,6 +133,9 @@ export default function RegistroContometroPage() {
   const [fechaLecturaAnteriorSeleccionada, setFechaLecturaAnteriorSeleccionada] = React.useState<Date | undefined>();
   const [isSubmittingLecturaDepto, setIsSubmittingLecturaDepto] = React.useState<boolean>(false);
   const [isConfirmNoPhotoOpen, setIsConfirmNoPhotoOpen] = React.useState(false);
+  const [isConfirmDeletePhotoOpen, setIsConfirmDeletePhotoOpen] = useState(false);
+  const [photoToDelete, setPhotoToDelete] = useState<'actual' | 'anterior' | null>(null);
+
 
   // State for mass upload form
   const [readingType, setReadingType] = React.useState<ReadingType | null>(null);
@@ -407,56 +410,71 @@ export default function RegistroContometroPage() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
   const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
   const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
+  const handleRetakeOrReuploadAnterior = () => { setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
   
-  const handleRetakeOrReuploadAnterior = async () => {
-    setPreviewUrlAnterior(null);
-    setSelectedFileAnterior(null);
-    if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = "";
-    if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = "";
-
-    if (currentDepartamento?.url_foto_lectura_anterior && selectedCondominio?.id) {
-        try {
-            const fileRef = storageFirebaseRef(storage, currentDepartamento.url_foto_lectura_anterior);
-            await deleteObject(fileRef);
-
-            const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
-            await updateDoc(departamentoDocRef, {
-                url_foto_lectura_anterior: null,
-                fecha_foto_lectura_anterior: null,
-            });
-            await fetchRegisteredDepartamentos(); // Refresh all data
-            
-            toast({
-                title: "Foto Anterior Eliminada",
-                description: "La foto anterior ha sido eliminada del servidor.",
-            });
-
-        } catch (error: any) {
-            if (error.code === 'storage/object-not-found') {
-                console.warn("Storage object not found, but proceeding to clear Firestore URL.");
-                const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
-                await updateDoc(departamentoDocRef, {
-                    url_foto_lectura_anterior: null,
-                    fecha_foto_lectura_anterior: null,
-                });
-                await fetchRegisteredDepartamentos(); // Refresh all data
-                toast({
-                    title: "Referencia de Foto Eliminada",
-                    description: "La foto no se encontró en el almacenamiento, pero la referencia ha sido eliminada.",
-                    variant: "default"
-                });
-            } else {
-                console.error("Error deleting previous photo:", error);
-                toast({
-                    title: "Error al Eliminar Foto",
-                    description: "No se pudo eliminar la foto anterior. Por favor, inténtalo de nuevo.",
-                    variant: "destructive",
-                });
-            }
-        }
-    }
+  const handleDeletePhoto = (type: 'actual' | 'anterior') => {
+    setPhotoToDelete(type);
+    setIsConfirmDeletePhotoOpen(true);
   };
   
+  const confirmDeletePhoto = async () => {
+    if (!photoToDelete || !currentDepartamento || !selectedCondominio?.id) return;
+
+    setIsSubmittingLecturaDepto(true); // Reuse submitting state to disable buttons
+    
+    const fieldUrl = `url_foto_lectura_${photoToDelete}`;
+    const fieldDate = `fecha_foto_lectura_${photoToDelete}`;
+    const urlToDelete = currentDepartamento[fieldUrl];
+
+    if (!urlToDelete) {
+        toast({ title: "Sin foto", description: "No hay foto para eliminar.", variant: "default" });
+        setIsSubmittingLecturaDepto(false);
+        setPhotoToDelete(null);
+        setIsConfirmDeletePhotoOpen(false);
+        return;
+    }
+
+    try {
+        const fileRef = storageFirebaseRef(storage, urlToDelete);
+        await deleteObject(fileRef);
+        
+        const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
+        await updateDoc(departamentoDocRef, {
+            [fieldUrl]: null,
+            [fieldDate]: null,
+        });
+
+        if (photoToDelete === 'actual') {
+            setPreviewUrl(null);
+        } else {
+            setPreviewUrlAnterior(null);
+        }
+        await fetchRegisteredDepartamentos(); 
+        toast({ title: "Foto Eliminada", description: `La foto de la lectura ${photoToDelete} fue eliminada.` });
+    } catch (error: any) {
+        if (error.code === 'storage/object-not-found') {
+            console.warn("Storage object not found, but proceeding to clear Firestore URL.");
+            const departamentoDocRef = doc(db, "condominios", selectedCondominio.id, "etapas", currentDepartamento.etapaId, "torres", currentDepartamento.torreId, "departamentos", currentDepartamento.id);
+            await updateDoc(departamentoDocRef, {
+                [fieldUrl]: null,
+                [fieldDate]: null,
+            });
+            if (photoToDelete === 'actual') setPreviewUrl(null);
+            else setPreviewUrlAnterior(null);
+            await fetchRegisteredDepartamentos();
+            toast({ title: "Referencia Eliminada", description: "La foto no existía en el almacenamiento pero la referencia fue eliminada.", variant: "default" });
+        } else {
+            console.error("Error deleting photo:", error);
+            toast({ title: "Error al Eliminar", description: `No se pudo eliminar la foto. ${error.message}`, variant: "destructive" });
+        }
+    } finally {
+        setIsSubmittingLecturaDepto(false);
+        setPhotoToDelete(null);
+        setIsConfirmDeletePhotoOpen(false);
+    }
+  };
+
+
   const proceedWithSave = async () => {
     if (!selectedDepartamentoId || !currentDepartamento || !selectedCondominio?.id) { toast({ title: "Error", description: "Selecciona condominio y depto.", variant: "destructive" }); return; }
     
@@ -472,28 +490,25 @@ export default function RegistroContometroPage() {
       if (hasActualReadingInput) {
         dataToSave.lectura_actual_contometro = parseFloat(meterReading);
         dataToSave.fecha_lectura_actual = Timestamp.now();
-        if (selectedFile) { // User uploaded a NEW photo
-          const randomSuffix = Math.random().toString(36).substring(2, 8);
-          const fileNameActual = `${selectedCondominio.id}_${currentDepartamento.id}_actual_${Date.now()}_${randomSuffix}.${selectedFile.name.split('.').pop()}`;
-          const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameActual}`;
-          const storageRef = storageFirebaseRef(storage, storagePath);
-          const uploadTask = uploadBytesResumable(storageRef, selectedFile);
-          await new Promise<void>((resolve, reject) => {
-            uploadTask.on('state_changed', () => {}, reject, async () => {
-              try {
-                dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref);
-                dataToSave.fecha_foto_lectura_actual = Timestamp.now();
-                resolve();
-              } catch (error) { reject(error); }
-            });
+      }
+      if (selectedFile) { // User uploaded a NEW photo
+        const randomSuffix = Math.random().toString(36).substring(2, 8);
+        const fileNameActual = `${selectedCondominio.id}_${currentDepartamento.id}_actual_${Date.now()}_${randomSuffix}.${selectedFile.name.split('.').pop()}`;
+        const storagePath = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameActual}`;
+        const storageRef = storageFirebaseRef(storage, storagePath);
+        const uploadTask = uploadBytesResumable(storageRef, selectedFile);
+        await new Promise<void>((resolve, reject) => {
+          uploadTask.on('state_changed', () => {}, reject, async () => {
+            try {
+              dataToSave.url_foto_lectura_actual = await getDownloadURL(uploadTask.snapshot.ref);
+              dataToSave.fecha_foto_lectura_actual = Timestamp.now();
+              resolve();
+            } catch (error) { reject(error); }
           });
-        } else if (currentDepartamento.url_foto_lectura_actual) { // Preserve existing photo if no new one is provided
-            dataToSave.url_foto_lectura_actual = currentDepartamento.url_foto_lectura_actual;
-            dataToSave.fecha_foto_lectura_actual = currentDepartamento.fecha_foto_lectura_actual;
-        } else { // No new photo, no existing photo
-            dataToSave.url_foto_lectura_actual = null;
-            dataToSave.fecha_foto_lectura_actual = null;
-        }
+        });
+      } else if (hasActualReadingInput && currentDepartamento.url_foto_lectura_actual) { // Preserve existing photo if no new one is provided AND a reading was entered
+          dataToSave.url_foto_lectura_actual = currentDepartamento.url_foto_lectura_actual;
+          dataToSave.fecha_foto_lectura_actual = currentDepartamento.fecha_foto_lectura_actual;
       }
       
       // Logic for Lectura Anterior
@@ -501,33 +516,25 @@ export default function RegistroContometroPage() {
         if (hasAnteriorReadingInput) {
             dataToSave.lectura_anterior_contometro = parseFloat(meterReadingAnterior);
             dataToSave.fecha_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
-            if (selectedFileAnterior) { // User uploaded a NEW photo for anterior
-              const randomSuffix = Math.random().toString(36).substring(2, 8);
-              const fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffix}.${selectedFileAnterior.name.split('.').pop()}`;
-              const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
-              const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
-              const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
-              await new Promise<void>((resolve, reject) => {
-                uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
-                  try {
-                    dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
-                    dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
-                    resolve();
-                  } catch (error) { reject(error); }
-                });
-              });
-            } else if (currentDepartamento.url_foto_lectura_anterior) { // Preserve existing photo
-              dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
-              dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
-            } else { // No new photo, no existing photo
-              dataToSave.url_foto_lectura_anterior = null;
-              dataToSave.fecha_foto_lectura_anterior = null;
-            }
-        } else { // If the anterior section is shown but the input is cleared, erase the data
-          dataToSave.lectura_anterior_contometro = null;
-          dataToSave.fecha_lectura_anterior = null;
-          dataToSave.url_foto_lectura_anterior = null;
-          dataToSave.fecha_foto_lectura_anterior = null;
+        }
+        if (selectedFileAnterior) { // User uploaded a NEW photo for anterior
+          const randomSuffix = Math.random().toString(36).substring(2, 8);
+          const fileNameAnterior = `${selectedCondominio.id}_${currentDepartamento.id}_anterior_${Date.now()}_${randomSuffix}.${selectedFileAnterior.name.split('.').pop()}`;
+          const storagePathAnterior = `condominios/${selectedCondominio.id}/lecturas_agua/${currentDepartamento.etapaId}/${currentDepartamento.torreId}/${currentDepartamento.id}/${fileNameAnterior}`;
+          const storageRefAnterior = storageFirebaseRef(storage, storagePathAnterior);
+          const uploadTaskAnterior = uploadBytesResumable(storageRefAnterior, selectedFileAnterior);
+          await new Promise<void>((resolve, reject) => {
+            uploadTaskAnterior.on('state_changed', () => {}, reject, async () => {
+              try {
+                dataToSave.url_foto_lectura_anterior = await getDownloadURL(uploadTaskAnterior.snapshot.ref);
+                dataToSave.fecha_foto_lectura_anterior = fechaLecturaAnteriorSeleccionada ? Timestamp.fromDate(fechaLecturaAnteriorSeleccionada) : Timestamp.now();
+                resolve();
+              } catch (error) { reject(error); }
+            });
+          });
+        } else if (hasAnteriorReadingInput && currentDepartamento.url_foto_lectura_anterior) { // Preserve existing photo
+          dataToSave.url_foto_lectura_anterior = currentDepartamento.url_foto_lectura_anterior;
+          dataToSave.fecha_foto_lectura_anterior = currentDepartamento.fecha_foto_lectura_anterior;
         }
       }
 
@@ -786,6 +793,8 @@ export default function RegistroContometroPage() {
                     handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
                     fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
                     setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
+                    
+                    handleDeletePhoto={handleDeletePhoto}
 
                     handleSubmitReading={handleSubmitLecturaDepto} isSubmitting={isSubmittingLecturaDepto}
                     condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
@@ -1035,7 +1044,28 @@ export default function RegistroContometroPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={isConfirmDeletePhotoOpen} onOpenChange={setIsConfirmDeletePhotoOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar Foto Permanentemente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Estás a punto de eliminar la foto de la lectura {photoToDelete}. Esta acción es irreversible y borrará el archivo del servidor.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setIsConfirmDeletePhotoOpen(false)} disabled={isSubmittingLecturaDepto}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeletePhoto}
+              disabled={isSubmittingLecturaDepto}
+              className={buttonVariants({variant: "destructive"})}
+            >
+              {isSubmittingLecturaDepto ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash className="mr-2 h-4 w-4"/>}
+              Sí, Eliminar Foto
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ProtectedRouteClient>
   );
 }
-
