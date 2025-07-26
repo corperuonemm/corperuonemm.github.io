@@ -1,6 +1,5 @@
-
 "use client";
-import type React from 'react';
+import React from 'react';
 import { Camera, Upload, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Label } from "@/components/ui/label";
