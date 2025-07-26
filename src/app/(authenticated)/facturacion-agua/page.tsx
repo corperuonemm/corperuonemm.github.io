@@ -28,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -409,8 +409,8 @@ export default function RegistroContometroPage() {
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFile(file); setPreviewUrl(URL.createObjectURL(file)); } };
   const handleFileChangeAnterior = (event: React.ChangeEvent<HTMLInputElement>) => { if (event.target.files && event.target.files[0]) { const file = event.target.files[0]; setSelectedFileAnterior(file); setPreviewUrlAnterior(URL.createObjectURL(file)); } };
-  const handleRetakeOrReupload = () => { setPreviewUrl(null); setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
-  const handleRetakeOrReuploadAnterior = () => { setPreviewUrlAnterior(null); setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
+  const handleRetakeOrReupload = () => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; if (fileInputCaptureRef.current) fileInputCaptureRef.current.value = ""; };
+  const handleRetakeOrReuploadAnterior = () => { setSelectedFileAnterior(null); if (fileInputRefAnterior.current) fileInputRefAnterior.current.value = ""; if (fileInputCaptureRefAnterior.current) fileInputCaptureRefAnterior.current.value = ""; };
   
   const handleDeletePhoto = (type: 'actual' | 'anterior') => {
     setPhotoToDelete(type);
@@ -791,11 +791,10 @@ export default function RegistroContometroPage() {
                     fileInputRefAnterior={fileInputRefAnterior}
                     fileInputCaptureRefAnterior={fileInputCaptureRefAnterior}
                     handleRetakeOrReuploadAnterior={handleRetakeOrReuploadAnterior}
+                    handleDeletePhoto={handleDeletePhoto}
                     fechaLecturaAnteriorSeleccionada={fechaLecturaAnteriorSeleccionada}
                     setFechaLecturaAnteriorSeleccionada={setFechaLecturaAnteriorSeleccionada}
                     
-                    handleDeletePhoto={handleDeletePhoto}
-
                     handleSubmitReading={handleSubmitLecturaDepto} isSubmitting={isSubmittingLecturaDepto}
                     condominioNombre={selectedCondominio.nombre} condominioId={selectedCondominio.id}
                     isFormularioHabilitado={isFormularioHabilitado}

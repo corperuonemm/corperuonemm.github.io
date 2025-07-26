@@ -1,7 +1,7 @@
 
 "use client";
 import type React from 'react';
-import { Camera, Upload, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, Upload, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Label } from "@/components/ui/label";
 
@@ -32,6 +32,18 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
   isDepartamentoSelected,
   isMobile,
 }) => {
+  const [showUploadOptions, setShowUploadOptions] = React.useState(false);
+
+  const handleShowOptions = () => {
+    handleRetakeOrReupload(); // Clear local file selection
+    setShowUploadOptions(true);
+  };
+  
+  const handleCancel = () => {
+    setShowUploadOptions(false);
+  };
+
+
   return (
     <div className="space-y-4 p-4 border rounded-2xl">
       <h3 className="text-lg font-semibold text-primary">Lectura Actual</h3>
@@ -50,28 +62,49 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
       </div>
       <div className="space-y-2">
         <Label>Foto del Medidor (Actual)</Label>
-        {!previewUrl && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Button
+        {(!previewUrl && !showUploadOptions) && (
+           <Button
               type="button"
               variant="outline"
-              onClick={() => fileInputCaptureRef.current?.click()}
-              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
-              className="w-full"
-            >
-              <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Actual)
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={handleShowOptions}
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Upload className="mr-2 h-4 w-4" /> Subir Foto (Actual)
+              <Camera className="mr-2 h-4 w-4" /> Tomar / Subir Foto
             </Button>
+        )}
+        
+        {showUploadOptions && (
+           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { fileInputCaptureRef.current?.click(); setShowUploadOptions(false); }}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Camera className="mr-2 h-4 w-4" /> Tomar Foto
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { fileInputRef.current?.click(); setShowUploadOptions(false); }}
+              disabled={isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Upload className="mr-2 h-4 w-4" /> Subir Foto
+            </Button>
+             <Button
+                type="button"
+                variant="destructive"
+                onClick={handleCancel}
+                className="w-full sm:col-span-2"
+              >
+                <XCircle className="mr-2 h-4 w-4" /> Cancelar
+              </Button>
           </div>
         )}
+
         <input
           type="file"
           ref={fileInputCaptureRef}
@@ -88,14 +121,14 @@ const LecturaActualSection: React.FC<LecturaActualSectionProps> = ({
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
 
-        {previewUrl && (
+        {previewUrl && !showUploadOptions && (
           <div className="space-y-3">
             <p className="text-sm font-medium">Vista Previa (Actual):</p>
             <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrl} alt="Vista previa del medidor actual" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
-                <Button type="button" variant="outline" onClick={handleRetakeOrReupload} className="flex-1" disabled={isSubmitting}>
+                <Button type="button" variant="outline" onClick={handleShowOptions} className="flex-1" disabled={isSubmitting}>
                     <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra
                 </Button>
                 <Button type="button" variant="destructive" onClick={() => handleDeletePhoto('actual')} className="flex-1" disabled={isSubmitting}>

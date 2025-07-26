@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState } from 'react';
-import { Camera, Upload, RotateCcw, CalendarIcon, Trash2 } from "lucide-react";
+import { Camera, Upload, RotateCcw, CalendarIcon, Trash2, XCircle } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +43,17 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
   isMobile,
 }) => {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [showUploadOptions, setShowUploadOptions] = useState(false);
+
+  const handleShowOptions = () => {
+    handleRetakeOrReuploadAnterior(); // Clear local file selection
+    setShowUploadOptions(true);
+  };
+  
+  const handleCancel = () => {
+    setShowUploadOptions(false);
+  };
+
 
   return (
     <div className="space-y-4 p-4 border rounded-2xl">
@@ -96,28 +107,49 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
 
       <div className="space-y-2">
         <Label>Foto del Medidor (Anterior)</Label>
-        {!previewUrlAnterior && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Button
+        {!previewUrlAnterior && !showUploadOptions && (
+           <Button
               type="button"
               variant="outline"
-              onClick={() => fileInputCaptureRefAnterior.current?.click()}
-              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
-              className="w-full"
-            >
-              <Camera className="mr-2 h-4 w-4" /> Tomar Foto (Anterior)
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => fileInputRefAnterior.current?.click()}
+              onClick={handleShowOptions}
               disabled={isSubmitting || !isDepartamentoSelected}
               className="w-full"
             >
-              <Upload className="mr-2 h-4 w-4" /> Subir Foto (Anterior)
+              <Camera className="mr-2 h-4 w-4" /> Tomar / Subir Foto
+            </Button>
+        )}
+        
+        {showUploadOptions && (
+           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { fileInputCaptureRefAnterior.current?.click(); setShowUploadOptions(false); }}
+              disabled={!isMobile || isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Camera className="mr-2 h-4 w-4" /> Tomar Foto
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { fileInputRefAnterior.current?.click(); setShowUploadOptions(false); }}
+              disabled={isSubmitting || !isDepartamentoSelected}
+              className="w-full"
+            >
+              <Upload className="mr-2 h-4 w-4" /> Subir Foto
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleCancel}
+              className="w-full sm:col-span-2"
+            >
+              <XCircle className="mr-2 h-4 w-4" /> Cancelar
             </Button>
           </div>
         )}
+
         <input
           type="file"
           ref={fileInputCaptureRefAnterior}
@@ -134,14 +166,14 @@ const LecturaAnteriorSection: React.FC<LecturaAnteriorSectionProps> = ({
           style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', overflow: 'hidden' }}
         />
 
-        {previewUrlAnterior && (
+        {previewUrlAnterior && !showUploadOptions && (
           <div className="space-y-3 mt-2">
             <p className="text-sm font-medium">Vista Previa (Anterior):</p>
             <div className="relative w-full max-w-md mx-auto aspect-video bg-muted rounded-2xl overflow-hidden border">
               <img src={previewUrlAnterior} alt="Vista previa del medidor anterior" className="w-full h-full object-contain" />
             </div>
              <div className="flex flex-col sm:flex-row gap-2">
-                <Button type="button" variant="outline" onClick={handleRetakeOrReuploadAnterior} className="flex-1" disabled={isSubmitting}>
+                <Button type="button" variant="outline" onClick={handleShowOptions} className="flex-1" disabled={isSubmitting}>
                     <RotateCcw className="mr-2 h-4 w-4" /> Tomar/Subir Otra
                 </Button>
                  <Button type="button" variant="destructive" onClick={() => handleDeletePhoto('anterior')} className="flex-1" disabled={isSubmitting}>
