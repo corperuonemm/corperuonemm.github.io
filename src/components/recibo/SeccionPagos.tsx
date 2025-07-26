@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -20,7 +19,7 @@ const SeccionPagos: React.FC<SeccionPagosProps> = ({ datos, lugaresDePago }) => 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 mb-4">
       <div className="min-w-0">
-        <h3 className="text-sm font-bold uppercase text-primary mb-1 pb-0.5 border-b-2 border-primary/20 print:text-black print:border-black">Lugar de Pago</h3>
+        <h3 className="text-sm font-bold uppercase text-primary mb-1 pb-0.5 border-b-2 border-primary/20 print:text-black print:border-black">NOTA:</h3>
         <div className="text-xs text-muted-foreground whitespace-pre-wrap">
           {(lugaresDePago && lugaresDePago.length > 0) ? (
             lugaresDePago.map((lugar, index) => <p key={index}>{lugar}</p>)
