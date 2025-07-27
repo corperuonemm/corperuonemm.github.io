@@ -238,14 +238,14 @@ export async function appendReceiptToDocument(
       head: [['DETALLE DE CONSUMO (AGUA)', 'Valor']],
       body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual]],
       foot: [
-          [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold', halign: 'left'}}, {content: consumo.total, styles: {fontStyle: 'bold', halign: 'right'}}],
-          [{content: 'PRECIO POR M³', styles: {fontStyle: 'bold', halign: 'left'}}, {content: displayPrecioAguaM3, styles: {fontStyle: 'bold', halign: 'right'}}],
+          [{content: 'CONSUMO TOTAL', styles: {halign: 'left', fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold', halign: 'right'}}],
+          [{content: 'PRECIO POR M³', styles: {halign: 'left', fontStyle: 'bold'}}, {content: displayPrecioAguaM3, styles: {fontStyle: 'bold', halign: 'right'}}],
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
-      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
+      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold', halign: 'left' },
       columnStyles: { 1: { halign: 'right' } }
     });
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
