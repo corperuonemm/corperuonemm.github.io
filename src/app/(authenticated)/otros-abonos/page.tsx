@@ -25,12 +25,12 @@ import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
+import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
-interface CalculoReciboItem {
+export interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
   costoAguaSoles: number;
@@ -978,6 +978,7 @@ export default function EmisionRecibosGeneralesPage() {
               emissionDateHasPassed={emissionDateHasPassed}
               handleDownloadConsolidatedPdf={handleDownloadConsolidatedPdf}
               handleDownloadExcelReport={handleDownloadExcelReport}
+              cierreMesData={cierreMesData} // Pass it down
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -995,9 +996,8 @@ export default function EmisionRecibosGeneralesPage() {
         calculatedReceiptDates={calculatedReceiptDates}
         isLoading={isLoadingCierre}
         precioAguaM3={precioAguaMesActual}
+        lugaresDePago={lugaresDePago}
       />
     </ProtectedRouteClient>
   );
 }
-
-    
