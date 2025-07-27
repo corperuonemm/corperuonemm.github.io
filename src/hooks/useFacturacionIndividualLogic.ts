@@ -407,7 +407,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     let montoPorDepartamentoCalculado: number | null = null;
     if (data.tipoCalculoMonto === 'division' && montoGastoFinal !== null) {
         if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
-            montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+            montoPorDepartamentoCalculado = parseFloat((Math.round((montoGastoFinal / numeroDepartamentosParaDivisionFinal) * 100) / 100).toFixed(2));
         } else {
             montoPorDepartamentoCalculado = montoGastoFinal;
         }
@@ -525,7 +525,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     let montoPorDepartamentoCalculado: number | null = null;
     if (data.tipoCalculoMonto === 'division' && montoGastoFinal !== null) {
         if (numeroDepartamentosParaDivisionFinal !== null && numeroDepartamentosParaDivisionFinal > 0) {
-            montoPorDepartamentoCalculado = parseFloat((montoGastoFinal / numeroDepartamentosParaDivisionFinal).toFixed(2));
+            montoPorDepartamentoCalculado = parseFloat((Math.round((montoGastoFinal / numeroDepartamentosParaDivisionFinal) * 100) / 100).toFixed(2));
         } else {
              montoPorDepartamentoCalculado = montoGastoFinal;
         }

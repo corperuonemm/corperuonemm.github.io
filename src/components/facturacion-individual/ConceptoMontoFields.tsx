@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect } from 'react';
@@ -61,7 +60,9 @@ const ConceptoMontoFields: React.FC = () => {
   if (tipoCalculoMonto === 'division') {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
-        montoPorDepartamentoDisplay = (montoGasto / numeroDepartamentosParaDivision).toFixed(2);
+        // Correct rounding logic
+        const divisionResult = montoGasto / numeroDepartamentosParaDivision;
+        montoPorDepartamentoDisplay = (Math.round(divisionResult * 100) / 100).toFixed(2);
       } else {
         montoPorDepartamentoDisplay = montoGasto.toFixed(2);
       }
@@ -84,7 +85,7 @@ const ConceptoMontoFields: React.FC = () => {
                 Aplicar Monto Total Como:
             </FormLabel>
             <FormControl>
-              <RadioGroup
+               <RadioGroup
                 onValueChange={field.onChange}
                 value={field.value}
                 className="flex flex-col space-y-0.5 sm:flex-row sm:space-y-0 sm:space-x-3"
