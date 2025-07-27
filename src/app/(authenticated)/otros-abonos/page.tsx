@@ -12,6 +12,8 @@ import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate a
 import { es } from 'date-fns/locale';
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
 import jsPDF from 'jspdf';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 // Component Imports
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -23,7 +25,7 @@ import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
@@ -36,6 +38,7 @@ interface CalculoReciboItem {
   montoTotalReciboSoles: number;
   estadoEmision: 'Pendiente' | 'Generado' | 'Enviado' | 'Error';
   conceptosAplicados: { nombre: string; monto: number }[];
+  deudaAnteriorTotal?: number; // Added for Excel report
 }
 
 interface BillingConfig {
@@ -356,15 +359,14 @@ export default function EmisionRecibosGeneralesPage() {
         });
         
         const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
-        
+        let deudaAnteriorTotal = 0;
+
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
           const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
           const snapshotHistoricos = await getDocs(qHistoricos);
-          
-          let deudaAnteriorTotal = 0;
-          
+                    
           snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
               const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
@@ -394,7 +396,8 @@ export default function EmisionRecibosGeneralesPage() {
           totalOtrosConceptosSoles: conceptosParaDisplay.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
           montoTotalReciboSoles,
           estadoEmision, 
-          conceptosAplicados: conceptosParaDisplay
+          conceptosAplicados: conceptosParaDisplay,
+          deudaAnteriorTotal
         };
       });
       
@@ -543,42 +546,99 @@ export default function EmisionRecibosGeneralesPage() {
         variant: failCount > 0 ? "destructive" : "default",
         duration: 7000,
     });
-    
-    if(cierreMesData.length > 0) {
-        toast({title: "Consolidando PDF...", description: "Preparando un archivo con todos los recibos para la descarga."});
-        const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-        
-        for (let i = 0; i < cierreMesData.length; i++) {
-            const item = cierreMesData[i];
-            if (i > 0) {
-                masterDoc.addPage();
-            }
-            
-            const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
+  };
 
-            await appendReceiptToDocument(masterDoc, {
-                condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
-                departamento: item.deptoInfo,
-                receiptDates: calculatedReceiptDates,
-                consumo: {
-                  anterior: `${item.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                  actual: `${item.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                  total: `${item.consumoAguaM3.toFixed(3)} m³`,
-                  totalNumerico: item.consumoAguaM3 ?? 0,
-                },
-                cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
-                totalAPagar: montoTotalConDeuda.toFixed(2),
-                precioAguaM3: precioAguaMesActual,
-                isHistorical: false,
-                lugaresDePago,
-            });
-        }
-        
-        const consolidatedFileName = `Recibos_Consolidados_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${billingPeriod.yearMonth}.pdf`;
-        masterDoc.save(consolidatedFileName);
-        toast({title: "Descarga Iniciada", description: `Se está descargando "${consolidatedFileName}".`});
+  const handleDownloadConsolidatedPdf = async () => {
+    if (cierreMesData.length === 0) {
+        toast({title: "Sin Datos", description: "No hay recibos calculados para consolidar."});
+        return;
+    }
+    if (!selectedCondominio || !billingPeriod) {
+        toast({title: "Error", description: "Faltan datos del condominio o período."});
+        return;
+    }
+    toast({title: "Consolidando PDF...", description: "Preparando un archivo con todos los recibos para la descarga."});
+    
+    setIsGeneratingAll(true); // Re-use loading state
+    const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+    try {
+      for (let i = 0; i < cierreMesData.length; i++) {
+          const item = cierreMesData[i];
+          if (i > 0) {
+              masterDoc.addPage();
+          }
+          
+          const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
+
+          await appendReceiptToDocument(masterDoc, {
+              condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
+              departamento: item.deptoInfo,
+              receiptDates: calculatedReceiptDates,
+              consumo: {
+                anterior: `${item.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                actual: `${item.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                total: `${item.consumoAguaM3 ?? 0 .toFixed(3)} m³`,
+                totalNumerico: item.consumoAguaM3 ?? 0,
+              },
+              cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
+              totalAPagar: montoTotalConDeuda.toFixed(2),
+              precioAguaM3: precioAguaMesActual,
+              isHistorical: false,
+              lugaresDePago,
+          });
+      }
+      
+      const consolidatedFileName = `Recibos_Consolidados_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${billingPeriod.yearMonth}.pdf`;
+      masterDoc.save(consolidatedFileName);
+      toast({title: "Descarga Iniciada", description: `Se está descargando "${consolidatedFileName}".`});
+    } catch (error) {
+      console.error("Error creating consolidated PDF:", error);
+      toast({title: "Error al consolidar PDF", variant: "destructive"});
+    } finally {
+      setIsGeneratingAll(false);
     }
   };
+
+  const handleDownloadExcelReport = () => {
+    if (cierreMesData.length === 0) {
+      toast({ title: "Sin Datos", description: "No hay recibos calculados para generar el reporte." });
+      return;
+    }
+    if (!selectedCondominio || !billingPeriod) return;
+
+    const dataForSheet = cierreMesData.map(item => {
+      const cargoMesActual = item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0);
+      return {
+        'Etapa': item.deptoInfo.etapaNombre || 'N/A',
+        'Torre': item.deptoInfo.torreNombre || 'N/A',
+        'Departamento': item.deptoInfo.numeroDepto || 'N/A',
+        'Propietario': item.deptoInfo.nombreCliente || 'N/A',
+        'Deuda Anterior (S/.)': item.deudaAnteriorTotal || 0,
+        'Cargo del Mes (S/.)': cargoMesActual,
+        'Total a Pagar (S/.)': item.montoTotalReciboSoles,
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, `Reporte ${billingPeriod.yearMonth}`);
+
+    // Adjust column widths
+    worksheet['!cols'] = [
+      { wch: 20 }, // Etapa
+      { wch: 20 }, // Torre
+      { wch: 15 }, // Departamento
+      { wch: 35 }, // Propietario
+      { wch: 20 }, // Deuda Anterior
+      { wch: 20 }, // Cargo del Mes
+      { wch: 20 }, // Total a Pagar
+    ];
+
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+    const dataBlob = new Blob([excelBuffer], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8"});
+    saveAs(dataBlob, `Reporte_Facturacion_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${billingPeriod.yearMonth}.xlsx`);
+  };
+
 
   const handleNotifyAllByEmail = async () => {
     const NOTIFICATION_LIMIT = 250;
@@ -916,6 +976,8 @@ export default function EmisionRecibosGeneralesPage() {
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
               emissionDateHasPassed={emissionDateHasPassed}
+              handleDownloadConsolidatedPdf={handleDownloadConsolidatedPdf}
+              handleDownloadExcelReport={handleDownloadExcelReport}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -937,3 +999,203 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
+```
+  <change>
+    <file>/src/components/otros-abonos/ProcesoFacturacion.tsx</file>
+    <content><![CDATA[
+"use client";
+import React, { useState, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { FileDown, Mail, Loader2, ShieldAlert, FileText as ExcelIcon } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+interface Resumen {
+  recibosPendientes: number;
+  emailsParaEnviar: number;
+  recibosGenerados: number;
+  correosEnviados: number;
+  numeroRecibos: number;
+  totalFacturado: string;
+}
+
+interface ProcesoFacturacionProps {
+  resumen: Resumen;
+  isMonthClosed: boolean;
+  monthClosedAt: string | null;
+  isLoading: boolean;
+  isGeneratingAll: boolean;
+  generationProgress: number;
+  generationTotal: number;
+  isNotifyingAll: boolean;
+  notificationProgress: number;
+  notificationTotal: number;
+  handleGenerateAllPdfs: () => void;
+  handleNotifyAllByEmail: () => void;
+  confirmCierreMes: () => void;
+  isClosingMonth: boolean;
+  displayMonth: string | null | undefined;
+  nextCycleStartDate: string | null;
+  emissionDateHasPassed: boolean;
+  handleDownloadConsolidatedPdf: () => void;
+  handleDownloadExcelReport: () => void;
+}
+
+const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
+  resumen, isMonthClosed, monthClosedAt, isLoading,
+  isGeneratingAll, generationProgress, generationTotal, handleGenerateAllPdfs,
+  isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
+  confirmCierreMes,
+  isClosingMonth, displayMonth, nextCycleStartDate, emissionDateHasPassed,
+  handleDownloadConsolidatedPdf, handleDownloadExcelReport,
+}) => {
+  const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
+  
+  const disableCierreButton = useMemo(() => {
+    return isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || !emissionDateHasPassed;
+  }, [isMonthClosed, isClosingMonth, isGeneratingAll, isNotifyingAll, resumen.numeroRecibos, emissionDateHasPassed]);
+
+  const cierreTooltipContent = useMemo(() => {
+    if (!emissionDateHasPassed && !isMonthClosed) {
+      return "El cierre se habilitará en la fecha de emisión configurada.";
+    }
+    return null;
+  }, [emissionDateHasPassed, isMonthClosed]);
+
+
+  return (
+    <>
+      <Card className="shadow-lg rounded-2xl">
+        <CardHeader>
+          <CardTitle>Proceso de Facturación</CardTitle>
+          <CardDescription>Ejecuta los pasos de facturación para todos los departamentos de forma masiva.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 border rounded-lg flex flex-col">
+              <h3 className="font-semibold mb-2">Paso 1: Generar PDFs (Opcional)</h3>
+              <p className="text-sm text-muted-foreground mb-3 flex-grow">
+                Crea todos los archivos PDF para los recibos que están en estado "Pendiente". ({resumen.recibosPendientes} pendientes)
+              </p>
+              <Button onClick={handleGenerateAllPdfs} disabled={isMonthClosed || isGeneratingAll || isNotifyingAll || isLoading || resumen.recibosPendientes === 0} className="mt-auto">
+                {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+                {isGeneratingAll ? `Generando... (${generationProgress}/${generationTotal})` : `Generar PDFs Pendientes`}
+              </Button>
+              {isGeneratingAll && <Progress value={(generationProgress / generationTotal) * 100} className="mt-2" />}
+            </div>
+
+            <div className="p-4 border rounded-lg flex flex-col">
+              <h3 className="font-semibold mb-2">Paso 2: Notificar por Correo</h3>
+              <p className="text-sm text-muted-foreground mb-3 flex-grow">
+                Envía un correo a cada residente que tenga un recibo "Generado" y un email registrado. Se enviarán hasta 250 notificaciones por día. ({resumen.emailsParaEnviar} listos para enviar)
+              </p>
+              <Button onClick={handleNotifyAllByEmail} disabled={isMonthClosed || isGeneratingAll || isNotifyingAll || isLoading || resumen.emailsParaEnviar === 0} className="mt-auto">
+                {isNotifyingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />}
+                {isNotifyingAll ? `Enviando... (${notificationProgress}/${notificationTotal})` : `Notificar Recibos Generados`}
+              </Button>
+              {isNotifyingAll && <Progress value={(notificationProgress / notificationTotal) * 100} className="mt-2" />}
+            </div>
+          </div>
+          
+           <div className="p-4 border rounded-lg space-y-3">
+              <h3 className="font-semibold">Descargas y Reportes</h3>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button onClick={handleDownloadConsolidatedPdf} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                  {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4" />}
+                  Descargar Consolidado PDF
+                </Button>
+                 <Button onClick={handleDownloadExcelReport} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                  {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ExcelIcon className="mr-2 h-4 w-4" />}
+                  Descargar Reporte Excel
+                </Button>
+              </div>
+           </div>
+
+          <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">
+            <h3 className="font-semibold text-destructive flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5" />
+              Paso Final: Confirmar Cierre del Mes (Acción Irreversible)
+            </h3>
+            {isMonthClosed ? (
+               <div className="mt-2 text-center p-3 bg-green-100 dark:bg-green-900/40 rounded-md border border-green-500">
+                <p className="font-semibold text-green-800 dark:text-green-300 capitalize">
+                  El mes de {displayMonth} ya ha sido cerrado.
+                </p>
+                <p className="text-xs text-green-700 dark:text-green-400">
+                  El proceso se habilitará de nuevo el <span className="font-bold">{nextCycleStartDate || 'siguiente ciclo'}</span>.
+                </p>
+                {monthClosedAt && (
+                  <p className="text-xs text-green-700 dark:text-green-400 mt-1">
+                    Cierre realizado el: {monthClosedAt}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground mt-2">
+                  Al cerrar el mes, se finalizarán los registros actuales y se preparará el sistema para el siguiente ciclo. Esta acción no se puede deshacer.
+                </p>
+                <div className="mt-4 p-3 bg-background/50 rounded-md border space-y-2">
+                  <p className="text-sm">Fecha de Cierre: <span className="font-semibold capitalize">{displayMonth}</span></p>
+                  <Separator />
+                  <h4 className="font-medium text-sm pt-1">Resumen de Acciones:</h4>
+                  <ul className="list-disc list-inside text-xs text-muted-foreground space-y-1 pl-2">
+                    <li>Recibos Generados (PDF): <span className="font-semibold text-foreground">{resumen.recibosGenerados + resumen.correosEnviados} / {resumen.numeroRecibos}</span></li>
+                    <li>Correos Enviados: <span className="font-semibold text-foreground">{resumen.correosEnviados}</span></li>
+                    <li>Monto Total Facturado: <span className="font-semibold text-foreground">S/. {resumen.totalFacturado}</span></li>
+                    <li>Cobros Especiales Aplicados: <span className="font-semibold text-foreground">N/A en esta versión</span></li>
+                  </ul>
+                </div>
+                 <TooltipProvider>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <div className="mt-4">
+                        <Button className="w-full" variant="destructive" onClick={() => setIsCierreDialogOpen(true)} disabled={disableCierreButton}>
+                          {isClosingMonth ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                          {isClosingMonth ? "Cerrando Mes..." : "Cerrar Mes y Preparar el Siguiente"}
+                        </Button>
+                      </div>
+                    </TooltipTrigger>
+                    {cierreTooltipContent && (
+                      <TooltipContent>
+                        <p>{cierreTooltipContent}</p>
+                      </TooltipContent>
+                    )}
+                  </Tooltip>
+                </TooltipProvider>
+              </>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+      
+      <AlertDialog open={isCierreDialogOpen} onOpenChange={setIsCierreDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-5 w-5 text-destructive" />
+              ¿Confirmar Cierre de Mes?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción es <strong>IRREVERSIBLE</strong>. Se archivarán los datos actuales, se rotarán las lecturas de agua y se limpiarán los conceptos temporales para preparar el siguiente ciclo de facturación. ¿Estás seguro de que deseas continuar?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isClosingMonth}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmCierreMes} disabled={isClosingMonth}>
+              {isClosingMonth && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Sí, Cerrar Mes
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+};
+
+export default ProcesoFacturacion;
+

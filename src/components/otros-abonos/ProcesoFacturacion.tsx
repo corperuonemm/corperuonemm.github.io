@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { FileDown, Mail, Loader2, ShieldAlert } from "lucide-react";
+import { FileDown, Mail, Loader2, ShieldAlert, FileText as ExcelIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface Resumen {
@@ -36,6 +36,8 @@ interface ProcesoFacturacionProps {
   displayMonth: string | null | undefined;
   nextCycleStartDate: string | null;
   emissionDateHasPassed: boolean;
+  handleDownloadConsolidatedPdf: () => void;
+  handleDownloadExcelReport: () => void;
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
@@ -44,22 +46,20 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
   confirmCierreMes,
   isClosingMonth, displayMonth, nextCycleStartDate, emissionDateHasPassed,
+  handleDownloadConsolidatedPdf, handleDownloadExcelReport,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
   
   const disableCierreButton = useMemo(() => {
-    return isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || resumen.recibosPendientes > 0 || !emissionDateHasPassed;
-  }, [isMonthClosed, isClosingMonth, isGeneratingAll, isNotifyingAll, resumen.numeroRecibos, resumen.recibosPendientes, emissionDateHasPassed]);
+    return isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || !emissionDateHasPassed;
+  }, [isMonthClosed, isClosingMonth, isGeneratingAll, isNotifyingAll, resumen.numeroRecibos, emissionDateHasPassed]);
 
   const cierreTooltipContent = useMemo(() => {
     if (!emissionDateHasPassed && !isMonthClosed) {
       return "El cierre se habilitará en la fecha de emisión configurada.";
     }
-    if (resumen.recibosPendientes > 0) {
-      return "Debes generar todos los PDFs pendientes antes de cerrar el mes.";
-    }
     return null;
-  }, [emissionDateHasPassed, isMonthClosed, resumen.recibosPendientes]);
+  }, [emissionDateHasPassed, isMonthClosed]);
 
 
   return (
@@ -72,7 +72,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 border rounded-lg flex flex-col">
-              <h3 className="font-semibold mb-2">Paso 1: Generar PDFs</h3>
+              <h3 className="font-semibold mb-2">Paso 1: Generar PDFs (Opcional)</h3>
               <p className="text-sm text-muted-foreground mb-3 flex-grow">
                 Crea todos los archivos PDF para los recibos que están en estado "Pendiente". ({resumen.recibosPendientes} pendientes)
               </p>
@@ -95,11 +95,25 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
               {isNotifyingAll && <Progress value={(notificationProgress / notificationTotal) * 100} className="mt-2" />}
             </div>
           </div>
+          
+           <div className="p-4 border rounded-lg space-y-3">
+              <h3 className="font-semibold">Descargas y Reportes</h3>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Button onClick={handleDownloadConsolidatedPdf} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                  {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4" />}
+                  Descargar Consolidado PDF
+                </Button>
+                 <Button onClick={handleDownloadExcelReport} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                  {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <ExcelIcon className="mr-2 h-4 w-4" />}
+                  Descargar Reporte Excel
+                </Button>
+              </div>
+           </div>
 
           <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">
             <h3 className="font-semibold text-destructive flex items-center gap-2">
               <ShieldAlert className="h-5 w-5" />
-              Paso 3: Confirmar Cierre del Mes (Acción Irreversible)
+              Paso Final: Confirmar Cierre del Mes (Acción Irreversible)
             </h3>
             {isMonthClosed ? (
                <div className="mt-2 text-center p-3 bg-green-100 dark:bg-green-900/40 rounded-md border border-green-500">
@@ -178,4 +192,4 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   );
 };
 
-export default ProcesoFacturacion;
+export default
