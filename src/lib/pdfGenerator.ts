@@ -321,7 +321,10 @@ export async function appendReceiptToDocument(
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += 12;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
-    doc.text(`Titular: ${datosPago?.titular || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
+    const titularText = datosPago?.titular || 'N/A';
+    const titularLines = doc.splitTextToSize(titularText, mainColumnWidth - 10);
+    doc.text(`Titular: ${titularLines.join('\n')}`, paymentBoxCenter, rightPayY, { align: 'center' });
+    rightPayY += (12 * titularLines.length);
     doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
     doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
     doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' });

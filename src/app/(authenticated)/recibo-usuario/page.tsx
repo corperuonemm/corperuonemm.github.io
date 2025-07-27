@@ -410,6 +410,7 @@ export default function ReciboUsuarioPage() {
             },
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
+            precioAguaM3: historicalReceiptToPreview.precioAguaM3 || null,
             isHistorical: true,
             lugaresDePago: lugaresDePago,
         };
@@ -421,6 +422,7 @@ export default function ReciboUsuarioPage() {
             consumo: calculatedReceiptData.consumo,
             cargos: calculatedReceiptData.cargos,
             totalAPagar: calculatedReceiptData.totalAPagar,
+            precioAguaM3: precioAguaM3,
             isHistorical: false,
             lugaresDePago: lugaresDePago,
         };
@@ -627,6 +629,7 @@ export default function ReciboUsuarioPage() {
                     }}
                     cargosData={(historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) }))}
                     totalAPagarData={(historicalReceiptToPreview.montoTotal ?? 0).toFixed(2)}
+                    precioAguaM3={historicalReceiptToPreview.precioAguaM3 || null}
                     isHistorical={true}
                     lugaresDePago={lugaresDePago}
                  />
