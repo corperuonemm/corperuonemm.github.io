@@ -325,17 +325,18 @@ export default function GestionarTorresPorEtapaPage() {
 
   const handleDownloadTemplate = () => {
     const ws_data = [
-      ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene Deuda Anterior (SI/NO)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
+      ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
       ["A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
       ["A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
       ["B", "101", "Carlos Sánchez", "", "carlos.s@email.com", "955555555", "1.30", "departamento", "101", 90.0, "estacionamiento", "E-15", 13.0, "", "", "", "", "NO", "", "", "", ""],
+      ["B", "102", "Lucía Mendoza", "", "lucia.m@email.com", "977777777", "1.35", "departamento", "102", 92.0, "", "", "", "", "", "", "SI", -50.25, "2024-05", "2024-06-15", "2024-06-16"],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
     ws['!cols'] = [
       { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, 
       { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, 
-      { wch: 28 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
+      { wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
     ];
     
     const wb = XLSX.utils.book_new();
@@ -441,13 +442,13 @@ export default function GestionarTorresPorEtapaPage() {
                    createdDeptoCount++;
                 }
 
-                if (row["Tiene Deuda Anterior (SI/NO)"]?.toString().toUpperCase() === 'SI') {
-                  const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"]) : NaN;
-                  const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"];
-                  const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"];
-                  const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"];
+                if (row["Tiene deuda anterior o a favor (si/no)"]?.toString().toUpperCase() === 'SI') {
+                  const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"].toString()) : NaN;
+                  const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"]?.toString();
+                  const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"]?.toString();
+                  const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"]?.toString();
 
-                  if (montoDeuda > 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
+                  if (!isNaN(montoDeuda) && montoDeuda !== 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
                       const periodoDeudaDate = parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date());
                       const vencimientoDeudaDate = parseDateFns(vencimientoDeudaStr, 'yyyy-MM-dd', new Date());
                       const inicioMoraDate = parseDateFns(inicioMoraStr, 'yyyy-MM-dd', new Date());
@@ -456,11 +457,11 @@ export default function GestionarTorresPorEtapaPage() {
                           const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
                           const reciboHistoricoRef = doc(db, departamentoDocRef.path, "recibos_historicos", periodoId);
                           const deudaData = {
-                              montoTotal: montoDeuda,
+                              montoTotal: Math.abs(montoDeuda),
                               fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
                               fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
                               fechaGeneracion: Timestamp.now(),
-                              estado: 'Vencido',
+                              estado: montoDeuda > 0 ? 'Vencido' : 'aFavor',
                               periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
                               condominioIdAplicable: condominioNombre,
                               deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
@@ -690,3 +691,4 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
+
