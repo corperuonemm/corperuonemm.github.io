@@ -20,7 +20,7 @@ const ConceptoMontoFields: React.FC = () => {
   const suministrosParaConcepto = watch("suministrosParaConcepto");
 
   const isSuministroConLecturasDetalladas =
-    (tipoConcepto === 'suministro_agua' || tipoConcepto === 'suministro_energia') &&
+    (tipoConcepto === 'suministro_agua') &&
     Array.isArray(suministrosParaConcepto) &&
     suministrosParaConcepto.length > 0;
 
@@ -189,4 +189,3 @@ const ConceptoMontoFields: React.FC = () => {
 };
 
 export default ConceptoMontoFields;
-
