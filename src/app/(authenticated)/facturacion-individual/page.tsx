@@ -669,14 +669,14 @@ export default function FacturacionIndividualPage() {
       const dataToSave: Partial<SuministroAguaDataFirestore> = {
         numeroSuministroPrincipal: data.numeroSuministro.trim(),
         datosReciboAguaUpdatedAt: Timestamp.now(),
+        consumoMedidorGeneral: data.consumoMedidorGeneral,
+        montoTotalReciboAgua: data.montoTotalRecibo,
+        precioAguaM3Calculado: precioM3CalculadoSuministro,
         lecturasEtapas: mapLecturasToFirestore(data.lecturasEtapas, 'etapa_medidor_general', null),
         lecturasAreasComunes: mapLecturasToFirestore(data.lecturasAreasComunes, 'area_comun_medidor', 'areaComunSelectionKey'),
         lecturasGaritas: mapLecturasToFirestore(data.lecturasGaritas, 'garita_medidor', 'garitaSelectionKey'),
         estadoSuministro: estadoSuministroFinal,
         saldoAFavor: saldoAFavorNumerico,
-        consumoMedidorGeneral: data.consumoMedidorGeneral,
-        montoTotalRecibo: data.montoTotalRecibo,
-        precioAguaM3Calculado: precioM3CalculadoSuministro,
       };
       
       await setDoc(doc(db, docPath), dataToSave, { merge: true });
@@ -1086,6 +1086,7 @@ export default function FacturacionIndividualPage() {
     
 
     
+
 
 
 
