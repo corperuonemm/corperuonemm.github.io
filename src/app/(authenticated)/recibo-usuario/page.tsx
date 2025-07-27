@@ -17,7 +17,7 @@ import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate a
 import { es } from 'date-fns/locale';
 
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
+import type { ConceptoHistorialItem, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import LugarPagoSettings from '@/components/settings/LugarPagoSettings'; 
 
@@ -271,9 +271,20 @@ export default function ReciboUsuarioPage() {
       let precioM3: number | null = null;
       const suministrosAguaQuery = query(collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
+
       if (!suministrosSnapshot.empty) {
-        const ultimoSuministro = suministrosSnapshot.docs[0].data();
-        if (ultimoSuministro.precioAguaM3Calculado) precioM3 = ultimoSuministro.precioAguaM3Calculado;
+        // Find the supply record that corresponds to the department's etapa
+        const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
+            const data = doc.data() as SuministroAguaDataFirestore;
+            return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === depto.etapaId);
+        });
+
+        if (suministroCorrecto) {
+            const data = suministroCorrecto.data() as SuministroAguaDataFirestore;
+            if (data.precioAguaM3Calculado) {
+                precioM3 = data.precioAguaM3Calculado;
+            }
+        }
       }
       setPrecioAguaM3(precioM3);
 
@@ -395,6 +406,22 @@ export default function ReciboUsuarioPage() {
 
     if (isHistorical) {
         const deptoInfoSnapshot = historicalReceiptToPreview.deptoInfoSnapshot;
+        let precioHistoricoM3 = null;
+        if (historicalReceiptToPreview.precioAguaM3) {
+            precioHistoricoM3 = historicalReceiptToPreview.precioAguaM3;
+        } else {
+            // Fallback: try to find the price for the historical period if not stored on the receipt
+            const suministrosAguaQuery = query(collection(db, `condominios/${selectedCondominio?.id}/Agua`));
+            const suministrosSnapshot = await getDocs(suministrosAguaQuery);
+            const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
+                const data = doc.data() as SuministroAguaDataFirestore;
+                return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === deptoInfoSnapshot.etapaId);
+            });
+            if (suministroCorrecto) {
+                precioHistoricoM3 = (suministroCorrecto.data() as SuministroAguaDataFirestore).precioAguaM3Calculado || null;
+            }
+        }
+        
         pdfData = {
             condominio: { ...(historicalReceiptToPreview.condominioInfoSnapshot || {}), logoReciboUrl: generalLogoUrl },
             departamento: deptoInfoSnapshot,
@@ -410,7 +437,7 @@ export default function ReciboUsuarioPage() {
             },
             cargos: (historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
             totalAPagar: (historicalReceiptToPreview.montoTotal ?? 0).toFixed(2),
-            precioAguaM3: historicalReceiptToPreview.precioAguaM3 || null,
+            precioAguaM3: precioHistoricoM3,
             isHistorical: true,
             lugaresDePago: lugaresDePago,
         };

@@ -10,6 +10,10 @@ import type {
   ConsumoData,
   CargoItem,
 } from '@/app/(authenticated)/recibo-usuario/page';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import type { SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
+
 
 // HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
 const hslToRgb = (hslStr: string): [number, number, number] => {
@@ -323,7 +327,7 @@ export async function appendReceiptToDocument(
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     const titularText = datosPago?.titular || 'N/A';
     const titularLines = doc.splitTextToSize(titularText, mainColumnWidth - 10);
-    doc.text(`Titular: ${titularLines.join('\n')}`, paymentBoxCenter, rightPayY, { align: 'center' });
+    doc.text(titularLines, paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += (12 * titularLines.length);
     doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
     doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
@@ -340,7 +344,27 @@ export async function appendReceiptToDocument(
 export async function generateReciboPDF(options: Parameters<typeof appendReceiptToDocument>[1]): Promise<jsPDF | null> {
   try {
     const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-    await appendReceiptToDocument(doc, options);
+    
+    let finalPrecioAguaM3 = options.precioAguaM3;
+
+    // If price is null or zero for a historical receipt, try to find it.
+    if (options.isHistorical && (!finalPrecioAguaM3 || finalPrecioAguaM3 <= 0) && options.condominio?.id && options.departamento?.etapaId) {
+        const suministrosAguaQuery = query(collection(db, `condominios/${options.condominio.id}/Agua`));
+        const suministrosSnapshot = await getDocs(suministrosAguaQuery);
+        const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
+            const data = doc.data() as SuministroAguaDataFirestore;
+            return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === options.departamento?.etapaId);
+        });
+
+        if (suministroCorrecto) {
+            const data = suministroCorrecto.data() as SuministroAguaDataFirestore;
+            if (data.precioAguaM3Calculado) {
+                finalPrecioAguaM3 = data.precioAguaM3Calculado;
+            }
+        }
+    }
+    
+    await appendReceiptToDocument(doc, {...options, precioAguaM3: finalPrecioAguaM3});
     return doc;
   } catch (error) {
     console.error("Error creating initial PDF document:", error);
