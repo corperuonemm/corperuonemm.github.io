@@ -315,7 +315,7 @@ export async function appendReceiptToDocument(
     const textLines = doc.splitTextToSize(lugaresDePagoTexto, mainColumnWidth); 
     doc.text(textLines, margin, leftPayY);
     
-    let rightPayY = currentY;
+    const rightPayYStart = currentY;
     const paymentBoxX = rightColumnX;
     const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
     
@@ -325,14 +325,14 @@ export async function appendReceiptToDocument(
     const cciText = `CCI: ${datosPago?.cci || 'N/A'}`;
     
     const paymentInfoTexts = [titularText, bancoText, cuentaText, cciText];
-    const lineHeight = 12; // Height for one line of text
-    const textBlockPadding = 15; // Padding inside the box
+    const lineHeight = 12;
+    const textBlockPadding = 15;
     let requiredTextHeight = 0;
     
-    // Calculate total height needed for text
+    // Calculate total height needed for the text block
     paymentInfoTexts.forEach(text => {
-      const lines = doc.splitTextToSize(text, mainColumnWidth - 20); // -20 for padding
-      requiredTextHeight += lines.length * lineHeight;
+        const lines = doc.splitTextToSize(text, mainColumnWidth - 20); // -20 for internal padding
+        requiredTextHeight += lines.length * lineHeight;
     });
 
     const titleHeight = 12; // Height for the "DATOS PARA PAGO" title
@@ -341,16 +341,20 @@ export async function appendReceiptToDocument(
     // Draw the box with calculated height
     doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
 
+    // Calculate starting Y position to vertically center the text block
+    const contentBlockHeight = titleHeight + requiredTextHeight;
+    let textStartY = (rightPayYStart - 8) + (paymentBoxHeight - contentBlockHeight) / 2;
+
     // Draw the title
-    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
-    rightPayY += titleHeight;
+    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, textStartY, { align: 'center' });
+    textStartY += titleHeight;
 
     // Draw the text inside the box
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     paymentInfoTexts.forEach(text => {
         const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
-        doc.text(lines, paymentBoxCenter, rightPayY, { align: 'center' });
-        rightPayY += lines.length * lineHeight;
+        doc.text(lines, paymentBoxCenter, textStartY, { align: 'center' });
+        textStartY += lines.length * lineHeight;
     });
 
     currentY = pageHeight - margin - 10;
@@ -392,4 +396,3 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
-
