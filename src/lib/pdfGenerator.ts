@@ -245,7 +245,7 @@ export async function appendReceiptToDocument(
       margin: { left: margin },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
-      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
+      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold', valign: 'middle' },
       columnStyles: { 0: { halign: 'left' }, 1: { halign: 'right' } }
     });
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
@@ -326,30 +326,25 @@ export async function appendReceiptToDocument(
     
     const paymentInfoTexts = [titularText, bancoText, cuentaText, cciText];
     const lineHeight = 12;
-    const textBlockPadding = 15;
+    const textBlockPadding = 20; // Increased padding
     let requiredTextHeight = 0;
     
-    // Calculate total height needed for the text block
     paymentInfoTexts.forEach(text => {
-        const lines = doc.splitTextToSize(text, mainColumnWidth - 20); // -20 for internal padding
+        const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
         requiredTextHeight += lines.length * lineHeight;
     });
 
-    const titleHeight = 12; // Height for the "DATOS PARA PAGO" title
+    const titleHeight = 12;
     const paymentBoxHeight = titleHeight + requiredTextHeight + textBlockPadding; 
     
-    // Draw the box with calculated height
     doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
 
-    // Calculate starting Y position to vertically center the text block
     const contentBlockHeight = titleHeight + requiredTextHeight;
     let textStartY = (rightPayYStart - 8) + (paymentBoxHeight - contentBlockHeight) / 2;
 
-    // Draw the title
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, textStartY, { align: 'center' });
-    textStartY += titleHeight;
+    textStartY += titleHeight + 4; // Add a small extra gap after the title
 
-    // Draw the text inside the box
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     paymentInfoTexts.forEach(text => {
         const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
