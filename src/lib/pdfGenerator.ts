@@ -245,7 +245,7 @@ export async function appendReceiptToDocument(
       margin: { left: margin },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
-      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
+      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold', halign: 'right' },
       columnStyles: { 1: { halign: 'right' } }
     });
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
@@ -325,10 +325,12 @@ export async function appendReceiptToDocument(
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += 12;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
-    const titularText = datosPago?.titular || 'N/A';
+    
+    const titularText = `Titular: ${datosPago?.titular || 'N/A'}`;
     const titularLines = doc.splitTextToSize(titularText, mainColumnWidth - 10);
     doc.text(titularLines, paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += (12 * titularLines.length);
+
     doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
     doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
     doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' });
@@ -349,10 +351,11 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
 
     // If price is null or zero for a historical receipt, try to find it.
     if (options.isHistorical && (!finalPrecioAguaM3 || finalPrecioAguaM3 <= 0) && options.condominio?.id && options.departamento?.etapaId) {
-        const suministrosAguaQuery = query(collection(db, `condominios/${options.condominio.id}/Agua`));
+        const suministrosAguaQuery = query(collection(db, `condominios/${options.condominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
         const suministrosSnapshot = await getDocs(suministrosAguaQuery);
         const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
             const data = doc.data() as SuministroAguaDataFirestore;
+            // Find the supply record where the etapaId of a detailed reading matches the department's etapaId
             return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === options.departamento?.etapaId);
         });
 
@@ -371,4 +374,3 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
-
