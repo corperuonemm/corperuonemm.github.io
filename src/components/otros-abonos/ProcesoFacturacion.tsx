@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -8,6 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { FileDown, Mail, Loader2, ShieldAlert, FileText as ExcelIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { CalculoReciboItem } from '@/app/(authenticated)/otros-abonos/page';
 
 interface Resumen {
   recibosPendientes: number;
@@ -38,6 +38,7 @@ interface ProcesoFacturacionProps {
   emissionDateHasPassed: boolean;
   handleDownloadConsolidatedPdf: () => void;
   handleDownloadExcelReport: () => void;
+  cierreMesData: CalculoReciboItem[]; // Added for enabling/disabling download buttons
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
@@ -47,6 +48,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   confirmCierreMes,
   isClosingMonth, displayMonth, nextCycleStartDate, emissionDateHasPassed,
   handleDownloadConsolidatedPdf, handleDownloadExcelReport,
+  cierreMesData,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
   
@@ -192,4 +194,4 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   );
 };
 
-export default
+export default ProcesoFacturacion;
