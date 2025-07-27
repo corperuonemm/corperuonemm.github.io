@@ -245,8 +245,8 @@ export async function appendReceiptToDocument(
       margin: { left: margin },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
-      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold', halign: 'left' },
-      columnStyles: { 1: { halign: 'right' } }
+      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
+      columnStyles: { 0: { halign: 'left' }, 1: { halign: 'right' } }
     });
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
 
@@ -314,26 +314,41 @@ export async function appendReceiptToDocument(
     const lugaresDePagoTexto = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago.join('\n') : 'No especificado';
     const textLines = doc.splitTextToSize(lugaresDePagoTexto, mainColumnWidth); 
     doc.text(textLines, margin, leftPayY);
-    leftPayY += (textLines.length * 12) + 10;
     
     let rightPayY = currentY;
-    const paymentBoxHeight = 70;
     const paymentBoxX = rightColumnX;
     const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, rightPayY, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
-    rightPayY += 15;
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
     rightPayY += 12;
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     
     const titularText = `Titular: ${datosPago?.titular || 'N/A'}`;
-    const titularLines = doc.splitTextToSize(titularText, mainColumnWidth - 10);
-    doc.text(titularLines, paymentBoxCenter, rightPayY, { align: 'center' });
-    rightPayY += (12 * titularLines.length);
+    const bancoText = `Banco: ${datosPago?.banco || 'N/A'}`;
+    const cuentaText = `Cuenta: ${datosPago?.cuenta || 'N/A'}`;
+    const cciText = `CCI: ${datosPago?.cci || 'N/A'}`;
+    
+    const paymentInfoTexts = [titularText, bancoText, cuentaText, cciText];
+    const lineHeight = 12; // Height for one line of text
+    const textBlockPadding = 15; // Padding inside the box
+    let requiredTextHeight = 0;
+    
+    // Calculate total height needed for text
+    paymentInfoTexts.forEach(text => {
+      const lines = doc.splitTextToSize(text, mainColumnWidth - 20); // -20 for padding
+      requiredTextHeight += lines.length * lineHeight;
+    });
 
-    doc.text(`Banco: ${datosPago?.banco || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
-    doc.text(`Cuenta: ${datosPago?.cuenta || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' }); rightPayY += 12;
-    doc.text(`CCI: ${datosPago?.cci || 'N/A'}`, paymentBoxCenter, rightPayY, { align: 'center' });
+    const paymentBoxHeight = requiredTextHeight + textBlockPadding; // Title height + text block height + padding
+    
+    // Draw the box with calculated height
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight + 8, roundedCornerRadius, roundedCornerRadius, 'S');
+
+    // Draw the text inside the box
+    paymentInfoTexts.forEach(text => {
+        const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
+        doc.text(lines, paymentBoxCenter, rightPayY, { align: 'center' });
+        rightPayY += lines.length * lineHeight;
+    });
 
     currentY = pageHeight - margin - 10;
     doc.setDrawColor(...themeColors.foregroundRgb).setLineWidth(1).line(margin, currentY, pageWidth - margin, currentY);
