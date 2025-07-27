@@ -238,8 +238,8 @@ export async function appendReceiptToDocument(
       head: [['DETALLE DE CONSUMO (AGUA)', 'Valor']],
       body: [['LECT. ANTERIOR', consumo.anterior], ['LECT. ACTUAL', consumo.actual]],
       foot: [
-          [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold'}}],
-          [{content: 'PRECIO POR M³', styles: {fontStyle: 'bold'}}, {content: displayPrecioAguaM3, styles: {fontStyle: 'bold'}}],
+          [{content: 'CONSUMO TOTAL', styles: {fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold', halign: 'right'}}],
+          [{content: 'PRECIO POR M³', styles: {fontStyle: 'bold'}}, {content: displayPrecioAguaM3, styles: {fontStyle: 'bold', halign: 'right'}}],
       ],
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: margin },
@@ -371,3 +371,4 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
+
