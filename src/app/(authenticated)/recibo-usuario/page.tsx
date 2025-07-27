@@ -181,53 +181,64 @@ export default function ReciboUsuarioPage() {
 
   const fetchDepartamentos = useCallback(async () => {
     if (!selectedCondominio?.id) {
-      setRegisteredDepartamentos([]); setIsLoadingDepartamentos(false);
-      return;
+        setRegisteredDepartamentos([]);
+        setIsLoadingDepartamentos(false);
+        return;
     }
     setIsLoadingDepartamentos(true);
     const allDepts: DepartamentoInfoPDF[] = [];
     try {
-      const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-      const etapasSnapshot = await getDocs(etapasCollectionRef);
-      for (const etapaDoc of etapasSnapshot.docs) {
-        const etapaData = etapaDoc.data() as any;
-        const torresCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres");
-        const torresSnapshot = await getDocs(torresCollectionRef);
-        for (const torreDoc of torresSnapshot.docs) {
-          const torreData = torreDoc.data() as any;
-          const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-          const deptosSnapshot = await getDocs(deptosCollectionRef);
-          deptosSnapshot.forEach((deptoDocSnap) => {
-            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            const { nombreTitularCuenta: torreNombreTitularCuenta, bancoRecaudacion: torreBancoRecaudacion, cuentaRecaudacion: torreCuentaRecaudacion, cci: torreCci } = torreData || {};
-            const { nombreTitularCuentaEtapa, bancoRecaudacionEtapa, cuentaRecaudacionEtapa, cciEtapa } = etapaData || {};
+        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+        const qEtapas = query(etapasCollectionRef, orderBy("createdAt", "asc"));
+        const etapasSnapshot = await getDocs(qEtapas);
 
-            allDepts.push({
-              id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
-              nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
-              unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-              etapaNombre: etapaData?.nombre || 'N/A', torreNombre: torreData?.nombre || 'N/A',
-              correo: data.correo, celular: data.celular,
-              lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-              url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-              participacion: data.participacion?.toString(),
-              etapaNombreTitularCuenta: nombreTitularCuentaEtapa || null,
-              etapaBancoRecaudacion: bancoRecaudacionEtapa || null,
-              etapaCuentaRecaudacion: cuentaRecaudacionEtapa || null,
-              etapaCci: cciEtapa || null,
-              torreNombreTitularCuenta: torreNombreTitularCuenta || null, 
-              torreBancoRecaudacion: torreBancoRecaudacion || null, 
-              torreCuentaRecaudacion: torreCuentaRecaudacion || null, 
-              torreCci: torreCci || null,
-            });
-          });
+        for (const etapaDoc of etapasSnapshot.docs) {
+            const etapaData = etapaDoc.data() as any;
+            const torresCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres");
+            const qTorres = query(torresCollectionRef, orderBy("createdAt", "asc"));
+            const torresSnapshot = await getDocs(qTorres);
+
+            for (const torreDoc of torresSnapshot.docs) {
+                const torreData = torreDoc.data() as any;
+                const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
+                const qDeptos = query(deptosCollectionRef, orderBy("numero", "asc"));
+                const deptosSnapshot = await getDocs(qDeptos);
+
+                deptosSnapshot.forEach((deptoDocSnap) => {
+                    const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+                    const { nombreTitularCuenta: torreNombreTitularCuenta, bancoRecaudacion: torreBancoRecaudacion, cuentaRecaudacion: torreCuentaRecaudacion, cci: torreCci } = torreData || {};
+                    const { nombreTitularCuentaEtapa, bancoRecaudacionEtapa, cuentaRecaudacionEtapa, cciEtapa } = etapaData || {};
+
+                    allDepts.push({
+                      id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
+                      nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
+                      unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
+                      etapaNombre: etapaData?.nombre || 'N/A', torreNombre: torreData?.nombre || 'N/A',
+                      correo: data.correo, celular: data.celular,
+                      lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
+                      url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                      participacion: data.participacion?.toString(),
+                      etapaNombreTitularCuenta: nombreTitularCuentaEtapa || null,
+                      etapaBancoRecaudacion: bancoRecaudacionEtapa || null,
+                      etapaCuentaRecaudacion: cuentaRecaudacionEtapa || null,
+                      etapaCci: cciEtapa || null,
+                      torreNombreTitularCuenta: torreNombreTitularCuenta || null, 
+                      torreBancoRecaudacion: torreBancoRecaudacion || null, 
+                      torreCuentaRecaudacion: torreCuentaRecaudacion || null, 
+                      torreCci: torreCci || null,
+                    });
+                });
+            }
         }
-      }
-      allDepts.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
-      setRegisteredDepartamentos(allDepts);
-    } catch (error) { toast({ title: "Error al Cargar Departamentos", variant: "destructive" }); }
-    finally { setIsLoadingDepartamentos(false); }
-  }, [selectedCondominio, toast]);
+        setRegisteredDepartamentos(allDepts);
+    } catch (error) {
+        console.error("Error fetching departamentos:", error);
+        toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
+    } finally {
+        setIsLoadingDepartamentos(false);
+    }
+}, [selectedCondominio, toast]);
+
 
   useEffect(() => { fetchDepartamentos(); }, [fetchDepartamentos]);
 
@@ -673,3 +684,4 @@ export default function ReciboUsuarioPage() {
   );
 }
     
+
