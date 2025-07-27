@@ -318,9 +318,6 @@ export async function appendReceiptToDocument(
     let rightPayY = currentY;
     const paymentBoxX = rightColumnX;
     const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
-    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
-    rightPayY += 12;
-    doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     
     const titularText = `Titular: ${datosPago?.titular || 'N/A'}`;
     const bancoText = `Banco: ${datosPago?.banco || 'N/A'}`;
@@ -338,12 +335,18 @@ export async function appendReceiptToDocument(
       requiredTextHeight += lines.length * lineHeight;
     });
 
-    const paymentBoxHeight = requiredTextHeight + textBlockPadding; // Title height + text block height + padding
+    const titleHeight = 12; // Height for the "DATOS PARA PAGO" title
+    const paymentBoxHeight = titleHeight + requiredTextHeight + textBlockPadding; 
     
     // Draw the box with calculated height
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight + 8, roundedCornerRadius, roundedCornerRadius, 'S');
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
+
+    // Draw the title
+    doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, rightPayY, { align: 'center' });
+    rightPayY += titleHeight;
 
     // Draw the text inside the box
+    doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     paymentInfoTexts.forEach(text => {
         const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
         doc.text(lines, paymentBoxCenter, rightPayY, { align: 'center' });
@@ -389,3 +392,4 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
+
