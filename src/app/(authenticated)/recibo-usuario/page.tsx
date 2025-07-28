@@ -355,18 +355,21 @@ export default function ReciboUsuarioPage() {
       let deudaAnteriorTotal = 0;
       let deudaFraccionadaMes = 0;
       let nombreConceptoFraccionado = "";
+      let saldoAFavorTotal = 0;
       
       const referenceMonthLower = format(refDate, "MMMM yyyy", { locale: es }).toLowerCase();
 
       if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
-          const qHistoricos = query(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
+          const qHistoricos = query(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente', 'aFavor']));
           const snapshotHistoricos = await getDocs(qHistoricos);
           
           snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
-              if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente') {
+              if (reciboData.estado === 'aFavor') {
+                  saldoAFavorTotal += (Number(reciboData.montoTotal) || 0);
+              } else if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente') {
                   const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
                   if (periodoHistoricoLower === referenceMonthLower) {
                       deudaFraccionadaMes += (Number(reciboData.montoTotal) || 0);
@@ -384,6 +387,10 @@ export default function ReciboUsuarioPage() {
 
       if (deudaAnteriorTotal > 0) {
         cargos.push({ concepto: 'Deuda Anterior', monto: deudaAnteriorTotal.toFixed(2) });
+      }
+
+      if (saldoAFavorTotal > 0) {
+        cargos.push({ concepto: 'Saldo a Favor', monto: (-saldoAFavorTotal).toFixed(2) });
       }
 
       const totalAPagar = cargos.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
@@ -684,4 +691,3 @@ export default function ReciboUsuarioPage() {
   );
 }
     
-
