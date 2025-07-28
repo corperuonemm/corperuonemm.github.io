@@ -25,7 +25,7 @@ import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
-import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
+import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
@@ -360,11 +360,12 @@ export default function EmisionRecibosGeneralesPage() {
         
         const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
         let deudaAnteriorTotal = 0;
+        let saldoAFavorTotal = 0;
 
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
-          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente']));
+          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente', 'aFavor']));
           const snapshotHistoricos = await getDocs(qHistoricos);
                     
           snapshotHistoricos.forEach(docSnap => {
@@ -372,7 +373,9 @@ export default function EmisionRecibosGeneralesPage() {
               const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
               const billingPeriodLower = (billingPeriod.displayMonth || "").toLowerCase();
 
-              if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente' && periodoHistoricoLower === billingPeriodLower) {
+              if (reciboData.estado === 'aFavor') {
+                  saldoAFavorTotal += (Number(reciboData.montoTotal) || 0);
+              } else if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente' && periodoHistoricoLower === billingPeriodLower) {
                 conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: Number(reciboData.montoTotal) || 0 });
               } else if (reciboData.estado === 'Vencido') {
                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
@@ -381,6 +384,9 @@ export default function EmisionRecibosGeneralesPage() {
 
           if (deudaAnteriorTotal > 0) {
             conceptosParaDisplay.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
+          }
+          if (saldoAFavorTotal > 0) {
+            conceptosParaDisplay.push({ nombre: 'Saldo a Favor', monto: -saldoAFavorTotal });
           }
         }
         
@@ -996,7 +1002,28 @@ export default function EmisionRecibosGeneralesPage() {
         calculatedReceiptDates={calculatedReceiptDates}
         isLoading={isLoadingCierre}
         precioAguaM3={precioAguaMesActual}
+        isHistorical={false}
         lugaresDePago={lugaresDePago}
+        onDownload={async () => {
+          if (!reciboParaVisualizar) return;
+          const pdfDoc = await generateReciboPDF({
+            condominio: condominioParaPreview,
+            departamento: reciboParaVisualizar.deptoInfo,
+            receiptDates: calculatedReceiptDates,
+            consumo: {
+                anterior: `${reciboParaVisualizar.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
+                actual: `${reciboParaVisualizar.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
+                total: `${(reciboParaVisualizar.consumoAguaM3 ?? 0).toFixed(3)} m³`,
+                totalNumerico: reciboParaVisualizar.consumoAguaM3 ?? 0,
+            },
+            cargos: reciboParaVisualizar.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
+            totalAPagar: (reciboParaVisualizar.montoTotalReciboSoles || 0).toFixed(2),
+            precioAguaM3: precioAguaMesActual,
+            isHistorical: false,
+            lugaresDePago: lugaresDePago,
+          });
+          pdfDoc?.save(`Recibo_${reciboParaVisualizar.deptoInfo.numeroDepto}_${billingPeriod?.yearMonth}.pdf`);
+        }}
       />
     </ProtectedRouteClient>
   );
