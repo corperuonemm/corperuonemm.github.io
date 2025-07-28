@@ -85,9 +85,10 @@ interface BillingConfig {
 
 const pagoSchema = z.object({
   montoPagado: z.coerce.number().min(0, "El monto no puede ser negativo."),
-  metodoPago: z.enum(["efectivo", "banco", "saldo_favor"], { required_error: "Selecciona un método de pago." }),
+  metodoPago: z.enum(["efectivo", "banco", "saldo_favor"], { required_error: "Selecciona un método de pago." }).optional(),
   numeroOperacion: z.string().optional(),
 }).refine(data => {
+  // If payment method is bank, operation number is required
   if (data.metodoPago === 'banco' && (!data.numeroOperacion || data.numeroOperacion.trim() === '')) {
     return false;
   }
@@ -95,7 +96,17 @@ const pagoSchema = z.object({
 }, {
   message: "El número de operación es obligatorio para pagos por banco.",
   path: ["numeroOperacion"],
+}).refine(data => {
+  // If montoPagado is greater than 0, a payment method must be selected (unless it's covered by credit)
+  if ((data.montoPagado || 0) > 0 && !data.metodoPago) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Debes seleccionar un método de pago si el monto a pagar es mayor a cero.",
+  path: ["metodoPago"],
 });
+
 
 type PagoFormValues = z.infer<typeof pagoSchema>;
 
@@ -133,6 +144,34 @@ export default function MisRecibosPage() {
     resolver: zodResolver(pagoSchema),
     defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" }
   });
+  
+  const watchedMontoPagado = pagoForm.watch("montoPagado");
+  const saldoFavorSeleccionadoTotal = useMemo(() => {
+    if (!pagoInfo) return 0;
+    return Array.from(selectedSaldosFavor).reduce((sum, saldoId) => {
+        const saldo = pagoInfo.saldosAFavorDisponibles.find(s => s.id === saldoId);
+        return sum + (saldo?.montoTotal || 0);
+    }, 0);
+  }, [selectedSaldosFavor, pagoInfo]);
+
+  const deudaNetaAPagar = useMemo(() => {
+    if (!pagoInfo) return 0;
+    return Math.max(0, pagoInfo.totalDeudaSeleccionada - saldoFavorSeleccionadoTotal);
+  }, [pagoInfo, saldoFavorSeleccionadoTotal]);
+
+  useEffect(() => {
+    if (isPagoDialogOpen) {
+      pagoForm.setValue('montoPagado', parseFloat(deudaNetaAPagar.toFixed(2)));
+      if (deudaNetaAPagar < 0.01) {
+        // If credit covers all, auto-select method and disable inputs
+        pagoForm.setValue('metodoPago', 'saldo_favor');
+      } else {
+        // If there's a balance, clear the method so user has to choose
+        pagoForm.setValue('metodoPago', undefined);
+      }
+    }
+  }, [isPagoDialogOpen, deudaNetaAPagar, pagoForm]);
+
 
   const fraccionamientoForm = useForm<FraccionamientoFormValues>({
     resolver: zodResolver(fraccionamientoSchema),
@@ -254,44 +293,43 @@ export default function MisRecibosPage() {
     const { etapaId, torreId, deptoId } = pagoInfo.deptoInfo;
     
     let montoAbonado = values.montoPagado;
-    let saldosAplicadosTotal = Array.from(selectedSaldosFavor).reduce((sum, saldoId) => {
-        const saldo = pagoInfo.saldosAFavorDisponibles.find(s => s.id === saldoId);
-        return sum + (saldo?.montoTotal || 0);
-    }, 0);
+    let saldosAplicadosTotal = saldoFavorSeleccionadoTotal;
 
     const batch = writeBatch(db);
     const recibosDeudaOrdenados = [...pagoInfo.recibosDeuda].sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
 
     try {
         // Step 1: Apply credit from "saldos a favor"
-        for (const reciboDeuda of recibosDeudaOrdenados) {
-            if (saldosAplicadosTotal < 0.01) break;
-            const deudaTotal = reciboDeuda.montoTotal + (reciboDeuda.morasAcumuladas || 0);
-            const pagoConSaldo = Math.min(saldosAplicadosTotal, deudaTotal);
+        let saldoUsadoAcumulado = 0;
+        let deudaOriginalTotal = pagoInfo.totalDeudaSeleccionada;
+        let deudaRestanteTrasSaldos = deudaOriginalTotal;
 
-            const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(deudaTotal, pagoConSaldo, reciboDeuda.montoTotal, reciboDeuda.morasAcumuladas || 0);
+        for (const saldoId of selectedSaldosFavor) {
+            const saldo = pagoInfo.saldosAFavorDisponibles.find(s => s.id === saldoId)!;
+            const montoAUsarDeEsteSaldo = Math.min(saldo.montoTotal, deudaRestanteTrasSaldos);
+            deudaRestanteTrasSaldos -= montoAUsarDeEsteSaldo;
+            const nuevoMontoSaldo = saldo.montoTotal - montoAUsarDeEsteSaldo;
+            
+            const saldoDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${saldo.id}`);
+            batch.update(saldoDocRef, { montoTotal: nuevoMontoSaldo, estado: nuevoMontoSaldo < 0.01 ? "Pagado" : "aFavor" });
+        }
+        
+        let deudaAcumuladaAPagar = deudaOriginalTotal;
+        let pagoAplicadoASaldos = Math.min(deudaAcumuladaAPagar, saldosAplicadosTotal);
+        
+        for (const reciboDeuda of recibosDeudaOrdenados) {
+            if (pagoAplicadoASaldos <= 0) break;
+            const deudaTotalRecibo = reciboDeuda.montoTotal + (reciboDeuda.morasAcumuladas || 0);
+            const pagoConSaldo = Math.min(pagoAplicadoASaldos, deudaTotalRecibo);
+
+            const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(deudaTotalRecibo, pagoConSaldo, reciboDeuda.montoTotal, reciboDeuda.morasAcumuladas || 0);
             
             const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboDeuda.id}`);
             batch.update(docRef, { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras, estado: nuevoMonto < 0.01 && nuevasMoras < 0.01 ? "Pagado" : reciboDeuda.estado });
-            saldosAplicadosTotal -= pagoConSaldo;
+            pagoAplicadoASaldos -= pagoConSaldo;
         }
 
-        // Step 2: Update "saldos a favor" used
-        let saldoUsadoAcumulado = 0;
-        const deudaOriginalTotal = pagoInfo.totalDeudaSeleccionada;
-        for (const saldoId of selectedSaldosFavor) {
-            const saldo = pagoInfo.saldosAFavorDisponibles.find(s => s.id === saldoId)!;
-            const montoAUsarDeEsteSaldo = Math.min(saldo.montoTotal, deudaOriginalTotal - saldoUsadoAcumulado);
-            
-            if (montoAUsarDeEsteSaldo > 0) {
-                const nuevoMontoSaldo = saldo.montoTotal - montoAUsarDeEsteSaldo;
-                const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${saldo.id}`);
-                batch.update(docRef, { montoTotal: nuevoMontoSaldo, estado: nuevoMontoSaldo < 0.01 ? "Pagado" : "aFavor" });
-                saldoUsadoAcumulado += montoAUsarDeEsteSaldo;
-            }
-        }
-        
-        // Step 3: Apply cash/bank payment
+        // Step 2: Apply cash/bank payment
         if (montoAbonado > 0.01) {
              for (const reciboDeuda of recibosDeudaOrdenados) {
                 const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboDeuda.id}`);
@@ -315,7 +353,7 @@ export default function MisRecibosPage() {
             }
         }
 
-        // Step 4: Handle overpayment by creating a new "aFavor" receipt
+        // Step 3: Handle overpayment by creating a new "aFavor" receipt
         if (montoAbonado > 0.01) {
             const proximoPeriodoDate = addMonths(new Date(), 1);
             const proximoPeriodoId = format(proximoPeriodoDate, 'yyyy-MM') + '-AF';
@@ -447,7 +485,7 @@ export default function MisRecibosPage() {
                               <TableCell className="font-medium"><div className="flex items-center gap-1">{hasOlderReceipts && (<Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>{isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}<span className="sr-only">Expandir</span></Button>)}<span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span></div></TableCell>
                               <TableCell>{latestDueDate}</TableCell><TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell><TableCell className={cn("text-right font-bold", deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${deudaTotalNeta.toFixed(2)}`}</TableCell>
                               <TableCell className="text-center"><Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'aFavor' ? 'secondary' : 'destructive'} className={cn((estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') && 'bg-green-600', (estadoGeneral === 'aFavor') && 'bg-teal-500', (estadoGeneral === 'Moroso') && 'bg-orange-600', (estadoGeneral === 'Corte') && 'bg-red-800')}>{estadoGeneral}</Badge></TableCell>
-                              <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado, Array.from(deptoSelections))}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
+                              <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado)}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
                             </TableRow>
                             {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
                                 <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado').length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado').every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
@@ -497,10 +535,17 @@ export default function MisRecibosPage() {
                 <Form {...pagoForm}>
                 <form onSubmit={pagoForm.handleSubmit(handleConfirmarPago)} className="space-y-4">
                     <Separator />
-                    <div className="font-semibold text-lg text-center">Nuevo Total a Pagar: S/. {Math.max(0, (pagoInfo?.totalDeudaSeleccionada || 0) - Array.from(selectedSaldosFavor).reduce((sum, id) => sum + (pagoInfo?.saldosAFavorDisponibles.find(s => s.id === id)?.montoTotal || 0), 0)).toFixed(2)}</div>
-                    <FormField control={pagoForm.control} name="montoPagado" render={({ field }) => (<FormItem><FormLabel>Monto a Pagar (S/.)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} disabled={isProcessingPago || pagoForm.watch("metodoPago") === 'saldo_favor'} /></FormControl><FormMessage /></FormItem>)}/>
-                    <FormField control={pagoForm.control} name="metodoPago" render={({ field }) => (<FormItem><FormLabel>Método de Pago</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isProcessingPago}><FormControl><SelectTrigger><SelectValue placeholder="Seleccionar método" /></SelectTrigger></FormControl><SelectContent><SelectItem value="saldo_favor" disabled={true}>Saldo a Favor</SelectItem><SelectItem value="efectivo">Efectivo</SelectItem><SelectItem value="banco">Banco (Transferencia/Depósito)</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
-                    {pagoForm.watch("metodoPago") === 'banco' && (<FormField control={pagoForm.control} name="numeroOperacion" render={({ field }) => (<FormItem><FormLabel>Número de Operación</FormLabel><FormControl><Input placeholder="Ej: 123456789" {...field} disabled={isProcessingPago} /></FormControl><FormMessage /></FormItem>)} />)}
+                    <div className="font-semibold text-lg text-center">Nuevo Total a Pagar: S/. {deudaNetaAPagar.toFixed(2)}</div>
+                    
+                    <FormField control={pagoForm.control} name="montoPagado" render={({ field }) => (<FormItem><FormLabel>Monto a Pagar (S/.)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} disabled={isProcessingPago || deudaNetaAPagar < 0.01} /></FormControl><FormMessage /></FormItem>)}/>
+
+                    {deudaNetaAPagar > 0.009 && (
+                        <>
+                            <FormField control={pagoForm.control} name="metodoPago" render={({ field }) => (<FormItem><FormLabel>Método de Pago</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isProcessingPago}><FormControl><SelectTrigger><SelectValue placeholder="Seleccionar método" /></SelectTrigger></FormControl><SelectContent><SelectItem value="efectivo">Efectivo</SelectItem><SelectItem value="banco">Banco (Transferencia/Depósito)</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
+                            {pagoForm.watch("metodoPago") === 'banco' && (<FormField control={pagoForm.control} name="numeroOperacion" render={({ field }) => (<FormItem><FormLabel>Número de Operación</FormLabel><FormControl><Input placeholder="Ej: 123456789" {...field} disabled={isProcessingPago} /></FormControl><FormMessage /></FormItem>)} />)}
+                        </>
+                    )}
+
                     <DialogFooter className="pt-4"><Button type="button" variant="outline" onClick={() => setIsPagoDialogOpen(false)} disabled={isProcessingPago}>Cancelar</Button><Button type="submit" disabled={isProcessingPago}>{isProcessingPago && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar Pago</Button></DialogFooter>
                 </form>
                 </Form>
