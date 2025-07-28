@@ -38,7 +38,8 @@ export interface CalculoReciboItem {
   montoTotalReciboSoles: number;
   estadoEmision: 'Pendiente' | 'Generado' | 'Enviado' | 'Error';
   conceptosAplicados: { nombre: string; monto: number }[];
-  deudaAnteriorTotal?: number; // Added for Excel report
+  deudaAnteriorTotal?: number;
+  saldoAFavorTotal?: number; // Added for Excel report
 }
 
 interface BillingConfig {
@@ -261,7 +262,8 @@ export default function EmisionRecibosGeneralesPage() {
       setPrecioAguaMesActual(precioM3);
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const startOfBillingMonth = startOfMonth(billingPeriod.referenceDate);
+      const refDate = billingPeriod.referenceDate;
+      const startOfBillingMonth = startOfMonth(refDate);
       
       const qConceptos = firestoreQuery(conceptosCollRef, 
         orderBy("fechaCreacion", "desc")
@@ -274,7 +276,7 @@ export default function EmisionRecibosGeneralesPage() {
             if (c.frecuencia === 'fraccionado' && (c.mesesRestantesFraccionamiento ?? 0) > 0) return true;
             const creacion = (c.fechaCreacion as Timestamp)?.toDate();
             if (creacion && c.frecuencia === 'eliminar_al_facturar') {
-                return creacion >= startOfBillingMonth && creacion <= endOfMonth(billingPeriod.referenceDate);
+                return creacion >= startOfBillingMonth && creacion <= endOfMonth(refDate);
             }
             return false;
         });
@@ -318,7 +320,7 @@ export default function EmisionRecibosGeneralesPage() {
           });
         }
       }
-      allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto));
+      allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto, undefined, { numeric: true }));
       
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
@@ -403,7 +405,8 @@ export default function EmisionRecibosGeneralesPage() {
           montoTotalReciboSoles,
           estadoEmision, 
           conceptosAplicados: conceptosParaDisplay,
-          deudaAnteriorTotal
+          deudaAnteriorTotal,
+          saldoAFavorTotal,
         };
       });
       
@@ -590,7 +593,7 @@ export default function EmisionRecibosGeneralesPage() {
               totalAPagar: montoTotalConDeuda.toFixed(2),
               precioAguaM3: precioAguaMesActual,
               isHistorical: false,
-              lugaresDePago,
+              lugaresDePago: lugaresDePago,
           });
       }
       
@@ -613,13 +616,14 @@ export default function EmisionRecibosGeneralesPage() {
     if (!selectedCondominio || !billingPeriod) return;
 
     const dataForSheet = cierreMesData.map(item => {
-      const cargoMesActual = item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0);
+      const cargoMesActual = item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0) + (item.saldoAFavorTotal || 0);
       return {
         'Etapa': item.deptoInfo.etapaNombre || 'N/A',
         'Torre': item.deptoInfo.torreNombre || 'N/A',
         'Departamento': item.deptoInfo.numeroDepto || 'N/A',
         'Propietario': item.deptoInfo.nombreCliente || 'N/A',
         'Deuda Anterior (S/.)': item.deudaAnteriorTotal || 0,
+        'Saldo a Favor (S/.)': item.saldoAFavorTotal || 0,
         'Cargo del Mes (S/.)': cargoMesActual,
         'Total a Pagar (S/.)': item.montoTotalReciboSoles,
       };
@@ -636,6 +640,7 @@ export default function EmisionRecibosGeneralesPage() {
       { wch: 15 }, // Departamento
       { wch: 35 }, // Propietario
       { wch: 20 }, // Deuda Anterior
+      { wch: 20 }, // Saldo a Favor
       { wch: 20 }, // Cargo del Mes
       { wch: 20 }, // Total a Pagar
     ];
