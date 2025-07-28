@@ -419,7 +419,11 @@ export default function MisRecibosPage() {
                                 const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado';
                                 return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
-                                    <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell><TableCell className="py-1 text-xs text-right font-medium">{recibo.montoTotal.toFixed(2)}</TableCell><TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
+                                    <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
+                                    <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>
+                                      {recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}
+                                    </TableCell>
+                                    <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
                                     <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white')}>{recibo.estado}</Badge></TableCell>
                                 </TableRow>);
                             })}</TableBody></Table></div></div></TableCell></TableRow>)}
