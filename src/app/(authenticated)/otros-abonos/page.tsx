@@ -367,19 +367,14 @@ export default function EmisionRecibosGeneralesPage() {
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
           
-          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'Pendiente', 'aFavor']));
+          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'aFavor']));
           const snapshotHistoricos = await getDocs(qHistoricos);
                     
           snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
-              const periodoHistoricoLower = (reciboData.periodo || "").toLowerCase();
-              const billingPeriodLower = (billingPeriod.displayMonth || "").toLowerCase();
-
               if (reciboData.estado === 'aFavor') {
                   saldoAFavorTotal += (Number(reciboData.montoTotal) || 0);
-              } else if (reciboData.tipo === 'REF' && reciboData.estado === 'Pendiente' && periodoHistoricoLower === billingPeriodLower) {
-                conceptosParaDisplay.push({ nombre: reciboData.nombreConcepto || `Refinanciado (${reciboData.periodo})`, monto: Number(reciboData.montoTotal) || 0 });
-              } else if (reciboData.estado === 'Vencido') {
+              } else { // Vencido
                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
               }
           });
@@ -794,6 +789,9 @@ export default function EmisionRecibosGeneralesPage() {
           participacion: deptoInfo.participacion ?? null,
         };
 
+        const conceptosDelMes = receiptDetails.conceptosAplicados.filter(c => c.nombre !== 'Saldo a Favor' && c.nombre !== 'Deuda Anterior');
+        const montoMesActual = conceptosDelMes.reduce((sum, cargo) => sum + cargo.monto, 0);
+
         const dataToSave = {
             condominioIdAplicable: selectedCondominio.id,
             fechaGeneracion: Timestamp.now(),
@@ -804,9 +802,9 @@ export default function EmisionRecibosGeneralesPage() {
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
-            montoTotal: receiptDetails.montoTotalReciboSoles,
+            montoTotal: montoMesActual,
             consumoAguaM3: receiptDetails.consumoAguaM3,
-            conceptosAplicados: receiptDetails.conceptosAplicados,
+            conceptosAplicados: conceptosDelMes,
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
             precioAguaM3: precioAguaMesActual,
