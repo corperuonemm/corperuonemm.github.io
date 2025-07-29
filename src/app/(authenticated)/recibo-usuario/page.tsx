@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download, History, Eye, CheckCircle, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -94,6 +94,16 @@ interface HistoricalReceipt {
   fullData: any; // The full document data from Firestore
 }
 
+interface CalculatedReceiptData {
+  consumo: ConsumoData;
+  cargosDelMes: CargoItem[];
+  subtotalMes: number;
+  deudaAnterior: number;
+  saldoAFavor: number;
+  totalAPagar: string;
+}
+
+
 export default function ReciboUsuarioPage() {
   const { role } = useAuth();
   const { selectedCondominio, isLoadingCondominio: isLoadingCondominioContext } = useCondominio();
@@ -105,7 +115,7 @@ export default function ReciboUsuarioPage() {
   // State for current month preview
   const [selectedDepartamentoId, setSelectedDepartamentoId] = useState<string | undefined>();
   const [currentDepartamento, setCurrentDepartamento] = useState<DepartamentoInfoPDF | undefined>();
-  const [calculatedReceiptData, setCalculatedReceiptData] = useState<{ consumo: ConsumoData; cargos: CargoItem[]; totalAPagar: string; } | null>(null);
+  const [calculatedReceiptData, setCalculatedReceiptData] = useState<CalculatedReceiptData | null>(null);
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
   
   // State for historical receipts section
@@ -302,9 +312,9 @@ export default function ReciboUsuarioPage() {
       const consumoAguaM3 = (depto.lectura_actual_contometro && depto.lectura_anterior_contometro) ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
       const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
 
-      const cargos: CargoItem[] = [];
+      const cargosDelMes: CargoItem[] = [];
       if (costoAguaSoles > 0 && precioM3 !== null) {
-        cargos.push({ concepto: `Consumo agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
+        cargosDelMes.push({ concepto: `Consumo agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
       }
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
@@ -348,7 +358,7 @@ export default function ReciboUsuarioPage() {
               nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
           }
 
-          cargos.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
+          cargosDelMes.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
         }
       });
       
@@ -382,24 +392,21 @@ export default function ReciboUsuarioPage() {
       }
 
       if (deudaFraccionadaMes > 0) {
-        cargos.push({ concepto: nombreConceptoFraccionado, monto: deudaFraccionadaMes.toFixed(2)});
+        cargosDelMes.push({ concepto: nombreConceptoFraccionado, monto: deudaFraccionadaMes.toFixed(2)});
       }
 
-      if (deudaAnteriorTotal > 0) {
-        cargos.push({ concepto: 'Deuda Anterior', monto: deudaAnteriorTotal.toFixed(2) });
-      }
-
-      if (saldoAFavorTotal > 0) {
-        cargos.push({ concepto: 'Saldo a Favor', monto: (-saldoAFavorTotal).toFixed(2) });
-      }
-
-      const totalAPagar = cargos.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
+      const subtotalMes = cargosDelMes.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
+      const totalAPagar = subtotalMes + deudaAnteriorTotal - saldoAFavorTotal;
 
       setCalculatedReceiptData({
         consumo: { anterior: `${depto.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`, actual: `${depto.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`, total: `${consumoAguaM3.toFixed(3)} m³`, totalNumerico: consumoAguaM3 },
-        cargos: cargos,
+        cargosDelMes,
+        subtotalMes,
+        deudaAnterior: deudaAnteriorTotal,
+        saldoAFavor: saldoAFavorTotal,
         totalAPagar: totalAPagar.toFixed(2),
       });
+
     } catch (error) { 
       console.error("Error al Calcular Recibo:", error);
       toast({ title: "Error al Calcular Recibo", variant: "destructive" }); 
@@ -433,6 +440,7 @@ export default function ReciboUsuarioPage() {
             const suministrosSnapshot = await getDocs(suministrosAguaQuery);
             const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
                 const data = doc.data() as SuministroAguaDataFirestore;
+                // Find the supply record where the etapaId of a detailed reading matches the department's etapaId
                 return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === deptoInfoSnapshot.etapaId);
             });
             if (suministroCorrecto) {
@@ -460,12 +468,22 @@ export default function ReciboUsuarioPage() {
             lugaresDePago: lugaresDePago,
         };
     } else if (currentDepartamento && calculatedReceiptData && selectedCondominio && calculatedReceiptDates) {
+        const fullCargosList: CargoItem[] = [
+          ...calculatedReceiptData.cargosDelMes,
+        ];
+        if (calculatedReceiptData.deudaAnterior > 0) {
+          fullCargosList.push({ concepto: 'Deuda Anterior', monto: calculatedReceiptData.deudaAnterior.toFixed(2) });
+        }
+        if (calculatedReceiptData.saldoAFavor > 0) {
+          fullCargosList.push({ concepto: 'Saldo a Favor', monto: `-${calculatedReceiptData.saldoAFavor.toFixed(2)}` });
+        }
+
         pdfData = {
             condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
             departamento: currentDepartamento,
             receiptDates: calculatedReceiptDates,
             consumo: calculatedReceiptData.consumo,
-            cargos: calculatedReceiptData.cargos,
+            cargos: fullCargosList,
             totalAPagar: calculatedReceiptData.totalAPagar,
             precioAguaM3: precioAguaM3,
             isHistorical: false,
@@ -608,7 +626,10 @@ export default function ReciboUsuarioPage() {
                     isLoadingBillingConfig={isLoadingBillingConfig}
                     totalAreaPropiedadesCliente={(currentDepartamento?.unidades || []).reduce((s, u) => s + (u.area || 0), 0)}
                     consumoData={calculatedReceiptData.consumo}
-                    cargosData={calculatedReceiptData.cargos}
+                    cargosDelMes={calculatedReceiptData.cargosDelMes}
+                    subtotalMes={calculatedReceiptData.subtotalMes}
+                    deudaAnterior={calculatedReceiptData.deudaAnterior}
+                    saldoAFavor={calculatedReceiptData.saldoAFavor}
                     totalAPagarData={calculatedReceiptData.totalAPagar}
                     verificacionImagenUrl={currentDepartamento.url_foto_lectura_actual}
                     verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
@@ -672,7 +693,10 @@ export default function ReciboUsuarioPage() {
                         total: `${(historicalReceiptToPreview.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                         totalNumerico: historicalReceiptToPreview.consumoAguaM3 ?? 0,
                     }}
-                    cargosData={(historicalReceiptToPreview.conceptosAplicados || []).map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) }))}
+                    cargosDelMes={(historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor')}
+                    subtotalMes={(historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor').reduce((sum: number, c: any) => sum + (c.monto || 0), 0)}
+                    deudaAnterior={historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Deuda Anterior')?.monto || 0}
+                    saldoAFavor={Math.abs(historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Saldo a Favor')?.monto || 0)}
                     totalAPagarData={(historicalReceiptToPreview.montoTotal ?? 0).toFixed(2)}
                     precioAguaM3={historicalReceiptToPreview.precioAguaM3 || null}
                     isHistorical={true}

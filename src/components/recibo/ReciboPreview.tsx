@@ -31,7 +31,10 @@ export interface ReciboPreviewProps {
   isLoadingBillingConfig: boolean;
   totalAreaPropiedadesCliente: number;
   consumoData: ConsumoData;
-  cargosData: CargoItem[];
+  cargosDelMes: CargoItem[]; // Renamed from cargosData
+  subtotalMes: number; // New prop
+  deudaAnterior: number; // New prop
+  saldoAFavor: number; // New prop
   totalAPagarData: string;
   verificacionImagenUrl?: string | null; 
   verificacionImagenUrlAnterior?: string | null; 
@@ -48,7 +51,10 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
   isLoadingBillingConfig,
   totalAreaPropiedadesCliente,
   consumoData,
-  cargosData,
+  cargosDelMes, // Using new prop
+  subtotalMes, // Using new prop
+  deudaAnterior, // Using new prop
+  saldoAFavor, // Using new prop
   totalAPagarData,
   verificacionImagenUrl,
   verificacionImagenUrlAnterior,
@@ -135,9 +141,29 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 
           {/* Columna Derecha: Cargos */}
           <div className="flex flex-col gap-4">
-            <SeccionCargos cargos={cargosData} />
+            <SeccionCargos cargos={cargosDelMes} subtotalMes={subtotalMes} />
           </div>
         </div>
+        
+        {/* New rows for Deuda/Saldo a Favor */}
+        {(deudaAnterior > 0 || saldoAFavor > 0) && (
+          <div className="flex justify-end mb-4">
+            <div className="w-full md:w-1/2 space-y-1">
+              {deudaAnterior > 0 && (
+                <div className="flex justify-between items-center text-xs p-1.5 bg-destructive/10 rounded-md">
+                  <span className="font-semibold text-destructive">DEUDA ANTERIOR</span>
+                  <span className="font-semibold text-destructive">S/. {deudaAnterior.toFixed(2)}</span>
+                </div>
+              )}
+              {saldoAFavor > 0 && (
+                 <div className="flex justify-between items-center text-xs p-1.5 bg-green-100 dark:bg-green-900/40 rounded-md">
+                  <span className="font-semibold text-green-700 dark:text-green-300">SALDO A FAVOR</span>
+                  <span className="font-semibold text-green-700 dark:text-green-300">- S/. {saldoAFavor.toFixed(2)}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         <BarraTotal total={totalAPagarData} />
         
