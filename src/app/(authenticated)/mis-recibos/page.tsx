@@ -3,7 +3,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -84,7 +84,7 @@ interface BillingConfig {
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
-type SortOption = 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor';
+type SortOption = 'default' | 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor';
 
 
 // --- Zod Schemas ---
@@ -94,9 +94,10 @@ const pagoSchema = z.object({
   numeroOperacion: z.string().optional(),
 }).refine(data => data.metodoPago === 'banco' ? (data.numeroOperacion && data.numeroOperacion.trim() !== '') : true, {
   message: "El número de operación es obligatorio para pagos por banco.", path: ["numeroOperacion"],
-}).refine(data => (data.montoPagado || 0) > 0 ? data.metodoPago : true, {
+}).refine(data => (data.montoPagado || 0) > 0.009 ? data.metodoPago : true, {
   message: "Debes seleccionar un método de pago si el monto a pagar es mayor a cero.", path: ["metodoPago"],
 });
+
 type PagoFormValues = z.infer<typeof pagoSchema>;
 
 const fraccionamientoSchema = z.object({
@@ -134,7 +135,7 @@ export default function MisRecibosPage() {
   const [torres, setTorres] = useState<TorreInfo[]>([]);
   const [selectedEtapa, setSelectedEtapa] = useState<string>("all");
   const [selectedTorre, setSelectedTorre] = useState<string>("all");
-  const [sortOption, setSortOption] = useState<SortOption>('deuda-desc');
+  const [sortOption, setSortOption] = useState<SortOption>('default');
 
 
   const pagoForm = useForm<PagoFormValues>({ resolver: zodResolver(pagoSchema), defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" } });
@@ -254,8 +255,9 @@ export default function MisRecibosPage() {
         case 'deuda-asc': result.sort((a, b) => a.deudaTotalNeta - b.deudaTotalNeta); break;
         case 'alfabetico': result.sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto)); break;
         case 'saldo-favor': result.sort((a, b) => (a.deudaTotalNeta < 0 ? -1 : 1) - (b.deudaTotalNeta < 0 ? -1 : 1) || b.deudaTotalNeta - a.deudaTotalNeta); break;
-        case 'deuda-desc':
-        default: result.sort((a, b) => b.deudaTotalNeta - a.deudaTotalNeta); break;
+        case 'deuda-desc': result.sort((a, b) => b.deudaTotalNeta - a.deudaTotalNeta); break;
+        case 'default':
+        default: break; 
     }
     return result;
   }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, sortOption]);
@@ -272,7 +274,7 @@ export default function MisRecibosPage() {
     setIsProcessingPago(true);
     const { etapaId, torreId, deptoId } = pagoInfo.deptoInfo;
     
-    let montoAbonado = values.montoPagado;
+    let montoAbonado = values.montoPagado || 0;
     let saldosAplicadosTotal = saldoFavorSeleccionadoTotal;
 
     const batch = writeBatch(db);
@@ -426,6 +428,7 @@ export default function MisRecibosPage() {
                   <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
+                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro (por defecto)</div></SelectItem>
                       <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
                       <SelectItem value="deuda-asc"><div className="flex items-center gap-2"><ArrowUpWideNarrow className="h-4 w-4"/>Deuda (Menor a Mayor)</div></SelectItem>
                       <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
@@ -450,8 +453,8 @@ export default function MisRecibosPage() {
                         if (group.deudaTotalNeta < 0) estadoGeneral = 'aFavor';
 
                         const isExpanded = expandedRows.has(group.deptoInfo.id); const hasOlderReceipts = group.receipts.length > 0;
-                        const puedePagar = totalSeleccionado > 0;
-                        const puedeFraccionarTotal = puedeFraccionar && totalSeleccionado > 0;
+                        const puedePagar = totalSeleccionado > 0.009;
+                        const puedeFraccionarTotal = puedeFraccionar && totalSeleccionado > 0.009;
 
                         return (<React.Fragment key={group.deptoInfo.id}>
                             <TableRow className={estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
@@ -536,3 +539,4 @@ export default function MisRecibosPage() {
     
 
     
+
