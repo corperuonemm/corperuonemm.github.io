@@ -1,4 +1,3 @@
-
 'use client'; 
 
 import jsPDF from 'jspdf';
@@ -277,7 +276,7 @@ export async function appendReceiptToDocument(
     const tableBody = cargosDelMes.map(cargo => [cargo.concepto, cargo.monto]);
     
     // Create a copy of the body for the footer calculation, in case we need to filter
-    let footerRows = [
+    const footerRows = [
       [{ content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/. ${subtotalMes.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }]
     ];
     
