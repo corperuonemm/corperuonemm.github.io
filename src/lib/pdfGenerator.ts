@@ -65,7 +65,10 @@ export async function appendReceiptToDocument(
     departamento,
     receiptDates,
     consumo,
-    cargos,
+    cargosDelMes,
+    subtotalMes,
+    deudaAnterior,
+    saldoAFavor,
     totalAPagar,
     precioAguaM3,
     isHistorical = false,
@@ -75,7 +78,10 @@ export async function appendReceiptToDocument(
     departamento: DepartamentoInfoPDF | undefined;
     receiptDates: CalculatedReceiptDates | null;
     consumo: ConsumoData;
-    cargos: CargoItem[];
+    cargosDelMes: CargoItem[];
+    subtotalMes: number;
+    deudaAnterior: number;
+    saldoAFavor: number;
     totalAPagar: string;
     precioAguaM3: number | null;
     isHistorical?: boolean;
@@ -268,14 +274,37 @@ export async function appendReceiptToDocument(
       leftTableEndY = (doc as any).lastAutoTable.finalY;
     }
 
+    const tableBody = cargosDelMes.map(cargo => [cargo.concepto, cargo.monto]);
+    
+    // Create a copy of the body for the footer calculation, in case we need to filter
+    let footerRows = [
+      [{ content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/. ${subtotalMes.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }]
+    ];
+    
+    if (deudaAnterior > 0) {
+      footerRows.push([
+        { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
+        { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
+      ]);
+    }
+
+    if (saldoAFavor > 0) {
+      footerRows.push([
+        { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }, // Green color for credit
+        { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
+      ]);
+    }
+
     autoTable(doc, {
       startY: tablesStartY,
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
-      body: cargos.map(cargo => [cargo.concepto, cargo.monto]),
+      body: tableBody,
+      foot: footerRows,
       theme: 'grid', tableWidth: mainColumnWidth,
       margin: { left: rightColumnX },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
+      footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
       columnStyles: { 1: { halign: 'right' } }
     });
     const rightTableEndY = (doc as any).lastAutoTable.finalY;
