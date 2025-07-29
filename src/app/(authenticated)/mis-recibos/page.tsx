@@ -3,7 +3,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, SortAlphaDown, Gift } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -428,7 +428,7 @@ export default function MisRecibosPage() {
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
                       <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
                       <SelectItem value="deuda-asc"><div className="flex items-center gap-2"><ArrowUpWideNarrow className="h-4 w-4"/>Deuda (Menor a Mayor)</div></SelectItem>
-                      <SelectItem value="alfabetico"><div className="flex items-center gap-2"><SortAlphaDown className="h-4 w-4"/>Alfabético</div></SelectItem>
+                      <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="saldo-favor"><div className="flex items-center gap-2"><Gift className="h-4 w-4"/>Con Saldo a Favor</div></SelectItem>
                   </SelectContent></Select></div>
               </CardContent>
@@ -464,7 +464,7 @@ export default function MisRecibosPage() {
                                 <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'aFavor').length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'aFavor').every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
                                 <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead><TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead><TableHead className="h-8 text-xs text-center">Estado</TableHead>
                             </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
-                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && !recibo.esFavor;
+                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'aFavor';
                                 return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
                                     <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
@@ -533,4 +533,6 @@ export default function MisRecibosPage() {
   );
 }
       
+    
+
     
