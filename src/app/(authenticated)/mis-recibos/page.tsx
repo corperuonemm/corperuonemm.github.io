@@ -3,7 +3,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -237,12 +237,15 @@ export default function MisRecibosPage() {
   }, [selectedCondominio, toast, billingConfig]);
 
   useEffect(() => { if (!isLoadingCondominio && !isLoadingConfig) fetchReceipts(); }, [isLoadingCondominio, isLoadingConfig, selectedCondominio, fetchReceipts]);
+  
+  const normalizeString = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   const filteredAndSortedRecibos = useMemo(() => {
     let result = [...groupedRecibos];
     // Filtering
     if (searchTerm) {
-        result = result.filter(g => g.deptoInfo.nombreCompleto.toLowerCase().includes(searchTerm.toLowerCase()));
+        const normalizedSearchTerm = normalizeString(searchTerm);
+        result = result.filter(g => normalizeString(g.deptoInfo.nombreCompleto).includes(normalizedSearchTerm));
     }
     if (selectedEtapa !== 'all') {
         result = result.filter(g => g.deptoInfo.etapaId === selectedEtapa);
@@ -261,6 +264,14 @@ export default function MisRecibosPage() {
     }
     return result;
   }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, sortOption]);
+  
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setSelectedEtapa("all");
+    setSelectedTorre("all");
+    setSortOption("default");
+  };
+
 
   const handleOpenPagoDialog = (deptoInfo: DeptoInfo, recibosDeuda: ReceiptInfo[], saldosAFavorDisponibles: ReceiptInfo[], totalDeudaSeleccionada: number) => { 
     setPagoInfo({ deptoInfo, totalDeudaSeleccionada, recibosDeuda, saldosAFavorDisponibles });
@@ -404,7 +415,7 @@ export default function MisRecibosPage() {
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
   const handleSelectAllPending = (deptoId: string, receipts: ReceiptInfo[]) => {
-    const pendingReceiptIds = receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'aFavor').map(r => r.id);
+    const pendingReceiptIds = receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).map(r => r.id);
     setSelectedReceipts(prev => {
       const newMap = new Map(prev); const currentSelections = newMap.get(deptoId) || new Set(); const allPendingSelected = pendingReceiptIds.every(id => currentSelections.has(id));
       const newSelections = new Set(currentSelections);
@@ -423,8 +434,8 @@ export default function MisRecibosPage() {
           <>
             <Card className="shadow-lg rounded-2xl">
               <CardHeader><CardTitle>Filtros y Búsqueda</CardTitle></CardHeader>
-              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-                  <div className="space-y-1"><Label htmlFor="search-depto">Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input id="search-depto" placeholder="Nombre o N° de Depto..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 items-end">
+                  <div className="space-y-1 md:col-span-2 lg:col-span-1"><Label htmlFor="search-depto">Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input id="search-depto" placeholder="Nombre o N° de Depto..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
                   <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
@@ -434,6 +445,7 @@ export default function MisRecibosPage() {
                       <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="saldo-favor"><div className="flex items-center gap-2"><Gift className="h-4 w-4"/>Con Saldo a Favor</div></SelectItem>
                   </SelectContent></Select></div>
+                  <div className="space-y-1"><Button onClick={handleResetFilters} variant="outline" className="w-full"><RefreshCw className="mr-2 h-4 w-4"/>Restablecer</Button></div>
               </CardContent>
             </Card>
 
@@ -464,10 +476,10 @@ export default function MisRecibosPage() {
                               <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado)}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
                             </TableRow>
                             {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
-                                <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'aFavor').length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'aFavor').every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
+                                <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
                                 <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead><TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead><TableHead className="h-8 text-xs text-center">Estado</TableHead>
                             </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
-                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'aFavor';
+                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && !recibo.esFavor;
                                 return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
                                     <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
@@ -539,4 +551,5 @@ export default function MisRecibosPage() {
     
 
     
+
 
