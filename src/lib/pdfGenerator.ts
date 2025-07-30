@@ -293,33 +293,31 @@ export async function appendReceiptToDocument(
     });
     let rightTableEndY = (doc as any).lastAutoTable.finalY;
 
-    if (deudaAnterior > 0) {
-      autoTable(doc, {
-        startY: rightTableEndY,
-        body: [[
+    if (deudaAnterior > 0 || saldoAFavor > 0) {
+      const summaryBody = [];
+      if (deudaAnterior > 0) {
+        summaryBody.push([
           { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
           { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
-        ]],
-        theme: 'plain', tableWidth: mainColumnWidth,
+        ]);
+      }
+      if (saldoAFavor > 0) {
+        summaryBody.push([
+          { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
+          { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
+        ]);
+      }
+      autoTable(doc, {
+        startY: rightTableEndY,
+        body: summaryBody,
+        theme: 'plain',
+        tableWidth: mainColumnWidth,
         margin: { left: rightColumnX },
-        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 4, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
+        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 2, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
       });
       rightTableEndY = (doc as any).lastAutoTable.finalY;
     }
 
-    if (saldoAFavor > 0) {
-      autoTable(doc, {
-        startY: rightTableEndY,
-        body: [[
-          { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
-          { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
-        ]],
-        theme: 'plain', tableWidth: mainColumnWidth,
-        margin: { left: rightColumnX },
-        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 2, right: tableCellPadding, bottom: 2, left: tableCellPadding}},
-      });
-      rightTableEndY = (doc as any).lastAutoTable.finalY;
-    }
 
     currentY = Math.max(leftTableEndY, rightTableEndY) + 15;
     
