@@ -133,7 +133,7 @@ export async function appendReceiptToDocument(
     currentY = headerBoxY + 15;
     
     const logoBoxWidth = 65; 
-    const logoBoxHeight = 55;
+    const logoBoxHeight = 56;
     const logoX = margin + 15;
     const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
     
