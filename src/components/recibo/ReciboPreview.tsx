@@ -141,7 +141,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 
           {/* Columna Derecha: Cargos */}
           <div className="flex flex-col gap-4">
-            <SeccionCargos cargos={cargosDelMes} subtotalMes={subtotalMes} />
+            <SeccionCargos cargos={cargosDelMes || []} subtotalMes={subtotalMes} />
           </div>
         </div>
         

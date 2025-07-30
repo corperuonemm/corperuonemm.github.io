@@ -27,7 +27,7 @@ const SeccionCargos: React.FC<SeccionCargosProps> = ({ cargos, subtotalMes }) =>
             </tr>
           </thead>
           <tbody>
-            {cargos.length > 0 ? (
+            {(cargos || []).length > 0 ? (
               cargos.map((cargo, index) => (
                 <tr key={index} className={`border-b border-border hover:bg-muted/30 print:border-gray-300 ${index === cargos.length -1 ? 'last:border-b-0' : ''}`}>
                   <td className="p-1 sm:p-1.5 border-r border-border print:border-gray-300">{cargo.concepto}</td>
@@ -40,7 +40,7 @@ const SeccionCargos: React.FC<SeccionCargosProps> = ({ cargos, subtotalMes }) =>
               </tr>
             )}
           </tbody>
-          {cargos.length > 0 && (
+          {(cargos || []).length > 0 && (
             <tfoot className="bg-primary/5 print:bg-gray-100">
                 <tr>
                     <td className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">SUBTOTAL MES ACTUAL</td>
