@@ -116,7 +116,10 @@ export async function appendReceiptToDocument(
     const margin = 30;
     let currentY = 0;
     const columnGap = 20;
-    const mainColumnWidth = (pageWidth - 2 * margin - columnGap) / 2;
+    const availableWidth = pageWidth - 2 * margin - columnGap;
+    const leftColumnWidth = availableWidth * 0.45;  // Left column gets 45%
+    const rightColumnWidth = availableWidth * 0.55; // Right column gets 55%
+
 
     const fontSizeTitle = 10, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
           fontSizeSectionTitle = 10, fontSizeRegular = 9, fontSizeSmall = 8, fontSizeTable = 8,
@@ -165,7 +168,7 @@ export async function appendReceiptToDocument(
 
     // --- INFO & DETALLES ---
     let leftColumnY = currentY, rightColumnY = currentY;
-    const rightColumnX = margin + mainColumnWidth + columnGap;
+    const rightColumnX = margin + leftColumnWidth + columnGap;
     
     // --- CLIENTE ---
     doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("CLIENTE", margin, leftColumnY);
@@ -200,7 +203,7 @@ export async function appendReceiptToDocument(
     currentY = Math.max(leftColumnY, rightColumnY) + 25;
     
     if (!isHistorical) {
-      const photoBoxWidth = mainColumnWidth;
+      const photoBoxWidth = leftColumnWidth;
       const photoBoxHeight = photoBoxWidth * (3 / 4);
 
       // Function to draw image centered
@@ -230,7 +233,7 @@ export async function appendReceiptToDocument(
       // LECTURA ACTUAL
       const imgActualData = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
-      drawCenteredImage(imgActualData, rightColumnX, currentY + 10, photoBoxWidth, photoBoxHeight, 'FOTO ACTUAL');
+      drawCenteredImage(imgActualData, rightColumnX, currentY + 10, rightColumnWidth, photoBoxHeight, 'FOTO ACTUAL');
 
       currentY += photoBoxHeight + 25;
     }
@@ -250,7 +253,7 @@ export async function appendReceiptToDocument(
           [{content: 'CONSUMO TOTAL', styles: {halign: 'left', fontStyle: 'bold'}}, {content: consumo.total, styles: {fontStyle: 'bold', halign: 'right'}}],
           [{content: 'PRECIO POR M³', styles: {halign: 'left', fontStyle: 'bold'}}, {content: displayPrecioAguaM3, styles: {fontStyle: 'bold', halign: 'right'}}],
       ],
-      theme: 'grid', tableWidth: mainColumnWidth,
+      theme: 'grid', tableWidth: leftColumnWidth,
       margin: { left: margin },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
@@ -267,7 +270,7 @@ export async function appendReceiptToDocument(
         foot: [
             [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
         ],
-        theme: 'grid', tableWidth: mainColumnWidth,
+        theme: 'grid', tableWidth: leftColumnWidth,
         margin: { left: margin },
         styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
         headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
@@ -288,7 +291,7 @@ export async function appendReceiptToDocument(
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
       body: tableBody,
       foot: footerRows,
-      theme: 'grid', tableWidth: mainColumnWidth,
+      theme: 'grid', tableWidth: rightColumnWidth,
       margin: { left: rightColumnX },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
@@ -316,7 +319,7 @@ export async function appendReceiptToDocument(
         startY: rightTableEndY + 5,
         body: summaryBody,
         theme: 'plain',
-        tableWidth: mainColumnWidth,
+        tableWidth: rightColumnWidth,
         margin: { left: rightColumnX },
         styles: { fontSize: fontSizeTable, cellPadding: {top: 2, right: 4, bottom: 2, left: 4} },
         didDrawPage: (data) => {
@@ -324,7 +327,7 @@ export async function appendReceiptToDocument(
             doc.setDrawColor(...themeColors.borderRgb);
             doc.setLineWidth(1);
             const height = data.cursor.y - data.table.startY + 10;
-            doc.roundedRect(data.settings.margin.left || 0, data.table.startY - 5, mainColumnWidth, height, 5, 5, 'S');
+            doc.roundedRect(data.settings.margin.left || 0, data.table.startY - 5, rightColumnWidth, height, 5, 5, 'S');
           }
         }
       });
@@ -364,12 +367,12 @@ export async function appendReceiptToDocument(
     doc.setTextColor(...themeColors.foregroundRgb).setFontSize(fontSizeRegular).setFont('helvetica', 'normal');
     
     const lugaresDePagoTexto = (lugaresDePago && lugaresDePago.length > 0) ? lugaresDePago.join('\n') : 'No especificado';
-    const textLines = doc.splitTextToSize(lugaresDePagoTexto, mainColumnWidth); 
+    const textLines = doc.splitTextToSize(lugaresDePagoTexto, leftColumnWidth); 
     doc.text(textLines, margin, leftPayY);
     
     const rightPayYStart = currentY;
     const paymentBoxX = rightColumnX;
-    const paymentBoxCenter = paymentBoxX + mainColumnWidth / 2;
+    const paymentBoxCenter = paymentBoxX + rightColumnWidth / 2;
     
     const titularText = `Titular: ${datosPago?.titular || 'N/A'}`;
     const bancoText = `Banco: ${datosPago?.banco || 'N/A'}`;
@@ -382,14 +385,14 @@ export async function appendReceiptToDocument(
     let requiredTextHeight = 0;
     
     paymentInfoTexts.forEach(text => {
-        const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
+        const lines = doc.splitTextToSize(text, rightColumnWidth - 20);
         requiredTextHeight += lines.length * lineHeight;
     });
 
     const titleHeight = 12;
     const paymentBoxHeight = titleHeight + requiredTextHeight + textBlockPadding; 
     
-    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, mainColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
+    doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setFillColor(...themeColors.card).roundedRect(paymentBoxX, currentY - 8, rightColumnWidth, paymentBoxHeight, roundedCornerRadius, roundedCornerRadius, 'S');
 
     const contentBlockHeight = titleHeight + requiredTextHeight;
     let textStartY = (rightPayYStart - 8) + (paymentBoxHeight - contentBlockHeight) / 2;
@@ -399,7 +402,7 @@ export async function appendReceiptToDocument(
 
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     paymentInfoTexts.forEach(text => {
-        const lines = doc.splitTextToSize(text, mainColumnWidth - 20);
+        const lines = doc.splitTextToSize(text, rightColumnWidth - 20);
         doc.text(lines, paymentBoxCenter, textStartY, { align: 'center' });
         textStartY += lines.length * lineHeight;
     });
