@@ -320,9 +320,12 @@ export async function appendReceiptToDocument(
         margin: { left: rightColumnX },
         styles: { fontSize: fontSizeTable, cellPadding: {top: 2, right: 4, bottom: 2, left: 4} },
         didDrawPage: (data) => {
+          if (data.cursor) {
             doc.setDrawColor(...themeColors.borderRgb);
             doc.setLineWidth(1);
-            doc.roundedRect(data.settings.margin.left || 0, data.table.startY - 5, mainColumnWidth, data.cursor.y - data.table.startY + 10, 5, 5, 'S');
+            const height = data.cursor.y - data.table.startY + 10;
+            doc.roundedRect(data.settings.margin.left || 0, data.table.startY - 5, mainColumnWidth, height, 5, 5, 'S');
+          }
         }
       });
       rightTableEndY = (doc as any).lastAutoTable.finalY + 5;
@@ -438,3 +441,4 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
+
