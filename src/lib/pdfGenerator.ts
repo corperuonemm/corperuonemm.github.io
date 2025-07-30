@@ -293,7 +293,7 @@ export async function appendReceiptToDocument(
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: mainColumnWidth - 85 }, 1: { halign: 'right', cellWidth: 70 } }
+      columnStyles: { 1: { halign: 'right' } }
     });
     let rightTableEndY = (doc as any).lastAutoTable.finalY;
     
