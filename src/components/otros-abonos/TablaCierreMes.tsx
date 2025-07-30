@@ -18,6 +18,7 @@ interface CalculoReciboItem {
   };
   montoTotalReciboSoles: number;
   estadoEmision: 'Pendiente' | 'Generado' | 'Enviado' | 'Error';
+  precioAguaM3Aplicado: number | null; // Added
 }
 
 interface TablaCierreMesProps {
@@ -47,6 +48,7 @@ const TablaCierreMes: React.FC<TablaCierreMesProps> = ({ cierreMesData, isLoadin
                 <TableRow>
                   <TableHead className="min-w-[250px]">Propietario / Depto.</TableHead>
                   <TableHead className="text-right">Total Recibo (S/.)</TableHead>
+                  <TableHead className="text-right">Precio m³ (S/.)</TableHead> {/* New Column */}
                   <TableHead className="text-center">Estado</TableHead>
                   <TableHead className="text-center">Acciones</TableHead>
                 </TableRow>
@@ -61,6 +63,9 @@ const TablaCierreMes: React.FC<TablaCierreMesProps> = ({ cierreMesData, isLoadin
                         <div className="text-xs text-muted-foreground">{item.deptoInfo.etapaNombre} - {item.deptoInfo.torreNombre} - {item.deptoInfo.numeroDepto}</div>
                       </TableCell>
                       <TableCell className="text-right font-semibold text-primary">{item.montoTotalReciboSoles.toFixed(2)}</TableCell>
+                       <TableCell className="text-right text-xs text-muted-foreground">
+                        {item.precioAguaM3Aplicado !== null ? item.precioAguaM3Aplicado.toFixed(3) : 'N/A'}
+                      </TableCell>
                       <TableCell className="text-center">
                         <span className={`px-2 py-0.5 text-xs rounded-full ${item.estadoEmision === 'Pendiente' ? 'bg-amber-100 text-amber-700' : item.estadoEmision === 'Generado' ? 'bg-blue-100 text-blue-700' : item.estadoEmision === 'Enviado' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                           {item.estadoEmision}

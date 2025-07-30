@@ -23,10 +23,10 @@ import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 
 // Type Imports
-import type { ConceptoHistorialItem as ConceptoGastoData } from '@/app/(authenticated)/facturacion-individual/page';
+import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -34,6 +34,7 @@ export interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
   costoAguaSoles: number;
+  precioAguaM3Aplicado: number | null; // Added
   totalOtrosConceptosSoles: number;
   montoTotalReciboSoles: number;
   estadoEmision: 'Pendiente' | 'Generado' | 'Enviado' | 'Error';
@@ -57,7 +58,6 @@ export default function EmisionRecibosGeneralesPage() {
 
   const [cierreMesData, setCierreMesData] = useState<CalculoReciboItem[]>([]);
   const [isLoadingCierre, setIsLoadingCierre] = useState(false);
-  const [precioAguaMesActual, setPrecioAguaMesActual] = useState<number | null>(null);
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   
   const [reciboParaVisualizar, setReciboParaVisualizar] = useState<CalculoReciboItem | null>(null);
@@ -146,8 +146,6 @@ export default function EmisionRecibosGeneralesPage() {
                 const today = startOfDay(new Date());
                 let refDate = configData.fechaEmision.toDate();
                 
-                // If today is before the emission day of the current month,
-                // it means we are still in the cycle of the *previous* month.
                 if (today < refDate) {
                   refDate = subMonths(refDate, 1);
                 }
@@ -246,20 +244,19 @@ export default function EmisionRecibosGeneralesPage() {
   
   const fetchDatosParaCierre = useCallback(async () => {
     if (!selectedCondominio?.id || !billingPeriod) {
-      setCierreMesData([]); setPrecioAguaMesActual(null); 
+      setCierreMesData([]);
       return;
     }
     setIsLoadingCierre(true);
 
     try {
-      let precioM3: number | null = null;
-      const suministrosAguaQuery = firestoreQuery( collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc") );
+      // Fetch all active water supply data for the month once
+      const suministrosAguaQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
-      if (!suministrosSnapshot.empty) {
-        const ultimoSuministro = suministrosSnapshot.docs[0].data();
-        if (ultimoSuministro.precioAguaM3Calculado) precioM3 = ultimoSuministro.precioAguaM3Calculado;
-      }
-      setPrecioAguaMesActual(precioM3);
+      const suministrosDataMap = new Map<string, SuministroAguaDataFirestore>();
+      suministrosSnapshot.forEach(doc => {
+        suministrosDataMap.set(doc.id, doc.data() as SuministroAguaDataFirestore);
+      });
 
       const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
       const refDate = billingPeriod.referenceDate;
@@ -323,6 +320,15 @@ export default function EmisionRecibosGeneralesPage() {
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto, undefined, { numeric: true }));
       
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
+        // Find the correct water price for this department's stage
+        let precioM3: number | null = null;
+        for (const suministro of suministrosDataMap.values()) {
+            if (suministro.lecturasEtapas?.some(e => e.etapaId === depto.etapaId)) {
+                precioM3 = suministro.precioAguaM3Calculado ?? null;
+                break;
+            }
+        }
+
         const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
@@ -396,6 +402,7 @@ export default function EmisionRecibosGeneralesPage() {
           deptoInfo: depto, 
           consumoAguaM3, 
           costoAguaSoles: conceptosParaDisplay.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
+          precioAguaM3Aplicado: precioM3,
           totalOtrosConceptosSoles: conceptosParaDisplay.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
           montoTotalReciboSoles,
           estadoEmision, 
@@ -447,7 +454,7 @@ export default function EmisionRecibosGeneralesPage() {
           },
           cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
           totalAPagar: montoTotalConDeuda.toFixed(2),
-          precioAguaM3: precioAguaMesActual,
+          precioAguaM3: item.precioAguaM3Aplicado,
           isHistorical: false, 
           lugaresDePago: lugaresDePago,
       };
@@ -584,9 +591,12 @@ export default function EmisionRecibosGeneralesPage() {
                 total: `${(item.consumoAguaM3 ?? 0) .toFixed(3)} m³`,
                 totalNumerico: item.consumoAguaM3 ?? 0,
               },
-              cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
+              cargosDelMes: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
+              subtotalMes: item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0) + (item.saldoAFavorTotal || 0),
+              deudaAnterior: item.deudaAnteriorTotal || 0,
+              saldoAFavor: item.saldoAFavorTotal || 0,
               totalAPagar: montoTotalConDeuda.toFixed(2),
-              precioAguaM3: precioAguaMesActual,
+              precioAguaM3: item.precioAguaM3Aplicado,
               isHistorical: false,
               lugaresDePago: lugaresDePago,
           });
@@ -628,16 +638,8 @@ export default function EmisionRecibosGeneralesPage() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, `Reporte ${billingPeriod.yearMonth}`);
 
-    // Adjust column widths
     worksheet['!cols'] = [
-      { wch: 20 }, // Etapa
-      { wch: 20 }, // Torre
-      { wch: 15 }, // Departamento
-      { wch: 35 }, // Propietario
-      { wch: 20 }, // Deuda Anterior
-      { wch: 20 }, // Saldo a Favor
-      { wch: 20 }, // Cargo del Mes
-      { wch: 20 }, // Total a Pagar
+      { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 35 }, { wch: 20 }, { wch: 20 }, { wch: 20 }, { wch: 20 },
     ];
 
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
@@ -807,7 +809,7 @@ export default function EmisionRecibosGeneralesPage() {
             conceptosAplicados: conceptosDelMes,
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
-            precioAguaM3: precioAguaMesActual,
+            precioAguaM3: receiptDetails.precioAguaM3Aplicado,
         };
         
         batches[currentBatchIndex].set(historicalReceiptRef, dataToSave);
@@ -911,7 +913,6 @@ export default function EmisionRecibosGeneralesPage() {
       batches[currentBatchIndex].set(cierreDocRef, { cerrado: true, cerradoEn: Timestamp.now(), cerradoPor: user.email });
       operationsInCurrentBatch++;
 
-      // Advance billing dates for next cycle
       const configDocRef = doc(db, `condominios/${selectedCondominio.id}/configuracion/facturacion`);
       if (billingConfig?.fechaEmision && billingConfig?.fechaVencimiento && billingConfig?.fechaInicioMorosidad) {
         nextBatch();
@@ -987,7 +988,7 @@ export default function EmisionRecibosGeneralesPage() {
               emissionDateHasPassed={emissionDateHasPassed}
               handleDownloadConsolidatedPdf={handleDownloadConsolidatedPdf}
               handleDownloadExcelReport={handleDownloadExcelReport}
-              cierreMesData={cierreMesData} // Pass it down
+              cierreMesData={cierreMesData}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -1004,9 +1005,8 @@ export default function EmisionRecibosGeneralesPage() {
         condominio={condominioParaPreview}
         calculatedReceiptDates={calculatedReceiptDates}
         isLoading={isLoadingCierre}
-        precioAguaM3={precioAguaMesActual}
+        precioAguaM3={reciboParaVisualizar?.precioAguaM3Aplicado ?? null}
         isHistorical={false}
-        lugaresDePago={lugaresDePago}
         onDownload={async () => {
           if (!reciboParaVisualizar) return;
           const pdfDoc = await generateReciboPDF({
@@ -1019,10 +1019,13 @@ export default function EmisionRecibosGeneralesPage() {
                 total: `${(reciboParaVisualizar.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                 totalNumerico: reciboParaVisualizar.consumoAguaM3 ?? 0,
             },
-            cargos: reciboParaVisualizar.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
-            totalAPagar: (reciboParaVisualizar.montoTotalReciboSoles || 0).toFixed(2),
-            precioAguaM3: precioAguaMesActual,
-            isHistorical: false,
+            cargosDelMes: (reciboParaVisualizar.conceptosAplicados || []).filter(c => c.nombre !== 'Deuda Anterior' && c.nombre !== 'Saldo a Favor'),
+            subtotalMes: reciboParaVisualizar.montoTotalReciboSoles - (reciboParaVisualizar.deudaAnteriorTotal || 0) + (reciboParaVisualizar.saldoAFavorTotal || 0),
+            deudaAnterior: reciboParaVisualizar.deudaAnteriorTotal || 0,
+            saldoAFavor: reciboParaVisualizar.saldoAFavorTotal || 0,
+            totalAPagarData: (reciboParaVisualizar.montoTotalReciboSoles || 0).toFixed(2),
+            precioAguaM3: reciboParaVisualizar.precioAguaM3Aplicado,
+            isHistorical: isHistorical,
             lugaresDePago: lugaresDePago,
           });
           pdfDoc?.save(`Recibo_${reciboParaVisualizar.deptoInfo.numeroDepto}_${billingPeriod?.yearMonth}.pdf`);

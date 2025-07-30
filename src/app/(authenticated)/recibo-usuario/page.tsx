@@ -89,9 +89,9 @@ interface BillingConfig {
 }
 
 interface HistoricalReceipt {
-  id: string; // The doc ID, e.g., "2024-07"
-  periodo: string; // The display name, e.g., "Julio 2024"
-  fullData: any; // The full document data from Firestore
+  id: string; 
+  periodo: string; 
+  fullData: any; 
 }
 
 interface CalculatedReceiptData {
@@ -101,6 +101,7 @@ interface CalculatedReceiptData {
   deudaAnterior: number;
   saldoAFavor: number;
   totalAPagar: string;
+  precioAguaM3Aplicado: number | null; // Added
 }
 
 
@@ -112,41 +113,27 @@ export default function ReciboUsuarioPage() {
   const [registeredDepartamentos, setRegisteredDepartamentos] = useState<DepartamentoInfoPDF[]>([]);
   const [isLoadingDepartamentos, setIsLoadingDepartamentos] = useState(false);
   
-  // State for current month preview
   const [selectedDepartamentoId, setSelectedDepartamentoId] = useState<string | undefined>();
   const [currentDepartamento, setCurrentDepartamento] = useState<DepartamentoInfoPDF | undefined>();
   const [calculatedReceiptData, setCalculatedReceiptData] = useState<CalculatedReceiptData | null>(null);
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
   
-  // State for historical receipts section
   const [selectedDeptIdForHistory, setSelectedDeptIdForHistory] = useState<string | undefined>();
   const [availableHistoricalReceipts, setAvailableHistoricalReceipts] = useState<HistoricalReceipt[]>([]);
   const [selectedHistoricalPeriodId, setSelectedHistoricalPeriodId] = useState<string | undefined>();
   const [historicalReceiptToPreview, setHistoricalReceiptToPreview] = useState<any | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
-  // Shared State
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingBillingConfig, setIsLoadingBillingConfig] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [precioAguaM3, setPrecioAguaM3] = useState<number | null>(null);
   const [generalLogoUrl, setGeneralLogoUrl] = useState<string | null>(null);
   
-  // Dialog state
-  const [isVerReciboDialogOpen, setIsVerReciboDialogOpen] = useState(false);
-  const [reciboParaVisualizar, setReciboParaVisualizar] = useState<{
-      deptoInfo: DepartamentoInfoPDF;
-      consumoAguaM3: number;
-      conceptosAplicados: { nombre: string; monto: number }[];
-      montoTotalReciboSoles: number;
-  } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
 
-  // NEW state for lugar de pago
   const [lugaresDePago, setLugaresDePago] = useState<string[]>([]);
   const [isLoadingLugarPago, setIsLoadingLugarPago] = useState(true);
 
-  // Fetch lugar de pago
   const fetchLugaresDePago = useCallback(async () => {
     if (!selectedCondominio?.id) {
         setLugaresDePago([]);
@@ -289,25 +276,20 @@ export default function ReciboUsuarioPage() {
     setIsLoadingCalculations(true);
     setCalculatedReceiptData(null);
     try {
-      let precioM3: number | null = null;
-      const suministrosAguaQuery = query(collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
-      const suministrosSnapshot = await getDocs(suministrosAguaQuery);
-
-      if (!suministrosSnapshot.empty) {
-        // Find the supply record that corresponds to the department's etapa
-        const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
-            const data = doc.data() as SuministroAguaDataFirestore;
-            return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === depto.etapaId);
-        });
-
-        if (suministroCorrecto) {
-            const data = suministroCorrecto.data() as SuministroAguaDataFirestore;
-            if (data.precioAguaM3Calculado) {
-                precioM3 = data.precioAguaM3Calculado;
+        // Find water price specific to the department's stage
+        let precioM3: number | null = null;
+        const suministrosAguaQuery = query(collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
+        const suministrosSnapshot = await getDocs(suministrosAguaQuery);
+        if (!suministrosSnapshot.empty) {
+            const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
+                const data = doc.data() as SuministroAguaDataFirestore;
+                return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === depto.etapaId);
+            });
+            if (suministroCorrecto) {
+                const data = suministroCorrecto.data() as SuministroAguaDataFirestore;
+                if (data.precioAguaM3Calculado) precioM3 = data.precioAguaM3Calculado;
             }
         }
-      }
-      setPrecioAguaM3(precioM3);
 
       const consumoAguaM3 = (depto.lectura_actual_contometro && depto.lectura_anterior_contometro) ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
       const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
@@ -405,6 +387,7 @@ export default function ReciboUsuarioPage() {
         deudaAnterior: deudaAnteriorTotal,
         saldoAFavor: saldoAFavorTotal,
         totalAPagar: totalAPagar.toFixed(2),
+        precioAguaM3Aplicado: precioM3,
       });
 
     } catch (error) { 
@@ -470,7 +453,7 @@ export default function ReciboUsuarioPage() {
             deudaAnterior: calculatedReceiptData.deudaAnterior,
             saldoAFavor: calculatedReceiptData.saldoAFavor,
             totalAPagar: calculatedReceiptData.totalAPagar,
-            precioAguaM3: precioAguaM3,
+            precioAguaM3: calculatedReceiptData.precioAguaM3Aplicado,
             isHistorical: false,
             lugaresDePago: lugaresDePago,
         };
@@ -617,7 +600,7 @@ export default function ReciboUsuarioPage() {
                     totalAPagarData={calculatedReceiptData.totalAPagar}
                     verificacionImagenUrl={currentDepartamento.url_foto_lectura_actual}
                     verificacionImagenUrlAnterior={currentDepartamento.url_foto_lectura_anterior}
-                    precioAguaM3={precioAguaM3}
+                    precioAguaM3={calculatedReceiptData.precioAguaM3Aplicado}
                     isHistorical={false}
                     lugaresDePago={lugaresDePago}
                  />
@@ -698,4 +681,3 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
-    

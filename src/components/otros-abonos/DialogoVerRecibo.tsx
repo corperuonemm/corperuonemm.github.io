@@ -9,17 +9,15 @@ import type {
   DepartamentoInfoPDF,
   CondominioInfoPDF,
   CalculatedReceiptDates,
-  ConsumoData,
-  CargoItem,
 } from '@/app/(authenticated)/recibo-usuario/page';
-import { generateReciboPDF } from '@/lib/pdfGenerator'; // Added import for direct use
+import { generateReciboPDF } from '@/lib/pdfGenerator';
 
 interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
   conceptosAplicados: { nombre: string; monto: number }[];
   montoTotalReciboSoles: number;
-  // Added these for more detailed preview
+  precioAguaM3Aplicado: number | null; // Renamed to be more specific
   deudaAnteriorTotal?: number;
   saldoAFavorTotal?: number;
 }
@@ -31,14 +29,13 @@ interface DialogoVerReciboProps {
   condominio: CondominioInfoPDF | null;
   calculatedReceiptDates: CalculatedReceiptDates | null;
   isLoading: boolean;
-  precioAguaM3: number | null;
   isHistorical?: boolean;
-  onDownload?: () => Promise<void>; // Make onDownload async
+  onDownload?: () => Promise<void>;
   lugaresDePago?: string[];
 }
 
 const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
-  isOpen, onOpenChange, recibo, condominio, calculatedReceiptDates, isLoading, precioAguaM3, isHistorical = false, onDownload, lugaresDePago
+  isOpen, onOpenChange, recibo, condominio, calculatedReceiptDates, isLoading, isHistorical = false, onDownload, lugaresDePago
 }) => {
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
 
@@ -91,7 +88,7 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
                 totalAPagarData={(recibo.montoTotalReciboSoles || 0).toFixed(2)}
                 verificacionImagenUrl={recibo.deptoInfo.url_foto_lectura_actual}
                 verificacionImagenUrlAnterior={recibo.deptoInfo.url_foto_lectura_anterior}
-                precioAguaM3={precioAguaM3}
+                precioAguaM3={recibo.precioAguaM3Aplicado}
                 isHistorical={isHistorical}
                 lugaresDePago={lugaresDePago}
             />
