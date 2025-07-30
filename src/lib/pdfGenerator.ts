@@ -97,11 +97,11 @@ export async function appendReceiptToDocument(
 
     // Hardcoded light theme colors to ensure consistency
     const themeColors = {
-        primary: hslToRgb('190 70% 50%'), 
-        foregroundRgb: hslToRgb('210 30% 18%'),
-        mutedRgb: hslToRgb('220 30% 95%'),
-        mutedForeground: hslToRgb('210 30% 38%'),
-        borderRgb: hslToRgb('220 30% 90%'),
+        primary: hslToRgb('210 80% 55%'),         // Night Blue
+        foregroundRgb: hslToRgb('210 50% 20%'),   // Darker foreground text
+        mutedRgb: hslToRgb('210 40% 90%'),        // Light blue-gray for backgrounds
+        mutedForeground: hslToRgb('210 50% 40%'), // Muted text color
+        borderRgb: hslToRgb('210 35% 88%'),       // Light border color
         destructive: hslToRgb('0 80% 55%'),
         card: hslToRgb('0 0% 100%'),
     };
