@@ -21,6 +21,7 @@ import ResumenCierre from '@/components/otros-abonos/ResumenCierre';
 import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
 import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
+import DialogoDescargaPdf, { type DownloadScope } from '@/components/otros-abonos/DialogoDescargaPdf';
 
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
@@ -53,7 +54,7 @@ interface BillingConfig {
 
 export default function EmisionRecibosGeneralesPage() {
   const { role, user } = useAuth();
-  const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio();
+  const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio;
   const { toast } = useToast();
 
   const [cierreMesData, setCierreMesData] = useState<CalculoReciboItem[]>([]);
@@ -75,6 +76,8 @@ export default function EmisionRecibosGeneralesPage() {
   const [isMonthClosed, setIsMonthClosed] = useState(false);
   const [monthClosedAt, setMonthClosedAt] = useState<string | null>(null);
   const [emissionDateHasPassed, setEmissionDateHasPassed] = useState(false);
+
+  const [isDownloadDialogOpen, setIsDownloadDialogOpen] = useState(false);
 
   const [billingPeriod, setBillingPeriod] = useState<{
     yearMonth: string;
@@ -545,25 +548,33 @@ export default function EmisionRecibosGeneralesPage() {
     });
   };
 
-  const handleDownloadConsolidatedPdf = async () => {
-    if (cierreMesData.length === 0) {
-        toast({title: "Sin Datos", description: "No hay recibos calculados para consolidar."});
+  const handleDownloadConsolidatedPdf = async (scope: DownloadScope, selectedIds: string[]) => {
+    let itemsToInclude = cierreMesData;
+
+    if (scope === 'etapa' && selectedIds.length > 0) {
+      const idSet = new Set(selectedIds);
+      itemsToInclude = cierreMesData.filter(item => item.deptoInfo.etapaId && idSet.has(item.deptoInfo.etapaId));
+    } else if (scope === 'torre' && selectedIds.length > 0) {
+      const idSet = new Set(selectedIds);
+      itemsToInclude = cierreMesData.filter(item => item.deptoInfo.torreId && idSet.has(item.deptoInfo.torreId));
+    }
+    
+    if (itemsToInclude.length === 0) {
+        toast({title: "Sin Datos", description: "No hay recibos que coincidan con tu selección para consolidar."});
         return;
     }
     if (!selectedCondominio || !billingPeriod) {
         toast({title: "Error", description: "Faltan datos del condominio o período."});
         return;
     }
-    toast({title: "Consolidando PDF...", description: "Preparando un archivo con todos los recibos para la descarga."});
     
-    setIsGeneratingAll(true); // Re-use loading state
+    toast({title: "Consolidando PDF...", description: "Preparando un archivo con los recibos seleccionados."});
+    setIsGeneratingAll(true);
     const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
     try {
-      for (let i = 0; i < cierreMesData.length; i++) {
-          const item = cierreMesData[i];
-          if (i > 0) {
-              masterDoc.addPage();
-          }
+      for (let i = 0; i < itemsToInclude.length; i++) {
+          const item = itemsToInclude[i];
+          if (i > 0) masterDoc.addPage();
           
           await appendReceiptToDocument(masterDoc, {
               condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
@@ -594,8 +605,10 @@ export default function EmisionRecibosGeneralesPage() {
       toast({title: "Error al consolidar PDF", variant: "destructive"});
     } finally {
       setIsGeneratingAll(false);
+      setIsDownloadDialogOpen(false);
     }
   };
+
 
   const handleDownloadExcelReport = () => {
     if (cierreMesData.length === 0) {
@@ -962,7 +975,7 @@ export default function EmisionRecibosGeneralesPage() {
               displayMonth={billingPeriod?.displayMonth}
               nextCycleStartDate={nextCycleStartDate}
               emissionDateHasPassed={emissionDateHasPassed}
-              handleDownloadConsolidatedPdf={handleDownloadConsolidatedPdf}
+              onOpenDownloadDialog={() => setIsDownloadDialogOpen(true)}
               handleDownloadExcelReport={handleDownloadExcelReport}
               cierreMesData={cierreMesData}
             />
@@ -1006,6 +1019,15 @@ export default function EmisionRecibosGeneralesPage() {
           pdfDoc?.save(`Recibo_${reciboParaVisualizar.deptoInfo.numeroDepto}_${billingPeriod?.yearMonth}.pdf`);
         }}
       />
+      {selectedCondominio && (
+        <DialogoDescargaPdf
+            isOpen={isDownloadDialogOpen}
+            onOpenChange={setIsDownloadDialogOpen}
+            onConfirmDownload={handleDownloadConsolidatedPdf}
+            isDownloading={isGeneratingAll}
+            condominioId={selectedCondominio.id!}
+        />
+      )}
     </ProtectedRouteClient>
   );
 }

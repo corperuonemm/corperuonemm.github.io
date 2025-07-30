@@ -36,9 +36,9 @@ interface ProcesoFacturacionProps {
   displayMonth: string | null | undefined;
   nextCycleStartDate: string | null;
   emissionDateHasPassed: boolean;
-  handleDownloadConsolidatedPdf: () => void;
+  onOpenDownloadDialog: () => void; // Replaced handleDownloadConsolidatedPdf
   handleDownloadExcelReport: () => void;
-  cierreMesData: CalculoReciboItem[]; // Added for enabling/disabling download buttons
+  cierreMesData: CalculoReciboItem[];
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
@@ -47,7 +47,8 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   isNotifyingAll, notificationProgress, notificationTotal, handleNotifyAllByEmail,
   confirmCierreMes,
   isClosingMonth, displayMonth, nextCycleStartDate, emissionDateHasPassed,
-  handleDownloadConsolidatedPdf, handleDownloadExcelReport,
+  onOpenDownloadDialog, // Replaced handleDownloadConsolidatedPdf
+  handleDownloadExcelReport,
   cierreMesData,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
@@ -101,7 +102,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
            <div className="p-4 border rounded-lg space-y-3">
               <h3 className="font-semibold">Descargas y Reportes</h3>
               <div className="flex flex-col sm:flex-row gap-2">
-                <Button onClick={handleDownloadConsolidatedPdf} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                <Button onClick={onOpenDownloadDialog} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
                   {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4" />}
                   Descargar Consolidado PDF
                 </Button>
