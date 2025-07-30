@@ -1,4 +1,3 @@
-
 'use client'; 
 
 import jsPDF from 'jspdf';
@@ -273,7 +272,7 @@ export async function appendReceiptToDocument(
       leftTableEndY = (doc as any).lastAutoTable.finalY;
     }
 
-    const tableBody = cargosDelMes.map(cargo => [cargo.concepto, cargo.monto]);
+    const tableBody = (cargosDelMes || []).map(cargo => [cargo.concepto, (Number(cargo.monto) || 0).toFixed(2)]);
     
     const footerRows = [
       [{ content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/. ${subtotalMes.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }]
@@ -292,28 +291,29 @@ export async function appendReceiptToDocument(
       columnStyles: { 1: { halign: 'right' } }
     });
     let rightTableEndY = (doc as any).lastAutoTable.finalY;
+    
+    const summaryBody = [];
+    if (deudaAnterior > 0) {
+      summaryBody.push([
+        { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
+        { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
+      ]);
+    }
+    if (saldoAFavor > 0) {
+      summaryBody.push([
+        { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
+        { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
+      ]);
+    }
 
-    if (deudaAnterior > 0 || saldoAFavor > 0) {
-      const summaryBody = [];
-      if (deudaAnterior > 0) {
-        summaryBody.push([
-          { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
-          { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
-        ]);
-      }
-      if (saldoAFavor > 0) {
-        summaryBody.push([
-          { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
-          { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
-        ]);
-      }
+    if(summaryBody.length > 0) {
       autoTable(doc, {
         startY: rightTableEndY,
         body: summaryBody,
         theme: 'plain',
         tableWidth: mainColumnWidth,
         margin: { left: rightColumnX },
-        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 2, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
+        styles: { fontSize: fontSizeTable, cellPadding: {top: 4, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
       });
       rightTableEndY = (doc as any).lastAutoTable.finalY;
     }

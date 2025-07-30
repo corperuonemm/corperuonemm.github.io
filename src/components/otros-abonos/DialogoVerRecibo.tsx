@@ -1,4 +1,3 @@
-
 "use client";
 import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -78,7 +77,7 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
                     total: `${(recibo.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                     totalNumerico: recibo.consumoAguaM3 ?? 0,
                 }}
-                cargosDelMes={(recibo.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) }))}
+                cargosDelMes={(recibo.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: (Number(c.monto) || 0).toFixed(2) }))}
                 subtotalMes={recibo.subtotalMesSoles}
                 deudaAnterior={recibo.deudaAnteriorTotal}
                 saldoAFavor={recibo.saldoAFavorTotal}
