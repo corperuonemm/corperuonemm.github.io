@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ScrollText, AlertTriangle, Building, Loader2, FileDown, Download, History, Eye, CheckCircle, Settings } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -416,7 +416,7 @@ export default function ReciboUsuarioPage() {
         const deptoInfoSnapshot = historicalReceiptToPreview.deptoInfoSnapshot;
         const subtotalMesHist = (historicalReceiptToPreview.conceptosAplicados || [])
           .filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor')
-          .reduce((sum: number, c: any) => sum + (c.monto || 0), 0);
+          .reduce((sum: number, c: any) => sum + (Number(c.monto) || 0), 0);
         const deudaAnteriorHist = historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Deuda Anterior')?.monto || 0;
         const saldoAFavorHist = Math.abs(historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Saldo a Favor')?.monto || 0);
         
@@ -433,7 +433,7 @@ export default function ReciboUsuarioPage() {
                 total: `${(historicalReceiptToPreview.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                 totalNumerico: historicalReceiptToPreview.consumoAguaM3 ?? 0,
             },
-            cargosDelMes: (historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor').map((c: any) => ({ ...c, monto: (c.monto ?? 0).toFixed(2) })),
+            cargosDelMes: (historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor').map((c: any) => ({ ...c, monto: (Number(c.monto) || 0).toFixed(2) })),
             subtotalMes: subtotalMesHist,
             deudaAnterior: deudaAnteriorHist,
             saldoAFavor: saldoAFavorHist,
@@ -661,7 +661,7 @@ export default function ReciboUsuarioPage() {
                         totalNumerico: historicalReceiptToPreview.consumoAguaM3 ?? 0,
                     }}
                     cargosDelMes={(historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor')}
-                    subtotalMes={(historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor').reduce((sum: number, c: any) => sum + (c.monto || 0), 0)}
+                    subtotalMes={(historicalReceiptToPreview.conceptosAplicados || []).filter((c: any) => c.concepto !== 'Deuda Anterior' && c.concepto !== 'Saldo a Favor').reduce((sum: number, c: any) => sum + (Number(c.monto) || 0), 0)}
                     deudaAnterior={historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Deuda Anterior')?.monto || 0}
                     saldoAFavor={Math.abs(historicalReceiptToPreview.conceptosAplicados?.find((c: any) => c.concepto === 'Saldo a Favor')?.monto || 0)}
                     totalAPagarData={(historicalReceiptToPreview.montoTotal ?? 0).toFixed(2)}

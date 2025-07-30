@@ -114,6 +114,7 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
             reciboDates={calculatedReceiptDates}
             isLoadingBillingConfig={isLoadingBillingConfig}
             participacion={currentDepartamento?.participacion}
+            porcentajeCondominio={selectedCondominio?.porcentaje}
           />
         </div>
 

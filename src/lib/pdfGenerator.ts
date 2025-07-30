@@ -1,3 +1,4 @@
+
 'use client'; 
 
 import jsPDF from 'jspdf';
@@ -185,12 +186,16 @@ export async function appendReceiptToDocument(
     doc.setFont('helvetica', 'bold').setTextColor(...themeColors.destructive);
     doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, rightEdgeX, rightColumnY, { align: 'right' }); rightColumnY += 14;
     doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
-    let participacionNum = "0.00";
-    if (departamento.participacion) {
-        const num = parseFloat(departamento.participacion);
-        if (!isNaN(num)) participacionNum = num.toFixed(2);
+    
+    if (condominio.porcentaje) {
+        let participacionNum = "0.00";
+        if (departamento.participacion) {
+            const num = parseFloat(departamento.participacion);
+            if (!isNaN(num)) participacionNum = num.toFixed(2);
+        }
+        doc.text(`Participación: ${participacionNum}%`, rightEdgeX, rightColumnY, { align: 'right' });
     }
-    doc.text(`Participación: ${participacionNum}%`, rightEdgeX, rightColumnY, { align: 'right' });
+
 
     currentY = Math.max(leftColumnY, rightColumnY) + 25;
     
@@ -288,34 +293,39 @@ export async function appendReceiptToDocument(
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
-      columnStyles: { 1: { halign: 'right' } }
+      columnStyles: { 0: { cellWidth: mainColumnWidth - 85 }, 1: { halign: 'right', cellWidth: 70 } }
     });
     let rightTableEndY = (doc as any).lastAutoTable.finalY;
     
     const summaryBody = [];
-    if (deudaAnterior > 0) {
+    if (deudaAnterior > 0.001) {
       summaryBody.push([
-        { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
+        { content: 'DEUDA ANTERIOR', styles: { fontStyle: 'bold', textColor: themeColors.destructive } },
         { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
       ]);
     }
-    if (saldoAFavor > 0) {
+    if (saldoAFavor > 0.001) {
       summaryBody.push([
-        { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
+        { content: 'SALDO A FAVOR', styles: { fontStyle: 'bold', textColor: [0, 128, 0] } },
         { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
       ]);
     }
 
     if(summaryBody.length > 0) {
       autoTable(doc, {
-        startY: rightTableEndY,
+        startY: rightTableEndY + 5,
         body: summaryBody,
         theme: 'plain',
         tableWidth: mainColumnWidth,
         margin: { left: rightColumnX },
-        styles: { fontSize: fontSizeTable, cellPadding: {top: 4, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
+        styles: { fontSize: fontSizeTable, cellPadding: {top: 2, right: 4, bottom: 2, left: 4} },
+        didDrawPage: (data) => {
+            doc.setDrawColor(...themeColors.borderRgb);
+            doc.setLineWidth(1);
+            doc.roundedRect(data.settings.margin.left || 0, data.table.startY - 5, mainColumnWidth, data.cursor.y - data.table.startY + 10, 5, 5, 'S');
+        }
       });
-      rightTableEndY = (doc as any).lastAutoTable.finalY;
+      rightTableEndY = (doc as any).lastAutoTable.finalY + 5;
     }
 
 

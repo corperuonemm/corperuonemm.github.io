@@ -12,9 +12,10 @@ interface SeccionDetallesReciboProps {
   reciboDates: CalculatedReceiptDates | null;
   isLoadingBillingConfig: boolean;
   participacion?: string; // Nueva prop opcional
+  porcentajeCondominio?: boolean; // Nueva prop
 }
 
-const SeccionDetallesRecibo: React.FC<SeccionDetallesReciboProps> = ({ reciboDates, isLoadingBillingConfig, participacion }) => {
+const SeccionDetallesRecibo: React.FC<SeccionDetallesReciboProps> = ({ reciboDates, isLoadingBillingConfig, participacion, porcentajeCondominio }) => {
   const formatParticipacion = (p: string | undefined): string => {
     if (!p) return "N/A";
     const num = parseFloat(p);
@@ -36,10 +37,12 @@ const SeccionDetallesRecibo: React.FC<SeccionDetallesReciboProps> = ({ reciboDat
         <span className="font-semibold text-foreground/80">Vence:</span>
         <span className="font-medium text-destructive"> {isLoadingBillingConfig ? "Cargando..." : reciboDates?.currentMonthDueDate || 'N/A'}</span>
       </p>
-      <p className="text-xs text-foreground">
-        <span className="font-semibold text-foreground/80">Participación:</span>
-        <span className="font-medium"> {displayParticipacion}</span>
-      </p>
+      {porcentajeCondominio && (
+        <p className="text-xs text-foreground">
+          <span className="font-semibold text-foreground/80">Participación:</span>
+          <span className="font-medium"> {displayParticipacion}</span>
+        </p>
+      )}
     </div>
   );
 };
