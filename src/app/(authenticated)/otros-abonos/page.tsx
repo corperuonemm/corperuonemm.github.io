@@ -33,15 +33,15 @@ import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, Co
 export interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
-  costoAguaSoles: number;
-  precioAguaM3Aplicado: number | null; // Added
-  totalOtrosConceptosSoles: number;
+  precioAguaM3Aplicado: number | null;
+  conceptosAplicados: CargoItem[]; // Changed to CargoItem
+  subtotalMesSoles: number;
+  deudaAnteriorTotal: number;
+  saldoAFavorTotal: number;
   montoTotalReciboSoles: number;
   estadoEmision: 'Pendiente' | 'Generado' | 'Enviado' | 'Error';
-  conceptosAplicados: { nombre: string; monto: number }[];
-  deudaAnteriorTotal?: number;
-  saldoAFavorTotal?: number; // Added for Excel report
 }
+
 
 interface BillingConfig {
   fechaEmision?: Timestamp;
@@ -250,7 +250,6 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      // Fetch all active water supply data for the month once
       const suministrosAguaQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
       const suministrosSnapshot = await getDocs(suministrosAguaQuery);
       const suministrosDataMap = new Map<string, SuministroAguaDataFirestore>();
@@ -320,7 +319,6 @@ export default function EmisionRecibosGeneralesPage() {
       allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto, undefined, { numeric: true }));
       
       const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
-        // Find the correct water price for this department's stage
         let precioM3: number | null = null;
         for (const suministro of suministrosDataMap.values()) {
             if (suministro.lecturasEtapas?.some(e => e.etapaId === depto.etapaId)) {
@@ -329,15 +327,12 @@ export default function EmisionRecibosGeneralesPage() {
             }
         }
 
-        const conceptosAplicadosAlDepto: { nombre: string; monto: number }[] = [];
+        const conceptosDelMes: CargoItem[] = [];
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
         
         if (costoAguaSoles > 0 && precioM3 !== null) {
-          conceptosAplicadosAlDepto.push({
-            nombre: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`,
-            monto: costoAguaSoles,
-          });
+          conceptosDelMes.push({ concepto: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
         }
         
         conceptosDelPeriodo.forEach(concepto => {
@@ -362,38 +357,29 @@ export default function EmisionRecibosGeneralesPage() {
                 nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
             }
 
-            conceptosAplicadosAlDepto.push({ nombre: nombreConceptoDisplay, monto: montoConceptoParaDepto });
+            conceptosDelMes.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
           }
         });
         
-        const conceptosParaDisplay = [...conceptosAplicadosAlDepto];
+        const subtotalMesSoles = conceptosDelMes.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
+        
         let deudaAnteriorTotal = 0;
         let saldoAFavorTotal = 0;
-
         if (depto.etapaId && depto.torreId && depto.id) {
           const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          
           const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'aFavor']));
           const snapshotHistoricos = await getDocs(qHistoricos);
-                    
           snapshotHistoricos.forEach(docSnap => {
               const reciboData = docSnap.data();
               if (reciboData.estado === 'aFavor') {
                   saldoAFavorTotal += (Number(reciboData.montoTotal) || 0);
-              } else { // Vencido
+              } else {
                  deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
               }
           });
-
-          if (deudaAnteriorTotal > 0) {
-            conceptosParaDisplay.push({ nombre: 'Deuda Anterior', monto: deudaAnteriorTotal });
-          }
-          if (saldoAFavorTotal > 0) {
-            conceptosParaDisplay.push({ nombre: 'Saldo a Favor', monto: -saldoAFavorTotal });
-          }
         }
         
-        const montoTotalReciboSoles = conceptosParaDisplay.reduce((sum, cargo) => sum + cargo.monto, 0);
+        const montoTotalReciboSoles = subtotalMesSoles + deudaAnteriorTotal - saldoAFavorTotal;
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
@@ -401,14 +387,13 @@ export default function EmisionRecibosGeneralesPage() {
         return { 
           deptoInfo: depto, 
           consumoAguaM3, 
-          costoAguaSoles: conceptosParaDisplay.find(c => c.nombre.startsWith('Consumo de agua'))?.monto || 0, 
           precioAguaM3Aplicado: precioM3,
-          totalOtrosConceptosSoles: conceptosParaDisplay.reduce((sum, c) => c.nombre.startsWith('Consumo de agua') ? sum : sum + c.monto, 0),
-          montoTotalReciboSoles,
-          estadoEmision, 
-          conceptosAplicados: conceptosParaDisplay,
+          conceptosAplicados: conceptosDelMes,
+          subtotalMesSoles,
           deudaAnteriorTotal,
           saldoAFavorTotal,
+          montoTotalReciboSoles,
+          estadoEmision,
         };
       });
       
@@ -439,8 +424,6 @@ export default function EmisionRecibosGeneralesPage() {
     }
     const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
 
-    const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
-
     try {
       const pdfData = {
           condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
@@ -452,8 +435,11 @@ export default function EmisionRecibosGeneralesPage() {
               total: `${consumoAguaM3.toFixed(3)} m³`,
               totalNumerico: consumoAguaM3,
           },
-          cargos: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: c.monto.toFixed(2) })),
-          totalAPagar: montoTotalConDeuda.toFixed(2),
+          cargosDelMes: item.conceptosAplicados,
+          subtotalMes: item.subtotalMesSoles,
+          deudaAnterior: item.deudaAnteriorTotal,
+          saldoAFavor: item.saldoAFavorTotal,
+          totalAPagar: item.montoTotalReciboSoles.toFixed(2),
           precioAguaM3: item.precioAguaM3Aplicado,
           isHistorical: false, 
           lugaresDePago: lugaresDePago,
@@ -579,8 +565,6 @@ export default function EmisionRecibosGeneralesPage() {
               masterDoc.addPage();
           }
           
-          const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
-
           await appendReceiptToDocument(masterDoc, {
               condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
               departamento: item.deptoInfo,
@@ -591,11 +575,11 @@ export default function EmisionRecibosGeneralesPage() {
                 total: `${(item.consumoAguaM3 ?? 0) .toFixed(3)} m³`,
                 totalNumerico: item.consumoAguaM3 ?? 0,
               },
-              cargosDelMes: item.conceptosAplicados.map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) })),
-              subtotalMes: item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0) + (item.saldoAFavorTotal || 0),
-              deudaAnterior: item.deudaAnteriorTotal || 0,
-              saldoAFavor: item.saldoAFavorTotal || 0,
-              totalAPagar: montoTotalConDeuda.toFixed(2),
+              cargosDelMes: item.conceptosAplicados,
+              subtotalMes: item.subtotalMesSoles,
+              deudaAnterior: item.deudaAnteriorTotal,
+              saldoAFavor: item.saldoAFavorTotal,
+              totalAPagar: (item.montoTotalReciboSoles || 0).toFixed(2),
               precioAguaM3: item.precioAguaM3Aplicado,
               isHistorical: false,
               lugaresDePago: lugaresDePago,
@@ -620,19 +604,16 @@ export default function EmisionRecibosGeneralesPage() {
     }
     if (!selectedCondominio || !billingPeriod) return;
 
-    const dataForSheet = cierreMesData.map(item => {
-      const cargoMesActual = item.montoTotalReciboSoles - (item.deudaAnteriorTotal || 0) + (item.saldoAFavorTotal || 0);
-      return {
-        'Etapa': item.deptoInfo.etapaNombre || 'N/A',
-        'Torre': item.deptoInfo.torreNombre || 'N/A',
-        'Departamento': item.deptoInfo.numeroDepto || 'N/A',
-        'Propietario': item.deptoInfo.nombreCliente || 'N/A',
-        'Deuda Anterior (S/.)': item.deudaAnteriorTotal || 0,
-        'Saldo a Favor (S/.)': item.saldoAFavorTotal || 0,
-        'Cargo del Mes (S/.)': cargoMesActual,
-        'Total a Pagar (S/.)': item.montoTotalReciboSoles,
-      };
-    });
+    const dataForSheet = cierreMesData.map(item => ({
+      'Etapa': item.deptoInfo.etapaNombre || 'N/A',
+      'Torre': item.deptoInfo.torreNombre || 'N/A',
+      'Departamento': item.deptoInfo.numeroDepto || 'N/A',
+      'Propietario': item.deptoInfo.nombreCliente || 'N/A',
+      'Deuda Anterior (S/.)': item.deudaAnteriorTotal,
+      'Saldo a Favor (S/.)': item.saldoAFavorTotal,
+      'Cargo del Mes (S/.)': item.subtotalMesSoles,
+      'Total a Pagar (S/.)': item.montoTotalReciboSoles,
+    }));
 
     const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
     const workbook = XLSX.utils.book_new();
@@ -689,14 +670,12 @@ export default function EmisionRecibosGeneralesPage() {
 
         const nombreArchivo = pdfStoragePath ? pdfStoragePath.split('/').pop() : `recibo_${item.deptoInfo.id}.pdf`;
 
-        const montoTotalConDeuda = item.conceptosAplicados.reduce((sum, cargo) => sum + cargo.monto, 0);
-
         const emailBodyData = {
           nombreCondominio: selectedCondominio?.nombre || "Su Condominio",
           nombreCliente: item.deptoInfo.nombreCliente,
           numeroDepto: item.deptoInfo.numeroDepto,
-          montoTotal: montoTotalConDeuda,
-          conceptos: item.conceptosAplicados,
+          montoTotal: item.montoTotalReciboSoles,
+          conceptos: item.conceptosAplicados.map(c => ({ nombre: c.concepto, monto: parseFloat(c.monto) })),
         };
 
         const response = await fetch('/api/sendBrevoEmail', {
@@ -791,9 +770,6 @@ export default function EmisionRecibosGeneralesPage() {
           participacion: deptoInfo.participacion ?? null,
         };
 
-        const conceptosDelMes = receiptDetails.conceptosAplicados.filter(c => c.nombre !== 'Saldo a Favor' && c.nombre !== 'Deuda Anterior');
-        const montoMesActual = conceptosDelMes.reduce((sum, cargo) => sum + cargo.monto, 0);
-
         const dataToSave = {
             condominioIdAplicable: selectedCondominio.id,
             fechaGeneracion: Timestamp.now(),
@@ -804,9 +780,9 @@ export default function EmisionRecibosGeneralesPage() {
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
-            montoTotal: montoMesActual,
+            montoTotal: receiptDetails.montoTotalReciboSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
-            conceptosAplicados: conceptosDelMes,
+            conceptosAplicados: receiptDetails.conceptosAplicados,
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
             precioAguaM3: receiptDetails.precioAguaM3Aplicado,
@@ -1005,10 +981,9 @@ export default function EmisionRecibosGeneralesPage() {
         condominio={condominioParaPreview}
         calculatedReceiptDates={calculatedReceiptDates}
         isLoading={isLoadingCierre}
-        precioAguaM3={reciboParaVisualizar?.precioAguaM3Aplicado ?? null}
         isHistorical={false}
         onDownload={async () => {
-          if (!reciboParaVisualizar) return;
+          if (!reciboParaVisualizar || !billingPeriod) return;
           const pdfDoc = await generateReciboPDF({
             condominio: condominioParaPreview,
             departamento: reciboParaVisualizar.deptoInfo,
@@ -1019,13 +994,13 @@ export default function EmisionRecibosGeneralesPage() {
                 total: `${(reciboParaVisualizar.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                 totalNumerico: reciboParaVisualizar.consumoAguaM3 ?? 0,
             },
-            cargosDelMes: (reciboParaVisualizar.conceptosAplicados || []).filter(c => c.nombre !== 'Deuda Anterior' && c.nombre !== 'Saldo a Favor'),
-            subtotalMes: reciboParaVisualizar.montoTotalReciboSoles - (reciboParaVisualizar.deudaAnteriorTotal || 0) + (reciboParaVisualizar.saldoAFavorTotal || 0),
-            deudaAnterior: reciboParaVisualizar.deudaAnteriorTotal || 0,
-            saldoAFavor: reciboParaVisualizar.saldoAFavorTotal || 0,
-            totalAPagarData: (reciboParaVisualizar.montoTotalReciboSoles || 0).toFixed(2),
+            cargosDelMes: reciboParaVisualizar.conceptosAplicados,
+            subtotalMes: reciboParaVisualizar.subtotalMesSoles,
+            deudaAnterior: reciboParaVisualizar.deudaAnteriorTotal,
+            saldoAFavor: reciboParaVisualizar.saldoAFavorTotal,
+            totalAPagar: (reciboParaVisualizar.montoTotalReciboSoles || 0).toFixed(2),
             precioAguaM3: reciboParaVisualizar.precioAguaM3Aplicado,
-            isHistorical: isHistorical,
+            isHistorical: false,
             lugaresDePago: lugaresDePago,
           });
           pdfDoc?.save(`Recibo_${reciboParaVisualizar.deptoInfo.numeroDepto}_${billingPeriod?.yearMonth}.pdf`);

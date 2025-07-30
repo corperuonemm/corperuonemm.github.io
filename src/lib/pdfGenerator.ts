@@ -1,3 +1,4 @@
+
 'use client'; 
 
 import jsPDF from 'jspdf';
@@ -95,7 +96,6 @@ export async function appendReceiptToDocument(
     
     const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
 
-    // Hardcoded light theme colors to ensure consistency
     const themeColors = {
         primary: hslToRgb('210 80% 55%'),         // Night Blue
         foregroundRgb: hslToRgb('210 50% 20%'),   // Darker foreground text
@@ -275,24 +275,9 @@ export async function appendReceiptToDocument(
 
     const tableBody = cargosDelMes.map(cargo => [cargo.concepto, cargo.monto]);
     
-    // Create a copy of the body for the footer calculation, in case we need to filter
     const footerRows = [
       [{ content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/. ${subtotalMes.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }]
     ];
-    
-    if (deudaAnterior > 0) {
-      footerRows.push([
-        { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
-        { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
-      ]);
-    }
-
-    if (saldoAFavor > 0) {
-      footerRows.push([
-        { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }, // Green color for credit
-        { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
-      ]);
-    }
 
     autoTable(doc, {
       startY: tablesStartY,
@@ -306,7 +291,35 @@ export async function appendReceiptToDocument(
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
       columnStyles: { 1: { halign: 'right' } }
     });
-    const rightTableEndY = (doc as any).lastAutoTable.finalY;
+    let rightTableEndY = (doc as any).lastAutoTable.finalY;
+
+    if (deudaAnterior > 0) {
+      autoTable(doc, {
+        startY: rightTableEndY,
+        body: [[
+          { content: 'DEUDA ANTERIOR', styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } },
+          { content: `S/. ${deudaAnterior.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: themeColors.destructive } }
+        ]],
+        theme: 'plain', tableWidth: mainColumnWidth,
+        margin: { left: rightColumnX },
+        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 4, right: tableCellPadding, bottom: 2, left: tableCellPadding} },
+      });
+      rightTableEndY = (doc as any).lastAutoTable.finalY;
+    }
+
+    if (saldoAFavor > 0) {
+      autoTable(doc, {
+        startY: rightTableEndY,
+        body: [[
+          { content: 'SALDO A FAVOR', styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } },
+          { content: `- S/. ${saldoAFavor.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold', textColor: [0, 128, 0] } }
+        ]],
+        theme: 'plain', tableWidth: mainColumnWidth,
+        margin: { left: rightColumnX },
+        styles: { fontSize: fontSizeTable - 1, cellPadding: {top: 2, right: tableCellPadding, bottom: 2, left: tableCellPadding}},
+      });
+      rightTableEndY = (doc as any).lastAutoTable.finalY;
+    }
 
     currentY = Math.max(leftTableEndY, rightTableEndY) + 15;
     
@@ -394,13 +407,11 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     
     let finalPrecioAguaM3 = options.precioAguaM3;
 
-    // If price is null or zero for a historical receipt, try to find it.
     if (options.isHistorical && (!finalPrecioAguaM3 || finalPrecioAguaM3 <= 0) && options.condominio?.id && options.departamento?.etapaId) {
         const suministrosAguaQuery = query(collection(db, `condominios/${options.condominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
         const suministrosSnapshot = await getDocs(suministrosAguaQuery);
         const suministroCorrecto = suministrosSnapshot.docs.find(doc => {
             const data = doc.data() as SuministroAguaDataFirestore;
-            // Find the supply record where the etapaId of a detailed reading matches the department's etapaId
             return data.lecturasEtapas?.some(etapaLectura => etapaLectura.etapaId === options.departamento?.etapaId);
         });
 

@@ -17,9 +17,10 @@ interface CalculoReciboItem {
   consumoAguaM3: number;
   conceptosAplicados: { nombre: string; monto: number }[];
   montoTotalReciboSoles: number;
-  precioAguaM3Aplicado: number | null; // Renamed to be more specific
-  deudaAnteriorTotal?: number;
-  saldoAFavorTotal?: number;
+  precioAguaM3Aplicado: number | null;
+  deudaAnteriorTotal: number;
+  saldoAFavorTotal: number;
+  subtotalMesSoles: number;
 }
 
 interface DialogoVerReciboProps {
@@ -54,10 +55,6 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
 
   if (!recibo) return null;
 
-  const subtotalMes = (recibo.conceptosAplicados || [])
-    .filter(c => c.nombre !== 'Deuda Anterior' && c.nombre !== 'Saldo a Favor')
-    .reduce((sum, cargo) => sum + cargo.monto, 0);
-
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl p-0">
@@ -81,10 +78,10 @@ const DialogoVerRecibo: React.FC<DialogoVerReciboProps> = ({
                     total: `${(recibo.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                     totalNumerico: recibo.consumoAguaM3 ?? 0,
                 }}
-                cargosDelMes={(recibo.conceptosAplicados || []).filter(c => c.nombre !== 'Deuda Anterior' && c.nombre !== 'Saldo a Favor').map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) }))}
-                subtotalMes={subtotalMes}
-                deudaAnterior={recibo.deudaAnteriorTotal || 0}
-                saldoAFavor={recibo.saldoAFavorTotal || 0}
+                cargosDelMes={(recibo.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: (c.monto || 0).toFixed(2) }))}
+                subtotalMes={recibo.subtotalMesSoles}
+                deudaAnterior={recibo.deudaAnteriorTotal}
+                saldoAFavor={recibo.saldoAFavorTotal}
                 totalAPagarData={(recibo.montoTotalReciboSoles || 0).toFixed(2)}
                 verificacionImagenUrl={recibo.deptoInfo.url_foto_lectura_actual}
                 verificacionImagenUrlAnterior={recibo.deptoInfo.url_foto_lectura_anterior}
