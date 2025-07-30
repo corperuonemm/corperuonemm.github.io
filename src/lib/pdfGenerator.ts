@@ -320,7 +320,7 @@ export async function appendReceiptToDocument(
         margin: { left: rightColumnX },
         styles: { fontSize: fontSizeTable, cellPadding: {top: 2, right: 4, bottom: 2, left: 4} },
         didDrawPage: (data) => {
-          if (data.cursor) {
+          if (data.cursor && typeof data.cursor.y === 'number' && typeof data.table.startY === 'number') {
             doc.setDrawColor(...themeColors.borderRgb);
             doc.setLineWidth(1);
             const height = data.cursor.y - data.table.startY + 10;
@@ -441,4 +441,3 @@ export async function generateReciboPDF(options: Parameters<typeof appendReceipt
     return null;
   }
 }
-
