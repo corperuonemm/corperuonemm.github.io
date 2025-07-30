@@ -22,6 +22,7 @@ import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
 import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import DialogoDescargaPdf, { type DownloadScope } from '@/components/otros-abonos/DialogoDescargaPdf';
+import { Button } from '@/components/ui/button'; // <<< IMPORTACIÓN CORREGIDA
 
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
@@ -54,7 +55,7 @@ interface BillingConfig {
 
 export default function EmisionRecibosGeneralesPage() {
   const { role, user } = useAuth();
-  const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio;
+  const { selectedCondominio, isLoadingCondominio: isLoadingCtxCondominio } = useCondominio();
   const { toast } = useToast();
 
   const [cierreMesData, setCierreMesData] = useState<CalculoReciboItem[]>([]);
@@ -1018,6 +1019,7 @@ export default function EmisionRecibosGeneralesPage() {
           });
           pdfDoc?.save(`Recibo_${reciboParaVisualizar.deptoInfo.numeroDepto}_${billingPeriod?.yearMonth}.pdf`);
         }}
+        lugaresDePago={lugaresDePago}
       />
       {selectedCondominio && (
         <DialogoDescargaPdf
