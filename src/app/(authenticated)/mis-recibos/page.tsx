@@ -3,7 +3,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -44,6 +44,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Separator } from '@/components/ui/separator';
 import HistorialPagosDialog, { type Pago } from '@/components/mis-recibos/HistorialPagosDialog'; // Import new component
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
 
 // --- Type Definitions ---
 interface ReceiptInfo {
@@ -53,9 +55,11 @@ interface ReceiptInfo {
   fechaInicioMorosidad?: Timestamp; 
   fechaCorte?: Timestamp;
   montoTotal: number;
-  estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor';
+  estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor' | 'Anulado';
   morasAcumuladas?: number;
   esFavor: boolean;
+  ajuste?: 'anulado' | 'reducido' | 'aumentado';
+  notaAjuste?: string;
 }
 
 interface DeptoInfo {
@@ -107,6 +111,16 @@ const fraccionamientoSchema = z.object({
 });
 type FraccionamientoFormValues = z.infer<typeof fraccionamientoSchema>;
 
+const ajusteSchema = z.object({
+  tipoAjuste: z.enum(["anular", "reducir", "aumentar"], { required_error: "Selecciona un tipo de ajuste." }),
+  montoAjuste: z.coerce.number().positive("El monto debe ser un número positivo.").optional(),
+  notaAjuste: z.string().min(5, "La nota debe tener al menos 5 caracteres.").max(200, "Máximo 200 caracteres."),
+}).refine(data => (data.tipoAjuste === 'reducir' || data.tipoAjuste === 'aumentar') ? !!data.montoAjuste : true, {
+    message: "El monto es obligatorio para reducir o aumentar.",
+    path: ["montoAjuste"],
+});
+type AjusteFormValues = z.infer<typeof ajusteSchema>;
+
 
 export default function MisRecibosPage() {
   const { role, user } = useAuth();
@@ -132,6 +146,10 @@ export default function MisRecibosPage() {
   const [isHistorialPagosOpen, setIsHistorialPagosOpen] = useState(false);
   const [selectedReciboForHistory, setSelectedReciboForHistory] = useState<{ deptoInfo: DeptoInfo; reciboId: string; } | null>(null);
 
+  // New states for Ajuste Dialog
+  const [isAjusteDialogOpen, setIsAjusteDialogOpen] = useState(false);
+  const [reciboParaAjuste, setReciboParaAjuste] = useState<{ deptoInfo: DeptoInfo; recibo: ReceiptInfo; } | null>(null);
+  const [isProcessingAjuste, setIsProcessingAjuste] = useState(false);
 
   // States for filtering and sorting
   const [searchTerm, setSearchTerm] = useState("");
@@ -144,6 +162,7 @@ export default function MisRecibosPage() {
 
   const pagoForm = useForm<PagoFormValues>({ resolver: zodResolver(pagoSchema), defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" } });
   const fraccionamientoForm = useForm<FraccionamientoFormValues>({ resolver: zodResolver(fraccionamientoSchema), defaultValues: { numeroCuotas: 3, fechaPrimeraCuota: addMonths(new Date(), 1) } });
+  const ajusteForm = useForm<AjusteFormValues>({ resolver: zodResolver(ajusteSchema), defaultValues: { tipoAjuste: undefined, montoAjuste: undefined, notaAjuste: "" } });
 
   const saldoFavorSeleccionadoTotal = useMemo(() => {
     if (!pagoInfo) return 0;
@@ -211,6 +230,7 @@ export default function MisRecibosPage() {
         
         const montoTotal = Number(reciboData.montoTotal || 0);
         const estado: ReceiptInfo['estado'] = (() => {
+            if (reciboData.estado === 'Anulado') return 'Anulado';
             if (reciboData.estado === 'aFavor') return 'aFavor';
             if (reciboData.estado === 'Pagado') return 'Pagado';
             if (reciboData.estado === 'Refinanciado') return 'Refinanciado';
@@ -223,14 +243,14 @@ export default function MisRecibosPage() {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
-        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor' };
+        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste };
         
         if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0 }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
       }
       
       Object.values(receiptsByDepto).forEach(group => {
-        const deudaAcumulada = group.receipts.reduce((sum, recibo) => (recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && !recibo.esFavor) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
+        const deudaAcumulada = group.receipts.reduce((sum, recibo) => (recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
         const favorAcumulado = group.receipts.reduce((sum, recibo) => (recibo.esFavor && recibo.estado !== 'Pagado') ? sum + recibo.montoTotal : sum, 0);
         group.deudaTotalNeta = deudaAcumulada - favorAcumulado;
       });
@@ -384,6 +404,48 @@ export default function MisRecibosPage() {
     setSelectedReciboForHistory({ deptoInfo, reciboId });
     setIsHistorialPagosOpen(true);
   };
+  
+  const handleOpenAjusteDialog = (deptoInfo: DeptoInfo, recibo: ReceiptInfo) => {
+    setReciboParaAjuste({ deptoInfo, recibo });
+    ajusteForm.reset({ tipoAjuste: undefined, montoAjuste: undefined, notaAjuste: "" });
+    setIsAjusteDialogOpen(true);
+  };
+
+  const handleConfirmarAjuste = async (values: AjusteFormValues) => {
+    if (!reciboParaAjuste || !selectedCondominio?.id) {
+        toast({ title: "Error", description: "Datos de ajuste incompletos.", variant: "destructive" });
+        return;
+    }
+    setIsProcessingAjuste(true);
+    const { deptoInfo, recibo } = reciboParaAjuste;
+    const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos/${recibo.id}`);
+    
+    let nuevoMonto = recibo.montoTotal;
+    if (values.tipoAjuste === 'anular') {
+        nuevoMonto = 0;
+    } else if (values.tipoAjuste === 'reducir') {
+        nuevoMonto -= values.montoAjuste!;
+    } else if (values.tipoAjuste === 'aumentar') {
+        nuevoMonto += values.montoAjuste!;
+    }
+    
+    try {
+        await updateDoc(reciboDocRef, {
+            montoTotal: nuevoMonto,
+            ajuste: values.tipoAjuste,
+            notaAjuste: values.notaAjuste,
+            estado: values.tipoAjuste === 'anular' ? 'Anulado' : recibo.estado,
+        });
+        toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
+        fetchReceipts();
+        setIsAjusteDialogOpen(false);
+    } catch (error: any) {
+        console.error("Error applying adjustment:", error);
+        toast({ title: "Error al Aplicar Ajuste", variant: "destructive" });
+    } finally {
+        setIsProcessingAjuste(false);
+    }
+  };
 
   const handleConfirmarFraccionamiento = async (values: FraccionamientoFormValues) => {
     if (!fraccionamientoInfo || !selectedCondominio?.id) { toast({ title: "Error", description: "Datos de fraccionamiento incompletos.", variant: "destructive" }); return; }
@@ -419,7 +481,7 @@ export default function MisRecibosPage() {
     finally { setIsProcessingFraccionamiento(false); }
   };
   
-  const puedeFraccionar = role === 'gerente' || role === 'supervisor' || role === 'administrador';
+  const puedeHacerAjustes = role === 'gerente' || role === 'supervisor' || role === 'administrador';
 
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
@@ -463,16 +525,16 @@ export default function MisRecibosPage() {
                 <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado</TableHead><TableHead className="text-right">Deuda / Saldo Neto</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                     <TableBody>{filteredAndSortedRecibos.map((group) => {
                         const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
-                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => (deptoSelections.has(recibo.id) && !recibo.esFavor) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
+                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => (deptoSelections.has(recibo.id) && !recibo.esFavor && recibo.estado !== 'Anulado') ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
 
                         const latestReceipt = group.receipts[0]; const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
                         let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
-                        if (group.receipts.some(r => r.estado === 'Corte')) estadoGeneral = 'Corte'; else if (group.receipts.some(r => r.estado === 'Moroso')) estadoGeneral = 'Moroso'; else if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido'; else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente'; else if (group.receipts.every(r => r.estado === 'Pagado' || r.estado === 'Al día' || r.estado === 'Refinanciado')) estadoGeneral = 'Al día';
+                        if (group.receipts.some(r => r.estado === 'Anulado')) estadoGeneral = 'Anulado'; else if (group.receipts.some(r => r.estado === 'Corte')) estadoGeneral = 'Corte'; else if (group.receipts.some(r => r.estado === 'Moroso')) estadoGeneral = 'Moroso'; else if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido'; else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente'; else if (group.receipts.every(r => r.estado === 'Pagado' || r.estado === 'Al día' || r.estado === 'Refinanciado' || r.estado === 'Anulado')) estadoGeneral = 'Al día';
                         if (group.deudaTotalNeta < 0) estadoGeneral = 'aFavor';
 
                         const isExpanded = expandedRows.has(group.deptoInfo.id); const hasOlderReceipts = group.receipts.length > 0;
                         const puedePagar = totalSeleccionado > 0.009;
-                        const puedeFraccionarTotal = puedeFraccionar && totalSeleccionado > 0.009;
+                        const puedeFraccionarTotal = puedeHacerAjustes && totalSeleccionado > 0.009;
 
                         return (<React.Fragment key={group.deptoInfo.id}>
                             <TableRow className={estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
@@ -482,17 +544,17 @@ export default function MisRecibosPage() {
                               <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado)}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
                             </TableRow>
                             {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
-                                <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
-                                <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead><TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead><TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Pagos</TableHead>
+                                <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
+                                <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead><TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead><TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Acciones</TableHead>
                             </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
-                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && !recibo.esFavor;
-                                return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40')}>
+                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor;
+                                return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40', recibo.estado === 'Anulado' && 'bg-gray-300/50 dark:bg-gray-600/50 line-through')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
-                                    <TableCell className="py-1 text-xs capitalize">{recibo.periodo}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
+                                    <TableCell className="py-1 text-xs capitalize">{recibo.periodo}{recibo.ajuste && (<Badge variant="outline" className="ml-2 px-1 py-0 text-[9px]">{recibo.ajuste}</Badge>)}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
                                     <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell>
                                     <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
-                                    <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white')}>{recibo.estado}</Badge></TableCell>
-                                    <TableCell className="py-1 text-xs text-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo.id)}><Eye className="h-4 w-4"/></Button></TableCell>
+                                    <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white', recibo.estado === 'Anulado' && 'bg-slate-400')}>{recibo.estado}</Badge></TableCell>
+                                    <TableCell className="py-1 text-center"><div className="flex gap-1 justify-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo.id)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell>
                                 </TableRow>);
                             })}</TableBody></Table></div></div></TableCell></TableRow>)}
                         </React.Fragment>)})}
@@ -550,6 +612,47 @@ export default function MisRecibosPage() {
         </DialogContent>
       </Dialog>
       
+      <Dialog open={isAjusteDialogOpen} onOpenChange={setIsAjusteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Ajuste de Recibo</DialogTitle>
+                <DialogDescription>
+                  Periodo: <strong>{reciboParaAjuste?.recibo.periodo}</strong>. Depto: {reciboParaAjuste?.deptoInfo.nombreCompleto}. Monto actual: S/. {reciboParaAjuste?.recibo.montoTotal.toFixed(2)}.
+                </DialogDescription>
+            </DialogHeader>
+            <Form {...ajusteForm}>
+                <form onSubmit={ajusteForm.handleSubmit(handleConfirmarAjuste)} className="space-y-4 pt-4">
+                    <FormField
+                      control={ajusteForm.control} name="tipoAjuste"
+                      render={({ field }) => (
+                        <FormItem className="space-y-3"><FormLabel>Tipo de Ajuste</FormLabel><FormControl>
+                            <RadioGroup onValueChange={field.onChange} value={field.value} className="flex flex-col space-y-1">
+                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="anular" /></FormControl><FormLabel className="font-normal">Anular Recibo (Monto a S/. 0)</FormLabel></FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="reducir" /></FormControl><FormLabel className="font-normal">Reducir Monto</FormLabel></FormItem>
+                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="aumentar" /></FormControl><FormLabel className="font-normal">Aumentar Monto</FormLabel></FormItem>
+                            </RadioGroup>
+                        </FormControl><FormMessage /></FormItem>
+                      )}
+                    />
+                    {(ajusteForm.watch('tipoAjuste') === 'reducir' || ajusteForm.watch('tipoAjuste') === 'aumentar') && (
+                       <FormField
+                         control={ajusteForm.control} name="montoAjuste"
+                         render={({ field }) => (<FormItem><FormLabel>Monto del Ajuste (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.25" {...field} /></FormControl><FormMessage /></FormItem>)}
+                       />
+                    )}
+                     <FormField
+                       control={ajusteForm.control} name="notaAjuste"
+                       render={({ field }) => (<FormItem><FormLabel>Nota / Justificación del Ajuste</FormLabel><FormControl><Textarea placeholder="Ej: Corrección por error de lectura..." {...field} /></FormControl><FormMessage /></FormItem>)}
+                     />
+                    <DialogFooter className="pt-4">
+                        <DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingAjuste}>Cancelar</Button></DialogClose>
+                        <Button type="submit" disabled={isProcessingAjuste || !ajusteForm.formState.isValid}>{isProcessingAjuste && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}Confirmar Ajuste</Button>
+                    </DialogFooter>
+                </form>
+            </Form>
+        </DialogContent>
+      </Dialog>
+      
       {selectedReciboForHistory && (
         <HistorialPagosDialog
           isOpen={isHistorialPagosOpen}
@@ -566,6 +669,7 @@ export default function MisRecibosPage() {
     
 
     
+
 
 
 
