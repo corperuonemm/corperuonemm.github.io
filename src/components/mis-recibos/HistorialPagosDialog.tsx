@@ -4,19 +4,28 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2 } from "lucide-react";
+import { Loader2, Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
+// Duplicated from mis-recibos page - could be shared
 interface DeptoInfo {
   id: string;
   etapaId: string;
   torreId: string;
   deptoId: string;
   nombreCompleto: string;
+}
+
+interface ReceiptInfo {
+  id: string;
+  periodo: string;
+  ajuste?: 'anulado' | 'reducido' | 'aumentado';
+  notaAjuste?: string;
+  montoTotal: number;
 }
 
 export interface Pago {
@@ -33,7 +42,7 @@ interface HistorialPagosDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   deptoInfo: DeptoInfo | null;
-  reciboId: string | null;
+  recibo: ReceiptInfo | null;
   condominioId: string | undefined;
 }
 
@@ -41,7 +50,7 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
   isOpen,
   onOpenChange,
   deptoInfo,
-  reciboId,
+  recibo,
   condominioId,
 }) => {
   const [pagos, setPagos] = useState<Pago[]>([]);
@@ -49,7 +58,7 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
   const { toast } = useToast();
 
   useEffect(() => {
-    if (!isOpen || !deptoInfo || !reciboId || !condominioId) {
+    if (!isOpen || !deptoInfo || !recibo?.id || !condominioId) {
       setPagos([]);
       return;
     }
@@ -57,7 +66,7 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
     const fetchPagos = async () => {
       setIsLoading(true);
       try {
-        const pagosPath = `condominios/${condominioId}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos/${reciboId}/pagos`;
+        const pagosPath = `condominios/${condominioId}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos/${recibo?.id}/pagos`;
         const q = query(collection(db, pagosPath), orderBy("fechaPago", "desc"));
         const querySnapshot = await getDocs(q);
         
@@ -72,17 +81,36 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
     };
 
     fetchPagos();
-  }, [isOpen, deptoInfo, reciboId, condominioId, toast]);
+  }, [isOpen, deptoInfo, recibo?.id, condominioId, toast]);
+  
+  const ajusteText = recibo?.ajuste ? {
+      anulado: 'ANULADO',
+      reducido: 'REDUCIDO',
+      aumentado: 'AUMENTADO'
+  }[recibo.ajuste] : null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Historial de Pagos del Recibo</DialogTitle>
+          <DialogTitle>Historial de Pagos y Ajustes del Recibo</DialogTitle>
           <DialogDescription>
-            Detalle de todos los pagos registrados para el recibo del periodo <strong>{reciboId}</strong> del departamento {deptoInfo?.nombreCompleto}.
+            Detalle de movimientos para el recibo del periodo <strong>{recibo?.periodo}</strong> del departamento {deptoInfo?.nombreCompleto}.
           </DialogDescription>
         </DialogHeader>
+
+        {recibo?.ajuste && (
+          <div className="p-3 my-2 border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300">
+            <div className="flex items-start gap-2">
+              <Info className="h-5 w-5 mt-0.5 flex-shrink-0" />
+              <div>
+                <h4 className="font-semibold">Recibo Ajustado: {ajusteText}</h4>
+                {recibo.notaAjuste && <p className="text-xs mt-1"><strong>Nota:</strong> {recibo.notaAjuste}</p>}
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="max-h-[60vh] overflow-y-auto">
           {isLoading ? (
             <div className="flex justify-center items-center py-8"><Loader2 className="h-6 w-6 animate-spin"/></div>

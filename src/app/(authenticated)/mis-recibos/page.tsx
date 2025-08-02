@@ -145,7 +145,7 @@ export default function MisRecibosPage() {
   const [fraccionamientoInfo, setFraccionamientoInfo] = useState<{ deptoInfo: DeptoInfo, totalDeuda: number, recibosIds: string[] } | null>(null);
   const [isProcessingFraccionamiento, setIsProcessingFraccionamiento] = useState(false);
   const [isHistorialPagosOpen, setIsHistorialPagosOpen] = useState(false);
-  const [selectedReciboForHistory, setSelectedReciboForHistory] = useState<{ deptoInfo: DeptoInfo; reciboId: string; } | null>(null);
+  const [selectedReciboForHistory, setSelectedReciboForHistory] = useState<{ deptoInfo: DeptoInfo; recibo: ReceiptInfo; } | null>(null);
 
   // New states for Ajuste Dialog
   const [isAjusteDialogOpen, setIsAjusteDialogOpen] = useState(false);
@@ -401,8 +401,8 @@ export default function MisRecibosPage() {
     setIsFraccionamientoDialogOpen(true);
   };
   
-  const handleOpenHistorialPagos = (deptoInfo: DeptoInfo, reciboId: string) => {
-    setSelectedReciboForHistory({ deptoInfo, reciboId });
+  const handleOpenHistorialPagos = (deptoInfo: DeptoInfo, recibo: ReceiptInfo) => {
+    setSelectedReciboForHistory({ deptoInfo, recibo });
     setIsHistorialPagosOpen(true);
   };
   
@@ -555,7 +555,7 @@ export default function MisRecibosPage() {
                                     <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell>
                                     <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
                                     <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white', recibo.estado === 'Anulado' && 'bg-slate-400')}>{recibo.estado}</Badge></TableCell>
-                                    <TableCell className="py-1 text-center"><div className="flex gap-1 justify-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo.id)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell>
+                                    <TableCell className="py-1 text-center"><div className="flex gap-1 justify-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell>
                                 </TableRow>);
                             })}</TableBody></Table></div></div></TableCell></TableRow>)}
                         </React.Fragment>)})}
@@ -659,7 +659,7 @@ export default function MisRecibosPage() {
           isOpen={isHistorialPagosOpen}
           onOpenChange={setIsHistorialPagosOpen}
           deptoInfo={selectedReciboForHistory.deptoInfo}
-          reciboId={selectedReciboForHistory.reciboId}
+          recibo={selectedReciboForHistory.recibo}
           condominioId={selectedCondominio?.id}
         />
       )}
@@ -670,6 +670,7 @@ export default function MisRecibosPage() {
     
 
     
+
 
 
 
