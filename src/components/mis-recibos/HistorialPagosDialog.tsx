@@ -25,6 +25,7 @@ interface ReceiptInfo {
   periodo: string;
   ajuste?: 'anulado' | 'reducido' | 'aumentado';
   notaAjuste?: string;
+  montoAjuste?: number; // Added this field
   montoTotal: number;
 }
 
@@ -84,9 +85,9 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
   }, [isOpen, deptoInfo, recibo?.id, condominioId, toast]);
   
   const ajusteText = recibo?.ajuste ? {
-      anulado: 'ANULADO',
-      reducido: 'REDUCIDO',
-      aumentado: 'AUMENTADO'
+      anulado: `Recibo ANULADO`,
+      reducido: `Monto REDUCIDO en S/. ${recibo.montoAjuste?.toFixed(2) || '0.00'}`,
+      aumentado: `Monto AUMENTADO en S/. ${recibo.montoAjuste?.toFixed(2) || '0.00'}`
   }[recibo.ajuste] : null;
 
   return (
@@ -104,7 +105,7 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
             <div className="flex items-start gap-2">
               <Info className="h-5 w-5 mt-0.5 flex-shrink-0" />
               <div>
-                <h4 className="font-semibold">Recibo Ajustado: {ajusteText}</h4>
+                <h4 className="font-semibold">{ajusteText}</h4>
                 {recibo.notaAjuste && <p className="text-xs mt-1"><strong>Nota:</strong> {recibo.notaAjuste}</p>}
               </div>
             </div>

@@ -61,6 +61,7 @@ interface ReceiptInfo {
   esFavor: boolean;
   ajuste?: 'anulado' | 'reducido' | 'aumentado';
   notaAjuste?: string;
+  montoAjuste?: number;
 }
 
 interface DeptoInfo {
@@ -244,7 +245,7 @@ export default function MisRecibosPage() {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
-        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste };
+        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste };
         
         if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0 }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
@@ -435,6 +436,7 @@ export default function MisRecibosPage() {
             montoTotal: nuevoMonto,
             ajuste: values.tipoAjuste,
             notaAjuste: values.notaAjuste,
+            montoAjuste: values.montoAjuste || null,
             estado: values.tipoAjuste === 'anular' ? 'Anulado' : recibo.estado,
         });
         toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
@@ -670,6 +672,7 @@ export default function MisRecibosPage() {
     
 
     
+
 
 
 
