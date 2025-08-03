@@ -20,7 +20,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
 import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
@@ -49,6 +49,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 
 // --- Type Definitions ---
+interface Adjustment {
+  tipo: 'anulado' | 'reducido' | 'aumentado';
+  nota: string;
+  montoAjuste?: number;
+  fecha: Timestamp;
+  realizadoPor: string;
+}
+
 interface ReceiptInfo {
   id: string;
   periodo: string;
@@ -59,9 +67,10 @@ interface ReceiptInfo {
   estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor' | 'Anulado';
   morasAcumuladas?: number;
   esFavor: boolean;
-  ajuste?: 'anulado' | 'reducido' | 'aumentado';
+  ajuste?: 'anulado' | 'reducido' | 'aumentado'; // Still useful for a quick badge
   notaAjuste?: string;
   montoAjuste?: number;
+  historialAjustes?: Adjustment[];
 }
 
 interface DeptoInfo {
@@ -245,7 +254,7 @@ export default function MisRecibosPage() {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
-        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste };
+        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [] };
         
         if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0 }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
@@ -414,7 +423,7 @@ export default function MisRecibosPage() {
   };
 
   const handleConfirmarAjuste = async (values: AjusteFormValues) => {
-    if (!reciboParaAjuste || !selectedCondominio?.id) {
+    if (!reciboParaAjuste || !selectedCondominio?.id || !user?.email) {
         toast({ title: "Error", description: "Datos de ajuste incompletos.", variant: "destructive" });
         return;
     }
@@ -425,19 +434,28 @@ export default function MisRecibosPage() {
     let nuevoMonto = recibo.montoTotal;
     if (values.tipoAjuste === 'anular') {
         nuevoMonto = 0;
-    } else if (values.tipoAjuste === 'reducir') {
-        nuevoMonto -= values.montoAjuste!;
-    } else if (values.tipoAjuste === 'aumentar') {
-        nuevoMonto += values.montoAjuste!;
+    } else if (values.tipoAjuste === 'reducir' && values.montoAjuste) {
+        nuevoMonto -= values.montoAjuste;
+    } else if (values.tipoAjuste === 'aumentar' && values.montoAjuste) {
+        nuevoMonto += values.montoAjuste;
     }
     
     try {
+        const nuevoAjuste: Adjustment = {
+            tipo: values.tipoAjuste,
+            nota: values.notaAjuste,
+            montoAjuste: values.montoAjuste || 0,
+            fecha: Timestamp.now(),
+            realizadoPor: user.email,
+        };
+        
         await updateDoc(reciboDocRef, {
             montoTotal: nuevoMonto,
-            ajuste: values.tipoAjuste,
-            notaAjuste: values.notaAjuste,
-            montoAjuste: values.montoAjuste || null,
+            ajuste: values.tipoAjuste, // Keep this for badge
+            notaAjuste: values.notaAjuste, // Keep this for quick view
+            montoAjuste: values.montoAjuste || null, // Keep this for quick view
             estado: values.tipoAjuste === 'anular' ? 'Anulado' : recibo.estado,
+            historialAjustes: arrayUnion(nuevoAjuste)
         });
         toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
         fetchReceipts();
@@ -672,6 +690,7 @@ export default function MisRecibosPage() {
     
 
     
+
 
 
 

@@ -4,14 +4,16 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Info } from "lucide-react";
+import { Loader2, Info, FileEdit, Calendar, User, DollarSign, StickyNote } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, getDocs, Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { Badge } from "@/components/ui/badge";
+import { Separator } from '@/components/ui/separator';
 
-// Duplicated from mis-recibos page - could be shared
+// --- Type Definitions ---
 interface DeptoInfo {
   id: string;
   etapaId: string;
@@ -20,13 +22,19 @@ interface DeptoInfo {
   nombreCompleto: string;
 }
 
+interface Adjustment {
+  tipo: 'anulado' | 'reducido' | 'aumentado';
+  nota: string;
+  montoAjuste?: number;
+  fecha: Timestamp;
+  realizadoPor: string;
+}
+
 interface ReceiptInfo {
   id: string;
   periodo: string;
-  ajuste?: 'anulado' | 'reducido' | 'aumentado';
-  notaAjuste?: string;
-  montoAjuste?: number; // Added this field
   montoTotal: number;
+  historialAjustes?: Adjustment[];
 }
 
 export interface Pago {
@@ -84,12 +92,6 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
     fetchPagos();
   }, [isOpen, deptoInfo, recibo?.id, condominioId, toast]);
   
-  const ajusteText = recibo?.ajuste ? {
-      anulado: `Recibo ANULADO`,
-      reducido: `Monto REDUCIDO en S/. ${recibo.montoAjuste?.toFixed(2) || '0.00'}`,
-      aumentado: `Monto AUMENTADO en S/. ${recibo.montoAjuste?.toFixed(2) || '0.00'}`
-  }[recibo.ajuste] : null;
-
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-xl">
@@ -99,49 +101,76 @@ const HistorialPagosDialog: React.FC<HistorialPagosDialogProps> = ({
             Detalle de movimientos para el recibo del periodo <strong>{recibo?.periodo}</strong> del departamento {deptoInfo?.nombreCompleto}.
           </DialogDescription>
         </DialogHeader>
-
-        {recibo?.ajuste && (
-          <div className="p-3 my-2 border-l-4 border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300">
-            <div className="flex items-start gap-2">
-              <Info className="h-5 w-5 mt-0.5 flex-shrink-0" />
-              <div>
-                <h4 className="font-semibold">{ajusteText}</h4>
-                {recibo.notaAjuste && <p className="text-xs mt-1"><strong>Nota:</strong> {recibo.notaAjuste}</p>}
+        
+        <div className="max-h-[60vh] overflow-y-auto space-y-4">
+          
+          <div>
+            <h3 className="text-sm font-semibold mb-2 text-primary flex items-center gap-2">
+              <FileEdit className="h-4 w-4" />
+              Historial de Ajustes
+            </h3>
+            {isLoading ? (
+               <div className="flex justify-center items-center py-4"><Loader2 className="h-5 w-5 animate-spin"/></div>
+            ) : recibo?.historialAjustes && recibo.historialAjustes.length > 0 ? (
+              <div className="space-y-2 text-xs">
+                {recibo.historialAjustes.map((ajuste, index) => {
+                  const ajusteTipoText = ajuste.tipo.charAt(0).toUpperCase() + ajuste.tipo.slice(1);
+                  return (
+                    <div key={index} className="p-2 border rounded-md bg-muted/50">
+                      <div className="flex justify-between items-start">
+                        <Badge variant={ajuste.tipo === 'anulado' ? 'destructive' : 'secondary'} className="capitalize">{ajusteTipoText}</Badge>
+                        <div className="text-right">
+                          <p className="font-semibold text-foreground">S/. {ajuste.montoAjuste?.toFixed(2) || '0.00'}</p>
+                          <p className="text-muted-foreground text-[10px]">{format(ajuste.fecha.toDate(), 'dd/MM/yy HH:mm')}</p>
+                        </div>
+                      </div>
+                      <p className="text-muted-foreground mt-1 text-[11px]"><strong className="text-foreground/80">Nota:</strong> {ajuste.nota}</p>
+                      <p className="text-muted-foreground text-[10px] text-right">Por: {ajuste.realizadoPor}</p>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            ) : (
+              <p className="text-center text-muted-foreground text-xs py-4">No se encontraron ajustes para este recibo.</p>
+            )}
           </div>
-        )}
-
-        <div className="max-h-[60vh] overflow-y-auto">
-          {isLoading ? (
-            <div className="flex justify-center items-center py-8"><Loader2 className="h-6 w-6 animate-spin"/></div>
-          ) : pagos.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">No se encontraron pagos para este recibo.</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Método</TableHead>
-                  <TableHead>Detalle</TableHead>
-                  <TableHead className="text-right">Monto (S/.)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pagos.map((pago) => (
-                  <TableRow key={pago.id}>
-                    <TableCell className="text-xs">{pago.fechaPago ? format(pago.fechaPago.toDate(), 'dd/MM/yyyy HH:mm', { locale: es }) : 'N/A'}</TableCell>
-                    <TableCell className="text-xs capitalize">{pago.metodoPago}</TableCell>
-                    <TableCell className="text-xs">
-                      {pago.metodoPago === 'banco' && `Op: ${pago.numeroOperacion || 'N/A'}`}
-                      {pago.metodoPago === 'saldo_favor' && `Crédito aplicado`}
-                    </TableCell>
-                    <TableCell className="text-right font-medium text-xs">{(pago.montoPagado || 0).toFixed(2)}</TableCell>
+          
+          <Separator />
+          
+          <div>
+            <h3 className="text-sm font-semibold mb-2 text-primary flex items-center gap-2">
+              Historial de Pagos
+            </h3>
+            {isLoading ? (
+              <div className="flex justify-center items-center py-8"><Loader2 className="h-6 w-6 animate-spin"/></div>
+            ) : pagos.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No se encontraron pagos para este recibo.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fecha</TableHead>
+                    <TableHead>Método</TableHead>
+                    <TableHead>Detalle</TableHead>
+                    <TableHead className="text-right">Monto (S/.)</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+                </TableHeader>
+                <TableBody>
+                  {pagos.map((pago) => (
+                    <TableRow key={pago.id}>
+                      <TableCell className="text-xs">{pago.fechaPago ? format(pago.fechaPago.toDate(), 'dd/MM/yyyy HH:mm', { locale: es }) : 'N/A'}</TableCell>
+                      <TableCell className="text-xs capitalize">{pago.metodoPago}</TableCell>
+                      <TableCell className="text-xs">
+                        {pago.metodoPago === 'banco' && `Op: ${pago.numeroOperacion || 'N/A'}`}
+                        {pago.metodoPago === 'saldo_favor' && `Crédito aplicado`}
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-xs">{(pago.montoPagado || 0).toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
