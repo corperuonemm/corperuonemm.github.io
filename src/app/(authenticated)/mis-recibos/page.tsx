@@ -503,6 +503,8 @@ export default function MisRecibosPage() {
   };
   
   const puedeHacerAjustes = role === 'gerente' || role === 'supervisor' || role === 'administrador';
+  const mostrarColumnaMora = billingConfig?.montoMoraDiaria !== undefined && billingConfig.montoMoraDiaria > 0;
+
 
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
@@ -566,14 +568,16 @@ export default function MisRecibosPage() {
                             </TableRow>
                             {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
                                 <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
-                                <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead><TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead><TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Acciones</TableHead>
+                                <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
+                                {mostrarColumnaMora && <TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead>}
+                                <TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Acciones</TableHead>
                             </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
                                 const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor;
                                 return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40', recibo.estado === 'Anulado' && 'bg-gray-300/50 dark:bg-gray-600/50 line-through')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
                                     <TableCell className="py-1 text-xs capitalize">{recibo.periodo}{recibo.ajuste && (<Badge variant="outline" className="ml-2 px-1 py-0 text-[9px]">{recibo.ajuste}</Badge>)}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
                                     <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell>
-                                    <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>
+                                    {mostrarColumnaMora && <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>}
                                     <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white', recibo.estado === 'Anulado' && 'bg-slate-400')}>{recibo.estado}</Badge></TableCell>
                                     <TableCell className="py-1 text-center"><div className="flex gap-1 justify-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell>
                                 </TableRow>);
@@ -690,11 +694,3 @@ export default function MisRecibosPage() {
     
 
     
-
-
-
-
-
-
-
-
