@@ -334,15 +334,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     
     try {
       const conceptosCollectionRef = collection(db, conceptosPath);
-      const today = new Date();
-      const startOfCurrentMonth = startOfMonth(today);
-      const endOfCurrentMonth = endOfMonth(today);
-
-      const q = query(conceptosCollectionRef, 
-        where("fechaCreacion", ">=", startOfCurrentMonth),
-        where("fechaCreacion", "<=", endOfCurrentMonth),
-        orderBy("fechaCreacion", "desc")
-      );
+      const q = query(conceptosCollectionRef, orderBy("fechaCreacion", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedConceptos: ConceptoHistorialItem[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -640,3 +632,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     isSubmitEnabled,
   };
 }
+
+
+    
