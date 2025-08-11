@@ -482,11 +482,11 @@ export default function ReciboUsuarioPage() {
 
 
   const handleSelectDeptForHistory = useCallback(async (compositeId: string | undefined) => {
-    setSelectedDeptIdForHistory(compositeId);
-    // BUG FIX: Reset period selection and preview when department changes.
+    // Reset selections when department changes
+    setAvailableHistoricalReceipts([]);
     setSelectedHistoricalPeriodId(undefined);
     setHistoricalReceiptToPreview(null);
-    setAvailableHistoricalReceipts([]);
+    setSelectedDeptIdForHistory(compositeId);
 
     if (!compositeId || !selectedCondominio?.id) return;
     
@@ -632,7 +632,7 @@ export default function ReciboUsuarioPage() {
                   })}
                 </SelectContent>
               </Select>
-              <Select onValueChange={setSelectedHistoricalPeriodId} value={selectedHistoricalPeriodId} disabled={isLoadingHistory || availableHistoricalReceipts.length === 0}>
+              <Select onValueChange={setSelectedHistoricalPeriodId} value={selectedHistoricalPeriodId || ''} disabled={isLoadingHistory || availableHistoricalReceipts.length === 0}>
                 <SelectTrigger><SelectValue placeholder={isLoadingHistory ? "Buscando..." : "Seleccionar Periodo"} /></SelectTrigger>
                 <SelectContent>
                   {availableHistoricalReceipts.map(receipt => (<SelectItem key={receipt.id} value={receipt.id}>{receipt.periodo}</SelectItem>))}
@@ -682,3 +682,4 @@ export default function ReciboUsuarioPage() {
     </div>
   );
 }
+
