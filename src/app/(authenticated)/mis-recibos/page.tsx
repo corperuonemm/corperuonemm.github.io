@@ -60,6 +60,7 @@ interface Adjustment {
 interface ReceiptInfo {
   id: string;
   periodo: string;
+  fechaGeneracion: Timestamp;
   fechaVencimiento: Timestamp;
   fechaInicioMorosidad?: Timestamp; 
   fechaCorte?: Timestamp;
@@ -88,6 +89,7 @@ interface GroupedReceipt {
   deptoInfo: DeptoInfo;
   receipts: ReceiptInfo[];
   deudaTotalNeta: number; // Add this for sorting
+  primeraFechaGeneracion: Timestamp; // For default sorting
 }
 
 interface BillingConfig {
@@ -254,10 +256,14 @@ export default function MisRecibosPage() {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
-        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [] };
+        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaGeneracion: reciboData.fechaGeneracion, fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [] };
         
-        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0 }; }
+        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
+        // Ensure primeraFechaGeneracion is the earliest
+        if (currentReceiptInfo.fechaGeneracion.toMillis() < receiptsByDepto[deptoCompositeId].primeraFechaGeneracion.toMillis()) {
+            receiptsByDepto[deptoCompositeId].primeraFechaGeneracion = currentReceiptInfo.fechaGeneracion;
+        }
       }
       
       Object.values(receiptsByDepto).forEach(group => {
@@ -266,7 +272,9 @@ export default function MisRecibosPage() {
         group.deudaTotalNeta = deudaAcumulada - favorAcumulado;
       });
 
-      setGroupedRecibos(Object.values(receiptsByDepto));
+      const sortedReceipts = Object.values(receiptsByDepto).sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis());
+      setGroupedRecibos(sortedReceipts);
+
     } catch (error) { console.error("Error fetching receipts:", error); toast({ title: "Error al Cargar Recibos", variant: "destructive" }); } 
     finally { setIsLoadingRecibos(false); }
   }, [selectedCondominio, toast, billingConfig]);
