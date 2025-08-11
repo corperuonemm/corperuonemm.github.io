@@ -483,6 +483,7 @@ export default function ReciboUsuarioPage() {
 
   const handleSelectDeptForHistory = useCallback(async (compositeId: string | undefined) => {
     setSelectedDeptIdForHistory(compositeId);
+    // BUG FIX: Reset period selection and preview when department changes.
     setSelectedHistoricalPeriodId(undefined);
     setHistoricalReceiptToPreview(null);
     setAvailableHistoricalReceipts([]);
