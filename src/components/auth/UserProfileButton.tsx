@@ -1,3 +1,4 @@
+
 "use client";
 import * as React from 'react';
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
@@ -205,7 +206,7 @@ export default function UserProfileButton() {
             )}
             title="Versión del Software"
           >
-            Soft. v2.6
+            Soft. v2.7
           </div>
         </div>
       </div>
