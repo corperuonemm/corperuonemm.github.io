@@ -3,7 +3,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -21,13 +21,14 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
-import { format, isPast, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
+import { format, isPast, parse, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import * as XLSX from 'xlsx';
 import {
   Dialog,
   DialogContent,
@@ -147,6 +148,10 @@ export default function MisRecibosPage() {
   const [selectedReceipts, setSelectedReceipts] = useState<Map<string, Set<string>>>(new Map());
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
+  
+  // Excel states
+  const [isProcessingExcel, setIsProcessingExcel] = useState(false);
+  const excelFileInputRef = React.useRef<HTMLInputElement>(null);
 
   // States for dialogs
   const [isPagoDialogOpen, setIsPagoDialogOpen] = useState(false);
@@ -509,6 +514,125 @@ export default function MisRecibosPage() {
     } catch (error: any) { console.error("Error creating installment plan:", error); toast({ title: "Error al Fraccionar", variant: "destructive" }); }
     finally { setIsProcessingFraccionamiento(false); }
   };
+
+  const handleDownloadTemplate = () => {
+    if (isLoadingRecibos) {
+      toast({ title: "Espere por favor", description: "Los datos de las deudas aún se están cargando.", variant: "default" });
+      return;
+    }
+    const dataForSheet = groupedRecibos.flatMap(group =>
+      group.receipts
+        .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
+        .map(recibo => ({
+          'ID Depto': group.deptoInfo.id,
+          'Departamento': group.deptoInfo.nombreCompleto,
+          'ID Recibo': recibo.id,
+          'Periodo Adeudado': recibo.periodo,
+          'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
+          'Monto Pagado': '',
+          'Fecha de Pago (YYYY-MM-DD)': '',
+          'Método de Pago': '',
+          'N° de Operación': ''
+        }))
+    );
+
+    if (dataForSheet.length === 0) {
+      toast({ title: "Sin Deudas", description: "No hay deudas pendientes para descargar en la plantilla.", variant: "default" });
+      return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
+    worksheet['!cols'] = [{ wch: 30 }, { wch: 40 }, { wch: 15 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }];
+    XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos.xlsx");
+    toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar los pagos." });
+  };
+  
+  const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      const file = event.target.files[0];
+      processExcelFile(file);
+    }
+     if (excelFileInputRef.current) { excelFileInputRef.current.value = ""; }
+  };
+  
+  const processExcelFile = async (file: File) => {
+    if (!user) { toast({title: "Error", description: "Debes estar autenticado.", variant: "destructive"}); return; }
+    setIsProcessingExcel(true);
+    toast({ title: "Procesando Archivo...", description: "Por favor espera mientras se registran los pagos.", duration: 10000 });
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const data = new Uint8Array(e.target?.result as ArrayBuffer);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+            const batch = writeBatch(db);
+            let pagosProcesados = 0;
+
+            for (const row of jsonData as any[]) {
+                const deptoCompositeId = row['ID Depto'];
+                const reciboId = row['ID Recibo'];
+                const montoPagado = parseFloat(row['Monto Pagado']);
+                const fechaPagoStr = row['Fecha de Pago (YYYY-MM-DD)'];
+                const metodoPago = row['Método de Pago']?.toLowerCase();
+                const numOperacion = row['N° de Operación']?.toString();
+
+                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoStr || !metodoPago) continue;
+
+                const [etapaId, torreId, deptoId] = deptoCompositeId.split('-');
+                const fechaPago = parse(fechaPagoStr, 'yyyy-MM-dd', new Date());
+                if (!etapaId || !torreId || !deptoId || !isValid(fechaPago)) continue;
+
+                const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`);
+                const reciboSnap = await getDoc(reciboDocRef);
+
+                if (reciboSnap.exists()) {
+                    const reciboActual = reciboSnap.data();
+                    const capital = reciboActual.montoTotal || 0;
+                    const mora = reciboActual.morasAcumuladas || 0;
+                    
+                    const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(capital + mora, montoPagado, capital, mora);
+                    const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
+
+                    if (nuevoMonto < 0.01 && nuevasMoras < 0.01) {
+                        updateData.estado = "Pagado";
+                        updateData.fechaPago = Timestamp.fromDate(fechaPago);
+                    }
+                    batch.update(reciboDocRef, updateData);
+
+                    const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
+                    batch.set(pagoDocRef, {
+                        montoPagado,
+                        fechaPago: Timestamp.fromDate(fechaPago),
+                        metodoPago,
+                        numeroOperacion: numOperacion || null,
+                        realizadoPor: `Excel - ${user.email}`,
+                    });
+                    pagosProcesados++;
+                }
+            }
+
+            if (pagosProcesados > 0) {
+                await batch.commit();
+                toast({ title: "Pagos Registrados", description: `Se procesaron ${pagosProcesados} pagos desde el archivo Excel.`, duration: 8000 });
+                fetchReceipts(); // Refresh the data
+            } else {
+                toast({ title: "Sin Cambios", description: "No se encontraron pagos válidos para registrar en el archivo.", variant: "default" });
+            }
+        } catch (error) {
+            console.error("Error processing Excel file:", error);
+            toast({ title: "Error al Procesar Excel", description: "Hubo un problema al leer o procesar el archivo.", variant: "destructive" });
+        } finally {
+            setIsProcessingExcel(false);
+        }
+    };
+    reader.readAsArrayBuffer(file);
+  };
   
   const puedeHacerAjustes = role === 'gerente' || role === 'supervisor' || role === 'administrador';
   const mostrarColumnaMora = billingConfig?.montoMoraDiaria !== undefined && billingConfig.montoMoraDiaria > 0;
@@ -517,7 +641,7 @@ export default function MisRecibosPage() {
   const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
   const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
   const handleSelectAllPending = (deptoId: string, receipts: ReceiptInfo[]) => {
-    const pendingReceiptIds = receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && !r.esFavor).map(r => r.id);
+    const pendingReceiptIds = receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).map(r => r.id);
     setSelectedReceipts(prev => {
       const newMap = new Map(prev); const currentSelections = newMap.get(deptoId) || new Set(); const allPendingSelected = pendingReceiptIds.every(id => currentSelections.has(id));
       const newSelections = new Set(currentSelections);
@@ -534,6 +658,30 @@ export default function MisRecibosPage() {
           <Card className="shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Para ver los recibos, primero selecciona un condominio.</p></div></CardContent></Card>
         ) : (
           <>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle>Pagos Masivos con Excel</CardTitle>
+                <CardDescription>Descarga una plantilla con todas las deudas pendientes, complétala y súbela para registrar múltiples pagos de una sola vez.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col sm:flex-row gap-4 items-center">
+                <Button onClick={handleDownloadTemplate} disabled={isLoadingRecibos || isProcessingExcel}>
+                  <FileDown className="mr-2 h-4 w-4"/>
+                  Descargar Plantilla de Deudas
+                </Button>
+                <Button onClick={() => excelFileInputRef.current?.click()} disabled={isProcessingExcel}>
+                  {isProcessingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4"/>}
+                  {isProcessingExcel ? 'Procesando...' : 'Subir Plantilla de Pagos'}
+                </Button>
+                <input
+                  type="file"
+                  ref={excelFileInputRef}
+                  accept=".xlsx, .xls"
+                  onChange={handleExcelFileChange}
+                  className="hidden"
+                />
+              </CardContent>
+            </Card>
+
             <Card className="shadow-lg rounded-2xl">
               <CardHeader><CardTitle>Filtros y Búsqueda</CardTitle></CardHeader>
               <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 items-end">
@@ -700,5 +848,8 @@ export default function MisRecibosPage() {
 }
       
     
+
+    
+
 
     
