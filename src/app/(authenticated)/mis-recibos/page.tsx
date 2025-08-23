@@ -538,8 +538,10 @@ export default function MisRecibosPage() {
         group.receipts
           .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
           .map(recibo => ({
-            'ID Depto': group.deptoInfo.id,
-            'Departamento': recibo.deptoInfoSnapshot?.nombreCliente || 'N/A', // Using owner's name
+            'Etapa': group.deptoInfo.etapaNombre,
+            'Torre': group.deptoInfo.torreNombre,
+            'N° Depto': group.deptoInfo.numeroDepto,
+            'Propietario': recibo.deptoInfoSnapshot?.nombreCliente || 'N/A',
             'ID Recibo': recibo.id,
             'Periodo Adeudado': recibo.periodo,
             'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
@@ -558,7 +560,10 @@ export default function MisRecibosPage() {
     const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
-    worksheet['!cols'] = [{ wch: 30 }, { wch: 40 }, { wch: 15 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }];
+    worksheet['!cols'] = [
+        { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 15 }, 
+        { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
+    ];
     XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos.xlsx");
     toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar los pagos." });
   };
@@ -589,31 +594,41 @@ export default function MisRecibosPage() {
             let pagosProcesados = 0;
 
             for (const row of jsonData as any[]) {
-                const deptoCompositeId = row['ID Depto'];
+                const etapaNombre = row['Etapa'];
+                const torreNombre = row['Torre'];
+                const numeroDepto = row['N° Depto'];
                 const reciboId = row['ID Recibo'];
                 const montoPagado = parseFloat(row['Monto Pagado']);
                 const fechaPagoInput = row['Fecha de Pago (YYYY-MM-DD)'];
                 const metodoPago = row['Método de Pago']?.toLowerCase() || 'no especificado';
                 const numOperacion = row['N° de Operación']?.toString();
 
-                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput) continue;
+                if (!etapaNombre || !torreNombre || !numeroDepto || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput) continue;
+
+                // Find the department info from the groupedRecibos state to get IDs
+                const group = groupedRecibos.find(g => 
+                    g.deptoInfo.etapaNombre === etapaNombre &&
+                    g.deptoInfo.torreNombre === torreNombre &&
+                    g.deptoInfo.numeroDepto === numeroDepto
+                );
                 
-                const [etapaId, torreId, deptoId] = deptoCompositeId.split('-');
-                
+                if (!group) continue;
+                const { etapaId, torreId, deptoId } = group.deptoInfo;
+
                 let fechaPago: Date;
                 if (typeof fechaPagoInput === 'number') {
                     // Handle Excel serial date number
-                    fechaPago = new Date(Date.UTC(1900, 0, fechaPagoInput - 1));
+                    const excelEpoch = new Date(1899, 11, 30);
+                    fechaPago = new Date(excelEpoch.getTime() + fechaPagoInput * 86400000);
                 } else if (typeof fechaPagoInput === 'string') {
-                    // Handle string date
                     fechaPago = parse(fechaPagoInput, 'yyyy-MM-dd', new Date());
                 } else if (fechaPagoInput instanceof Date) {
                     fechaPago = fechaPagoInput;
                 } else {
-                    continue; // Skip if date format is unrecognized
+                    continue; 
                 }
                 
-                if (!etapaId || !torreId || !deptoId || !isValid(fechaPago)) continue;
+                if (!isValid(fechaPago)) continue;
 
                 const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`);
                 const reciboSnap = await getDoc(reciboDocRef);
