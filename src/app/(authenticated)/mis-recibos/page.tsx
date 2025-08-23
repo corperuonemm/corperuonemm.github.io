@@ -537,7 +537,7 @@ export default function MisRecibosPage() {
           .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
           .map(recibo => ({
             'ID Depto': group.deptoInfo.id,
-            'Departamento': recibo.deptoInfoSnapshot?.nombreCliente || group.deptoInfo.nombreCompleto,
+            'Departamento': recibo.deptoInfoSnapshot?.nombreCliente || 'N/A', // Using owner's name
             'ID Recibo': recibo.id,
             'Periodo Adeudado': recibo.periodo,
             'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
@@ -578,7 +578,7 @@ export default function MisRecibosPage() {
     reader.onload = async (e) => {
         try {
             const data = new Uint8Array(e.target?.result as ArrayBuffer);
-            const workbook = XLSX.read(data, { type: 'array' });
+            const workbook = XLSX.read(data, { type: 'array', cellDates: true });
             const sheetName = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[sheetName];
             const jsonData = XLSX.utils.sheet_to_json(worksheet);
@@ -590,14 +590,26 @@ export default function MisRecibosPage() {
                 const deptoCompositeId = row['ID Depto'];
                 const reciboId = row['ID Recibo'];
                 const montoPagado = parseFloat(row['Monto Pagado']);
-                const fechaPagoStr = row['Fecha de Pago (YYYY-MM-DD)'];
+                const fechaPagoInput = row['Fecha de Pago (YYYY-MM-DD)'];
                 const metodoPago = row['Método de Pago']?.toLowerCase();
                 const numOperacion = row['N° de Operación']?.toString();
 
-                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoStr || !metodoPago) continue;
-
+                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput || !metodoPago) continue;
+                
                 const [etapaId, torreId, deptoId] = deptoCompositeId.split('-');
-                const fechaPago = parse(fechaPagoStr, 'yyyy-MM-dd', new Date());
+                let fechaPago: Date;
+
+                if (typeof fechaPagoInput === 'number') {
+                    // Handle Excel serial date number
+                    fechaPago = new Date(Date.UTC(1900, 0, fechaPagoInput - 1));
+                } else if (typeof fechaPagoInput === 'string') {
+                    fechaPago = parse(fechaPagoInput, 'yyyy-MM-dd', new Date());
+                } else if (fechaPagoInput instanceof Date) {
+                    fechaPago = fechaPagoInput;
+                } else {
+                    continue; // Skip if date format is unusable
+                }
+                
                 if (!etapaId || !torreId || !deptoId || !isValid(fechaPago)) continue;
 
                 const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`);
@@ -688,7 +700,7 @@ export default function MisRecibosPage() {
                 <p className="text-muted-foreground text-justify px-4 sm:px-8">
                   Para ver los recibos, primero debes seleccionar un condominio activo desde el panel de gestión.
                 </p>
-                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Receipt className="mr-2 h-4 w-4"/> Ir a Gestión de Condominios</Button></Link>)}
+                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline">Ir a Gestión de Condominios</Button></Link>)}
               </div>
             </CardContent>
           </Card>
@@ -890,3 +902,4 @@ export default function MisRecibosPage() {
 
 
     
+
