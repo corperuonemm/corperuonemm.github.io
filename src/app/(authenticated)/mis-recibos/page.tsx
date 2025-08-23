@@ -519,21 +519,23 @@ export default function MisRecibosPage() {
       toast({ title: "Espere por favor", description: "Los datos de las deudas aún se están cargando.", variant: "default" });
       return;
     }
-    const dataForSheet = groupedRecibos.flatMap(group =>
-      group.receipts
-        .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
-        .map(recibo => ({
-          'ID Depto': group.deptoInfo.id,
-          'Departamento': group.deptoInfo.nombreCompleto,
-          'ID Recibo': recibo.id,
-          'Periodo Adeudado': recibo.periodo,
-          'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
-          'Monto Pagado': '',
-          'Fecha de Pago (YYYY-MM-DD)': '',
-          'Método de Pago': '',
-          'N° de Operación': ''
-        }))
-    );
+    const dataForSheet = [...groupedRecibos]
+      .sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto))
+      .flatMap(group =>
+        group.receipts
+          .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
+          .map(recibo => ({
+            'ID Depto': group.deptoInfo.id,
+            'Departamento': group.deptoInfo.nombreCompleto,
+            'ID Recibo': recibo.id,
+            'Periodo Adeudado': recibo.periodo,
+            'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
+            'Monto Pagado': '',
+            'Fecha de Pago (YYYY-MM-DD)': '',
+            'Método de Pago': '',
+            'N° de Operación': ''
+          }))
+      );
 
     if (dataForSheet.length === 0) {
       toast({ title: "Sin Deudas", description: "No hay deudas pendientes para descargar en la plantilla.", variant: "default" });
@@ -852,3 +854,4 @@ export default function MisRecibosPage() {
 
 
     
+
