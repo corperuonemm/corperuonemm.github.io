@@ -73,6 +73,7 @@ interface ReceiptInfo {
   notaAjuste?: string;
   montoAjuste?: number;
   historialAjustes?: Adjustment[];
+  deptoInfoSnapshot?: { nombreCliente?: string };
 }
 
 interface DeptoInfo {
@@ -84,6 +85,7 @@ interface DeptoInfo {
   etapaNombre: string;
   torreNombre: string;
   numeroDepto: string;
+  createdAt: Timestamp;
 }
 
 interface GroupedReceipt {
@@ -103,7 +105,7 @@ interface BillingConfig {
 
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
-type SortOption = 'default' | 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor';
+type SortOption = 'default' | 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor' | 'fecha-creacion';
 
 
 // --- Zod Schemas ---
@@ -261,9 +263,9 @@ export default function MisRecibosPage() {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
-        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaGeneracion: reciboData.fechaGeneracion, fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [] };
+        const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaGeneracion: reciboData.fechaGeneracion, fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [], deptoInfoSnapshot: reciboData.deptoInfoSnapshot };
         
-        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '' }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
+        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '', createdAt: deptoInfoFromSnapshot.createdAt }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
         // Ensure primeraFechaGeneracion is the earliest
         if (currentReceiptInfo.fechaGeneracion.toMillis() < receiptsByDepto[deptoCompositeId].primeraFechaGeneracion.toMillis()) {
@@ -277,7 +279,7 @@ export default function MisRecibosPage() {
         group.deudaTotalNeta = deudaAcumulada - favorAcumulado;
       });
 
-      const sortedReceipts = Object.values(receiptsByDepto).sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis());
+      const sortedReceipts = Object.values(receiptsByDepto);
       setGroupedRecibos(sortedReceipts);
 
     } catch (error) { console.error("Error fetching receipts:", error); toast({ title: "Error al Cargar Recibos", variant: "destructive" }); } 
@@ -307,7 +309,16 @@ export default function MisRecibosPage() {
         case 'alfabetico': result.sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto)); break;
         case 'saldo-favor': result.sort((a, b) => (a.deudaTotalNeta < 0 ? -1 : 1) - (b.deudaTotalNeta < 0 ? -1 : 1) || b.deudaTotalNeta - a.deudaTotalNeta); break;
         case 'deuda-desc': result.sort((a, b) => b.deudaTotalNeta - a.deudaTotalNeta); break;
-        case 'default': result.sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis()); break; 
+        case 'fecha-creacion':
+            result.sort((a, b) => {
+                const timeA = a.deptoInfo.createdAt ? a.deptoInfo.createdAt.toMillis() : 0;
+                const timeB = b.deptoInfo.createdAt ? b.deptoInfo.createdAt.toMillis() : 0;
+                return timeA - timeB;
+            });
+            break;
+        case 'default': 
+        default:
+            result.sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis()); break; 
     }
     return result;
   }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, sortOption]);
@@ -526,7 +537,7 @@ export default function MisRecibosPage() {
           .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
           .map(recibo => ({
             'ID Depto': group.deptoInfo.id,
-            'Departamento': group.deptoInfo.nombreCompleto,
+            'Departamento': recibo.deptoInfoSnapshot?.nombreCliente || group.deptoInfo.nombreCompleto,
             'ID Recibo': recibo.id,
             'Periodo Adeudado': recibo.periodo,
             'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
@@ -654,9 +665,33 @@ export default function MisRecibosPage() {
   return (
     <ProtectedRouteClient>
       <div className="flex flex-col gap-6">
-        <div className="bg-secondary p-4 rounded-2xl shadow-md"><div className="flex items-center gap-3"><Receipt className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold text-foreground">Mis Recibos Pendientes y Pagados</h1></div></div>
-        {!selectedCondominio && !isLoadingCondominio ? (
-          <Card className="shadow-lg rounded-2xl"><CardContent className="pt-6"><div className="flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p><p className="text-muted-foreground px-4 sm:px-8">Para ver los recibos, primero selecciona un condominio.</p></div></CardContent></Card>
+        <div className="bg-secondary p-4 rounded-2xl shadow-md">
+          <div className="flex items-center gap-3">
+            <Receipt className="h-7 w-7 text-primary" />
+            <h1 className="text-2xl font-bold text-foreground">
+              Pago de Recibos
+            </h1>
+          </div>
+        </div>
+
+        {isLoadingCondominio ? (
+          <div className="flex flex-col items-center justify-center h-64">
+            <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+            <p className="text-muted-foreground">Cargando información del condominio...</p>
+          </div>
+        ) : !selectedCondominio ? (
+          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center text-center gap-4 py-8">
+                <AlertTriangle className="h-12 w-12 text-amber-500" />
+                <p className="text-lg font-semibold">No has seleccionado un condominio</p>
+                <p className="text-muted-foreground text-justify px-4 sm:px-8">
+                  Para ver los recibos, primero debes seleccionar un condominio activo desde el panel de gestión.
+                </p>
+                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Receipt className="mr-2 h-4 w-4"/> Ir a Gestión de Condominios</Button></Link>)}
+              </div>
+            </CardContent>
+          </Card>
         ) : (
           <>
             <Card className="shadow-lg rounded-2xl">
@@ -690,11 +725,12 @@ export default function MisRecibosPage() {
                   <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
-                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro (por defecto)</div></SelectItem>
+                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro</div></SelectItem>
                       <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
                       <SelectItem value="deuda-asc"><div className="flex items-center gap-2"><ArrowUpWideNarrow className="h-4 w-4"/>Deuda (Menor a Mayor)</div></SelectItem>
                       <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="saldo-favor"><div className="flex items-center gap-2"><Gift className="h-4 w-4"/>Con Saldo a Favor</div></SelectItem>
+                      <SelectItem value="fecha-creacion"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/>Fecha Creación</div></SelectItem>
                   </SelectContent></Select></div>
                   <div className="space-y-1"><Button onClick={handleResetFilters} variant="outline" className="w-full"><RefreshCw className="mr-2 h-4 w-4"/>Restablecer</Button></div>
               </CardContent>
@@ -854,4 +890,3 @@ export default function MisRecibosPage() {
 
 
     
-
