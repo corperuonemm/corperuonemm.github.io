@@ -794,9 +794,14 @@ export default function EmisionRecibosGeneralesPage() {
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
-            montoTotal: receiptDetails.montoTotalReciboSoles,
+            montoTotal: receiptDetails.subtotalMesSoles, // CORRECTED: Use subtotal of the month
             consumoAguaM3: receiptDetails.consumoAguaM3,
-            conceptosAplicados: receiptDetails.conceptosAplicados,
+            conceptosAplicados: [
+                ...receiptDetails.conceptosAplicados,
+                // These are added for display purposes in historical view, but not part of the base amount
+                ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ concepto: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal.toFixed(2) }] : []),
+                ...(receiptDetails.saldoAFavorTotal > 0 ? [{ concepto: 'Saldo a Favor', monto: `-${receiptDetails.saldoAFavorTotal.toFixed(2)}` }] : [])
+            ],
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
             precioAguaM3: receiptDetails.precioAguaM3Aplicado,
