@@ -1,5 +1,4 @@
 
-      
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -21,7 +20,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
-import { format, isPast, parse, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths, isValid } from 'date-fns';
+import { format, isPast, parse, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -85,7 +84,7 @@ interface DeptoInfo {
   etapaNombre: string;
   torreNombre: string;
   numeroDepto: string;
-  createdAt: Timestamp;
+  createdAt?: Timestamp;
 }
 
 interface GroupedReceipt {
@@ -245,7 +244,7 @@ export default function MisRecibosPage() {
       for (const reciboDoc of recibosSnapshot.docs) {
         const reciboData = reciboDoc.data();
         const deptoInfoFromSnapshot = reciboData.deptoInfoSnapshot;
-        if (!deptoInfoFromSnapshot) continue;
+        if (!deptoInfoFromSnapshot || !deptoInfoFromSnapshot.id) continue;
         const deptoCompositeId = `${deptoInfoFromSnapshot.etapaId}-${deptoInfoFromSnapshot.torreId}-${deptoInfoFromSnapshot.id}`;
         
         const montoTotal = Number(reciboData.montoTotal || 0);
@@ -464,7 +463,7 @@ export default function MisRecibosPage() {
     
     try {
         const nuevoAjuste: Adjustment = {
-            tipo: values.tipoAjuste,
+            tipo: values.tipoAjuste as 'anulado' | 'reducido' | 'aumentado',
             nota: values.notaAjuste,
             montoAjuste: values.montoAjuste || 0,
             fecha: Timestamp.now(),
@@ -530,7 +529,11 @@ export default function MisRecibosPage() {
       return;
     }
     const dataForSheet = [...groupedRecibos]
-      .sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto))
+      .sort((a, b) => {
+        const nameA = a.deptoInfo.nombreCompleto || '';
+        const nameB = b.deptoInfo.nombreCompleto || '';
+        return nameA.localeCompare(nameB);
+      })
       .flatMap(group =>
         group.receipts
           .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
@@ -590,10 +593,10 @@ export default function MisRecibosPage() {
                 const reciboId = row['ID Recibo'];
                 const montoPagado = parseFloat(row['Monto Pagado']);
                 const fechaPagoInput = row['Fecha de Pago (YYYY-MM-DD)'];
-                const metodoPago = row['Método de Pago']?.toLowerCase();
+                const metodoPago = row['Método de Pago']?.toLowerCase() || 'no especificado';
                 const numOperacion = row['N° de Operación']?.toString();
 
-                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput || !metodoPago) continue;
+                if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput) continue;
                 
                 const [etapaId, torreId, deptoId] = deptoCompositeId.split('-');
                 
@@ -602,11 +605,12 @@ export default function MisRecibosPage() {
                     // Handle Excel serial date number
                     fechaPago = new Date(Date.UTC(1900, 0, fechaPagoInput - 1));
                 } else if (typeof fechaPagoInput === 'string') {
+                    // Handle string date
                     fechaPago = parse(fechaPagoInput, 'yyyy-MM-dd', new Date());
                 } else if (fechaPagoInput instanceof Date) {
                     fechaPago = fechaPagoInput;
                 } else {
-                    continue; // Skip if date format is unusable
+                    continue; // Skip if date format is unrecognized
                 }
                 
                 if (!etapaId || !torreId || !deptoId || !isValid(fechaPago)) continue;
@@ -673,6 +677,15 @@ export default function MisRecibosPage() {
     });
   };
 
+  if (isLoadingCondominio) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-muted-foreground">Cargando información del condominio...</p>
+      </div>
+    );
+  }
+
   return (
     <ProtectedRouteClient>
       <div className="flex flex-col gap-6">
@@ -685,12 +698,7 @@ export default function MisRecibosPage() {
           </div>
         </div>
 
-        {isLoadingCondominio ? (
-          <div className="flex flex-col items-center justify-center h-64">
-            <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-            <p className="text-muted-foreground">Cargando información del condominio...</p>
-          </div>
-        ) : !selectedCondominio ? (
+        {!selectedCondominio ? (
           <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
             <CardContent className="pt-6">
               <div className="flex flex-col items-center text-center gap-4 py-8">
@@ -699,7 +707,7 @@ export default function MisRecibosPage() {
                 <p className="text-muted-foreground text-justify px-4 sm:px-8">
                   Para ver los recibos, primero debes seleccionar un condominio activo desde el panel de gestión.
                 </p>
-                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline">Ir a Gestión de Condominios</Button></Link>)}
+                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button></Link>)}
               </div>
             </CardContent>
           </Card>
@@ -736,12 +744,12 @@ export default function MisRecibosPage() {
                   <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
-                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro</div></SelectItem>
+                      <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
                       <SelectItem value="deuda-asc"><div className="flex items-center gap-2"><ArrowUpWideNarrow className="h-4 w-4"/>Deuda (Menor a Mayor)</div></SelectItem>
-                      <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="saldo-favor"><div className="flex items-center gap-2"><Gift className="h-4 w-4"/>Con Saldo a Favor</div></SelectItem>
-                      <SelectItem value="fecha-creacion"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/>Fecha Creación</div></SelectItem>
+                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro (Antigüedad)</div></SelectItem>
+                      <SelectItem value="fecha-creacion"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/>Fecha Creación Depto.</div></SelectItem>
                   </SelectContent></Select></div>
                   <div className="space-y-1"><Button onClick={handleResetFilters} variant="outline" className="w-full"><RefreshCw className="mr-2 h-4 w-4"/>Restablecer</Button></div>
               </CardContent>
@@ -894,11 +902,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-      
-    
-
-    
-
-
-    
-
