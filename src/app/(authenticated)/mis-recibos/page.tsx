@@ -21,7 +21,7 @@ import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
-import { format, isPast, parse, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths } from 'date-fns';
+import { format, isPast, parse, parseISO, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -317,7 +317,6 @@ export default function MisRecibosPage() {
             });
             break;
         case 'default': 
-        default:
             result.sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis()); break; 
     }
     return result;
@@ -597,8 +596,8 @@ export default function MisRecibosPage() {
                 if (!deptoCompositeId || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput || !metodoPago) continue;
                 
                 const [etapaId, torreId, deptoId] = deptoCompositeId.split('-');
+                
                 let fechaPago: Date;
-
                 if (typeof fechaPagoInput === 'number') {
                     // Handle Excel serial date number
                     fechaPago = new Date(Date.UTC(1900, 0, fechaPagoInput - 1));
