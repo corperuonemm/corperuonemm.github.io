@@ -175,7 +175,7 @@ export default function MisRecibosPage() {
   const [torres, setTorres] = useState<TorreInfo[]>([]);
   const [selectedEtapa, setSelectedEtapa] = useState<string>("all");
   const [selectedTorre, setSelectedTorre] = useState<string>("all");
-  const [sortOption, setSortOption] = useState<SortOption>('default');
+  const [sortOption, setSortOption] = useState<SortOption>('alfabetico');
 
 
   const pagoForm = useForm<PagoFormValues>({ resolver: zodResolver(pagoSchema), defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" } });
@@ -307,8 +307,7 @@ export default function MisRecibosPage() {
         case 'alfabetico': result.sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto)); break;
         case 'saldo-favor': result.sort((a, b) => (a.deudaTotalNeta < 0 ? -1 : 1) - (b.deudaTotalNeta < 0 ? -1 : 1) || b.deudaTotalNeta - a.deudaTotalNeta); break;
         case 'deuda-desc': result.sort((a, b) => b.deudaTotalNeta - a.deudaTotalNeta); break;
-        case 'default':
-        default: break; 
+        case 'default': result.sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis()); break; 
     }
     return result;
   }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, sortOption]);
@@ -317,7 +316,7 @@ export default function MisRecibosPage() {
     setSearchTerm("");
     setSelectedEtapa("all");
     setSelectedTorre("all");
-    setSortOption("default");
+    setSortOption("alfabetico");
   };
 
 
