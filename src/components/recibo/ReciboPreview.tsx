@@ -168,7 +168,9 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
 
         <BarraTotal total={totalAPagarData} />
         
-        <SeccionPagos datos={datosPagoParaSeccion} lugaresDePago={lugaresDePago} />
+        {!isHistorical && (
+          <SeccionPagos datos={datosPagoParaSeccion} lugaresDePago={lugaresDePago} />
+        )}
 
         <FooterRecibo />
       </div>
