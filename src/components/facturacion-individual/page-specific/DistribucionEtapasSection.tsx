@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Trash, CalendarDays, ShieldAlert, AlertTriangle, Loader2 } from "lucide-react";
+import { Layers, Trash, CalendarDays, ShieldAlert, AlertTriangle, Loader2, Calculator } from "lucide-react";
 import type { SuministroAguaFormValues, SuministroAguaDataFirestore, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 
@@ -177,12 +177,9 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                         onValueChange={(value) => {
                           etapaField.onChange(value);
                           checkEtapaWarning(value, index);
-                          if (value) {
-                            fetchAndSetSummedReadingsForEtapa(value, index);
-                          } else {
-                            setValue(`lecturasEtapas.${index}.lecturaAnterior`, undefined, { shouldValidate: true });
-                            setValue(`lecturasEtapas.${index}.lecturaActual`, undefined, { shouldValidate: true });
-                          }
+                          // Clear values when changing etapa to prevent stale data
+                          setValue(`lecturasEtapas.${index}.lecturaAnterior`, undefined, { shouldValidate: true });
+                          setValue(`lecturasEtapas.${index}.lecturaActual`, undefined, { shouldValidate: true });
                         }}
                         value={etapaField.value || ""}
                         disabled={isLoadingEtapas || memoizedDropdownOptionsEtapas.length === 0 || isLocked}
@@ -198,31 +195,36 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
                     </FormItem>
                   )}
                 />
+                 <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8 flex-shrink-0"
+                  onClick={() => fetchAndSetSummedReadingsForEtapa(currentItemEtapaId || '', index)}
+                  disabled={!isEtapaSelected || loadingSumasEtapa[index]}
+                  title="Calcular/actualizar sumatoria de lecturas de esta etapa"
+                >
+                  {loadingSumasEtapa[index] ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4" />}
+                </Button>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeEtapaLectura(index)} disabled={isLocked}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
-              <fieldset disabled={!isEtapaSelected || isLocked} className={cn((!isEtapaSelected || isLocked) && "opacity-50 pointer-events-none")}>
+              <fieldset disabled={true} className="opacity-70">
                 <div className={cn("grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs")}>
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaAnterior`} render={({ field: laField }) => (
                       <FormItem>
-                        <div className="text-[11px] flex items-center gap-1 py-1">
-                          Lect. Anterior Etapa (m³)
-                          {loadingSumasEtapa[index] && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
-                        </div>
-                          <FormControl><Input type="number" step="0.001" placeholder="0.000" {...laField} value={laField.value === undefined || laField.value === null ? "" : laField.value.toFixed(3)} readOnly disabled className="h-7 flex-grow bg-muted/50"/></FormControl>
+                        <div className="text-[11px] flex items-center gap-1 py-1">Lect. Anterior Etapa (m³)</div>
+                          <FormControl><Input type="number" step="0.001" placeholder="Calculado" {...laField} value={laField.value === undefined || laField.value === null ? "" : laField.value.toFixed(3)} readOnly disabled className="h-7 flex-grow bg-background/50"/></FormControl>
                           <FormMessage />
                       </FormItem>
                   )} />
                   <FormField control={control} name={`lecturasEtapas.${index}.fechaLecturaAnterior`} render={({ field: dateField }) => (
                       <FormItem className="flex flex-col"><div className="text-[11px] mt-1 mb-0.5">Fecha Lect. Anterior</div>
-                        <Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground", "bg-muted/50")} disabled={true}><CalendarDays className="mr-1 h-3 w-3" />{dateField.value ? format(dateField.value, "PPP", {locale: es}) : <span>N/A (Solo Visual)</span>}</Button></FormControl></PopoverTrigger>
+                        <Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("h-7 w-full justify-start text-left font-normal text-xs", !dateField.value && "text-muted-foreground", "bg-background/50")} disabled={true}><CalendarDays className="mr-1 h-3 w-3" />{dateField.value ? format(dateField.value, "PPP", {locale: es}) : <span>N/A (Solo Visual)</span>}</Button></FormControl></PopoverTrigger>
                         </Popover><FormMessage /></FormItem>
                   )} />
                   <FormField control={control} name={`lecturasEtapas.${index}.lecturaActual`} render={({ field: lcField }) => (<FormItem>
-                      <Label className="text-[11px] flex items-center gap-1">
-                        Lect. Actual Etapa (m³)
-                        {loadingSumasEtapa[index] && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground ml-1" />}
-                      </Label>
-                      <FormControl><Input type="number" step="0.001" placeholder="0.000" {...lcField} value={lcField.value === undefined || lcField.value === null ? "" : lcField.value.toFixed(3)} readOnly disabled className="h-7 bg-muted/50"/></FormControl><FormMessage /></FormItem>)} />
+                      <Label className="text-[11px] flex items-center gap-1">Lect. Actual Etapa (m³)</Label>
+                      <FormControl><Input type="number" step="0.001" placeholder="Calculado" {...lcField} value={lcField.value === undefined || lcField.value === null ? "" : lcField.value.toFixed(3)} readOnly disabled className="h-7 bg-background/50"/></FormControl><FormMessage /></FormItem>)} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mt-2">
                   <div><Label className="text-[11px]">Consumo Etapa (m³)</Label><Input type="text" value={displayConsumoEtapa} readOnly className={cn("h-7 bg-background/50 font-medium", !isEtapaSelected && "opacity-50")} /></div>
@@ -240,5 +242,3 @@ const DistribucionEtapasSection: React.FC<DistribucionEtapasSectionProps> = ({
   );
 };
 export default DistribucionEtapasSection;
-
-    
