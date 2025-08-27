@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -40,6 +41,7 @@ interface DistribucionGaritasSectionProps {
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
   isLocked: boolean;
+  onForceRecalculate: () => void;
 }
 
 const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
@@ -53,6 +55,7 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
   isLocked,
+  onForceRecalculate,
 }) => {
   const { control, watch, getValues, trigger } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasGaritas = watch("lecturasGaritas");
@@ -183,12 +186,12 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                     </FormItem>
                   )}
                 />
-                 <Button
+                <Button
                     type="button"
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 flex-shrink-0"
-                    onClick={() => trigger()}
+                    onClick={onForceRecalculate}
                     disabled={isLocked}
                     title="Calcular/actualizar costo para esta garita"
                 >

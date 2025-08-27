@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -40,6 +41,7 @@ interface DistribucionAreasComunesSectionProps {
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
   isLocked: boolean;
+  onForceRecalculate: () => void;
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -53,6 +55,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
   isLocked,
+  onForceRecalculate,
 }) => {
   const { control, watch, getValues, trigger } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
@@ -190,7 +193,7 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 flex-shrink-0"
-                    onClick={() => trigger()}
+                    onClick={onForceRecalculate}
                     disabled={isLocked}
                     title="Calcular/actualizar costo para esta área"
                 >
