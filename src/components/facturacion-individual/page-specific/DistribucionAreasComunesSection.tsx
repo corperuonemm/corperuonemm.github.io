@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useFormContext, type UseFieldArrayReturn } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Dumbbell, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
+import { Dumbbell, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon, Calculator } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -39,7 +39,7 @@ interface DistribucionAreasComunesSectionProps {
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
-  isLocked: boolean; // Nueva prop
+  isLocked: boolean;
 }
 
 const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionProps> = ({
@@ -52,9 +52,9 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
-  isLocked, // Destructurar nueva prop
+  isLocked,
 }) => {
-  const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
+  const { control, watch, getValues, trigger } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasAreasComunes = watch("lecturasAreasComunes");
 
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
@@ -185,6 +185,17 @@ const DistribucionAreasComunesSection: React.FC<DistribucionAreasComunesSectionP
                     </FormItem>
                   )}
                 />
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 flex-shrink-0"
+                    onClick={() => trigger()}
+                    disabled={isLocked}
+                    title="Calcular/actualizar costo para esta área"
+                >
+                    <Calculator className="h-4 w-4"/>
+                </Button>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeAreaComun(index)} disabled={isLocked}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
               <fieldset disabled={!isAreaComunSelected || isLocked} className={cn((!isAreaComunSelected || isLocked) && "opacity-50 pointer-events-none")}>

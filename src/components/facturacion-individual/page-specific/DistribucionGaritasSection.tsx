@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
-import { Aperture, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon } from "lucide-react"; 
+import { Aperture, Trash, CalendarDays, ShieldAlert, Edit3 as PencilIcon, Calculator } from "lucide-react"; 
 import type { SuministroAguaFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 import { Label } from "@/components/ui/label";
@@ -39,7 +39,7 @@ interface DistribucionGaritasSectionProps {
   costoEstimadoPorUnidadSinLectura: number;
   isEditingExistingSuministro: boolean;
   forceUnlockAllSubUnitAnteriores: boolean; 
-  isLocked: boolean; // Nueva prop
+  isLocked: boolean;
 }
 
 const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
@@ -52,9 +52,9 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
   costoEstimadoPorUnidadSinLectura,
   isEditingExistingSuministro,
   forceUnlockAllSubUnitAnteriores, 
-  isLocked, // Destructurar nueva prop
+  isLocked,
 }) => {
-  const { control, watch, getValues } = useFormContext<SuministroAguaFormValues>();
+  const { control, watch, getValues, trigger } = useFormContext<SuministroAguaFormValues>();
   const watchedAllLecturasGaritas = watch("lecturasGaritas");
 
   const [editableAnteriorIndices, setEditableAnteriorIndices] = useState<Set<number>>(new Set());
@@ -183,6 +183,17 @@ const DistribucionGaritasSection: React.FC<DistribucionGaritasSectionProps> = ({
                     </FormItem>
                   )}
                 />
+                 <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 flex-shrink-0"
+                    onClick={() => trigger()}
+                    disabled={isLocked}
+                    title="Calcular/actualizar costo para esta garita"
+                >
+                    <Calculator className="h-4 w-4"/>
+                </Button>
                 <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeGarita(index)} disabled={isLocked}><Trash className="h-4 w-4 text-destructive" /></Button>
               </div>
               <fieldset disabled={!isGaritaSelected || isLocked} className={cn((!isGaritaSelected || isLocked) && "opacity-50 pointer-events-none")}>
