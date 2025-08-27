@@ -121,25 +121,26 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     return (!isNaN(monto) && monto > 0 && consumoCalculadoSuministro > 0) ? parseFloat((monto / consumoCalculadoSuministro).toFixed(3)) : 0;
   }, [watchedMontoTotalRecibo, consumoCalculadoSuministro]);
 
-  const totalConsumoConMedidorPropio = useMemo(() => {
-      let totalConsumo = 0;
+  const totalCostoMedidoresSecundarios = useMemo(() => {
+    if (precioM3CalculadoSuministro <= 0) return 0;
+    let totalCosto = 0;
       (watchedLecturasEtapas || []).forEach(et => {
-        const la = Number(et.lecturaAnterior); const lc = Number(et.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalConsumo += (lc - la); }
+        const la = Number(et.lecturaAnterior); const lc = Number(et.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalCosto += (lc - la) * precioM3CalculadoSuministro; }
       });
       (watchedLecturasAreasComunes || []).forEach(ac => {
-        if (ac.tieneLecturaPropia) { const la = Number(ac.lecturaAnterior); const lc = Number(ac.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalConsumo += (lc - la); } }
+        if (ac.tieneLecturaPropia) { const la = Number(ac.lecturaAnterior); const lc = Number(ac.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalCosto += (lc - la) * precioM3CalculadoSuministro; } }
       });
       (watchedLecturasGaritas || []).forEach(ga => {
-        if (ga.tieneLecturaPropia) { const la = Number(ga.lecturaAnterior); const lc = Number(ga.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalConsumo += (lc - la); } }
+        if (ga.tieneLecturaPropia) { const la = Number(ga.lecturaAnterior); const lc = Number(ga.lecturaActual); if (!isNaN(la) && !isNaN(lc) && lc >= la) { totalCosto += (lc - la) * precioM3CalculadoSuministro; } }
       });
-      return totalConsumo;
-  }, [watchedLecturasEtapas, watchedLecturasAreasComunes, watchedLecturasGaritas]);
+      return totalCosto;
+  }, [watchedLecturasEtapas, watchedLecturasAreasComunes, watchedLecturasGaritas, precioM3CalculadoSuministro]);
+
 
   const montoRestanteParaDistribucionEquitativa = useMemo(() => {
-      const consumoRestante = consumoCalculadoSuministro - totalConsumoConMedidorPropio;
-      const montoRestante = consumoRestante * precioM3CalculadoSuministro;
-      return montoRestante > 0 ? montoRestante : 0;
-  }, [consumoCalculadoSuministro, totalConsumoConMedidorPropio, precioM3CalculadoSuministro]);
+      const montoTotal = parseFloat(String(watchedMontoTotalRecibo)) || 0;
+      return montoTotal - totalCostoMedidoresSecundarios;
+  }, [watchedMontoTotalRecibo, totalCostoMedidoresSecundarios]);
 
   const totalUnidadesSinLecturaParaDistribuirResto = useMemo(() => (watchedLecturasAreasComunes?.filter(ac => !ac.tieneLecturaPropia).length || 0) + (watchedLecturasGaritas?.filter(ga => !ga.tieneLecturaPropia).length || 0), [watchedLecturasAreasComunes, watchedLecturasGaritas]);
   const costoEstimadoPorUnidadSinLectura = useMemo(() => (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteParaDistribucionEquitativa !== 0) ? montoRestanteParaDistribucionEquitativa / totalUnidadesSinLecturaParaDistribuirResto : 0, [montoRestanteParaDistribucionEquitativa, totalUnidadesSinLecturaParaDistribuirResto]);
