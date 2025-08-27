@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -178,6 +178,10 @@ export default function MisRecibosPage() {
   const [selectedTorre, setSelectedTorre] = useState<string>("all");
   const [sortOption, setSortOption] = useState<SortOption>('alfabetico');
 
+  // New state for overdue update
+  const [overduePendingDocs, setOverduePendingDocs] = useState<DocumentReference[]>([]);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
 
   const pagoForm = useForm<PagoFormValues>({ resolver: zodResolver(pagoSchema), defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" } });
   const fraccionamientoForm = useForm<FraccionamientoFormValues>({ resolver: zodResolver(fraccionamientoSchema), defaultValues: { numeroCuotas: 3, fechaPrimeraCuota: addMonths(new Date(), 1) } });
@@ -233,13 +237,14 @@ export default function MisRecibosPage() {
   }, [selectedEtapa, selectedCondominio?.id]);
   
   const fetchReceipts = useCallback(async () => {
-    if (!selectedCondominio?.id) { setGroupedRecibos([]); setIsLoadingRecibos(false); return; }
+    if (!selectedCondominio?.id) { setGroupedRecibos([]); setIsLoadingRecibos(false); setOverduePendingDocs([]); return; }
     setIsLoadingRecibos(true);
     try {
       const recibosQuery = firestoreQuery(collectionGroup(db, 'recibos_historicos'), where('condominioIdAplicable', '==', selectedCondominio.id), orderBy('fechaVencimiento', 'desc'));
       const recibosSnapshot = await getDocs(recibosQuery);
       const receiptsByDepto: { [key: string]: GroupedReceipt } = {};
       const today = startOfDay(new Date());
+      const overdueDocsToUpdate: DocumentReference[] = [];
 
       for (const reciboDoc of recibosSnapshot.docs) {
         const reciboData = reciboDoc.data();
@@ -248,17 +253,17 @@ export default function MisRecibosPage() {
         const deptoCompositeId = `${deptoInfoFromSnapshot.etapaId}-${deptoInfoFromSnapshot.torreId}-${deptoInfoFromSnapshot.id}`;
         
         const montoTotal = Number(reciboData.montoTotal || 0);
-        const estado: ReceiptInfo['estado'] = (() => {
-            if (reciboData.estado === 'Anulado') return 'Anulado';
-            if (reciboData.estado === 'aFavor') return 'aFavor';
-            if (reciboData.estado === 'Pagado') return 'Pagado';
-            if (reciboData.estado === 'Refinanciado') return 'Refinanciado';
-            if (montoTotal < 0.01) return 'Al día';
-            const fechaCorte = reciboData.fechaCorte?.toDate(); const fechaMorosidad = reciboData.fechaInicioMorosidad?.toDate(); const fechaVencimiento = reciboData.fechaVencimiento?.toDate(); if (fechaCorte && today >= startOfDay(fechaCorte)) return 'Corte'; if (fechaMorosidad && today >= startOfDay(fechaMorosidad)) return 'Moroso'; if (fechaVencimiento && today > startOfDay(fechaVencimiento)) return 'Vencido'; return 'Pendiente';
-        })();
+        let estado: ReceiptInfo['estado'] = reciboData.estado || 'Pendiente';
+        const fechaVencimiento = reciboData.fechaVencimiento?.toDate();
+
+        if (estado === 'Pendiente' && fechaVencimiento && today > startOfDay(fechaVencimiento)) {
+            overdueDocsToUpdate.push(reciboDoc.ref);
+            // We don't change the state here, we just collect the refs to update
+        }
         
         let morasAcumuladas = 0;
-        if ((estado === 'Vencido' || estado === 'Moroso' || estado === 'Corte') && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && reciboData.fechaInicioMorosidad) {
+        const isOverdue = estado === 'Vencido' || estado === 'Moroso' || estado === 'Corte';
+        if (isOverdue && billingConfig?.montoMoraDiaria && billingConfig.montoMoraDiaria > 0 && reciboData.fechaInicioMorosidad) {
             const fechaInicioMoraDate = reciboData.fechaInicioMorosidad.toDate(); const startOfMoraDate = startOfDay(fechaInicioMoraDate); if (today >= startOfMoraDate) { const daysPastDue = differenceInDays(today, startOfMoraDate); morasAcumuladas = (daysPastDue + 1) * billingConfig.montoMoraDiaria; }
         }
         
@@ -272,6 +277,8 @@ export default function MisRecibosPage() {
         }
       }
       
+      setOverduePendingDocs(overdueDocsToUpdate);
+
       Object.values(receiptsByDepto).forEach(group => {
         const deudaAcumulada = group.receipts.reduce((sum, recibo) => (recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
         const favorAcumulado = group.receipts.reduce((sum, recibo) => (recibo.esFavor && recibo.estado !== 'Pagado') ? sum + recibo.montoTotal : sum, 0);
@@ -287,6 +294,30 @@ export default function MisRecibosPage() {
 
   useEffect(() => { if (!isLoadingCondominio && !isLoadingConfig) fetchReceipts(); }, [isLoadingCondominio, isLoadingConfig, selectedCondominio, fetchReceipts]);
   
+  const handleUpdateOverdueStatus = async () => {
+    if (overduePendingDocs.length === 0) {
+      toast({ title: "No hay nada que actualizar", variant: "default" });
+      return;
+    }
+    setIsUpdatingStatus(true);
+    toast({ title: "Actualizando estados...", description: `Procesando ${overduePendingDocs.length} recibos.` });
+
+    try {
+      const batch = writeBatch(db);
+      overduePendingDocs.forEach(docRef => {
+        batch.update(docRef, { estado: "Vencido" });
+      });
+      await batch.commit();
+      toast({ title: "Actualización Completa", description: `${overduePendingDocs.length} recibos han sido marcados como 'Vencido'.` });
+      fetchReceipts(); // Refresh all data
+    } catch (error: any) {
+      console.error("Error updating overdue statuses:", error);
+      toast({ title: "Error al Actualizar", description: "No se pudieron actualizar los estados.", variant: "destructive" });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
   const normalizeString = (str: string) => str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   const filteredAndSortedRecibos = useMemo(() => {
@@ -722,7 +753,7 @@ export default function MisRecibosPage() {
                 <p className="text-muted-foreground text-justify px-4 sm:px-8">
                   Para ver los recibos, primero debes seleccionar un condominio activo desde el panel de gestión.
                 </p>
-                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión de Condominios</Button></Link>)}
+                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}
               </div>
             </CardContent>
           </Card>
@@ -751,6 +782,23 @@ export default function MisRecibosPage() {
                 />
               </CardContent>
             </Card>
+
+            {overduePendingDocs.length > 0 && (
+                <Card className="shadow-lg rounded-2xl border-amber-500/50 bg-amber-50 dark:bg-amber-900/20">
+                    <CardHeader>
+                        <CardTitle className="text-amber-800 dark:text-amber-300 flex items-center gap-2"><BellRing className="h-5 w-5"/>Acción Requerida</CardTitle>
+                        <CardDescription className="text-amber-700 dark:text-amber-400">
+                           Se han detectado <strong>{overduePendingDocs.length} recibo(s)</strong> con estado "Pendiente" cuya fecha de vencimiento ya pasó. Es necesario actualizar su estado a "Vencido" para que la deuda anterior se refleje correctamente en los nuevos recibos.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Button onClick={handleUpdateOverdueStatus} disabled={isUpdatingStatus}>
+                            {isUpdatingStatus ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                            {isUpdatingStatus ? "Actualizando..." : `Actualizar ${overduePendingDocs.length} Recibo(s)`}
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
 
             <Card className="shadow-lg rounded-2xl">
               <CardHeader><CardTitle>Filtros y Búsqueda</CardTitle></CardHeader>
@@ -800,7 +848,7 @@ export default function MisRecibosPage() {
                                 <TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Acciones</TableHead>
                             </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
                                 const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor;
-                                return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40', recibo.estado === 'Anulado' && 'bg-gray-300/50 dark:bg-gray-600/50 line-through')}>
+                                return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40', recibo.estado === 'Anulado' && 'bg-slate-400/50 dark:bg-gray-600/50 line-through')}>
                                     <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
                                     <TableCell className="py-1 text-xs capitalize">{recibo.periodo}{recibo.ajuste && (<Badge variant="outline" className="ml-2 px-1 py-0 text-[9px]">{recibo.ajuste}</Badge>)}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
                                     <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell>
