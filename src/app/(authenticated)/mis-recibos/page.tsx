@@ -671,6 +671,13 @@ export default function MisRecibosPage() {
                     const saldoFavorId = `FAVOR-${format(pagoData.fechaPago.toDate(), 'yyyy-MM-dd')}-${Math.random().toString(36).substring(2, 7)}`;
                     const saldoFavorRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, saldoFavorId);
                     
+                    // Create a sanitized deptoInfo object for the snapshot
+                    const deptoInfoForSnapshot = { ...group.deptoInfo };
+                    // Ensure createdAt is null if it's undefined
+                    if (deptoInfoForSnapshot.createdAt === undefined) {
+                      (deptoInfoForSnapshot as any).createdAt = null;
+                    }
+                    
                     batch.set(saldoFavorRef, {
                         montoTotal: montoPagado,
                         estado: 'aFavor',
@@ -678,7 +685,7 @@ export default function MisRecibosPage() {
                         fechaGeneracion: pagoData.fechaPago,
                         fechaVencimiento: pagoData.fechaPago,
                         condominioIdAplicable: selectedCondominio.id,
-                        deptoInfoSnapshot: group.deptoInfo,
+                        deptoInfoSnapshot: deptoInfoForSnapshot,
                         nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
                     });
                     saldosFavorCreados++;
