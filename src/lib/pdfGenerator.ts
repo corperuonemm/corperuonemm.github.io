@@ -13,7 +13,7 @@ import type {
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import type { SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
-import imageCompression, { dataUrlToFile } from 'browser-image-compression';
+import imageCompression from 'browser-image-compression';
 
 
 // HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
@@ -45,7 +45,7 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
        return null;
     }
 
-    const imageFile = await dataUrlToFile(originalDataUrl, 'image.jpg');
+    const imageFile = await imageCompression.dataUrlToFile(originalDataUrl, 'image.jpg');
 
     const options = {
       maxSizeMB: 0.5,          // Max size in MB
