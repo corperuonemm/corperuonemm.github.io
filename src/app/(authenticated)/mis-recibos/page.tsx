@@ -507,7 +507,7 @@ export default function MisRecibosPage() {
             ajuste: values.tipoAjuste, // Keep this for badge
             notaAjuste: values.notaAjuste, // Keep this for quick view
             montoAjuste: values.montoAjuste || null, // Keep this for quick view
-            estado: values.tipoAjuste === 'anular' ? 'Anulado' : recibo.estado,
+            estado: values.tipoAjuste === 'anular' ? 'Anulado' : (nuevoMonto < 0.01 ? 'Pagado' : recibo.estado),
             historialAjustes: arrayUnion(nuevoAjuste)
         });
         toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
@@ -574,7 +574,7 @@ export default function MisRecibosPage() {
                 const monthIndex = receiptDate.getMonth();
                 let debtValue = 0;
                 if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
-                    debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (recibo.morasAcumuladas || 0);
+                    debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
                 }
                 deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
             }
@@ -752,7 +752,7 @@ export default function MisRecibosPage() {
                             etapaId: group.deptoInfo.etapaId,
                             torreId: group.deptoInfo.torreId,
                             numeroDepto: group.deptoInfo.numeroDepto,
-                            nombreCliente: group.deptoInfo.nombreCliente || 'N/A',
+                            nombreCliente: group.deptoInfo.nombreCliente || 'S/N',
                             etapaNombre: group.deptoInfo.etapaNombre,
                             torreNombre: group.deptoInfo.torreNombre,
                             createdAt: group.deptoInfo.createdAt || null, 
