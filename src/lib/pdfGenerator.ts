@@ -13,6 +13,7 @@ import type {
 import { db } from '@/lib/firebase';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
 import type { SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
+import imageCompression from 'browser-image-compression';
 
 
 // HELPER to convert HSL color strings from CSS to RGB arrays for jsPDF.
@@ -34,25 +35,37 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
   try {
     const response = await fetch(`/api/image-proxy?url=${encodeURIComponent(url)}`);
     if (!response.ok) {
-      console.error(`PDF Generator: Proxy error for ${url}, status: ${response.status}`);
       const errorBody = await response.text();
-      console.error(`PDF Generator: Proxy error body for ${url}: ${errorBody}`);
+      console.error(`PDF Generator: Proxy error for ${url}, status: ${response.status}, body: ${errorBody}`);
       return null;
     }
-    const { dataUrl } = await response.json();
-    if (dataUrl) {
-      return new Promise((resolve) => {
+    const { dataUrl: originalDataUrl } = await response.json();
+    if (!originalDataUrl) {
+       console.error(`PDF Generator: Proxy for ${url} did not return a dataUrl.`);
+       return null;
+    }
+
+    const imageFile = await imageCompression.dataUrlToFile(originalDataUrl, 'image.jpg');
+
+    const options = {
+      maxSizeMB: 0.5,          // Max size in MB
+      maxWidthOrHeight: 1024,  // Max width or height
+      useWebWorker: true,
+      exifOrientation: true,   // This is the key to fix rotation
+    };
+
+    const compressedFile = await imageCompression(imageFile, options);
+    const compressedDataUrl = await imageCompression.getDataUrlFromFile(compressedFile);
+
+    return new Promise((resolve) => {
         const img = new Image();
-        img.onload = () => resolve({ dataUrl, width: img.width, height: img.height });
+        img.onload = () => resolve({ dataUrl: compressedDataUrl, width: img.width, height: img.height });
         img.onerror = () => resolve(null); // Resolve with null if the data URL is invalid
-        img.src = dataUrl;
-      });
-    } else {
-      console.error(`PDF Generator: Proxy for ${url} did not return dataUrl. Response:`, dataUrl);
-      return null;
-    }
+        img.src = compressedDataUrl;
+    });
+
   } catch (error: any) {
-    console.error(`PDF Generator: Error fetching/converting image ${url} via proxy:`, error.message);
+    console.error(`PDF Generator: Error processing image ${url} with browser-image-compression:`, error.message);
     return null;
   }
 }
