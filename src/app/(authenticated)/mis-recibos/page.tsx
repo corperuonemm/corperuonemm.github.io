@@ -631,7 +631,6 @@ export default function MisRecibosPage() {
                 if (!group) continue;
                 
                 const { etapaId, torreId, deptoId } = group.deptoInfo;
-                let deudaNeta = group.deudaTotalNeta;
 
                 const recibosDeudaOrdenados = group.receipts
                     .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
@@ -968,3 +967,5 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
