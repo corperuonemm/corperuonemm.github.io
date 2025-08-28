@@ -84,6 +84,7 @@ interface DeptoInfo {
   etapaNombre: string;
   torreNombre: string;
   numeroDepto: string;
+  nombreCliente?: string; // Added for snapshot consistency
   createdAt?: Timestamp;
 }
 
@@ -269,7 +270,7 @@ export default function MisRecibosPage() {
         
         const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaGeneracion: reciboData.fechaGeneracion, fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [], deptoInfoSnapshot: reciboData.deptoInfoSnapshot };
         
-        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '', createdAt: deptoInfoFromSnapshot.createdAt }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
+        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '', nombreCliente: deptoInfoFromSnapshot.nombreCliente || 'S/N', createdAt: deptoInfoFromSnapshot.createdAt }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
         // Ensure primeraFechaGeneracion is the earliest
         if (currentReceiptInfo.fechaGeneracion.toMillis() < receiptsByDepto[deptoCompositeId].primeraFechaGeneracion.toMillis()) {
@@ -541,7 +542,7 @@ export default function MisRecibosPage() {
         const fechaInicioMorosidadCuota = addDays(fechaVencimientoCuota, 1);
         batch.set(cuotaRef, {
           condominioIdAplicable: selectedCondominio.id,
-          deptoInfoSnapshot: { id: deptoInfo.deptoId, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, numeroDepto: deptoInfo.numeroDepto, nombreCliente: deptoInfo.nombreCompleto, etapaNombre: deptoInfo.etapaNombre, torreNombre: deptoInfo.torreNombre },
+          deptoInfoSnapshot: { id: deptoInfo.deptoId, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, numeroDepto: deptoInfo.numeroDepto, nombreCliente: deptoInfo.nombreCliente, etapaNombre: deptoInfo.etapaNombre, torreNombre: deptoInfo.torreNombre },
           estado: 'Pendiente', fechaEmision: Timestamp.now(), fechaGeneracion: Timestamp.now(), fechaVencimiento: Timestamp.fromDate(fechaVencimientoCuota), fechaInicioMorosidad: Timestamp.fromDate(fechaInicioMorosidadCuota),
           montoTotal: montoCuota, tipo: "REF", periodo: format(fechaVencimientoCuota, "MMMM yyyy", { locale: es }), nombreConcepto: `Refinanciado (Cuota ${i+1}/${numeroCuotas})`, 
         });
@@ -554,65 +555,60 @@ export default function MisRecibosPage() {
     finally { setIsProcessingFraccionamiento(false); }
   };
   
-  const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0];
-      processExcelFile(file);
-      if (excelFileInputRef.current) {
-        excelFileInputRef.current.value = "";
-      }
-    }
-  };
-
   const handleDownloadTemplate = () => {
     if (isLoadingRecibos) {
       toast({ title: "Espere por favor", description: "Los datos aún se están cargando.", variant: "default" });
       return;
     }
+  
+    const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    const headers = ["Etapa", "Torre", "N° Depto", "Propietario", "ID Depto (No editar)", ...monthHeaders, "Total Deuda", "Monto Pagado", "Fecha de Pago (YYYY-MM-DD)", "Método de Pago", "N° de Operación"];
     
-    const dataForSheet = groupedRecibos.map(group => {
-        const deudasPorMes: { [key: string]: number } = {};
+    const dataForSheet = groupedRecibos.map((group, rowIndex) => {
+        const deudasPorMes: { [key: number]: number } = {};
         const currentYear = new Date().getFullYear();
 
         group.receipts.forEach(receipt => {
-            if (receipt.periodo.includes(currentYear.toString())) {
-                const monthName = receipt.periodo.split(' ')[0].toLowerCase();
-                const monthKey = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+            const receiptDate = receipt.fechaGeneracion.toDate();
+            if (receiptDate.getFullYear() === currentYear) {
+                const monthIndex = receiptDate.getMonth();
                 let debtValue = 0;
                 if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
-                    debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
+                    debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (recibo.morasAcumuladas || 0);
                 }
-                deudasPorMes[monthKey] = (deudasPorMes[monthKey] || 0) + debtValue;
+                deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
             }
         });
 
-        const monthHeaders = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-        const monthlyData = monthHeaders.reduce((acc, month) => {
-            acc[month] = (deudasPorMes[month.toLowerCase()] !== undefined) ? deudasPorMes[month.toLowerCase()].toFixed(2) : '0.00';
-            return acc;
-        }, {} as { [key: string]: string });
+        const monthlyData = Array.from({ length: 12 }, (_, i) => deudasPorMes[i] || 0);
+        
+        // Excel formulas are 1-based, rows and columns.
+        const currentRow = rowIndex + 2; // +1 for header, +1 because it's 1-based
+        const startCol = XLSX.utils.encode_col(5); // F
+        const endCol = XLSX.utils.encode_col(16); // Q
+        const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
 
-        return {
-            'Etapa': group.deptoInfo.etapaNombre,
-            'Torre': group.deptoInfo.torreNombre,
-            'N° Depto': group.deptoInfo.numeroDepto,
-            'Propietario': group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')', '') || 'N/A',
-            'ID Depto (No editar)': group.deptoInfo.id,
+        return [
+            group.deptoInfo.etapaNombre,
+            group.deptoInfo.torreNombre,
+            group.deptoInfo.numeroDepto,
+            group.deptoInfo.nombreCliente,
+            group.deptoInfo.id,
             ...monthlyData,
-            'Monto Deuda/Saldo (S/.)': group.deudaTotalNeta.toFixed(2),
-            'Monto Pagado': '0.00',
-            'Fecha de Pago (YYYY-MM-DD)': '',
-            'Método de Pago': '',
-            'N° de Operación': ''
-        };
+            totalFormula, // Placeholder for formula
+            0.00,
+            '',
+            '',
+            ''
+        ];
     });
 
     if (dataForSheet.length === 0) {
       toast({ title: "Sin Datos", description: "No hay departamentos para generar la plantilla.", variant: "default" });
       return;
     }
-
-    const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
+  
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataForSheet]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
     worksheet['!cols'] = [
@@ -624,6 +620,16 @@ export default function MisRecibosPage() {
     toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar." });
   };
   
+  const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      const file = event.target.files[0];
+      processExcelFile(file);
+      if (excelFileInputRef.current) {
+        excelFileInputRef.current.value = "";
+      }
+    }
+  };
+
   const processExcelFile = async (file: File) => {
     if (!user || !selectedCondominio?.id) { toast({title: "Error", description: "Faltan datos de sesión o condominio.", variant: "destructive"}); return; }
 
@@ -641,7 +647,7 @@ export default function MisRecibosPage() {
 
             const batch = writeBatch(db);
             let pagosProcesados = 0, ajustesProcesados = 0, nuevosRecibos = 0;
-            const monthHeaders = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+            const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
             for (const row of jsonData as any[]) {
                 const deptoIdCompleto = row['ID Depto (No editar)'];
@@ -682,10 +688,8 @@ export default function MisRecibosPage() {
                         const reciboId = format(fechaBase, 'yyyy-MM');
                         const nuevoReciboRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, reciboId);
                         
-                        const deptoInfoForSnapshot = {...group.deptoInfo};
-                        if ((deptoInfoForSnapshot as any).createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
-
-
+                        const deptoInfoForSnapshot = {...group.deptoInfo, createdAt: group.deptoInfo.createdAt || null};
+                        
                         batch.set(nuevoReciboRef, {
                             montoTotal: Math.abs(excelMonto),
                             estado: excelMonto < 0 ? 'aFavor' : 'Vencido',
@@ -743,8 +747,16 @@ export default function MisRecibosPage() {
                         const saldoFavorId = `FAVOR-${format(fechaBase, 'yyyy-MM-dd')}-${Math.random().toString(36).substring(2, 7)}`;
                         const saldoFavorRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, saldoFavorId);
                         
-                        const deptoInfoForSnapshot = {...group.deptoInfo};
-                        if ((deptoInfoForSnapshot as any).createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
+                        const deptoInfoForSnapshot = {
+                            id: group.deptoInfo.deptoId,
+                            etapaId: group.deptoInfo.etapaId,
+                            torreId: group.deptoInfo.torreId,
+                            numeroDepto: group.deptoInfo.numeroDepto,
+                            nombreCliente: group.deptoInfo.nombreCliente || 'N/A',
+                            etapaNombre: group.deptoInfo.etapaNombre,
+                            torreNombre: group.deptoInfo.torreNombre,
+                            createdAt: group.deptoInfo.createdAt || null, 
+                        };
                         
                         batch.set(saldoFavorRef, {
                             montoTotal: montoRestanteAPagar, estado: 'aFavor',
