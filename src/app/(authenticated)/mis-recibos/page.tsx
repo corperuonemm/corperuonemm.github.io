@@ -663,18 +663,20 @@ export default function MisRecibosPage() {
                     const targetPeriod = format(new Date(currentYear, i, 15), "MMMM yyyy", { locale: es }).toLowerCase();
                     const receiptToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriod);
                     
-                    if (receiptToUpdate) { // Si el recibo existe, se ajusta
-                        const montoActual = receiptToUpdate.esFavor ? -receiptToUpdate.montoTotal : receiptToUpdate.montoTotal;
-                        if (Math.abs(montoActual - excelMonto) > 0.001) {
+                    if (receiptToUpdate) {
+                        const montoActualEnBd = receiptToUpdate.esFavor ? -receiptToUpdate.montoTotal : receiptToUpdate.montoTotal;
+                        if (Math.abs(montoActualEnBd - excelMonto) > 0.001) {
                             const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${receiptToUpdate.id}`);
+                            const montoGuardar = Math.abs(excelMonto);
+                            const nuevoEstado = excelMonto < 0 ? 'aFavor' : (montoGuardar < 0.01 ? 'Pagado' : 'Vencido');
                             const updateData: any = { 
-                                montoTotal: Math.abs(excelMonto),
-                                estado: excelMonto < 0 ? 'aFavor' : 'Vencido' // Asumimos vencido si es positivo
+                                montoTotal: montoGuardar,
+                                estado: nuevoEstado
                             };
                             batch.update(docRef, updateData);
                             ajustesProcesados++;
                         }
-                    } else if (excelMonto > 0) { // Si no existe y es deuda, se crea
+                    } else if (excelMonto !== 0) {
                         nuevosRecibos++;
                         const fechaBase = new Date(currentYear, i, 15);
                         const fechaVencimiento = endOfMonth(fechaBase);
@@ -684,12 +686,12 @@ export default function MisRecibosPage() {
                         const deptoSnapshot = await getDoc(doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}`));
                         const deptoData = deptoSnapshot.data();
                         
-                        const deptoInfoForSnapshot = { ...deptoData, id: deptoId, etapaId, torreId, etapaNombre: group.deptoInfo.etapaNombre, torreNombre: group.deptoInfo.torreNombre };
+                        const deptoInfoForSnapshot = { ...deptoData, id: deptoId, etapaId, torreId, etapaNombre: group.deptoInfo.etapaNombre, torreNombre: group.deptoInfo.torreNombre, nombreCliente: group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')','').trim() };
                         if (deptoInfoForSnapshot.createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
 
                         batch.set(nuevoReciboRef, {
-                            montoTotal: excelMonto,
-                            estado: 'Vencido',
+                            montoTotal: Math.abs(excelMonto),
+                            estado: excelMonto < 0 ? 'aFavor' : 'Vencido',
                             periodo: format(fechaBase, 'MMMM yyyy', { locale: es }),
                             fechaGeneracion: Timestamp.fromDate(fechaBase),
                             fechaVencimiento: Timestamp.fromDate(fechaVencimiento),
