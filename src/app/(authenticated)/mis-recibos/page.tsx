@@ -582,10 +582,9 @@ export default function MisRecibosPage() {
 
         const monthlyData = Array.from({ length: 12 }, (_, i) => deudasPorMes[i] || 0);
         
-        // Excel formulas are 1-based, rows and columns.
-        const currentRow = rowIndex + 2; // +1 for header, +1 because it's 1-based
-        const startCol = XLSX.utils.encode_col(5); // F
-        const endCol = XLSX.utils.encode_col(16); // Q
+        const currentRow = rowIndex + 2;
+        const startCol = XLSX.utils.encode_col(5);
+        const endCol = XLSX.utils.encode_col(16);
         const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
 
         return [
@@ -722,7 +721,9 @@ export default function MisRecibosPage() {
                     const numOperacion = row['N° de Operación']?.toString();
                     
                     let montoRestanteAPagar = montoPagado;
-
+                    let lastPaidReceiptRef: DocumentReference | null = null;
+                    let lastPaidReceiptInitialAmount = 0;
+                    
                     const recibosDeudaOrdenados = group.receipts
                         .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
                         .sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
@@ -735,6 +736,9 @@ export default function MisRecibosPage() {
                         const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(deudaRecibo, montoAAplicar, recibo.montoTotal, recibo.morasAcumuladas || 0);
                         
                         const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
+                        lastPaidReceiptRef = reciboDocRef; 
+                        lastPaidReceiptInitialAmount = recibo.montoTotal;
+
                         const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
 
                         batch.set(pagoDocRef, {
@@ -745,35 +749,23 @@ export default function MisRecibosPage() {
                         });
                         
                         const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
-                        if (nuevoMonto < 0.01 && nuevasMoras < 0.01) { updateData.estado = "Pagado"; updateData.fechaPago = serverTimestamp(); }
+                        if (nuevoMonto < 0.01 && nuevasMoras < 0.01) { 
+                            updateData.estado = "Pagado"; 
+                            updateData.fechaPago = serverTimestamp(); 
+                        }
                         batch.update(reciboDocRef, updateData);
                         
                         montoRestanteAPagar -= montoAAplicar;
                     }
-
-                    if (montoRestanteAPagar > 0.009) {
-                        const fechaBase = isValid(fechaPagoInput) ? fechaPagoInput : new Date();
-                        const saldoFavorId = `FAVOR-${format(fechaBase, 'yyyy-MM-dd')}-${Math.random().toString(36).substring(2, 7)}`;
-                        const saldoFavorRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, saldoFavorId);
-                        
-                        const deptoInfoForSnapshot = {
-                            id: group.deptoInfo.deptoId,
-                            etapaId: group.deptoInfo.etapaId,
-                            torreId: group.deptoInfo.torreId,
-                            numeroDepto: group.deptoInfo.numeroDepto,
-                            nombreCliente: group.deptoInfo.nombreCliente || 'S/N',
-                            etapaNombre: group.deptoInfo.etapaNombre,
-                            torreNombre: group.deptoInfo.torreNombre,
-                            createdAt: group.deptoInfo.createdAt || null, 
-                        };
-                        
-                        batch.set(saldoFavorRef, {
-                            montoTotal: montoRestanteAPagar, estado: 'aFavor',
-                            periodo: `Saldo a favor del ${format(fechaBase, 'dd/MM/yyyy')}`,
-                            fechaGeneracion: Timestamp.fromDate(fechaBase), fechaVencimiento: Timestamp.fromDate(fechaBase),
-                            condominioIdAplicable: selectedCondominio.id, deptoInfoSnapshot: deptoInfoForSnapshot,
-                            nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
-                        });
+                    
+                    if (montoRestanteAPagar > 0.009 && lastPaidReceiptRef) {
+                       batch.update(lastPaidReceiptRef, {
+                         montoTotal: montoRestanteAPagar,
+                         estado: 'aFavor',
+                         morasAcumuladas: 0,
+                         periodo: `Saldo a favor del ${format(isValid(fechaPagoInput) ? fechaPagoInput : new Date(), 'dd/MM/yyyy')}`,
+                         nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
+                       });
                     }
                 }
             }
@@ -1053,3 +1045,5 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
