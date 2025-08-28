@@ -575,9 +575,8 @@ export default function MisRecibosPage() {
         const currentYear = new Date().getFullYear();
 
         group.receipts.forEach(receipt => {
-            const receiptDate = receipt.fechaVencimiento.toDate();
-            if (receiptDate.getFullYear() === currentYear) {
-                const monthName = format(receiptDate, 'MMM', { locale: es }).toLowerCase();
+            if (receipt.periodo.includes(currentYear.toString())) {
+                const monthName = receipt.periodo.split(' ')[0].toLowerCase();
                 const monthKey = monthName.charAt(0).toUpperCase() + monthName.slice(1);
                 let debtValue = 0;
                 if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
@@ -587,9 +586,9 @@ export default function MisRecibosPage() {
             }
         });
 
-        const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        const monthHeaders = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
         const monthlyData = monthHeaders.reduce((acc, month) => {
-            acc[month] = (deudasPorMes[month] !== undefined) ? deudasPorMes[month].toFixed(2) : '0.00';
+            acc[month] = (deudasPorMes[month.toLowerCase()] !== undefined) ? deudasPorMes[month.toLowerCase()].toFixed(2) : '0.00';
             return acc;
         }, {} as { [key: string]: string });
 
@@ -600,7 +599,7 @@ export default function MisRecibosPage() {
             'Propietario': group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')', '') || 'N/A',
             'ID Depto (No editar)': group.deptoInfo.id,
             ...monthlyData,
-            'Total Deuda': group.deudaTotalNeta.toFixed(2),
+            'Monto Deuda/Saldo (S/.)': group.deudaTotalNeta.toFixed(2),
             'Monto Pagado': '0.00',
             'Fecha de Pago (YYYY-MM-DD)': '',
             'Método de Pago': '',
@@ -642,7 +641,7 @@ export default function MisRecibosPage() {
 
             const batch = writeBatch(db);
             let pagosProcesados = 0, ajustesProcesados = 0, nuevosRecibos = 0;
-            const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+            const monthHeaders = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
             for (const row of jsonData as any[]) {
                 const deptoIdCompleto = row['ID Depto (No editar)'];
@@ -660,8 +659,8 @@ export default function MisRecibosPage() {
                     const excelMonto = parseFloat(row[monthName]);
                     if (isNaN(excelMonto)) continue;
 
-                    const targetPeriod = format(new Date(currentYear, i, 15), "MMMM yyyy", { locale: es }).toLowerCase();
-                    const receiptToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriod);
+                    const targetPeriodo = format(new Date(currentYear, i, 15), "MMMM yyyy", { locale: es }).toLowerCase();
+                    const receiptToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriodo);
                     
                     if (receiptToUpdate) {
                         const montoActualEnBd = receiptToUpdate.esFavor ? -receiptToUpdate.montoTotal : receiptToUpdate.montoTotal;
@@ -683,11 +682,9 @@ export default function MisRecibosPage() {
                         const reciboId = format(fechaBase, 'yyyy-MM');
                         const nuevoReciboRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, reciboId);
                         
-                        const deptoSnapshot = await getDoc(doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}`));
-                        const deptoData = deptoSnapshot.data();
-                        
-                        const deptoInfoForSnapshot = { ...deptoData, id: deptoId, etapaId, torreId, etapaNombre: group.deptoInfo.etapaNombre, torreNombre: group.deptoInfo.torreNombre, nombreCliente: group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')','').trim() };
-                        if (deptoInfoForSnapshot.createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
+                        const deptoInfoForSnapshot = {...group.deptoInfo};
+                        if ((deptoInfoForSnapshot as any).createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
+
 
                         batch.set(nuevoReciboRef, {
                             montoTotal: Math.abs(excelMonto),
@@ -746,11 +743,8 @@ export default function MisRecibosPage() {
                         const saldoFavorId = `FAVOR-${format(fechaBase, 'yyyy-MM-dd')}-${Math.random().toString(36).substring(2, 7)}`;
                         const saldoFavorRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, saldoFavorId);
                         
-                        const deptoSnapshot = await getDoc(doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}`));
-                        const deptoData = deptoSnapshot.data();
-                        
-                        const deptoInfoForSnapshot = { ...deptoData, id: deptoId, etapaId, torreId, etapaNombre: group.deptoInfo.etapaNombre, torreNombre: group.deptoInfo.torreNombre, nombreCliente: group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')','').trim() };
-                        if (deptoInfoForSnapshot.createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
+                        const deptoInfoForSnapshot = {...group.deptoInfo};
+                        if ((deptoInfoForSnapshot as any).createdAt === undefined) { (deptoInfoForSnapshot as any).createdAt = null; }
                         
                         batch.set(saldoFavorRef, {
                             montoTotal: montoRestanteAPagar, estado: 'aFavor',
