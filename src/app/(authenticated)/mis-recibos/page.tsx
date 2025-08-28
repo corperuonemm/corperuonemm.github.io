@@ -560,31 +560,22 @@ export default function MisRecibosPage() {
       return;
     }
     const dataForSheet = [...groupedRecibos]
-      .sort((a, b) => {
-        const nameA = a.deptoInfo.nombreCompleto || '';
-        const nameB = b.deptoInfo.nombreCompleto || '';
-        return nameA.localeCompare(nameB);
-      })
-      .flatMap(group =>
-        group.receipts
-          .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
-          .map(recibo => ({
-            'Etapa': group.deptoInfo.etapaNombre,
-            'Torre': group.deptoInfo.torreNombre,
-            'N° Depto': group.deptoInfo.numeroDepto,
-            'Propietario': recibo.deptoInfoSnapshot?.nombreCliente || 'N/A',
-            'ID Recibo': recibo.id,
-            'Periodo Adeudado': recibo.periodo,
-            'Monto Total Deuda': (recibo.montoTotal + (recibo.morasAcumuladas || 0)).toFixed(2),
-            'Monto Pagado': '',
-            'Fecha de Pago (YYYY-MM-DD)': '',
-            'Método de Pago': '',
-            'N° de Operación': ''
-          }))
-      );
+      .sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto))
+      .map(group => ({
+        'Etapa': group.deptoInfo.etapaNombre,
+        'Torre': group.deptoInfo.torreNombre,
+        'N° Depto': group.deptoInfo.numeroDepto,
+        'Propietario': group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')', '') || 'N/A',
+        'ID Depto (No editar)': group.deptoInfo.id,
+        'Monto Deuda/Saldo (S/.)': group.deudaTotalNeta.toFixed(2),
+        'Monto Pagado': '',
+        'Fecha de Pago (YYYY-MM-DD)': '',
+        'Método de Pago': '',
+        'N° de Operación': ''
+      }));
 
     if (dataForSheet.length === 0) {
-      toast({ title: "Sin Deudas", description: "No hay deudas pendientes para descargar en la plantilla.", variant: "default" });
+      toast({ title: "Sin Datos", description: "No hay departamentos para generar la plantilla.", variant: "default" });
       return;
     }
 
@@ -592,8 +583,8 @@ export default function MisRecibosPage() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
     worksheet['!cols'] = [
-        { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 15 }, 
-        { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
+      { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 25 },
+      { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
     ];
     XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos.xlsx");
     toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar los pagos." });
@@ -609,6 +600,8 @@ export default function MisRecibosPage() {
   
   const processExcelFile = async (file: File) => {
     if (!user) { toast({title: "Error", description: "Debes estar autenticado.", variant: "destructive"}); return; }
+    if (!selectedCondominio?.id) { toast({title: "Error", description: "Selecciona un condominio primero.", variant: "destructive"}); return; }
+
     setIsProcessingExcel(true);
     toast({ title: "Procesando Archivo...", description: "Por favor espera mientras se registran los pagos.", duration: 10000 });
 
@@ -623,77 +616,80 @@ export default function MisRecibosPage() {
 
             const batch = writeBatch(db);
             let pagosProcesados = 0;
-
+            let saldosFavorCreados = 0;
+            
             for (const row of jsonData as any[]) {
-                const etapaNombre = row['Etapa'];
-                const torreNombre = row['Torre'];
-                const numeroDepto = row['N° Depto'];
-                const reciboId = row['ID Recibo'];
-                const montoPagado = parseFloat(row['Monto Pagado']);
+                const deptoIdCompleto = row['ID Depto (No editar)'];
+                let montoPagado = parseFloat(row['Monto Pagado']);
                 const fechaPagoInput = row['Fecha de Pago (YYYY-MM-DD)'];
                 const metodoPago = row['Método de Pago']?.toLowerCase() || 'no especificado';
                 const numOperacion = row['N° de Operación']?.toString();
 
-                if (!etapaNombre || !torreNombre || !numeroDepto || !reciboId || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput) continue;
+                if (!deptoIdCompleto || isNaN(montoPagado) || montoPagado <= 0 || !fechaPagoInput) continue;
 
-                // Find the department info from the groupedRecibos state to get IDs
-                const group = groupedRecibos.find(g => 
-                    g.deptoInfo.etapaNombre === etapaNombre &&
-                    g.deptoInfo.torreNombre === torreNombre &&
-                    g.deptoInfo.numeroDepto === numeroDepto
-                );
-                
+                const group = groupedRecibos.find(g => g.deptoInfo.id === deptoIdCompleto);
                 if (!group) continue;
-                const { etapaId, torreId, deptoId } = group.deptoInfo;
-
-                let fechaPago: Date;
-                if (typeof fechaPagoInput === 'number') {
-                    // Handle Excel serial date number
-                    const excelEpoch = new Date(1899, 11, 30);
-                    fechaPago = new Date(excelEpoch.getTime() + fechaPagoInput * 86400000);
-                } else if (typeof fechaPagoInput === 'string') {
-                    fechaPago = parse(fechaPagoInput, 'yyyy-MM-dd', new Date());
-                } else if (fechaPagoInput instanceof Date) {
-                    fechaPago = fechaPagoInput;
-                } else {
-                    continue; 
-                }
                 
-                if (!isValid(fechaPago)) continue;
+                const { etapaId, torreId, deptoId } = group.deptoInfo;
+                let deudaNeta = group.deudaTotalNeta;
 
-                const reciboDocRef = doc(db, `condominios/${selectedCondominio!.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${reciboId}`);
-                const reciboSnap = await getDoc(reciboDocRef);
+                const recibosDeudaOrdenados = group.receipts
+                    .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
+                    .sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
 
-                if (reciboSnap.exists()) {
-                    const reciboActual = reciboSnap.data();
-                    const capital = reciboActual.montoTotal || 0;
-                    const mora = reciboActual.morasAcumuladas || 0;
+                const pagoData = {
+                    montoPagadoTotal: montoPagado,
+                    fechaPago: Timestamp.fromDate(fechaPagoInput instanceof Date ? fechaPagoInput : new Date(fechaPagoInput)),
+                    metodoPago,
+                    numeroOperacion: numOperacion || null,
+                    realizadoPor: `Excel - ${user.email}`,
+                };
+
+                for (const recibo of recibosDeudaOrdenados) {
+                    if (montoPagado <= 0) break;
                     
-                    const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(capital + mora, montoPagado, capital, mora);
-                    const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
+                    const deudaRecibo = recibo.montoTotal + (recibo.morasAcumuladas || 0);
+                    const montoAplicar = Math.min(montoPagado, deudaRecibo);
+                    const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(deudaRecibo, montoAplicar, recibo.montoTotal, recibo.morasAcumuladas || 0);
+                    
+                    const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
+                    const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
 
+                    batch.set(pagoDocRef, { ...pagoData, montoPagado: montoAplicar, saldosAFavorAplicados: [] });
+                    
+                    const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
                     if (nuevoMonto < 0.01 && nuevasMoras < 0.01) {
                         updateData.estado = "Pagado";
-                        updateData.fechaPago = Timestamp.fromDate(fechaPago);
+                        updateData.fechaPago = pagoData.fechaPago;
                     }
                     batch.update(reciboDocRef, updateData);
-
-                    const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
-                    batch.set(pagoDocRef, {
-                        montoPagado,
-                        fechaPago: Timestamp.fromDate(fechaPago),
-                        metodoPago,
-                        numeroOperacion: numOperacion || null,
-                        realizadoPor: `Excel - ${user.email}`,
-                    });
-                    pagosProcesados++;
+                    
+                    montoPagado -= montoAplicar;
                 }
+
+                if (montoPagado > 0.009) { // Hay un excedente, registrar como saldo a favor
+                    const saldoFavorId = `FAVOR-${format(pagoData.fechaPago.toDate(), 'yyyy-MM-dd')}-${Math.random().toString(36).substring(2, 7)}`;
+                    const saldoFavorRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, saldoFavorId);
+                    
+                    batch.set(saldoFavorRef, {
+                        montoTotal: montoPagado,
+                        estado: 'aFavor',
+                        periodo: `Saldo a favor del ${format(pagoData.fechaPago.toDate(), 'dd/MM/yyyy')}`,
+                        fechaGeneracion: pagoData.fechaPago,
+                        fechaVencimiento: pagoData.fechaPago,
+                        condominioIdAplicable: selectedCondominio.id,
+                        deptoInfoSnapshot: group.deptoInfo,
+                        nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
+                    });
+                    saldosFavorCreados++;
+                }
+                pagosProcesados++;
             }
 
             if (pagosProcesados > 0) {
                 await batch.commit();
-                toast({ title: "Pagos Registrados", description: `Se procesaron ${pagosProcesados} pagos desde el archivo Excel.`, duration: 8000 });
-                fetchReceipts(); // Refresh the data
+                toast({ title: "Pagos Registrados", description: `Se procesaron ${pagosProcesados} pagos. Se crearon ${saldosFavorCreados} saldos a favor.`, duration: 8000 });
+                fetchReceipts();
             } else {
                 toast({ title: "Sin Cambios", description: "No se encontraron pagos válidos para registrar en el archivo.", variant: "default" });
             }
