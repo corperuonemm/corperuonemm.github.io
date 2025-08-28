@@ -1,6 +1,6 @@
 
 "use client";
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -552,6 +552,16 @@ export default function MisRecibosPage() {
       fetchReceipts(); setIsFraccionamientoDialogOpen(false);
     } catch (error: any) { console.error("Error creating installment plan:", error); toast({ title: "Error al Fraccionar", variant: "destructive" }); }
     finally { setIsProcessingFraccionamiento(false); }
+  };
+  
+  const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      const file = event.target.files[0];
+      processExcelFile(file);
+      if (excelFileInputRef.current) {
+        excelFileInputRef.current.value = "";
+      }
+    }
   };
 
   const handleDownloadTemplate = () => {
