@@ -564,14 +564,28 @@ export default function MisRecibosPage() {
     const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
     const headers = ["Etapa", "Torre", "N° Depto", "Propietario", "ID Depto (No editar)", ...monthHeaders, "Total Deuda", "Monto Pagado", "Fecha de Pago (YYYY-MM-DD)", "Método de Pago", "N° de Operación"];
     
-    const dataForSheet = groupedRecibos.map((group, rowIndex) => {
+    // Sort the data for the Excel sheet
+    const sortedGroups = [...groupedRecibos].sort((a, b) => {
+        const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
+        if (etapaComp !== 0) return etapaComp;
+        const torreComp = a.deptoInfo.torreNombre.localeCompare(b.deptoInfo.torreNombre);
+        if (torreComp !== 0) return torreComp;
+        return a.deptoInfo.numeroDepto.localeCompare(b.deptoInfo.numeroDepto, undefined, { numeric: true });
+    });
+
+    const dataForSheet = sortedGroups.map((group, rowIndex) => {
         const deudasPorMes: { [key: number]: number } = {};
         const currentYear = new Date().getFullYear();
 
         group.receipts.forEach(receipt => {
-            const receiptDate = receipt.fechaGeneracion.toDate();
-            if (receiptDate.getFullYear() === currentYear) {
-                const monthIndex = receiptDate.getMonth();
+            const normalizedPeriodo = receipt.periodo.toLowerCase();
+            const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            
+            const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
+            const yearMatch = normalizedPeriodo.match(/\d{4}/);
+            const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear(); // Fallback to current year
+
+            if (receiptYear === currentYear && monthIndex !== -1) {
                 let debtValue = 0;
                 if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
                     debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
@@ -618,7 +632,7 @@ export default function MisRecibosPage() {
     XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos_Detallada.xlsx");
     toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar." });
   };
-  
+
   const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
       const file = event.target.files[0];
@@ -628,7 +642,7 @@ export default function MisRecibosPage() {
       }
     }
   };
-
+  
   const processExcelFile = async (file: File) => {
     if (!user || !selectedCondominio?.id) { toast({title: "Error", description: "Faltan datos de sesión o condominio.", variant: "destructive"}); return; }
 
@@ -691,8 +705,8 @@ export default function MisRecibosPage() {
                           id: group.deptoInfo.deptoId,
                           etapaId: group.deptoInfo.etapaId,
                           torreId: group.deptoInfo.torreId,
-                          nombreCliente: group.deptoInfo.nombreCliente || 'S/N',
-                          numeroDepto: group.deptoInfo.numeroDepto || 'S/D',
+                          nombreCliente: group.deptoInfo.nombreCliente || null,
+                          numeroDepto: group.deptoInfo.numeroDepto || null,
                           etapaNombre: group.deptoInfo.etapaNombre,
                           torreNombre: group.deptoInfo.torreNombre,
                           createdAt: group.deptoInfo.createdAt || null,
@@ -722,7 +736,6 @@ export default function MisRecibosPage() {
                     
                     let montoRestanteAPagar = montoPagado;
                     let lastPaidReceiptRef: DocumentReference | null = null;
-                    let lastPaidReceiptInitialAmount = 0;
                     
                     const recibosDeudaOrdenados = group.receipts
                         .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
@@ -737,7 +750,6 @@ export default function MisRecibosPage() {
                         
                         const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
                         lastPaidReceiptRef = reciboDocRef; 
-                        lastPaidReceiptInitialAmount = recibo.montoTotal;
 
                         const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
 
@@ -759,12 +771,27 @@ export default function MisRecibosPage() {
                     }
                     
                     if (montoRestanteAPagar > 0.009 && lastPaidReceiptRef) {
-                       batch.update(lastPaidReceiptRef, {
-                         montoTotal: montoRestanteAPagar,
-                         estado: 'aFavor',
-                         morasAcumuladas: 0,
-                         periodo: `Saldo a favor del ${format(isValid(fechaPagoInput) ? fechaPagoInput : new Date(), 'dd/MM/yyyy')}`,
-                         nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
+                       const deptoInfoSnapshotForFavor = {
+                          id: group.deptoInfo.deptoId,
+                          etapaId: group.deptoInfo.etapaId,
+                          torreId: group.deptoInfo.torreId,
+                          nombreCliente: group.deptoInfo.nombreCliente || null,
+                          numeroDepto: group.deptoInfo.numeroDepto || null,
+                          etapaNombre: group.deptoInfo.etapaNombre,
+                          torreNombre: group.deptoInfo.torreNombre,
+                          createdAt: group.deptoInfo.createdAt || null,
+                       };
+                       const fechaPagoValida = isValid(fechaPagoInput) ? fechaPagoInput : new Date();
+                       const nuevoFavorRef = doc(collection(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`));
+                       batch.set(nuevoFavorRef, {
+                          montoTotal: montoRestanteAPagar,
+                          estado: 'aFavor',
+                          periodo: `Saldo a favor del ${format(fechaPagoValida, 'dd/MM/yyyy')}`,
+                          nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
+                          fechaGeneracion: Timestamp.now(),
+                          fechaVencimiento: Timestamp.fromDate(endOfMonth(new Date())),
+                          condominioIdAplicable: selectedCondominio.id,
+                          deptoInfoSnapshot: deptoInfoSnapshotForFavor,
                        });
                     }
                 }
@@ -1045,5 +1072,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
