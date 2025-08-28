@@ -94,6 +94,14 @@ export async function appendReceiptToDocument(
       return;
     }
     
+    // --- ASYNCHRONOUS DATA FETCHING ---
+    // Use Promise.all to fetch all images concurrently before drawing anything.
+    const [logoBase64Data, imgAnteriorData, imgActualData] = await Promise.all([
+        condominio.logoReciboUrl ? getImageAsBase64(condominio.logoReciboUrl) : Promise.resolve(null),
+        departamento.url_foto_lectura_anterior ? getImageAsBase64(departamento.url_foto_lectura_anterior) : Promise.resolve(null),
+        departamento.url_foto_lectura_actual ? getImageAsBase64(departamento.url_foto_lectura_actual) : Promise.resolve(null)
+    ]);
+    
     const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
 
     const themeColors = {
@@ -140,8 +148,6 @@ export async function appendReceiptToDocument(
     const logoX = margin + 15;
     const logoY = headerBoxY + (headerHeight - logoBoxHeight) / 2;
     
-    const logoBase64Data = condominio.logoReciboUrl ? await getImageAsBase64(condominio.logoReciboUrl) : null;
-
     if (logoBase64Data?.dataUrl) {
       const imageMimeType = logoBase64Data.dataUrl.substring(logoBase64Data.dataUrl.indexOf(':') + 1, logoBase64Data.dataUrl.indexOf(';'));
       const imageFormat = imageMimeType.split('/')[1]?.toUpperCase() || 'PNG';
@@ -226,12 +232,10 @@ export async function appendReceiptToDocument(
       };
 
       // LECTURA ANTERIOR
-      const imgAnteriorData = departamento.url_foto_lectura_anterior ? await getImageAsBase64(departamento.url_foto_lectura_anterior) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
       drawCenteredImage(imgAnteriorData, margin, currentY + 10, photoBoxWidth, photoBoxHeight, 'FOTO ANTERIOR');
 
       // LECTURA ACTUAL
-      const imgActualData = departamento.url_foto_lectura_actual ? await getImageAsBase64(departamento.url_foto_lectura_actual) : null;
       doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
       drawCenteredImage(imgActualData, rightColumnX, currentY + 10, rightColumnWidth, photoBoxHeight, 'FOTO ACTUAL');
 
