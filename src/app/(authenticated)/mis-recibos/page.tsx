@@ -595,7 +595,7 @@ export default function MisRecibosPage() {
             group.deptoInfo.nombreCliente,
             group.deptoInfo.id,
             ...monthlyData,
-            totalFormula, // Placeholder for formula
+            totalFormula, 
             0.00,
             '',
             '',
@@ -688,7 +688,16 @@ export default function MisRecibosPage() {
                         const reciboId = format(fechaBase, 'yyyy-MM');
                         const nuevoReciboRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, reciboId);
                         
-                        const deptoInfoForSnapshot = {...group.deptoInfo, createdAt: group.deptoInfo.createdAt || null};
+                        const deptoInfoForSnapshot = {
+                          id: group.deptoInfo.deptoId,
+                          etapaId: group.deptoInfo.etapaId,
+                          torreId: group.deptoInfo.torreId,
+                          nombreCliente: group.deptoInfo.nombreCliente || 'S/N',
+                          numeroDepto: group.deptoInfo.numeroDepto || 'S/D',
+                          etapaNombre: group.deptoInfo.etapaNombre,
+                          torreNombre: group.deptoInfo.torreNombre,
+                          createdAt: group.deptoInfo.createdAt || null,
+                        };
                         
                         batch.set(nuevoReciboRef, {
                             montoTotal: Math.abs(excelMonto),
