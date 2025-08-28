@@ -45,7 +45,7 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
        return null;
     }
 
-    const imageFile = await imageCompression.dataUrlToFile(originalDataUrl, 'image.jpg');
+    const imageFile = await imageCompression.getFilefromDataUrl(originalDataUrl, 'image.jpg');
 
     const options = {
       maxSizeMB: 0.5,          // Max size in MB
