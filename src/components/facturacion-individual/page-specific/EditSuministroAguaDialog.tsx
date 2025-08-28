@@ -156,6 +156,16 @@ const EditSuministroAguaDialog: React.FC<EditSuministroAguaDialogProps> = ({
     setIsSubmitting(true);
     const docPath = `condominios/${selectedCondominioId}/Agua/${data.numeroSuministro.trim()}`;
 
+    // Recalculate financial details right before saving
+    const montoTotalReciboPrincipal = parseFloat(String(data.montoTotalRecibo)) || 0;
+    let sumaCostosDetalladosConMedidor = 0;
+    if (precioM3CalculadoSuministro > 0) {
+      (data.lecturasEtapas || []).forEach(et => { const la = parseFloat(String(et.lecturaAnterior)); const lc = parseFloat(String(et.lecturaActual)); if (!isNaN(la) && !isNaN(lc) && lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro; } });
+      (data.lecturasAreasComunes || []).forEach(ac => { if (ac.tieneLecturaPropia) { const la = parseFloat(String(ac.lecturaAnterior)); const lc = parseFloat(String(ac.lecturaActual)); if (!isNaN(la) && !isNaN(lc) && lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro; } } });
+      (data.lecturasGaritas || []).forEach(ga => { if (ga.tieneLecturaPropia) { const la = parseFloat(String(ga.lecturaAnterior)); const lc = parseFloat(String(ga.lecturaActual)); if (!isNaN(la) && !isNaN(lc) && lc >= la) { sumaCostosDetalladosConMedidor += (lc - la) * precioM3CalculadoSuministro; } } });
+    }
+    const montoRestanteParaDistribucionEquitativa = montoTotalReciboPrincipal - sumaCostosDetalladosConMedidor;
+
     const mapLecturasToFirestore = (
       lecturas: (SuministroAguaFormValues['lecturasEtapas'] | SuministroAguaFormValues['lecturasAreasComunes'] | SuministroAguaFormValues['lecturasGaritas']) = [],
       defaultTipoUnidad: LecturaDetalladaFirestore['tipoUnidad'],
