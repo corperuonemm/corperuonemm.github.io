@@ -559,45 +559,43 @@ export default function MisRecibosPage() {
       toast({ title: "Espere por favor", description: "Los datos aún se están cargando.", variant: "default" });
       return;
     }
-    const currentYear = new Date().getFullYear();
-    const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
     
     const dataForSheet = groupedRecibos.map(group => {
-        const row: any = {
+        const deudasPorMes: { [key: string]: number } = {};
+        const currentYear = new Date().getFullYear();
+
+        group.receipts.forEach(receipt => {
+            if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
+                 const receiptDate = receipt.fechaVencimiento.toDate();
+                 if(receiptDate.getFullYear() === currentYear) {
+                    const monthName = format(receiptDate, 'MMM', { locale: es }).toLowerCase();
+                    const monthKey = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+                    const debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
+                    deudasPorMes[monthKey] = (deudasPorMes[monthKey] || 0) + debtValue;
+                 }
+            }
+        });
+
+        const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+        const monthlyData = monthHeaders.reduce((acc, month) => {
+            acc[month] = (deudasPorMes[month] || 0).toFixed(2);
+            return acc;
+        }, {} as { [key: string]: string });
+
+
+        return {
             'Etapa': group.deptoInfo.etapaNombre,
             'Torre': group.deptoInfo.torreNombre,
             'N° Depto': group.deptoInfo.numeroDepto,
             'Propietario': group.deptoInfo.nombreCompleto.split('(').pop()?.replace(')', '') || 'N/A',
-            'ID Depto (No editar)': group.deptoInfo.id
+            'ID Depto (No editar)': group.deptoInfo.id,
+            ...monthlyData,
+            'Total Deuda': group.deudaTotalNeta.toFixed(2),
+            'Monto Pagado': '0.00',
+            'Fecha de Pago (YYYY-MM-DD)': '',
+            'Método de Pago': '',
+            'N° de Operación': ''
         };
-        
-        monthHeaders.forEach(month => row[month] = '0.00');
-
-        let totalDeuda = 0;
-        group.receipts.forEach(receipt => {
-            if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
-                const receiptDate = receipt.fechaVencimiento.toDate();
-                if (receiptDate.getFullYear() === currentYear) {
-                    const monthName = monthHeaders[receiptDate.getMonth()];
-                    const currentMonthValue = parseFloat(row[monthName] || '0');
-                    const receiptValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
-                    row[monthName] = (currentMonthValue + receiptValue).toFixed(2);
-                }
-                if (!receipt.esFavor) {
-                    totalDeuda += receipt.montoTotal + (receipt.morasAcumuladas || 0);
-                } else {
-                    totalDeuda -= receipt.montoTotal;
-                }
-            }
-        });
-        
-        row['Total Deuda'] = totalDeuda.toFixed(2);
-        row['Monto Pagado'] = '0.00';
-        row['Fecha de Pago (YYYY-MM-DD)'] = '';
-        row['Método de Pago'] = '';
-        row['N° de Operación'] = '';
-
-        return row;
     });
 
     if (dataForSheet.length === 0) {
@@ -663,9 +661,9 @@ export default function MisRecibosPage() {
                     const targetPeriod = format(new Date(currentYear, i, 15), "MMMM yyyy", { locale: es }).toLowerCase();
                     const receiptToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriod);
                     
-                    if (receiptToUpdate && Math.abs(receiptToUpdate.montoTotal - excelMonto) > 0.001) {
+                    if (receiptToUpdate && Math.abs(receiptToUpdate.montoTotal - Math.abs(excelMonto)) > 0.001) {
                         const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${receiptToUpdate.id}`);
-                        const updateData: any = { montoTotal: excelMonto };
+                        const updateData: any = { montoTotal: Math.abs(excelMonto) };
                         if (excelMonto < 0) {
                             updateData.estado = 'aFavor';
                         }
