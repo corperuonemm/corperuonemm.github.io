@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -39,6 +40,9 @@ interface ProcesoFacturacionProps {
   onOpenDownloadDialog: () => void; // Replaced handleDownloadConsolidatedPdf
   handleDownloadExcelReport: () => void;
   cierreMesData: CalculoReciboItem[];
+  isDownloadingConsolidated: boolean;
+  downloadProgress: number;
+  downloadTotal: number;
 }
 
 const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
@@ -50,6 +54,9 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   onOpenDownloadDialog, // Replaced handleDownloadConsolidatedPdf
   handleDownloadExcelReport,
   cierreMesData,
+  isDownloadingConsolidated,
+  downloadProgress,
+  downloadTotal,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
   
@@ -102,8 +109,8 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
            <div className="p-4 border rounded-lg space-y-3">
               <h3 className="font-semibold">Descargas y Reportes</h3>
               <div className="flex flex-col sm:flex-row gap-2">
-                <Button onClick={onOpenDownloadDialog} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
-                  {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4" />}
+                <Button onClick={onOpenDownloadDialog} variant="outline" disabled={isMonthClosed || isGeneratingAll || isDownloadingConsolidated || isLoading || cierreMesData.length === 0}>
+                  {isDownloadingConsolidated ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <FileDown className="mr-2 h-4 w-4" />}
                   Descargar Consolidado PDF
                 </Button>
                  <Button onClick={handleDownloadExcelReport} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
@@ -111,6 +118,14 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
                   Descargar Reporte Excel
                 </Button>
               </div>
+              {isDownloadingConsolidated && (
+                <div className="pt-2">
+                  <Progress value={(downloadProgress / downloadTotal) * 100} className="mt-2" />
+                  <p className="text-xs text-muted-foreground text-center mt-1">
+                    Preparando PDF... ({downloadProgress} de {downloadTotal})
+                  </p>
+                </div>
+              )}
            </div>
 
           <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">

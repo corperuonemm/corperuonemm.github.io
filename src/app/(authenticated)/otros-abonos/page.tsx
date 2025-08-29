@@ -79,6 +79,10 @@ export default function EmisionRecibosGeneralesPage() {
   const [emissionDateHasPassed, setEmissionDateHasPassed] = useState(false);
 
   const [isDownloadDialogOpen, setIsDownloadDialogOpen] = useState(false);
+  const [isDownloadingConsolidated, setIsDownloadingConsolidated] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [downloadTotal, setDownloadTotal] = useState(0);
+
 
   const [billingPeriod, setBillingPeriod] = useState<{
     yearMonth: string;
@@ -570,10 +574,14 @@ export default function EmisionRecibosGeneralesPage() {
     }
     
     toast({title: "Consolidando PDF...", description: "Preparando un archivo con los recibos seleccionados."});
-    setIsGeneratingAll(true);
+    setIsDownloadingConsolidated(true);
+    setDownloadTotal(itemsToInclude.length);
+    setDownloadProgress(0);
+
     const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
     try {
       for (let i = 0; i < itemsToInclude.length; i++) {
+          setDownloadProgress(i + 1); // Update progress
           const item = itemsToInclude[i];
           if (i > 0) masterDoc.addPage();
           
@@ -605,7 +613,7 @@ export default function EmisionRecibosGeneralesPage() {
       console.error("Error creating consolidated PDF:", error);
       toast({title: "Error al consolidar PDF", variant: "destructive"});
     } finally {
-      setIsGeneratingAll(false);
+      setIsDownloadingConsolidated(false);
       setIsDownloadDialogOpen(false);
     }
   };
@@ -984,6 +992,9 @@ export default function EmisionRecibosGeneralesPage() {
               onOpenDownloadDialog={() => setIsDownloadDialogOpen(true)}
               handleDownloadExcelReport={handleDownloadExcelReport}
               cierreMesData={cierreMesData}
+              isDownloadingConsolidated={isDownloadingConsolidated}
+              downloadProgress={downloadProgress}
+              downloadTotal={downloadTotal}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -1031,7 +1042,7 @@ export default function EmisionRecibosGeneralesPage() {
             isOpen={isDownloadDialogOpen}
             onOpenChange={setIsDownloadDialogOpen}
             onConfirmDownload={handleDownloadConsolidatedPdf}
-            isDownloading={isGeneratingAll}
+            isDownloading={isDownloadingConsolidated}
             condominioId={selectedCondominio.id!}
         />
       )}
