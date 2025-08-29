@@ -21,7 +21,7 @@ import ResumenCierre from '@/components/otros-abonos/ResumenCierre';
 import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
 import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
-import DialogoDescargaPdf, { type DownloadScope } from '@/components/otros-abonos/DialogoDescargaPdf';
+import DialogoDescargaPdf from '@/components/otros-abonos/DialogoDescargaPdf';
 import { Button } from '@/components/ui/button'; // <<< IMPORTACIÓN CORREGIDA
 
 // Type Imports
@@ -79,9 +79,6 @@ export default function EmisionRecibosGeneralesPage() {
   const [emissionDateHasPassed, setEmissionDateHasPassed] = useState(false);
 
   const [isDownloadDialogOpen, setIsDownloadDialogOpen] = useState(false);
-  const [isDownloadingConsolidated, setIsDownloadingConsolidated] = useState(false);
-  const [downloadProgress, setDownloadProgress] = useState(0);
-  const [downloadTotal, setDownloadTotal] = useState(0);
 
 
   const [billingPeriod, setBillingPeriod] = useState<{
@@ -553,72 +550,6 @@ export default function EmisionRecibosGeneralesPage() {
     });
   };
 
-  const handleDownloadConsolidatedPdf = async (scope: DownloadScope, selectedIds: string[]) => {
-    let itemsToInclude = cierreMesData;
-
-    if (scope === 'etapa' && selectedIds.length > 0) {
-      const idSet = new Set(selectedIds);
-      itemsToInclude = cierreMesData.filter(item => item.deptoInfo.etapaId && idSet.has(item.deptoInfo.etapaId));
-    } else if (scope === 'torre' && selectedIds.length > 0) {
-      const idSet = new Set(selectedIds);
-      itemsToInclude = cierreMesData.filter(item => item.deptoInfo.torreId && idSet.has(item.deptoInfo.torreId));
-    }
-    
-    if (itemsToInclude.length === 0) {
-        toast({title: "Sin Datos", description: "No hay recibos que coincidan con tu selección para consolidar."});
-        return;
-    }
-    if (!selectedCondominio || !billingPeriod) {
-        toast({title: "Error", description: "Faltan datos del condominio o período."});
-        return;
-    }
-    
-    toast({title: "Consolidando PDF...", description: "Preparando un archivo con los recibos seleccionados."});
-    setIsDownloadingConsolidated(true);
-    setDownloadTotal(itemsToInclude.length);
-    setDownloadProgress(0);
-
-    const masterDoc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
-    try {
-      for (let i = 0; i < itemsToInclude.length; i++) {
-          setDownloadProgress(i + 1); // Update progress
-          const item = itemsToInclude[i];
-          if (i > 0) masterDoc.addPage();
-          
-          await appendReceiptToDocument(masterDoc, {
-              condominio: { ...selectedCondominio, logoReciboUrl: generalLogoUrl },
-              departamento: item.deptoInfo,
-              receiptDates: calculatedReceiptDates,
-              consumo: {
-                anterior: `${item.deptoInfo.lectura_anterior_contometro?.toFixed(3) || 'N/A'} m³`,
-                actual: `${item.deptoInfo.lectura_actual_contometro?.toFixed(3) || 'N/A'} m³`,
-                total: `${(item.consumoAguaM3 ?? 0) .toFixed(3)} m³`,
-                totalNumerico: item.consumoAguaM3 ?? 0,
-              },
-              cargosDelMes: item.conceptosAplicados,
-              subtotalMes: item.subtotalMesSoles,
-              deudaAnterior: item.deudaAnteriorTotal,
-              saldoAFavor: item.saldoAFavorTotal,
-              totalAPagar: (item.montoTotalReciboSoles || 0).toFixed(2),
-              precioAguaM3: item.precioAguaM3Aplicado,
-              isHistorical: false,
-              lugaresDePago: lugaresDePago,
-          });
-      }
-      
-      const consolidatedFileName = `Recibos_Consolidados_${selectedCondominio.nombre.replace(/\s+/g, '_')}_${billingPeriod.yearMonth}.pdf`;
-      masterDoc.save(consolidatedFileName);
-      toast({title: "Descarga Iniciada", description: `Se está descargando "${consolidatedFileName}".`});
-    } catch (error) {
-      console.error("Error creating consolidated PDF:", error);
-      toast({title: "Error al consolidar PDF", variant: "destructive"});
-    } finally {
-      setIsDownloadingConsolidated(false);
-      setIsDownloadDialogOpen(false);
-    }
-  };
-
-
   const handleDownloadExcelReport = () => {
     if (cierreMesData.length === 0) {
       toast({ title: "Sin Datos", description: "No hay recibos calculados para generar el reporte." });
@@ -992,9 +923,6 @@ export default function EmisionRecibosGeneralesPage() {
               onOpenDownloadDialog={() => setIsDownloadDialogOpen(true)}
               handleDownloadExcelReport={handleDownloadExcelReport}
               cierreMesData={cierreMesData}
-              isDownloadingConsolidated={isDownloadingConsolidated}
-              downloadProgress={downloadProgress}
-              downloadTotal={downloadTotal}
             />
             <TablaCierreMes
               cierreMesData={cierreMesData}
@@ -1037,13 +965,15 @@ export default function EmisionRecibosGeneralesPage() {
         }}
         lugaresDePago={lugaresDePago}
       />
-      {selectedCondominio && (
+      {selectedCondominio && cierreMesData.length > 0 && (
         <DialogoDescargaPdf
             isOpen={isDownloadDialogOpen}
             onOpenChange={setIsDownloadDialogOpen}
-            onConfirmDownload={handleDownloadConsolidatedPdf}
-            isDownloading={isDownloadingConsolidated}
-            condominioId={selectedCondominio.id!}
+            cierreMesData={cierreMesData}
+            condominio={condominioParaPreview}
+            receiptDates={calculatedReceiptDates}
+            billingPeriod={billingPeriod}
+            lugaresDePago={lugaresDePago}
         />
       )}
     </ProtectedRouteClient>

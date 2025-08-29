@@ -99,8 +99,10 @@ export async function appendReceiptToDocument(
     precioAguaM3: number | null;
     isHistorical?: boolean;
     lugaresDePago?: string[];
-  }
+  },
+  cancellationRef?: React.MutableRefObject<boolean> // Optional cancellation ref
 ): Promise<void> {
+    if (cancellationRef?.current) return;
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
       console.error("PDF Appending: Missing essential data for a receipt.");
       doc.setFontSize(12).text("Error: Faltan datos para generar este recibo.", 30, 30);
@@ -108,12 +110,13 @@ export async function appendReceiptToDocument(
     }
     
     // --- ASYNCHRONOUS DATA FETCHING ---
-    // Use Promise.all to fetch all images concurrently before drawing anything.
     const [logoBase64Data, imgAnteriorData, imgActualData] = await Promise.all([
         condominio.logoReciboUrl ? getImageAsBase64(condominio.logoReciboUrl) : Promise.resolve(null),
         departamento.url_foto_lectura_anterior ? getImageAsBase64(departamento.url_foto_lectura_anterior) : Promise.resolve(null),
         departamento.url_foto_lectura_actual ? getImageAsBase64(departamento.url_foto_lectura_actual) : Promise.resolve(null)
     ]);
+    
+    if (cancellationRef?.current) return;
     
     const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
 
