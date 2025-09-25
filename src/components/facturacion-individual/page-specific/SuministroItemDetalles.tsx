@@ -1,4 +1,3 @@
-
 "use client";
 
 import React from 'react';
@@ -7,7 +6,7 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator"; // Corrected import
-import { ListChecks, PlusCircle, Trash2, Info, Loader2 } from 'lucide-react';
+import { ListChecks, PlusCircle, Trash2, Info, Loader2, RefreshCw } from 'lucide-react';
 import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import {
   Accordion,
@@ -25,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useToast } from '@/hooks/use-toast';
 
 interface SuministroItemDetallesProps {
   control: Control<ConceptoGastoFormValues>;
@@ -59,6 +59,7 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
   getValues,
   isLastSuministro,
 }) => {
+  const { toast } = useToast();
   const { fields: lecturasDetalladasFields, append: appendLecturaDetallada, remove: removeLecturaDetallada, replace: replaceLecturasDetalladas } = useFieldArray({
     control,
     name: `suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`,
@@ -88,50 +89,65 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
   };
 
   const montoTotalLecturasDetalladasSuministro = (getValues(`suministrosParaConcepto.${suministroIndex}.lecturasDetalladasParaEsteConcepto`) || []).reduce((sum, item) => sum + (Number(item.monto) || 0), 0);
+  
+  const sincronizarDatosDesdeSuministro = (supplyData: SuministroActivo | undefined) => {
+    if (!supplyData) {
+      replaceLecturasDetalladas([]);
+      toast({ title: "Sincronización Fallida", description: "No se encontraron datos para el suministro seleccionado.", variant: "destructive" });
+      return;
+    }
+    
+    setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData.precioAguaM3CalculadoDelSuministro || null);
+
+    const newDetailedReadings: LecturaDetalladaSuministroItem[] = [];
+    const precioSuministro = supplyData.precioAguaM3CalculadoDelSuministro;
+
+    (supplyData.lecturasAreasComunes || []).forEach(ac => {
+      let montoCalculado = 0;
+      if (ac.tieneLecturaPropia && ac.consumoCalculado !== undefined && ac.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
+        montoCalculado = ac.consumoCalculado * precioSuministro;
+      } else if (!ac.tieneLecturaPropia && ac.costoDirectoCalculado !== undefined && ac.costoDirectoCalculado !== null) {
+        montoCalculado = ac.costoDirectoCalculado;
+      }
+      newDetailedReadings.push({
+        id: `ac-from-supply-${ac.areaComunSelectionKey}-${Date.now()}-${Math.random()}`,
+        tipoUnidad: 'area_comun',
+        unidadId: ac.areaComunSelectionKey || undefined,
+        nombreUnidadDisplay: ac.nombreUnidad || undefined,
+        consumoM3: ac.tieneLecturaPropia ? ac.consumoCalculado : 0,
+        monto: parseFloat(montoCalculado.toFixed(2)),
+      });
+    });
+
+    (supplyData.lecturasGaritas || []).forEach(ga => {
+      let montoCalculado = 0;
+      if (ga.tieneLecturaPropia && ga.consumoCalculado !== undefined && ga.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
+        montoCalculado = ga.consumoCalculado * precioSuministro;
+      } else if (!ga.tieneLecturaPropia && ga.costoDirectoCalculado !== undefined && ga.costoDirectoCalculado !== null) {
+        montoCalculado = ga.costoDirectoCalculado;
+      }
+      newDetailedReadings.push({
+        id: `ga-from-supply-${ga.garitaSelectionKey}-${Date.now()}-${Math.random()}`,
+        tipoUnidad: 'garita',
+        unidadId: ga.garitaSelectionKey || undefined,
+        nombreUnidadDisplay: ga.nombreUnidad || undefined,
+        consumoM3: ga.tieneLecturaPropia ? ga.consumoCalculado : 0,
+        monto: parseFloat(montoCalculado.toFixed(2)),
+      });
+    });
+
+    replaceLecturasDetalladas(newDetailedReadings as any);
+    toast({ title: "Datos Sincronizados", description: `Se actualizaron las lecturas detalladas desde el suministro N° ${supplyData.numeroSuministro}.` });
+  };
+
 
   const handleSuministroSelectionChange = (value: string) => {
     const supplyData = suministrosAguaDisponibles.find(s => s.numeroSuministro === value);
-    setValue(`suministrosParaConcepto.${suministroIndex}.precioAguaM3CalculadoDelSuministro`, supplyData?.precioAguaM3CalculadoDelSuministro || null);
-
-    const newDetailedReadings: LecturaDetalladaSuministroItem[] = [];
-    if (supplyData) {
-      const precioSuministro = supplyData.precioAguaM3CalculadoDelSuministro;
-
-      (supplyData.lecturasAreasComunes || []).forEach(ac => {
-        let montoCalculado = 0;
-        if (ac.tieneLecturaPropia && ac.consumoCalculado !== undefined && ac.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
-          montoCalculado = ac.consumoCalculado * precioSuministro;
-        } else if (!ac.tieneLecturaPropia && ac.costoDirectoCalculado !== undefined && ac.costoDirectoCalculado !== null) {
-          montoCalculado = ac.costoDirectoCalculado;
-        }
-        newDetailedReadings.push({
-          id: `ac-from-supply-${ac.areaComunSelectionKey}-${Date.now()}-${Math.random()}`,
-          tipoUnidad: 'area_comun',
-          unidadId: ac.areaComunSelectionKey || undefined,
-          nombreUnidadDisplay: ac.nombreUnidad || undefined,
-          consumoM3: ac.tieneLecturaPropia ? ac.consumoCalculado : 0,
-          monto: parseFloat(montoCalculado.toFixed(2)),
-        });
-      });
-
-      (supplyData.lecturasGaritas || []).forEach(ga => {
-        let montoCalculado = 0;
-        if (ga.tieneLecturaPropia && ga.consumoCalculado !== undefined && ga.consumoCalculado !== null && typeof precioSuministro === 'number' && precioSuministro > 0) {
-          montoCalculado = ga.consumoCalculado * precioSuministro;
-        } else if (!ga.tieneLecturaPropia && ga.costoDirectoCalculado !== undefined && ga.costoDirectoCalculado !== null) {
-          montoCalculado = ga.costoDirectoCalculado;
-        }
-        newDetailedReadings.push({
-          id: `ga-from-supply-${ga.garitaSelectionKey}-${Date.now()}-${Math.random()}`,
-          tipoUnidad: 'garita',
-          unidadId: ga.garitaSelectionKey || undefined,
-          nombreUnidadDisplay: ga.nombreUnidad || undefined,
-          consumoM3: ga.tieneLecturaPropia ? ga.consumoCalculado : 0,
-          monto: parseFloat(montoCalculado.toFixed(2)),
-        });
-      });
-    }
-    replaceLecturasDetalladas(newDetailedReadings as any);
+    sincronizarDatosDesdeSuministro(supplyData);
+  };
+  
+  const handleRefreshDataClick = () => {
+    sincronizarDatosDesdeSuministro(selectedSuministroData);
   };
 
 
@@ -145,36 +161,41 @@ const SuministroItemDetalles: React.FC<SuministroItemDetallesProps> = ({
           render={({ field }) => (
             <FormItem className="flex-1 mr-2">
               <FormLabel className="text-xs font-semibold">Suministro N° {suministroIndex + 1}</FormLabel>
-              <Select
-                onValueChange={(value) => {
-                  field.onChange(value);
-                  handleSuministroSelectionChange(value);
-                }}
-                value={field.value || ""}
-                disabled={isLoadingSuministrosAgua}
-              >
-                <FormControl>
-                  <SelectTrigger className="text-xs p-1.5 h-8">
-                    <SelectValue placeholder={isLoadingSuministrosAgua ? "Cargando..." : "Seleccionar N° de Suministro"} />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  {isLoadingSuministrosAgua ? (
-                    <div className="flex items-center justify-center p-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                  ) : availableSupplyOptionsForThisItem.length > 0 ? (
-                    availableSupplyOptionsForThisItem.map(s => (
-                      <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
-                        {s.numeroSuministro}
-                        {s.precioAguaM3CalculadoDelSuministro !== undefined && s.precioAguaM3CalculadoDelSuministro !== null && (
-                          <span className="text-xs text-muted-foreground ml-2">(S/. {s.precioAguaM3CalculadoDelSuministro.toFixed(3)}/m³)</span>
-                        )}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <div className="p-2 text-xs text-muted-foreground text-center">No hay más suministros disponibles.</div>
-                  )}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <Select
+                  onValueChange={(value) => {
+                    field.onChange(value);
+                    handleSuministroSelectionChange(value);
+                  }}
+                  value={field.value || ""}
+                  disabled={isLoadingSuministrosAgua}
+                >
+                  <FormControl>
+                    <SelectTrigger className="text-xs p-1.5 h-8">
+                      <SelectValue placeholder={isLoadingSuministrosAgua ? "Cargando..." : "Seleccionar N° de Suministro"} />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    {isLoadingSuministrosAgua ? (
+                      <div className="flex items-center justify-center p-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
+                    ) : availableSupplyOptionsForThisItem.length > 0 ? (
+                      availableSupplyOptionsForThisItem.map(s => (
+                        <SelectItem key={s.numeroSuministro} value={s.numeroSuministro}>
+                          {s.numeroSuministro}
+                          {s.precioAguaM3CalculadoDelSuministro !== undefined && s.precioAguaM3CalculadoDelSuministro !== null && (
+                            <span className="text-xs text-muted-foreground ml-2">(S/. {s.precioAguaM3CalculadoDelSuministro.toFixed(3)}/m³)</span>
+                          )}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <div className="p-2 text-xs text-muted-foreground text-center">No hay más suministros disponibles.</div>
+                    )}
+                  </SelectContent>
+                </Select>
+                 <Button type="button" variant="outline" size="icon" className="h-8 w-8 flex-shrink-0" onClick={handleRefreshDataClick} disabled={!currentNumeroSuministro} title="Actualizar datos desde el suministro seleccionado">
+                    <RefreshCw className="h-4 w-4" />
+                </Button>
+              </div>
               <FormMessage />
             </FormItem>
           )}
