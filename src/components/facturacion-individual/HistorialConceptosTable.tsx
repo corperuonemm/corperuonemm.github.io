@@ -11,9 +11,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash, CalendarClock } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash, CalendarClock, RefreshCw } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface HistorialConceptosTableProps {
   conceptos: ConceptoHistorialItem[];
@@ -100,23 +101,23 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
         ) : conceptos.length === 0 ? (
           <p className="text-muted-foreground text-center py-4">No hay conceptos guardados para este condominio en el mes actual.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative w-full overflow-x-auto rounded-lg border shadow-sm">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Concepto General</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>N° Suministro</TableHead>
-                  <TableHead>Aplicable A</TableHead>
-                  <TableHead className="text-right">Monto Gasto (S/.)</TableHead>
-                  <TableHead className="text-center">N° Deptos.</TableHead>
-                  <TableHead className="text-right">S/. por Depto.</TableHead>
-                  <TableHead className="text-right">Monto Fraccionado</TableHead>
-                  <TableHead>Frecuencia</TableHead>
-                  <TableHead className="text-center">Meses Restantes</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-center">Fecha Creación</TableHead>
-                  <TableHead className="text-center">Acciones</TableHead>
+                  <TableHead className="min-w-[200px]">Concepto General</TableHead>
+                  <TableHead className="min-w-[150px]">Tipo</TableHead>
+                  <TableHead className="min-w-[150px]">N° Suministro</TableHead>
+                  <TableHead className="min-w-[250px]">Aplicable A</TableHead>
+                  <TableHead className="text-right min-w-[120px]">Monto Gasto (S/.)</TableHead>
+                  <TableHead className="text-center min-w-[100px]">N° Deptos.</TableHead>
+                  <TableHead className="text-right min-w-[120px]">S/. por Depto.</TableHead>
+                  <TableHead className="text-right min-w-[120px]">Monto Fraccionado</TableHead>
+                  <TableHead className="min-w-[180px]">Frecuencia</TableHead>
+                  <TableHead className="text-center min-w-[100px]">Meses Restantes</TableHead>
+                  <TableHead className="min-w-[100px]">Estado</TableHead>
+                  <TableHead className="text-center min-w-[120px]">Fecha Creación</TableHead>
+                  <TableHead className="text-center sticky right-0 bg-card z-10">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -129,7 +130,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 
                   return (
                     <TableRow key={concepto.id}>
-                      <TableCell className="font-medium max-w-xs truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
+                      <TableCell className="font-medium max-w-[200px] truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
                       <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
                       <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
                       <TableCell>{getAplicableADisplay(concepto)}</TableCell>
@@ -143,7 +144,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                       </TableCell>
                       <TableCell className="capitalize">{concepto.estado}</TableCell>
                       <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center sticky right-0 bg-card z-10">
                         <div className="flex items-center justify-center gap-2">
                           <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
                             <EditIcon className="h-4 w-4" />
