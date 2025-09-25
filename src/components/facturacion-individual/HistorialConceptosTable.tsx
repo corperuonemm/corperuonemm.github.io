@@ -101,10 +101,11 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
         ) : conceptos.length === 0 ? (
           <p className="text-muted-foreground text-center py-4">No hay conceptos guardados para este condominio en el mes actual.</p>
         ) : (
-          <div className="relative w-full overflow-x-auto rounded-lg border shadow-sm">
+          <div className="relative w-full overflow-x-auto rounded-lg border shadow-sm scrollbar-on-hover">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="text-center sticky left-0 bg-card z-10 w-28 min-w-[120px]">Acciones</TableHead>
                   <TableHead className="min-w-[200px]">Concepto General</TableHead>
                   <TableHead className="min-w-[150px]">Tipo</TableHead>
                   <TableHead className="min-w-[150px]">N° Suministro</TableHead>
@@ -117,7 +118,6 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                   <TableHead className="text-center min-w-[100px]">Meses Restantes</TableHead>
                   <TableHead className="min-w-[100px]">Estado</TableHead>
                   <TableHead className="text-center min-w-[120px]">Fecha Creación</TableHead>
-                  <TableHead className="text-center sticky right-0 bg-card z-10">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -130,6 +130,18 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
 
                   return (
                     <TableRow key={concepto.id}>
+                      <TableCell className="text-center sticky left-0 bg-card z-10">
+                        <div className="flex items-center justify-center gap-2">
+                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
+                            <EditIcon className="h-4 w-4" />
+                            <span className="sr-only">Editar</span>
+                          </Button>
+                          <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
+                            <TrashIcon className="h-4 w-4" />
+                            <span className="sr-only">Eliminar</span>
+                          </Button>
+                        </div>
+                      </TableCell>
                       <TableCell className="font-medium max-w-[200px] truncate" title={concepto.conceptoGeneral}>{concepto.conceptoGeneral}</TableCell>
                       <TableCell>{getTipoConceptoDisplay(concepto)}</TableCell>
                       <TableCell>{concepto.numeroSuministro || '-'}</TableCell>
@@ -144,18 +156,6 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                       </TableCell>
                       <TableCell className="capitalize">{concepto.estado}</TableCell>
                       <TableCell className="text-center">{formatDate(concepto.fechaCreacion)}</TableCell>
-                      <TableCell className="text-center sticky right-0 bg-card z-10">
-                        <div className="flex items-center justify-center gap-2">
-                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
-                            <EditIcon className="h-4 w-4" />
-                            <span className="sr-only">Editar</span>
-                          </Button>
-                          <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
-                            <TrashIcon className="h-4 w-4" />
-                            <span className="sr-only">Eliminar</span>
-                          </Button>
-                        </div>
-                      </TableCell>
                     </TableRow>
                   );
                 })}
