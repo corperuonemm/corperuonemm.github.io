@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -290,6 +290,11 @@ export default function ManagerDashboardPage() {
   const [currentPrivileges, setCurrentPrivileges] = React.useState<Privileges>({});
   const [isSavingPrivileges, setIsSavingPrivileges] = React.useState(false);
 
+  // State for Suspension Dialog
+  const [isSuspendUserDialogOpen, setIsSuspendUserDialogOpen] = React.useState(false);
+  const [userToSuspend, setUserToSuspend] = React.useState<RegisteredUser | null>(null);
+
+
   const isGerente = currentUserRole === 'gerente';
 
   const fetchPendingAdmins = React.useCallback(async () => {
@@ -303,7 +308,8 @@ export default function ManagerDashboardPage() {
         ...docSnap.data() as Omit<PendingAdmin, 'id'>
       })));
     } catch (error) { 
-        if (isGerente) { // Only toast if the user is supposed to see this
+        console.error("Error loading pending approvals:", error);
+        if (isGerente) {
             toast({ title: "Error al Cargar Aprobaciones", variant: "destructive" }); 
         }
     } 
@@ -469,6 +475,29 @@ export default function ManagerDashboardPage() {
     }
   };
 
+  const handleOpenSuspendDialog = (userToSuspend: RegisteredUser) => {
+    if (user?.uid === userToSuspend.id) { toast({ title: "Acción no permitida", description: "No puedes suspender tu propia cuenta." }); return; }
+    if (userToSuspend.role === 'gerente') { toast({ title: "Acción no permitida", description: "No puedes suspender a otro gerente." }); return; }
+    setUserToSuspend(userToSuspend);
+    setIsSuspendUserDialogOpen(true);
+  };
+
+  const handleConfirmSuspendUser = async () => {
+    if (!isGerente || !userToSuspend) { return; }
+    setIsProcessingUserAction(true);
+    try {
+      await updateDoc(doc(db, "users", userToSuspend.id), { role: "rejected" });
+      fetchAllRegisteredUsers();
+      toast({ title: "Usuario Suspendido", description: `${userToSuspend.email} ha sido suspendido y no podrá iniciar sesión.` });
+    } catch (error) {
+      toast({ title: "Error al Suspender", variant: "destructive" });
+    } finally {
+      setIsSuspendUserDialogOpen(false);
+      setUserToSuspend(null);
+      setIsProcessingUserAction(false);
+    }
+  };
+
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
     if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
@@ -576,12 +605,15 @@ export default function ManagerDashboardPage() {
                                             {usersInRole.map(u => (
                                                 <div key={u.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 p-3 border-b last:border-b-0">
                                                     <div><p className="text-sm font-medium text-foreground">{u.name}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
-                                                    <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
+                                                    <div className="flex flex-wrap gap-2 mt-2 sm:mt-0 flex-shrink-0 justify-start">
                                                         {isGerente && u.role === 'supervisor' && (
                                                             <Button onClick={() => handleOpenPrivilegesDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><KeyIcon className="mr-1.5 h-3.5 w-3.5" />Privilegios</Button>
                                                         )}
                                                         {isGerente && user && u.id !== user.uid && EDITABLE_ROLES.includes(u.role || "") && u.role !== 'gerente' && ( 
                                                           <Button onClick={() => handleOpenEditRoleDialog(u)} variant="outline" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Edit3 className="mr-1.5 h-3.5 w-3.5" /> Editar Rol</Button>
+                                                        )}
+                                                        {isGerente && user && u.id !== user.uid && u.role !== 'gerente' && (
+                                                            <Button onClick={() => handleOpenSuspendDialog(u)} variant="outline" size="sm" className="rounded-md text-xs py-1 h-auto border-amber-500/50 text-amber-600 hover:bg-amber-100 hover:text-amber-700" disabled={isProcessingUserAction}><UserMinus className="mr-1.5 h-3.5 w-3.5" /> Suspender</Button>
                                                         )}
                                                         {isGerente && user && u.id !== user.uid && u.role !== 'gerente' && ( 
                                                             <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar</Button>
@@ -661,6 +693,25 @@ export default function ManagerDashboardPage() {
             </AlertDialogPrimContent>
           </AlertDialog>
       )}
+
+      {isGerente && userToSuspend && (
+          <AlertDialog open={isSuspendUserDialogOpen} onOpenChange={setIsSuspendUserDialogOpen}>
+            <AlertDialogPrimContent>
+              <AlertDialogPrimHeader><AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-amber-500"/>Confirmar Suspensión</AlertDialogPrimTitle><AlertDialogPrimDescription>
+                Estás a punto de suspender a <strong className="text-foreground">{userToSuspend.email}</strong>. El rol del usuario se cambiará a 'Rechazado' y no podrá iniciar sesión.
+                Para reactivar la cuenta, deberás editar su rol manualmente. ¿Estás seguro?
+              </AlertDialogPrimDescription></AlertDialogPrimHeader>
+              <AlertDialogPrimFooter>
+                <AlertDialogCancel disabled={isProcessingUserAction}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmSuspendUser} disabled={isProcessingUserAction} className={buttonVariants({ variant: "destructive" })}>
+                  {isProcessingUserAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserMinus className="mr-2 h-4 w-4" />}
+                  Sí, Suspender Cuenta
+                </AlertDialogAction>
+              </AlertDialogPrimFooter>
+            </AlertDialogPrimContent>
+          </AlertDialog>
+      )}
+
     </ProtectedRouteClient>
   );
 }
