@@ -306,26 +306,25 @@ export default function ManagerDashboardPage() {
   }, [toast, isGerente]);
 
   const fetchAllRegisteredUsers = React.useCallback(async () => {
+    if (!isGerente) {
+      setIsLoadingRegisteredUsers(false);
+      setAllRegisteredUsers([]);
+      return;
+    }
     setIsLoadingRegisteredUsers(true);
     try {
-      let usersQuery;
-      if (isGerente) {
-        usersQuery = query(collection(db, "users"), where("role", "not-in", ["pending_approval", "rejected"]));
-      } else if (currentUserRole === 'supervisor') {
-        usersQuery = query(collection(db, "users"), where("role", "in", ["administrador", "agente_lecturas", "propietario"]));
-      } else {
-        setAllRegisteredUsers([]);
-        setIsLoadingRegisteredUsers(false);
-        return;
-      }
-      const querySnapshot = await getDocs(usersQuery);
-      setAllRegisteredUsers(querySnapshot.docs.map(docSnap => ({
-          id: docSnap.id,
-          ...docSnap.data()
-      } as RegisteredUser)));
-    } catch (error) { toast({ title: "Error al Cargar Usuarios", variant: "destructive" }); } 
+        const usersQuery = query(collection(db, "users"), where("role", "not-in", ["pending_approval", "rejected"]));
+        const querySnapshot = await getDocs(usersQuery);
+        setAllRegisteredUsers(querySnapshot.docs.map(docSnap => ({
+            id: docSnap.id,
+            ...docSnap.data()
+        } as RegisteredUser)));
+    } catch (error) { 
+        console.error("Error loading registered users:", error);
+        toast({ title: "Error al Cargar Usuarios", variant: "destructive" }); 
+    } 
     finally { setIsLoadingRegisteredUsers(false); }
-  }, [toast, isGerente, currentUserRole]);
+  }, [toast, isGerente]);
 
   React.useEffect(() => {
     fetchPendingAdmins();
