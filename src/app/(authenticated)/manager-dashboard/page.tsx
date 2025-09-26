@@ -302,6 +302,8 @@ export default function ManagerDashboardPage() {
   
   // State for Data Migration
   const [isMigrating, setIsMigrating] = React.useState(false);
+  const [isMigrationDialogOpen, setIsMigrationDialogOpen] = React.useState(false);
+  const [migrationScope, setMigrationScope] = React.useState<'all' | string>('all');
 
 
   const isGerente = currentUserRole === 'gerente';
@@ -544,31 +546,41 @@ export default function ManagerDashboardPage() {
     }
   };
 
-  const handleDataMigration = async () => {
+  const handleDataMigration = async (scope: 'all' | string) => {
     if (!isGerente) {
       toast({ title: "Acción no permitida", variant: "destructive" });
       return;
     }
     setIsMigrating(true);
+    setIsMigrationDialogOpen(false);
     toast({ title: "Iniciando migración de datos...", description: "Este proceso puede tardar varios minutos.", duration: 8000 });
 
     let updatedCount = 0;
     try {
-      const condominiosSnapshot = await getDocs(collection(db, "condominios"));
-      
-      for (const condominioDoc of condominiosSnapshot.docs) {
-        const condominioData = condominioDoc.data();
-        const etapasSnapshot = await getDocs(collection(condominioDoc.ref, "etapas"));
+      let condominiosToProcess: { id: string, data: any }[] = [];
+      if (scope === 'all') {
+        const condominiosSnapshot = await getDocs(collection(db, "condominios"));
+        condominiosToProcess = condominiosSnapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
+      } else {
+        const condominioDoc = await getDoc(doc(db, "condominios", scope));
+        if (condominioDoc.exists()) {
+          condominiosToProcess.push({ id: condominioDoc.id, data: condominioDoc.data() });
+        }
+      }
+
+      for (const condominioDoc of condominiosToProcess) {
+        const condominioData = condominioDoc.data;
+        const etapasSnapshot = await getDocs(collection(db, "condominios", condominioDoc.id, "etapas"));
         
         for (const etapaDoc of etapasSnapshot.docs) {
           const etapaData = etapaDoc.data();
-          const torresSnapshot = await getDocs(collection(etapaDoc.ref, "torres"));
+          const torresSnapshot = await getDocs(collection(db, "condominios", condominioDoc.id, "etapas", etapaDoc.id, "torres"));
 
           for (const torreDoc of torresSnapshot.docs) {
             const torreData = torreDoc.data();
             let batch = writeBatch(db);
             let operationsInBatch = 0;
-            const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
+            const deptosSnapshot = await getDocs(collection(db, "condominios", condominioDoc.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos"));
 
             for (const deptoDoc of deptosSnapshot.docs) {
               const deptoData = deptoDoc.data();
@@ -698,12 +710,12 @@ export default function ManagerDashboardPage() {
                 <p className="text-sm text-muted-foreground mb-3">
                   Ejecuta acciones de mantenimiento para actualizar la estructura de la base de datos y asegurar un rendimiento óptimo.
                 </p>
-                <Button onClick={handleDataMigration} disabled={isMigrating}>
+                <Button onClick={() => setIsMigrationDialogOpen(true)} disabled={isMigrating}>
                   {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <DatabaseZap className="mr-2 h-4 w-4" />}
                   {isMigrating ? "Actualizando Estructura..." : "Actualizar Estructura de Deptos."}
                 </Button>
                  <p className="text-xs text-muted-foreground mt-2">
-                  Esta acción recorre todos los departamentos existentes y les añade los campos de ubicación (`condominioId`, `etapaId`, etc.) si no los tienen. Es seguro ejecutarlo varias veces.
+                  Esta acción recorre los departamentos existentes y les añade los campos de ubicación (`condominioId`, `etapaId`, etc.) si no los tienen. Es seguro ejecutarlo varias veces.
                 </p>
               </CardContent>
             </Card>
@@ -803,6 +815,42 @@ export default function ManagerDashboardPage() {
           </>
         )}
       </div>
+
+      {isGerente && (
+        <Dialog open={isMigrationDialogOpen} onOpenChange={setIsMigrationDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Actualizar Estructura de Datos</DialogTitle>
+              <DialogDescription>
+                Selecciona el alcance para la actualización de datos de los departamentos. Esta acción añadirá información de ubicación faltante a los registros existentes.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-2">
+              <Label htmlFor="migration-scope-select">Seleccionar Condominio</Label>
+              <Select value={migrationScope} onValueChange={setMigrationScope}>
+                <SelectTrigger id="migration-scope-select">
+                  <SelectValue placeholder="Seleccionar alcance..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los Condominios</SelectItem>
+                  {allCondominios.map(condo => (
+                    <SelectItem key={condo.id} value={condo.id!}>{condo.nombre}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline" disabled={isMigrating}>Cancelar</Button>
+              </DialogClose>
+              <Button onClick={() => handleDataMigration(migrationScope)} disabled={isMigrating || !migrationScope}>
+                {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4"/>}
+                {isMigrating ? "Migrando..." : "Iniciar Migración"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {isGerente && adminToApprove && (
         <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
