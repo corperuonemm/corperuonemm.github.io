@@ -454,7 +454,7 @@ export default function ManagerDashboardPage() {
     }
   };
 
-  const canManageCondominios = useMemo(() => {
+  const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
     if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
     return false;
