@@ -4,10 +4,10 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2 } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, KeySquare as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2 } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import React, { useMemo } from "react";
+import React from "react";
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import Link from "next/link";
@@ -56,15 +56,15 @@ interface PrivilegeConfig {
 
 const privilegeSections: PrivilegeConfig[] = [
   { id: 'condominio', label: 'Gestión de Condominios', icon: LayoutDashboard },
-  { id: 'mi_edificio', label: 'Fechas Facturación', icon: CalendarDays },
+  { id: 'mi-edificio', label: 'Fechas Facturación', icon: CalendarDays },
   { id: 'facturacion_agua', label: 'Registro Contómetro', icon: Droplets },
   { id: 'facturacion_individual', label: 'Facturación Individual', icon: FileText },
   { id: 'recibo_usuario', label: 'Recibo Usuario', icon: Scroll },
-  { id: 'otros_abonos', label: 'Proceso de Facturación', icon: Coins },
-  { id: 'mis_recibos', label: 'Pago de Recibos', icon: Receipt },
+  { id: 'otros-abonos', label: 'Proceso de Facturación', icon: Coins },
+  { id: 'mis-recibos', label: 'Pago de Recibos', icon: Receipt },
   { id: 'contable', label: 'Módulo Contable', icon: BookCopy },
-  { id: 'alquiler_locales', label: 'Alquiler de Locales', icon: Store },
-  { id: 'zona_sum', label: 'Reservas (SUM)', icon: UsersRound },
+  { id: 'alquiler-locales', label: 'Alquiler de Locales', icon: Store },
+  { id: 'zona-sum', label: 'Reservas (SUM)', icon: UsersRound },
 ];
 
 interface PendingAdmin {
@@ -266,7 +266,7 @@ const EDITABLE_ROLES: UserRoleType[] = ["supervisor", "administrador", "agente_l
 // --- Main Page Component ---
 
 export default function ManagerDashboardPage() {
-  const { user, role: currentUserRole, privileges } = useAuth();
+  const { user, role: currentUserRole, privileges, sendPasswordReset } = useAuth();
   const { toast } = useToast();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
@@ -295,6 +295,10 @@ export default function ManagerDashboardPage() {
   // State for Suspension Dialog
   const [isSuspendUserDialogOpen, setIsSuspendUserDialogOpen] = React.useState(false);
   const [userToSuspend, setUserToSuspend] = React.useState<RegisteredUser | null>(null);
+  
+  // State for Password Reset Dialog
+  const [isPasswordResetDialogOpen, setIsPasswordResetDialogOpen] = React.useState(false);
+  const [userForPasswordReset, setUserForPasswordReset] = React.useState<RegisteredUser | null>(null);
 
 
   const isGerente = currentUserRole === 'gerente';
@@ -515,10 +519,32 @@ export default function ManagerDashboardPage() {
       setIsProcessingUserAction(false);
     }
   };
+  
+  const handleOpenPasswordResetDialog = (userToReset: RegisteredUser) => {
+    setUserForPasswordReset(userToReset);
+    setIsPasswordResetDialogOpen(true);
+  };
+  
+  const handleConfirmPasswordReset = async () => {
+    if (!userForPasswordReset) return;
+    setIsProcessingUserAction(true);
+    try {
+      await sendPasswordReset(userForPasswordReset.email);
+      // Toast is handled by useAuth hook
+    } catch (error) {
+      // Error is handled by useAuth hook
+      console.error(error);
+    } finally {
+      setIsProcessingUserAction(false);
+      setIsPasswordResetDialogOpen(false);
+      setUserForPasswordReset(null);
+    }
+  };
+
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
-    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit === true) return true;
+    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
     return false;
   }, [currentUserRole, privileges]);
 
@@ -639,6 +665,7 @@ export default function ManagerDashboardPage() {
                                                 <div key={u.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 p-3 border-b last:border-b-0">
                                                     <div><p className="text-sm font-medium text-foreground">{u.name}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
                                                     <div className="flex flex-wrap gap-2 mt-2 sm:mt-0 flex-shrink-0 justify-start">
+                                                        <Button onClick={() => handleOpenPasswordResetDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><KeyIcon className="mr-1.5 h-3.5 w-3.5" />Contraseña</Button>
                                                         {isGerente && u.role === 'supervisor' && (
                                                             <Button onClick={() => handleOpenPrivilegesDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><KeyIcon className="mr-1.5 h-3.5 w-3.5" />Privilegios</Button>
                                                         )}
@@ -680,6 +707,7 @@ export default function ManagerDashboardPage() {
                                       {u.suspendedFromRole && <p className="text-xs text-muted-foreground/80">Rol anterior: <span className="font-medium text-foreground/90">{ROLE_DISPLAY_NAMES[u.suspendedFromRole] || u.suspendedFromRole}</span></p>}
                                     </div>
                                     <div className="flex flex-wrap gap-2 mt-2 sm:mt-0 flex-shrink-0 justify-start">
+                                      <Button onClick={() => handleOpenPasswordResetDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><KeyIcon className="mr-1.5 h-3.5 w-3.5" />Contraseña</Button>
                                       <Button onClick={() => handleOpenEditRoleDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck2 className="mr-1.5 h-3.5 w-3.5" /> Reactivar / Editar Rol</Button>
                                       <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar</Button>
                                     </div>
@@ -771,6 +799,26 @@ export default function ManagerDashboardPage() {
               </AlertDialogPrimFooter>
             </AlertDialogPrimContent>
           </AlertDialog>
+      )}
+
+      {isGerente && userForPasswordReset && (
+        <AlertDialog open={isPasswordResetDialogOpen} onOpenChange={setIsPasswordResetDialogOpen}>
+          <AlertDialogPrimContent>
+            <AlertDialogPrimHeader>
+              <AlertDialogPrimTitle className="flex items-center gap-2"><KeyIcon className="h-5 w-5 text-primary"/>Confirmar Envío de Correo</AlertDialogPrimTitle>
+              <AlertDialogPrimDescription>
+                Se enviará un correo para restablecer la contraseña a <strong className="text-foreground">{userForPasswordReset.email}</strong>. El usuario podrá establecer una nueva contraseña a través del enlace en ese correo. ¿Deseas continuar?
+              </AlertDialogPrimDescription>
+            </AlertDialogPrimHeader>
+            <AlertDialogPrimFooter>
+              <AlertDialogCancel disabled={isProcessingUserAction}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={handleConfirmPasswordReset} disabled={isProcessingUserAction}>
+                {isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Enviar Correo
+              </AlertDialogAction>
+            </AlertDialogPrimFooter>
+          </AlertDialogPrimContent>
+        </AlertDialog>
       )}
 
     </ProtectedRouteClient>
