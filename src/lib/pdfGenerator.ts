@@ -302,21 +302,42 @@ export async function appendReceiptToDocument(
 
     const tableBody = (cargosDelMes || []).map(cargo => [cargo.concepto, (Number(cargo.monto) || 0).toFixed(2)]);
     
+    // START of the fix
     const footerRows = [
-      [{ content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } }, { content: `S/. ${subtotalMes.toFixed(2)}`, styles: { halign: 'right', fontStyle: 'bold' } }]
+      [
+        { content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } },
+        // The content is now only the number, aligned right
+        { content: subtotalMes.toFixed(2), styles: { halign: 'right', fontStyle: 'bold' } },
+      ],
     ];
+    // END of the fix
 
     autoTable(doc, {
       startY: tablesStartY,
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
       body: tableBody,
-      foot: footerRows,
+      foot: footerRows, // Use the corrected footer
       theme: 'grid', tableWidth: rightColumnWidth,
       margin: { left: rightColumnX },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
-      columnStyles: { 1: { halign: 'right' } }
+      columnStyles: { 1: { halign: 'right' } },
+      // The didDrawCell hook is used to manually add "S/."
+      didDrawCell: (data) => {
+        if (data.section === 'foot' && data.column.index === 1) {
+          const cellRect = data.cell.raw;
+          if (typeof cellRect === 'object' && cellRect !== null && 'x' in cellRect && 'y' in cellRect && 'width' in cellRect && 'height' in cellRect) {
+            const textContent = Array.isArray(data.cell.text) ? data.cell.text[0] : String(data.cell.text);
+            const textWidth = doc.getTextWidth(textContent);
+            const symbol = 'S/.';
+            const symbolWidth = doc.getTextWidth(symbol);
+            const symbolX = cellRect.x + cellRect.width - textWidth - symbolWidth - 5; // 5 units of padding
+            const symbolY = cellRect.y + data.row.height / 2;
+            doc.text(symbol, symbolX, symbolY, { baseline: 'middle' });
+          }
+        }
+      }
     });
     let rightTableEndY = (doc as any).lastAutoTable.finalY;
     
