@@ -719,42 +719,7 @@ export default function ManagerDashboardPage() {
             <DashboardCard title="Reportes y Estadísticas" description="Visualiza informes sobre pagos, morosidad, consumos y más. (Próximamente)" icon={BarChart3} buttonText="Ver Reportes" buttonVariant="outline" disabled={true} />
             <DashboardCard title="Comunicados" description="Envía anuncios y notificaciones a los residentes del condominio. (Próximamente)" icon={Megaphone} buttonText="Gestionar Comunicados" buttonVariant="outline" disabled={true} />
         </div>
-
-        {isGerente && !isGerenteContentVisible && (
-          <Card className="shadow-lg w-full rounded-2xl">
-            <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
-              <EyeIcon className="h-5 w-5 text-primary" />
-              <CardTitle className="text-base font-semibold">Acciones de Gerente</CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-4">
-              <p className="text-sm text-muted-foreground mb-3">
-                Desbloquea para acceder a las herramientas de mantenimiento de datos.
-              </p>
-              <Button onClick={() => setIsKeyPromptOpen(true)}>
-                <KeyIcon className="mr-2 h-4 w-4" /> Desbloquear Mantenimiento
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {isGerente && isGerenteContentVisible && (
-            <Card className="shadow-lg w-full rounded-2xl">
-              <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
-              <CardContent className="px-4 pb-4">
-                <p className="text-sm text-muted-foreground mb-3">
-                  Ejecuta acciones de mantenimiento para actualizar la estructura de la base de datos y asegurar un rendimiento óptimo.
-                </p>
-                <Button onClick={() => setIsMigrationDialogOpen(true)} disabled={isMigrating}>
-                  {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <DatabaseZap className="mr-2 h-4 w-4" />}
-                  {isMigrating ? "Actualizando Estructura..." : "Actualizar Estructura de Deptos."}
-                </Button>
-                 <p className="text-xs text-muted-foreground mt-2">
-                  Esta acción recorre los departamentos existentes y les añade los campos de ubicación (`condominioId`, `etapaId`, etc.) si no los tienen. Es seguro ejecutarlo varias veces.
-                </p>
-              </CardContent>
-            </Card>
-        )}
-
+        
         {isGerente && (
           <>
             <Card className="shadow-lg w-full rounded-2xl">
@@ -848,6 +813,41 @@ export default function ManagerDashboardPage() {
                         </div>
                     )}
                 </CardContent>
+            </Card>
+
+            <Card className="shadow-lg w-full rounded-2xl mt-4">
+              <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
+                <EyeIcon className="h-5 w-5 text-primary" />
+                <CardTitle className="text-base font-semibold">Acciones de Gerente</CardTitle>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                {isGerenteContentVisible ? (
+                  <Card className="shadow-lg w-full rounded-2xl mt-4">
+                    <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
+                    <CardContent className="px-4 pb-4">
+                      <p className="text-sm text-muted-foreground mb-3">
+                        Ejecuta acciones de mantenimiento para actualizar la estructura de la base de datos y asegurar un rendimiento óptimo.
+                      </p>
+                      <Button onClick={() => setIsMigrationDialogOpen(true)} disabled={isMigrating}>
+                        {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                        {isMigrating ? "Actualizando Estructura..." : "Actualizar Estructura de Deptos."}
+                      </Button>
+                       <p className="text-xs text-muted-foreground mt-2">
+                        Esta acción recorre los departamentos existentes y les añade los campos de ubicación (`condominioId`, `etapaId`, etc.) si no los tienen. Es seguro ejecutarlo varias veces.
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Desbloquea para acceder a las herramientas de mantenimiento de datos.
+                    </p>
+                    <Button onClick={() => setIsKeyPromptOpen(true)}>
+                      <KeyIcon className="mr-2 h-4 w-4" /> Desbloquear Mantenimiento
+                    </Button>
+                  </>
+                )}
+              </CardContent>
             </Card>
           </>
         )}
