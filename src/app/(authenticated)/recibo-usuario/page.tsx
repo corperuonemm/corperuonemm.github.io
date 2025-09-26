@@ -186,20 +186,40 @@ export default function ReciboUsuarioPage() {
     }
     setIsLoadingDepartamentos(true);
     try {
+        // Step 1: Fetch all etapas and torres in parallel and create lookup maps
+        const etapasMap = new Map<string, FirestoreEtapaData>();
+        const torresMap = new Map<string, FirestoreTorreData>();
+
+        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+        const etapasSnapshot = await getDocs(etapasCollectionRef);
+        
+        const torresPromises: Promise<void>[] = [];
+        etapasSnapshot.forEach(etapaDoc => {
+            const etapaData = etapaDoc.data() as FirestoreEtapaData;
+            etapasMap.set(etapaDoc.id, etapaData);
+            const torresPromise = getDocs(collection(etapaDoc.ref, "torres")).then(torresSnapshot => {
+                torresSnapshot.forEach(torreDoc => {
+                    torresMap.set(torreDoc.id, torreDoc.data() as FirestoreTorreData);
+                });
+            });
+            torresPromises.push(torresPromise);
+        });
+
+        await Promise.all(torresPromises);
+        
+        // Step 2: Fetch all departments with a single collectionGroup query
         const deptosQuery = collectionGroup(db, 'departamentos');
         const q = query(deptosQuery, where('condominioId', '==', selectedCondominio.id));
         const deptosSnapshot = await getDocs(q);
 
         const allDepts: DepartamentoInfoPDF[] = [];
-
-        // No more caches or N+1 queries needed
+        
+        // Step 3: Map departments and enrich them with data from the maps (no extra reads)
         for (const deptoDocSnap of deptosSnapshot.docs) {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+            const etapaData = data.etapaId ? etapasMap.get(data.etapaId) : undefined;
+            const torreData = data.torreId ? torresMap.get(data.torreId) : undefined;
             
-            // The logic to get bank details from parents is complex if we avoid N+1.
-            // For now, we assume this data MIGHT not be on the depto doc yet.
-            // A better approach would be to denormalize these too.
-            // For now, we'll leave them as potentially null.
             allDepts.push({
                 id: deptoDocSnap.id,
                 etapaId: data.etapaId,
@@ -207,8 +227,8 @@ export default function ReciboUsuarioPage() {
                 nombreCliente: data.propietarioNombre,
                 numeroDepto: data.numero,
                 unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-                etapaNombre: data.etapaNombre || 'N/A',
-                torreNombre: data.torreNombre || 'N/A',
+                etapaNombre: etapaData?.nombre || data.etapaNombre || 'N/A', // Fallback to denormalized name
+                torreNombre: torreData?.nombre || data.torreNombre || 'N/A', // Fallback to denormalized name
                 correo: data.correo,
                 celular: data.celular,
                 lectura_actual_contometro: data.lectura_actual_contometro,
@@ -216,15 +236,14 @@ export default function ReciboUsuarioPage() {
                 url_foto_lectura_actual: data.url_foto_lectura_actual,
                 url_foto_lectura_anterior: data.url_foto_lectura_anterior,
                 participacion: data.participacion?.toString(),
-                // Banking details might still be null if not denormalized
-                etapaNombreTitularCuenta: null,
-                etapaBancoRecaudacion: null,
-                etapaCuentaRecaudacion: null,
-                etapaCci: null,
-                torreNombreTitularCuenta: null,
-                torreBancoRecaudacion: null,
-                torreCuentaRecaudacion: null,
-                torreCci: null,
+                etapaNombreTitularCuenta: etapaData?.nombreTitularCuentaEtapa || null,
+                etapaBancoRecaudacion: etapaData?.bancoRecaudacionEtapa || null,
+                etapaCuentaRecaudacion: etapaData?.cuentaRecaudacionEtapa || null,
+                etapaCci: etapaData?.cciEtapa || null,
+                torreNombreTitularCuenta: torreData?.nombreTitularCuentaTorre || null,
+                torreBancoRecaudacion: torreData?.bancoRecaudacionTorre || null,
+                torreCuentaRecaudacion: torreData?.cuentaRecaudacionTorre || null,
+                torreCci: torreData?.cciTorre || null,
             });
         }
 
@@ -236,12 +255,12 @@ export default function ReciboUsuarioPage() {
 
         setRegisteredDepartamentos(allDepts);
     } catch (error) {
-        console.error("Error fetching departamentos with collectionGroup:", error);
+        console.error("Error fetching and processing department data:", error);
         toast({ title: "Error al Cargar Departamentos", description: "Ocurrió un error al cargar la lista de departamentos.", variant: "destructive" });
     } finally {
         setIsLoadingDepartamentos(false);
     }
-  }, [selectedCondominio, toast]);
+  }, [selectedCondominio?.id, toast]);
 
 
   useEffect(() => { fetchDepartamentos(); }, [fetchDepartamentos]);
