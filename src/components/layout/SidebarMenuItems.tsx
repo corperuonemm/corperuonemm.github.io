@@ -63,10 +63,12 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
 
         // Supervisor specific privilege check
         if (role === 'supervisor') {
-          // Extract privilege ID from href, e.g., '/facturacion-agua' -> 'facturacion_agua'
+          // Always show the manager dashboard to supervisors as it's their landing page.
+          if (item.href === '/manager-dashboard') {
+            return true;
+          }
+          // For all other pages, check privileges.
           const privilegeId = item.href.substring(1).replace(/-/g, '_');
-          // If a privilege is defined for this ID, the user must have 'view' permission.
-          // If no privilege is defined at all for this ID, we deny access by default.
           return privileges?.[privilegeId]?.view === true;
         }
 
