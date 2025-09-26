@@ -268,7 +268,7 @@ const EDITABLE_ROLES: UserRoleType[] = ["supervisor", "administrador", "agente_l
 export default function ManagerDashboardPage() {
   const { user, role: currentUserRole, privileges, sendPasswordReset } = useAuth();
   const { toast } = useToast();
-  const { selectedCondominio, isLoadingCondominio, allCondominios } = useCondominio(); // Added allCondominios
+  const { selectedCondominio, isLoadingCondominio, allCondominios } = useCondominio();
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
   const [isLoadingPendingAdmins, setIsLoadingPendingAdmins] = React.useState(true);
   const [isTutorialOpen, setIsTutorialOpen] = React.useState(false);
@@ -304,6 +304,13 @@ export default function ManagerDashboardPage() {
   const [isMigrating, setIsMigrating] = React.useState(false);
   const [isMigrationDialogOpen, setIsMigrationDialogOpen] = React.useState(false);
   const [migrationScope, setMigrationScope] = React.useState<'all' | string>('all');
+
+  // NEW: State for revealing manager content
+  const [isGerenteContentVisible, setIsGerenteContentVisible] = React.useState(false);
+  const [isKeyPromptOpen, setIsKeyPromptOpen] = React.useState(false);
+  const [keyPromptValue, setKeyPromptValue] = React.useState("");
+  const [keyPromptError, setKeyPromptError] = React.useState<string | null>(null);
+  const GERENTE_VIEW_KEY = "9898";
 
 
   const isGerente = currentUserRole === 'gerente';
@@ -620,6 +627,17 @@ export default function ManagerDashboardPage() {
     }
   };
 
+  const handleKeyPromptSubmit = () => {
+    if (keyPromptValue === GERENTE_VIEW_KEY) {
+      setIsGerenteContentVisible(true);
+      setIsKeyPromptOpen(false);
+      setKeyPromptError(null);
+      setKeyPromptValue("");
+    } else {
+      setKeyPromptError("Clave incorrecta. Inténtalo de nuevo.");
+    }
+  };
+
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
@@ -702,7 +720,24 @@ export default function ManagerDashboardPage() {
             <DashboardCard title="Comunicados" description="Envía anuncios y notificaciones a los residentes del condominio. (Próximamente)" icon={Megaphone} buttonText="Gestionar Comunicados" buttonVariant="outline" disabled={true} />
         </div>
 
-        {isGerente && (
+        {isGerente && !isGerenteContentVisible && (
+          <Card className="shadow-lg w-full rounded-2xl">
+            <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
+              <EyeIcon className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base font-semibold">Acciones de Gerente</CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              <p className="text-sm text-muted-foreground mb-3">
+                Desbloquea para acceder al mantenimiento de datos y la gestión de usuarios.
+              </p>
+              <Button onClick={() => setIsKeyPromptOpen(true)}>
+                <KeyIcon className="mr-2 h-4 w-4" /> Desbloquear Vista de Gerente
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {isGerente && isGerenteContentVisible && (
           <>
             <Card className="shadow-lg w-full rounded-2xl">
               <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
@@ -815,6 +850,41 @@ export default function ManagerDashboardPage() {
           </>
         )}
       </div>
+      
+      {isGerente && (
+        <AlertDialog open={isKeyPromptOpen} onOpenChange={setIsKeyPromptOpen}>
+          <AlertDialogPrimContent>
+            <AlertDialogPrimHeader>
+              <AlertDialogPrimTitle>Acceso de Gerente</AlertDialogPrimTitle>
+              <AlertDialogPrimDescription>
+                Ingresa la clave para desbloquear las herramientas de gestión.
+              </AlertDialogPrimDescription>
+            </AlertDialogPrimHeader>
+            <div className="py-2 space-y-2">
+              <Label htmlFor="gerente-key-input">Clave de Acceso</Label>
+              <Input
+                id="gerente-key-input"
+                type="password"
+                placeholder="Ingresa la clave..."
+                value={keyPromptValue}
+                onChange={(e) => {
+                  setKeyPromptValue(e.target.value);
+                  setKeyPromptError(null);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && handleKeyPromptSubmit()}
+              />
+              {keyPromptError && <p className="text-xs text-destructive">{keyPromptError}</p>}
+            </div>
+            <AlertDialogPrimFooter>
+              <AlertDialogCancel onClick={() => setIsKeyPromptOpen(false)}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={handleKeyPromptSubmit}>
+                Desbloquear
+              </AlertDialogAction>
+            </AlertDialogPrimFooter>
+          </AlertDialogPrimContent>
+        </AlertDialog>
+      )}
+
 
       {isGerente && (
         <Dialog open={isMigrationDialogOpen} onOpenChange={setIsMigrationDialogOpen}>
