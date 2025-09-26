@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2 } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import * as React from "react";
+import React, { useMemo } from "react";
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import Link from "next/link";
@@ -78,6 +78,7 @@ interface PendingAdmin {
 interface RegisteredUser extends PendingAdmin {
   role: UserRoleType;
   privileges?: Privileges;
+  suspendedFromRole?: UserRoleType; // To store the role before suspension
 }
 
 interface DashboardCardProps {
@@ -389,18 +390,25 @@ export default function ManagerDashboardPage() {
   const handleOpenEditRoleDialog = (userToEdit: RegisteredUser) => {
     if (user?.uid === userToEdit.id) { toast({ title: "Acción no permitida", description: "No puedes editar tu propio rol." }); return; }
     setUserToManage(userToEdit);
-    setSelectedNewRoleForEdit(userToEdit.role);
+    // If reactivating, default to the stored previous role, otherwise default to current role.
+    const defaultRole = userToEdit.role === 'rejected' ? (userToEdit.suspendedFromRole || 'propietario') : userToEdit.role;
+    setSelectedNewRoleForEdit(defaultRole);
     setIsEditRoleDialogOpen(true);
   };
 
   const handleConfirmEditRole = async () => {
     if (!isGerente || !userToManage || !selectedNewRoleForEdit) { toast({ title: "Error de Edición", variant: "destructive" }); return; }
-    // Add 'rejected' to the list of roles a user can be set to, which is how we reactivate them
     if (![...EDITABLE_ROLES, 'rejected'].includes(selectedNewRoleForEdit)) { toast({ title: "Rol inválido para asignación", variant: "destructive" }); return; }
 
     setIsProcessingUserAction(true);
     try {
-      await updateDoc(doc(db, "users", userToManage.id), { role: selectedNewRoleForEdit });
+      // When reactivating, clear the suspendedFromRole field.
+      const updateData: { role: UserRoleType; suspendedFromRole?: UserRoleType | null } = { role: selectedNewRoleForEdit };
+      if (userToManage.role === 'rejected') {
+        updateData.suspendedFromRole = null;
+      }
+
+      await updateDoc(doc(db, "users", userToManage.id), updateData);
       fetchAllRegisteredUsers();
       toast({ title: "Rol Actualizado" });
     } catch (error) { toast({ title: "Error al Actualizar Rol", variant: "destructive" }); }
@@ -491,7 +499,12 @@ export default function ManagerDashboardPage() {
     if (!isGerente || !userToSuspend) { return; }
     setIsProcessingUserAction(true);
     try {
-      await updateDoc(doc(db, "users", userToSuspend.id), { role: "rejected" });
+      // Save the current role before suspending
+      const currentRole = userToSuspend.role;
+      await updateDoc(doc(db, "users", userToSuspend.id), { 
+        role: "rejected",
+        suspendedFromRole: currentRole // Store the role they had
+      });
       fetchAllRegisteredUsers();
       toast({ title: "Usuario Suspendido", description: `${userToSuspend.email} ha sido suspendido y no podrá iniciar sesión.` });
     } catch (error) {
@@ -505,7 +518,7 @@ export default function ManagerDashboardPage() {
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
-    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
+    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit === true) return true;
     return false;
   }, [currentUserRole, privileges]);
 
@@ -513,32 +526,30 @@ export default function ManagerDashboardPage() {
   const isAnyFunctionDisabled = !selectedCondominio;
   const handleNextTutorialPage = () => setCurrentTutorialPage(prev => Math.min(prev + 1, tutorialPages.length - 1));
   const handlePrevTutorialPage = () => setCurrentTutorialPage(prev => Math.max(prev - 1, 0));
-
+  
   const userGroups = React.useMemo(() => {
-    const active: RegisteredUser[] = [];
-    const suspended: RegisteredUser[] = [];
+    const activeUsers: RegisteredUser[] = [];
+    const suspendedUsers: RegisteredUser[] = [];
     allRegisteredUsers.forEach(user => {
       if (user.role === 'rejected') {
-        suspended.push(user);
+        suspendedUsers.push(user);
       } else {
-        active.push(user);
+        activeUsers.push(user);
       }
     });
-    return { activeUsers: active, suspendedUsers: suspended };
+    return { activeUsers, suspendedUsers };
   }, [allRegisteredUsers]);
 
   const { activeUsers, suspendedUsers } = userGroups;
 
-  const activeUsersMemo = React.useMemo(() => activeUsers, [activeUsers]);
-
   const groupedUsers = React.useMemo(() => {
-    return activeUsersMemo.reduce((acc, user) => {
+    return activeUsers.reduce((acc, user) => {
         const roleKey = user.role || 'otros';
         if (!acc[roleKey]) acc[roleKey] = [];
         acc[roleKey].push(user);
         return acc;
     }, {} as Record<UserRoleType | string, RegisteredUser[]>);
-  }, [activeUsersMemo]);
+  }, [activeUsers]);
 
   const displayOrder: UserRoleType[] = ["gerente", "supervisor", "administrador", "agente_lecturas", "propietario"];
 
@@ -663,7 +674,11 @@ export default function ManagerDashboardPage() {
                         <div className="max-h-60 overflow-y-auto space-y-2">
                             {suspendedUsers.map(u => (
                                 <div key={u.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 p-3 border rounded-lg shadow-sm">
-                                    <div><p className="text-sm font-medium text-foreground">{u.name}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
+                                    <div>
+                                      <p className="text-sm font-medium text-foreground">{u.name}</p>
+                                      <p className="text-xs text-muted-foreground">{u.email}</p>
+                                      {u.suspendedFromRole && <p className="text-xs text-muted-foreground/80">Rol anterior: <span className="font-medium text-foreground/90">{ROLE_DISPLAY_NAMES[u.suspendedFromRole] || u.suspendedFromRole}</span></p>}
+                                    </div>
                                     <div className="flex flex-wrap gap-2 mt-2 sm:mt-0 flex-shrink-0 justify-start">
                                       <Button onClick={() => handleOpenEditRoleDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck2 className="mr-1.5 h-3.5 w-3.5" /> Reactivar / Editar Rol</Button>
                                       <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar</Button>
@@ -761,5 +776,3 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
