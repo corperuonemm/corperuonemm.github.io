@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc, orderBy, collectionGroup, where } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -356,52 +356,40 @@ export default function RegistroContometroPage() {
     setIsLoadingDepartamentos(true);
     const allDepts: DepartamentoInfo[] = [];
     try {
-      const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas");
-      const qEtapas = firestoreQuery(etapasCollectionRef, orderBy("createdAt", "asc"));
-      const etapasSnapshot = await getDocs(qEtapas);
+      const deptosQuery = collectionGroup(db, 'departamentos');
+      const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
+      const deptosSnapshot = await getDocs(q);
+      
+      deptosSnapshot.forEach((deptoDocSnap) => {
+        const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+        const etapaNombreCompleto = data.etapaNombre || 'N/A';
+        const torreNombreCompleto = data.torreNombre || 'N/A';
 
-      for (const etapaDoc of etapasSnapshot.docs) {
-        const etapaData = etapaDoc.data();
-        const torresCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres");
-        const qTorres = firestoreQuery(torresCollectionRef, orderBy("createdAt", "asc"));
-        const torresSnapshot = await getDocs(qTorres);
+        const hasLecturaActual = data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null;
+        const hasFotoActual = !!data.url_foto_lectura_actual;
+        const hasLecturaAnterior = data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null;
+        const hasFotoAnterior = !!data.url_foto_lectura_anterior;
 
-        for (const torreDoc of torresSnapshot.docs) {
-          const torreData = torreDoc.data();
-          const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id!, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-          const qDeptos = firestoreQuery(deptosCollectionRef, orderBy("numero", "asc"));
-          const deptosSnapshot = await getDocs(qDeptos);
+        allDepts.push({
+          id: deptoDocSnap.id, etapaId: data.etapaId || '', torreId: data.torreId || '', 
+          etapaNombre: etapaNombreCompleto, 
+          torreNombre: torreNombreCompleto,
+          numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
+          nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
+          lectura_actual_contometro: data.lectura_actual_contometro,
+          lectura_anterior_contometro: data.lectura_anterior_contometro,
+          fecha_lectura_actual: data.fecha_lectura_actual,
+          fecha_lectura_anterior: data.fecha_lectura_anterior,
+          url_foto_lectura_actual: data.url_foto_lectura_actual,
+          url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+          fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
+          fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
+          estadoLecturaActual: getReadingStatus(hasLecturaActual, hasFotoActual),
+          estadoLecturaAnterior: getReadingStatus(hasLecturaAnterior, hasFotoAnterior),
+        });
+      });
 
-          deptosSnapshot.forEach((deptoDocSnap) => {
-            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            const etapaNombreCompleto = etapaData.nombre || 'N/A';
-            const torreNombreCompleto = torreData.nombre || 'N/A';
-
-            const hasLecturaActual = data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null;
-            const hasFotoActual = !!data.url_foto_lectura_actual;
-            const hasLecturaAnterior = data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null;
-            const hasFotoAnterior = !!data.url_foto_lectura_anterior;
-
-            allDepts.push({
-              id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
-              etapaNombre: etapaNombreCompleto, 
-              torreNombre: torreNombreCompleto,
-              numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
-              nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
-              lectura_actual_contometro: data.lectura_actual_contometro,
-              lectura_anterior_contometro: data.lectura_anterior_contometro,
-              fecha_lectura_actual: data.fecha_lectura_actual,
-              fecha_lectura_anterior: data.fecha_lectura_anterior,
-              url_foto_lectura_actual: data.url_foto_lectura_actual,
-              url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-              fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
-              fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
-              estadoLecturaActual: getReadingStatus(hasLecturaActual, hasFotoActual),
-              estadoLecturaAnterior: getReadingStatus(hasLecturaAnterior, hasFotoAnterior),
-            });
-          });
-        }
-      }
+      allDepts.sort((a, b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
       setRegisteredDepartamentos(allDepts);
     } catch (error) {
       console.error("Error fetching departamentos:", error);
