@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2 } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -257,6 +257,7 @@ const ROLE_ICONS: Record<UserRoleType | string, React.ElementType> = {
   administrador: AdminIcon,
   agente_lecturas: AgentIcon,
   propietario: Home,
+  rejected: UserX,
 };
 
 const EDITABLE_ROLES: UserRoleType[] = ["supervisor", "administrador", "agente_lecturas", "propietario"];
@@ -324,7 +325,7 @@ export default function ManagerDashboardPage() {
     }
     setIsLoadingRegisteredUsers(true);
     try {
-        const usersQuery = query(collection(db, "users"), where("role", "not-in", ["pending_approval", "rejected"]));
+        const usersQuery = query(collection(db, "users"), where("role", "!=", "pending_approval"));
         const querySnapshot = await getDocs(usersQuery);
         setAllRegisteredUsers(querySnapshot.docs.map(docSnap => ({
             id: docSnap.id,
@@ -379,6 +380,7 @@ export default function ManagerDashboardPage() {
     try {
       await updateDoc(doc(db, "users", adminId), { role: "rejected", requestedRole: null });
       setPendingAdmins(prev => prev.filter(admin => admin.id !== adminId));
+      fetchAllRegisteredUsers(); // Refresh all users to move the user to the suspended list
       toast({ title: "Solicitud Rechazada" });
     } catch (error) { toast({ title: "Error al Rechazar", variant: "destructive" }); }
     finally { setIsProcessingUserAction(false); }
@@ -392,7 +394,10 @@ export default function ManagerDashboardPage() {
   };
 
   const handleConfirmEditRole = async () => {
-    if (!isGerente || !userToManage || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)) { toast({ title: "Error de Edición", variant: "destructive" }); return; }
+    if (!isGerente || !userToManage || !selectedNewRoleForEdit) { toast({ title: "Error de Edición", variant: "destructive" }); return; }
+    // Add 'rejected' to the list of roles a user can be set to, which is how we reactivate them
+    if (![...EDITABLE_ROLES, 'rejected'].includes(selectedNewRoleForEdit)) { toast({ title: "Rol inválido para asignación", variant: "destructive" }); return; }
+
     setIsProcessingUserAction(true);
     try {
       await updateDoc(doc(db, "users", userToManage.id), { role: selectedNewRoleForEdit });
@@ -500,7 +505,7 @@ export default function ManagerDashboardPage() {
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
-    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
+    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit === true) return true;
     return false;
   }, [currentUserRole, privileges]);
 
@@ -509,19 +514,32 @@ export default function ManagerDashboardPage() {
   const handleNextTutorialPage = () => setCurrentTutorialPage(prev => Math.min(prev + 1, tutorialPages.length - 1));
   const handlePrevTutorialPage = () => setCurrentTutorialPage(prev => Math.max(prev - 1, 0));
 
+  const { activeUsers, suspendedUsers } = React.useMemo(() => {
+    const active: RegisteredUser[] = [];
+    const suspended: RegisteredUser[] = [];
+    allRegisteredUsers.forEach(user => {
+      if (user.role === 'rejected') {
+        suspended.push(user);
+      } else {
+        active.push(user);
+      }
+    });
+    return { activeUsers, suspendedUsers };
+  }, [allRegisteredUsers]);
+
   const groupedUsers = React.useMemo(() => {
-    return allRegisteredUsers.reduce((acc, user) => {
+    return activeUsers.reduce((acc, user) => {
         const roleKey = user.role || 'otros';
         if (!acc[roleKey]) acc[roleKey] = [];
         acc[roleKey].push(user);
         return acc;
     }, {} as Record<UserRoleType | string, RegisteredUser[]>);
-  }, [allRegisteredUsers]);
+  }, [activeUsers]);
 
   const displayOrder: UserRoleType[] = ["gerente", "supervisor", "administrador", "agente_lecturas", "propietario"];
 
   return (
-    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador', 'agente_lecturas', 'propietario']}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-6">
         {/* Header */}
         <div className="bg-secondary p-4 rounded-2xl shadow-md">
@@ -589,11 +607,11 @@ export default function ManagerDashboardPage() {
             <Card className="shadow-lg w-full rounded-2xl mt-4">
                 <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
                     <UsersRound className="h-5 w-5 text-primary" />
-                    <CardTitle className="text-base font-semibold">Gestión de Usuarios Registrados</CardTitle>
+                    <CardTitle className="text-base font-semibold">Gestión de Usuarios Activos</CardTitle>
                 </CardHeader>
                 <CardContent className="px-4 pb-4 space-y-4">
                     {isLoadingRegisteredUsers ? ( <p className="text-xs text-muted-foreground text-center py-3">Cargando usuarios...</p>
-                    ) : allRegisteredUsers.length === 0 ? ( <p className="text-xs text-muted-foreground text-center py-3">No hay usuarios registrados.</p>
+                    ) : activeUsers.length === 0 ? ( <p className="text-xs text-muted-foreground text-center py-3">No hay usuarios activos.</p>
                     ) : ( displayOrder.map(roleKey => {
                             const usersInRole = groupedUsers[roleKey];
                             if (!usersInRole || usersInRole.length === 0) return null;
@@ -628,6 +646,30 @@ export default function ManagerDashboardPage() {
                     )}
                 </CardContent>
             </Card>
+
+            <Card className="shadow-lg w-full rounded-2xl mt-4">
+                <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3 bg-destructive/10">
+                    <UserX className="h-5 w-5 text-destructive" />
+                    <CardTitle className="text-base font-semibold text-destructive-foreground">Gestión de Usuarios Suspendidos / Rechazados</CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 py-4 space-y-2">
+                    {isLoadingRegisteredUsers ? ( <p className="text-xs text-muted-foreground text-center py-3">Cargando...</p>
+                    ) : suspendedUsers.length === 0 ? ( <p className="text-xs text-muted-foreground text-center py-3">No hay usuarios suspendidos o rechazados.</p>
+                    ) : (
+                        <div className="max-h-60 overflow-y-auto space-y-2">
+                            {suspendedUsers.map(u => (
+                                <div key={u.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 p-3 border rounded-lg shadow-sm">
+                                    <div><p className="text-sm font-medium text-foreground">{u.name}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
+                                    <div className="flex flex-wrap gap-2 mt-2 sm:mt-0 flex-shrink-0 justify-start">
+                                      <Button onClick={() => handleOpenEditRoleDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck2 className="mr-1.5 h-3.5 w-3.5" /> Reactivar / Editar Rol</Button>
+                                      <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar</Button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
           </>
         )}
       </div>
@@ -646,13 +688,13 @@ export default function ManagerDashboardPage() {
 
       {isGerente && userToManage && (
         <Dialog open={isEditRoleDialogOpen} onOpenChange={setIsEditRoleDialogOpen}>
-            <DialogContent><DialogHeader><DialogTitle>Editar Rol de: {userToManage.email}</DialogTitle><DialogDescription>Selecciona el nuevo rol.</DialogDescription></DialogHeader>
+            <DialogContent><DialogHeader><DialogTitle>Editar Rol de: {userToManage.email}</DialogTitle><DialogDescription>Selecciona el nuevo rol. Asignar un rol diferente a 'Rechazado' reactivará la cuenta.</DialogDescription></DialogHeader>
                 <div className="py-4 space-y-2"><Label htmlFor="edit-role-select">Nuevo Rol</Label>
                     <Select value={selectedNewRoleForEdit || ""} onValueChange={(value) => setSelectedNewRoleForEdit(value as UserRoleType)}><SelectTrigger id="edit-role-select"><SelectValue /></SelectTrigger>
-                        <SelectContent>{EDITABLE_ROLES.map(r => (<SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>))}</SelectContent>
+                        <SelectContent>{[...EDITABLE_ROLES].map(r => (<SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
-                <DialogFooter><DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose><Button onClick={handleConfirmEditRole} disabled={isProcessingUserAction || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)}>{isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Guardar</Button></DialogFooter>
+                <DialogFooter><DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose><Button onClick={handleConfirmEditRole} disabled={isProcessingUserAction || !selectedNewRoleForEdit || (!EDITABLE_ROLES.includes(selectedNewRoleForEdit) && selectedNewRoleForEdit !== 'rejected') }>{isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Guardar</Button></DialogFooter>
             </DialogContent>
         </Dialog>
       )}
