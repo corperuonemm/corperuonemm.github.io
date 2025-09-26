@@ -64,6 +64,12 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (request.auth.uid == userId || isGerente());
       allow delete: if isGerente();
     }
+    
+    // Collection Group rule for querying all departments at once (for dropdowns, etc.)
+    match /{path=**}/departamentos/{deptoId} {
+      allow read: if isManagement() || isAgenteLecturas();
+      // Write permissions are handled by the more specific /condominios/{...} rule below
+    }
 
     // Collection Group rule for querying historical receipts across all departments.
     match /{path=**}/recibos_historicos/{reciboId} {
