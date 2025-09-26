@@ -470,7 +470,7 @@ export default function ManagerDashboardPage() {
   const displayOrder: UserRoleType[] = ["gerente", "supervisor", "administrador", "agente_lecturas", "propietario"];
 
   return (
-    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
+    <ProtectedRouteClient allowedRoles={['gerente', 'supervisor', 'administrador', 'agente_lecturas', 'propietario']}>
       <div className="flex flex-col gap-6">
         {/* Header */}
         <div className="bg-secondary p-4 rounded-2xl shadow-md">
@@ -510,28 +510,27 @@ export default function ManagerDashboardPage() {
         </div>
 
         {isGerente && (
-          <Card className="shadow-lg w-full rounded-2xl">
-            <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><ShieldAlert className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle></CardHeader>
-            <CardContent className="px-4 pb-4">
-              {isLoadingPendingAdmins ? (<p className="text-xs text-muted-foreground text-center py-3">Cargando solicitudes...</p>)
-              : pendingAdmins.length === 0 ? (<p className="text-xs text-muted-foreground text-center py-3">No hay solicitudes de aprobación pendientes.</p>)
-              : (<div className="space-y-3">
-                  {pendingAdmins.map((admin) => (
-                    <Card key={admin.id} className="p-3 shadow-sm rounded-lg"><div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2"><div>
-                        <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre'}</p>
-                        <p className="text-xs text-muted-foreground">{admin.email}</p>
-                        {admin.requestedRole && (<p className="text-xs text-muted-foreground/80">Solicitó rol: <span className="font-medium text-foreground/90">{ROLE_DISPLAY_NAMES[admin.requestedRole] || admin.requestedRole}</span></p>)}
-                    </div><div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
-                        <Button onClick={() => handleOpenApprovalDialog(admin)} size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck className="mr-1.5 h-3.5 w-3.5" />Aprobar</Button>
-                        <Button onClick={() => handleRejectAdmin(admin.id)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserX className="mr-1.5 h-3.5 w-3.5" />Rechazar</Button>
-                    </div></div></Card>
-                  ))}
-                </div>)}
-            </CardContent>
-          </Card>
-        )}
-        
-        {(isGerente || (currentUserRole === 'supervisor' && privileges?.['manager-dashboard']?.edit)) && (
+          <>
+            <Card className="shadow-lg w-full rounded-2xl">
+              <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><ShieldAlert className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle></CardHeader>
+              <CardContent className="px-4 pb-4">
+                {isLoadingPendingAdmins ? (<p className="text-xs text-muted-foreground text-center py-3">Cargando solicitudes...</p>)
+                : pendingAdmins.length === 0 ? (<p className="text-xs text-muted-foreground text-center py-3">No hay solicitudes de aprobación pendientes.</p>)
+                : (<div className="space-y-3">
+                    {pendingAdmins.map((admin) => (
+                      <Card key={admin.id} className="p-3 shadow-sm rounded-lg"><div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2"><div>
+                          <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre'}</p>
+                          <p className="text-xs text-muted-foreground">{admin.email}</p>
+                          {admin.requestedRole && (<p className="text-xs text-muted-foreground/80">Solicitó rol: <span className="font-medium text-foreground/90">{ROLE_DISPLAY_NAMES[admin.requestedRole] || admin.requestedRole}</span></p>)}
+                      </div><div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
+                          <Button onClick={() => handleOpenApprovalDialog(admin)} size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck className="mr-1.5 h-3.5 w-3.5" />Aprobar</Button>
+                          <Button onClick={() => handleRejectAdmin(admin.id)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserX className="mr-1.5 h-3.5 w-3.5" />Rechazar</Button>
+                      </div></div></Card>
+                    ))}
+                  </div>)}
+              </CardContent>
+            </Card>
+
             <Card className="shadow-lg w-full rounded-2xl mt-4">
                 <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
                     <UsersRound className="h-5 w-5 text-primary" />
@@ -571,6 +570,7 @@ export default function ManagerDashboardPage() {
                     )}
                 </CardContent>
             </Card>
+          </>
         )}
       </div>
 

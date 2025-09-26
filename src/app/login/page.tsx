@@ -17,13 +17,13 @@ export default function LoginPage() {
       } else if (role === 'administrador') {
         router.push('/admin-dashboard');
       } else if (role === 'supervisor') {
-        router.push('/manager-dashboard'); // Supervisor could go to a general dashboard or manager's view
+        router.push('/manager-dashboard'); // Supervisor now goes to manager-dashboard
       } else if (role === 'agente_lecturas') {
         router.push('/facturacion-agua'); 
       } else if (role === 'propietario') {
         router.push('/mi-edificio');
       } else if (role && role !== 'pending_approval' && role !== 'rejected') { 
-        router.push('/mi-edificio'); // Fallback for other valid roles
+        router.push('/manager-dashboard'); // Fallback for other valid roles to the main dashboard
       } else {
         router.push('/'); // For pending_approval, rejected, or null role after login
       }
