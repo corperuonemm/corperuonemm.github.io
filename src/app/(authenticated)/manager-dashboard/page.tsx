@@ -822,7 +822,7 @@ export default function ManagerDashboardPage() {
               </CardHeader>
               <CardContent className="px-4 pb-4">
                 {isGerenteContentVisible ? (
-                  <Card className="shadow-lg w-full rounded-2xl mt-4">
+                  <Card className="shadow-inner w-full rounded-xl mt-2 bg-muted/30">
                     <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
                     <CardContent className="px-4 pb-4">
                       <p className="text-sm text-muted-foreground mb-3">

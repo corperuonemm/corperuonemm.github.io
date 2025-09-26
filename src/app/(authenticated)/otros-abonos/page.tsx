@@ -256,6 +256,7 @@ export default function EmisionRecibosGeneralesPage() {
 
     try {
       const [
+        etapasTorresData,
         suministrosDataMap,
         conceptosDelPeriodo,
         recibosGuardadosData,
@@ -263,6 +264,16 @@ export default function EmisionRecibosGeneralesPage() {
         historicalDebts,
         historicalFavors
       ] = await Promise.all([
+        (async () => {
+            const data: { etapas: Map<string, FirestoreEtapaData>, torres: Map<string, FirestoreTorreData> } = { etapas: new Map(), torres: new Map() };
+            const etapasSnap = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
+            for (const etapaDoc of etapasSnap.docs) {
+                data.etapas.set(etapaDoc.id, etapaDoc.data() as FirestoreEtapaData);
+                const torresSnap = await getDocs(collection(db, etapaDoc.ref.path, 'torres'));
+                torresSnap.forEach(torreDoc => data.torres.set(torreDoc.id, torreDoc.data() as FirestoreTorreData));
+            }
+            return data;
+        })(),
         (async () => {
           const suministrosQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
           const snapshot = await getDocs(suministrosQuery);
@@ -294,20 +305,7 @@ export default function EmisionRecibosGeneralesPage() {
           const deptosQuery = collectionGroup(db, 'departamentos');
           const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
           const snapshot = await getDocs(q);
-          return snapshot.docs.map(deptoDocSnap => {
-            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            return {
-              id: deptoDocSnap.id, etapaId: data.etapaId, torreId: data.torreId,
-              nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
-              unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-              etapaNombre: data.etapaNombre, torreNombre: data.torreNombre,
-              correo: data.correo, celular: data.celular,
-              lectura_actual_contometro: data.lectura_actual_contometro,
-              lectura_anterior_contometro: data.lectura_anterior_contometro,
-              url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-              participacion: data.participacion?.toString(),
-            } as DepartamentoInfoPDF;
-          });
+          return snapshot.docs.map(doc => ({ ...doc.data() as FirestoreDepartamentoData, id: doc.id }));
         })(),
         (async () => {
             const historicalReceiptsRef = collectionGroup(db, `recibos_historicos`);
@@ -343,11 +341,26 @@ export default function EmisionRecibosGeneralesPage() {
       });
 
       const calculosRecibos = allDeptsData.map(depto => {
+        const etapaData = depto.etapaId ? etapasTorresData.etapas.get(depto.etapaId) : undefined;
+        const torreData = depto.torreId ? etapasTorresData.torres.get(depto.torreId) : undefined;
+        
+        const deptoInfo: DepartamentoInfoPDF = {
+            id: depto.id, etapaId: depto.etapaId, torreId: depto.torreId,
+            nombreCliente: depto.propietarioNombre, numeroDepto: depto.numero,
+            unidades: (depto.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
+            etapaNombre: etapaData?.nombre || depto.etapaNombre, torreNombre: torreData?.nombre || depto.torreNombre,
+            correo: depto.correo, celular: depto.celular,
+            lectura_actual_contometro: depto.lectura_actual_contometro, lectura_anterior_contometro: depto.lectura_anterior_contometro,
+            url_foto_lectura_actual: depto.url_foto_lectura_actual, url_foto_lectura_anterior: depto.url_foto_lectura_anterior,
+            participacion: depto.participacion?.toString(),
+            etapaNombreTitularCuenta: etapaData?.nombreTitularCuentaEtapa, etapaBancoRecaudacion: etapaData?.bancoRecaudacionEtapa, etapaCuentaRecaudacion: etapaData?.cuentaRecaudacionEtapa, etapaCci: etapaData?.cciEtapa,
+            torreNombreTitularCuenta: torreData?.nombreTitularCuentaTorre, torreBancoRecaudacion: torreData?.bancoRecaudacionTorre, torreCuentaRecaudacion: torreData?.cuentaRecaudacionTorre, torreCci: torreData?.cciTorre,
+        };
+        
         let precioM3: number | null = null;
         for (const suministro of suministrosDataMap.values()) {
           if (suministro.lecturasEtapas?.some(e => e.etapaId === depto.etapaId)) {
-            precioM3 = suministro.precioAguaM3Calculado ?? null;
-            break;
+            precioM3 = suministro.precioAguaM3Calculado ?? null; break;
           }
         }
         
@@ -370,7 +383,7 @@ export default function EmisionRecibosGeneralesPage() {
             if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                 montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
             } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
-              const participacionNum = parseFloat(depto.participacion);
+              const participacionNum = parseFloat(depto.participacion.toString());
               if (!isNaN(participacionNum)) montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
             } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {
               montoConceptoParaDepto = concepto.montoPorDepartamentoCalculado;
@@ -395,7 +408,7 @@ export default function EmisionRecibosGeneralesPage() {
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
 
         return { 
-          deptoInfo: depto, consumoAguaM3, precioAguaM3Aplicado: precioM3,
+          deptoInfo, consumoAguaM3, precioAguaM3Aplicado: precioM3,
           conceptosAplicados: conceptosDelMes, subtotalMesSoles,
           deudaAnteriorTotal, saldoAFavorTotal, montoTotalReciboSoles, estadoEmision,
         };

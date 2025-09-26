@@ -557,7 +557,7 @@ export default function AgregarDepartamentoPage() {
       toast({ title: "Acción no permitida", description: "Los supervisores no pueden editar departamentos.", variant: "destructive"});
       return;
     }
-    if (!condominioNombre || !etapaNombre || !torreNombre || !currentEditingDepartamento) {
+    if (!condominioNombre || !etapaNombre || !torreNombre || !currentEditingDepartamento || !condominio || !etapa || !torre) {
       toast({ title: "Error de Contexto", description: "Falta información para actualizar.", variant: "destructive" });
       return;
     }
@@ -573,6 +573,11 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular,
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
+        condominioId: condominio.id,
+        etapaId: etapa.id,
+        etapaNombre: etapa.nombre,
+        torreId: torre.id,
+        torreNombre: torre.nombre,
       };
       
       if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
@@ -981,5 +986,3 @@ export default function AgregarDepartamentoPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
