@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where } from 'firebase/firestore';
+import { collection, getDocs, query, doc, getDoc, Timestamp, orderBy, where, collectionGroup } from 'firebase/firestore';
 import { generateReciboPDF } from '@/lib/pdfGenerator';
 import ReciboPreview from '@/components/recibo/ReciboPreview';
 import { format, endOfMonth, setDate as fnsSetDate, addMonths, isPast, getDate as dfnsGetDate, startOfMonth, subMonths } from 'date-fns';
@@ -183,58 +183,46 @@ export default function ReciboUsuarioPage() {
         return;
     }
     setIsLoadingDepartamentos(true);
-    const allDepts: DepartamentoInfoPDF[] = [];
     try {
-        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-        const qEtapas = query(etapasCollectionRef, orderBy("createdAt", "asc"));
-        const etapasSnapshot = await getDocs(qEtapas);
+        const deptosQuery = collectionGroup(db, 'departamentos');
+        const q = query(deptosQuery, where('condominioId', '==', selectedCondominio.id));
+        const deptosSnapshot = await getDocs(q);
 
-        for (const etapaDoc of etapasSnapshot.docs) {
-            const etapaData = etapaDoc.data() as any;
-            const torresCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres");
-            const qTorres = query(torresCollectionRef, orderBy("createdAt", "asc"));
-            const torresSnapshot = await getDocs(qTorres);
+        const allDepts: DepartamentoInfoPDF[] = deptosSnapshot.docs.map((deptoDocSnap) => {
+            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+            return {
+                id: deptoDocSnap.id,
+                etapaId: data.etapaId,
+                torreId: data.torreId,
+                nombreCliente: data.propietarioNombre,
+                numeroDepto: data.numero,
+                unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
+                etapaNombre: data.etapaNombre || 'N/A',
+                torreNombre: data.torreNombre || 'N/A',
+                correo: data.correo,
+                celular: data.celular,
+                lectura_actual_contometro: data.lectura_actual_contometro,
+                lectura_anterior_contometro: data.lectura_anterior_contometro,
+                url_foto_lectura_actual: data.url_foto_lectura_actual,
+                url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                participacion: data.participacion?.toString(),
+            };
+        });
 
-            for (const torreDoc of torresSnapshot.docs) {
-                const torreData = torreDoc.data() as any;
-                const deptosCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos");
-                const qDeptos = query(deptosCollectionRef, orderBy("numero", "asc"));
-                const deptosSnapshot = await getDocs(qDeptos);
+        allDepts.sort((a, b) => {
+          const nameA = `${a.etapaNombre} ${a.torreNombre} ${a.numeroDepto}`;
+          const nameB = `${b.etapaNombre} ${b.torreNombre} ${b.numeroDepto}`;
+          return nameA.localeCompare(nameB, undefined, { numeric: true });
+        });
 
-                deptosSnapshot.forEach((deptoDocSnap) => {
-                    const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-                    const { nombreTitularCuenta: torreNombreTitularCuenta, bancoRecaudacion: torreBancoRecaudacion, cuentaRecaudacion: torreCuentaRecaudacion, cci: torreCci } = torreData || {};
-                    const { nombreTitularCuentaEtapa, bancoRecaudacionEtapa, cuentaRecaudacionEtapa, cciEtapa } = etapaData || {};
-
-                    allDepts.push({
-                      id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
-                      nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
-                      unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-                      etapaNombre: etapaData?.nombre || 'N/A', torreNombre: torreData?.nombre || 'N/A',
-                      correo: data.correo, celular: data.celular,
-                      lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-                      url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-                      participacion: data.participacion?.toString(),
-                      etapaNombreTitularCuenta: nombreTitularCuentaEtapa || null,
-                      etapaBancoRecaudacion: bancoRecaudacionEtapa || null,
-                      etapaCuentaRecaudacion: cuentaRecaudacionEtapa || null,
-                      etapaCci: cciEtapa || null,
-                      torreNombreTitularCuenta: torreNombreTitularCuenta || null, 
-                      torreBancoRecaudacion: torreBancoRecaudacion || null, 
-                      torreCuentaRecaudacion: torreCuentaRecaudacion || null, 
-                      torreCci: torreCci || null,
-                    });
-                });
-            }
-        }
         setRegisteredDepartamentos(allDepts);
     } catch (error) {
-        console.error("Error fetching departamentos:", error);
-        toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
+        console.error("Error fetching departamentos with collectionGroup:", error);
+        toast({ title: "Error al Cargar Departamentos", description: "Ocurrió un error al usar collectionGroup.", variant: "destructive" });
     } finally {
         setIsLoadingDepartamentos(false);
     }
-}, [selectedCondominio, toast]);
+  }, [selectedCondominio, toast]);
 
 
   useEffect(() => { fetchDepartamentos(); }, [fetchDepartamentos]);
@@ -683,3 +671,4 @@ export default function ReciboUsuarioPage() {
   );
 }
 
+    
