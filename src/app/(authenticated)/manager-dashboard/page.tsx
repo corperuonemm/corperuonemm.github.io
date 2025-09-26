@@ -728,17 +728,16 @@ export default function ManagerDashboardPage() {
             </CardHeader>
             <CardContent className="px-4 pb-4">
               <p className="text-sm text-muted-foreground mb-3">
-                Desbloquea para acceder al mantenimiento de datos y la gestión de usuarios.
+                Desbloquea para acceder a las herramientas de mantenimiento de datos.
               </p>
               <Button onClick={() => setIsKeyPromptOpen(true)}>
-                <KeyIcon className="mr-2 h-4 w-4" /> Desbloquear Vista de Gerente
+                <KeyIcon className="mr-2 h-4 w-4" /> Desbloquear Mantenimiento
               </Button>
             </CardContent>
           </Card>
         )}
 
         {isGerente && isGerenteContentVisible && (
-          <>
             <Card className="shadow-lg w-full rounded-2xl">
               <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
               <CardContent className="px-4 pb-4">
@@ -754,7 +753,10 @@ export default function ManagerDashboardPage() {
                 </p>
               </CardContent>
             </Card>
+        )}
 
+        {isGerente && (
+          <>
             <Card className="shadow-lg w-full rounded-2xl">
               <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><ShieldAlert className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle></CardHeader>
               <CardContent className="px-4 pb-4">
@@ -857,7 +859,7 @@ export default function ManagerDashboardPage() {
             <AlertDialogPrimHeader>
               <AlertDialogPrimTitle>Acceso de Gerente</AlertDialogPrimTitle>
               <AlertDialogPrimDescription>
-                Ingresa la clave para desbloquear las herramientas de gestión.
+                Ingresa la clave para desbloquear las herramientas de mantenimiento.
               </AlertDialogPrimDescription>
             </AlertDialogPrimHeader>
             <div className="py-2 space-y-2">
