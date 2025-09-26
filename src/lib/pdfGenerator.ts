@@ -302,38 +302,42 @@ export async function appendReceiptToDocument(
 
     const tableBody = (cargosDelMes || []).map(cargo => [cargo.concepto, (Number(cargo.monto) || 0).toFixed(2)]);
     
-    // START of the fix
-    const footerRows = [
-      [
-        { content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } },
-        // The content is now only the number, aligned right
-        { content: subtotalMes.toFixed(2), styles: { halign: 'right', fontStyle: 'bold' } },
-      ],
-    ];
-    // END of the fix
-
     autoTable(doc, {
       startY: tablesStartY,
       head: [['DETALLE DE CARGOS', 'Monto (S/.)']],
       body: tableBody,
-      foot: footerRows, // Use the corrected footer
+      foot: [[
+          { content: 'SUBTOTAL MES ACTUAL', styles: { halign: 'right', fontStyle: 'bold' } },
+          { content: subtotalMes.toFixed(2), styles: { halign: 'right', fontStyle: 'bold' } }
+      ]],
       theme: 'grid', tableWidth: rightColumnWidth,
       margin: { left: rightColumnX },
       styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
       headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
       columnStyles: { 1: { halign: 'right' } },
-      // The didDrawCell hook is used to manually add "S/."
       didDrawCell: (data) => {
+        // This hook draws the "S/." symbol manually before the amount in the footer.
         if (data.section === 'foot' && data.column.index === 1) {
+          // Check if the raw cell object and its properties exist
           const cellRect = data.cell.raw;
           if (typeof cellRect === 'object' && cellRect !== null && 'x' in cellRect && 'y' in cellRect && 'width' in cellRect && 'height' in cellRect) {
+            // Get the text content, ensuring it's a string
             const textContent = Array.isArray(data.cell.text) ? data.cell.text[0] : String(data.cell.text);
             const textWidth = doc.getTextWidth(textContent);
+            
             const symbol = 'S/.';
             const symbolWidth = doc.getTextWidth(symbol);
-            const symbolX = cellRect.x + cellRect.width - textWidth - symbolWidth - 5; // 5 units of padding
+            const padding = 3; // Space between symbol and number
+
+            // Calculate the position for the 'S/.' symbol
+            // Start from the right edge of the cell, subtract the number's width, the padding, and the symbol's width
+            const symbolX = cellRect.x + cellRect.width - textWidth - padding - symbolWidth;
+            // Vertically center the symbol in the cell
             const symbolY = cellRect.y + data.row.height / 2;
+
+            // Set text color and draw the symbol
+            doc.setTextColor(...themeColors.primary);
             doc.text(symbol, symbolX, symbolY, { baseline: 'middle' });
           }
         }
