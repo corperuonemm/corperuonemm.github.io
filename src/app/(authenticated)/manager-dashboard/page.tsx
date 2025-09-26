@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, FileText, Droplets, Receipt, Store } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, FileText, Droplets, Receipt, Store, CalendarDays, BookCopy } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
