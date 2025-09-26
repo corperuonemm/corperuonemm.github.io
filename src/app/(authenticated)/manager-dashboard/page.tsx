@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -55,6 +55,7 @@ interface PrivilegeConfig {
 }
 
 const privilegeSections: PrivilegeConfig[] = [
+  { id: 'condominio', label: 'Gestión de Condominios', icon: LayoutDashboard },
   { id: 'mi_edificio', label: 'Fechas Facturación', icon: CalendarDays },
   { id: 'facturacion_agua', label: 'Registro Contómetro', icon: Droplets },
   { id: 'facturacion_individual', label: 'Facturación Individual', icon: FileText },
@@ -301,7 +302,11 @@ export default function ManagerDashboardPage() {
         id: docSnap.id,
         ...docSnap.data() as Omit<PendingAdmin, 'id'>
       })));
-    } catch (error) { toast({ title: "Error al Cargar Aprobaciones", variant: "destructive" }); } 
+    } catch (error) { 
+        if (isGerente) { // Only toast if the user is supposed to see this
+            toast({ title: "Error al Cargar Aprobaciones", variant: "destructive" }); 
+        }
+    } 
     finally { setIsLoadingPendingAdmins(false); }
   }, [toast, isGerente]);
 
@@ -321,17 +326,27 @@ export default function ManagerDashboardPage() {
         } as RegisteredUser)));
     } catch (error) { 
         console.error("Error loading registered users:", error);
-        toast({ title: "Error al Cargar Usuarios", variant: "destructive" }); 
+        if (isGerente) {
+            toast({ title: "Error al Cargar Usuarios", variant: "destructive" }); 
+        }
     } 
     finally { setIsLoadingRegisteredUsers(false); }
   }, [toast, isGerente]);
 
   React.useEffect(() => {
-    if (isGerente) {
-        fetchPendingAdmins();
-        fetchAllRegisteredUsers();
+    if (currentUserRole) { // Fetch data once role is determined
+        if (isGerente) {
+            fetchPendingAdmins();
+            fetchAllRegisteredUsers();
+        } else {
+            // For other roles, ensure loading states are false and data is empty
+            setIsLoadingPendingAdmins(false);
+            setPendingAdmins([]);
+            setIsLoadingRegisteredUsers(false);
+            setAllRegisteredUsers([]);
+        }
     }
-  }, [isGerente, fetchPendingAdmins, fetchAllRegisteredUsers]);
+  }, [currentUserRole, isGerente, fetchPendingAdmins, fetchAllRegisteredUsers]);
 
   const handleOpenApprovalDialog = (admin: PendingAdmin) => {
     setAdminToApprove(admin);
