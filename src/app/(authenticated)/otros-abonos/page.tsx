@@ -1,13 +1,13 @@
 
 "use client";
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, getDoc, Timestamp, orderBy, where, setDoc, updateDoc, writeBatch, type DocumentReference, deleteDoc, collectionGroup } from 'firebase/firestore';
 import { format, startOfMonth, endOfMonth, setDate, addMonths, isPast, getDate as dfnsGetDate, subMonths, addDays, differenceInDays, startOfDay } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { ref as storageRefFirebase, uploadBytesResumable, getDownloadURL, deleteObject, listAll } from 'firebase/storage';
@@ -255,87 +255,113 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      const suministrosAguaQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
-      const suministrosSnapshot = await getDocs(suministrosAguaQuery);
-      const suministrosDataMap = new Map<string, SuministroAguaDataFirestore>();
-      suministrosSnapshot.forEach(doc => {
-        suministrosDataMap.set(doc.id, doc.data() as SuministroAguaDataFirestore);
-      });
-
-      const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
-      const refDate = billingPeriod.referenceDate;
-      const startOfBillingMonth = startOfMonth(refDate);
-      
-      const qConceptos = firestoreQuery(conceptosCollRef, 
-        orderBy("fechaCreacion", "desc")
-      );
-      const conceptosSnap = await getDocs(qConceptos);
-      const conceptosDelPeriodo: ConceptoGastoData[] = conceptosSnap.docs
-        .map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData))
-        .filter(c => {
+      // Step 1: Efficiently fetch all required data in parallel
+      const [
+        suministrosDataMap,
+        conceptosDelPeriodo,
+        recibosGuardadosData,
+        allDeptsData,
+        historicalDebts,
+        historicalFavors
+      ] = await Promise.all([
+        // Suministros
+        (async () => {
+          const suministrosQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
+          const snapshot = await getDocs(suministrosQuery);
+          const map = new Map<string, SuministroAguaDataFirestore>();
+          snapshot.forEach(doc => map.set(doc.id, doc.data() as SuministroAguaDataFirestore));
+          return map;
+        })(),
+        // Conceptos
+        (async () => {
+          const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
+          const refDate = billingPeriod.referenceDate;
+          const startOfBillingMonth = startOfMonth(refDate);
+          const qConceptos = firestoreQuery(conceptosCollRef, orderBy("fechaCreacion", "desc"));
+          const snapshot = await getDocs(qConceptos);
+          return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as ConceptoGastoData)).filter(c => {
             if (c.frecuencia === 'renovar_mensual') return true;
             if (c.frecuencia === 'fraccionado' && (c.mesesRestantesFraccionamiento ?? 0) > 0) return true;
             const creacion = (c.fechaCreacion as Timestamp)?.toDate();
-            if (creacion && c.frecuencia === 'eliminar_al_facturar') {
-                return creacion >= startOfBillingMonth && creacion <= endOfMonth(refDate);
-            }
-            return false;
-        });
-
-      const recibosGuardadosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
-      const recibosGuardadosRef = collection(db, recibosGuardadosPath);
-      const recibosGuardadosSnap = await getDocs(recibosGuardadosRef);
-      const recibosGuardadosData: Record<string, { pdfStoragePath?: string; estadoNotificacion: 'Generado' | 'Enviado' }> = {};
-      recibosGuardadosSnap.forEach(docSnap => {
-        recibosGuardadosData[docSnap.id] = docSnap.data() as { pdfStoragePath?: string; estadoNotificacion: 'Generado' | 'Enviado' };
-      });
-
-      const allDeptsData: DepartamentoInfoPDF[] = [];
-      const etapasSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas"));
-      for (const etapaDoc of etapasSnapshot.docs) {
-        const etapaData = etapaDoc.data() as FirestoreEtapaData;
-        const torresSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres"));
-        for (const torreDoc of torresSnapshot.docs) {
-          const torreData = torreDoc.data() as FirestoreTorreData;
-          const deptosSnapshot = await getDocs(collection(db, "condominios", selectedCondominio.id, "etapas", etapaDoc.id, "torres", torreDoc.id, "departamentos"));
-          deptosSnapshot.forEach((deptoDocSnap) => {
+            return creacion && c.frecuencia === 'eliminar_al_facturar' && creacion >= startOfBillingMonth && creacion <= endOfMonth(refDate);
+          });
+        })(),
+        // Recibos ya guardados para el mes actual
+        (async () => {
+          const recibosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
+          const snapshot = await getDocs(collection(db, recibosPath));
+          const data: Record<string, { pdfStoragePath?: string; estadoNotificacion: 'Generado' | 'Enviado' }> = {};
+          snapshot.forEach(doc => data[doc.id] = doc.data() as any);
+          return data;
+        })(),
+        // Todos los departamentos (eficiente)
+        (async () => {
+          const deptosQuery = collectionGroup(db, 'departamentos');
+          const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
+          const snapshot = await getDocs(q);
+          return snapshot.docs.map(deptoDocSnap => {
             const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            allDeptsData.push({
-              id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id,
+            return {
+              id: deptoDocSnap.id, etapaId: data.etapaId, torreId: data.torreId,
               nombreCliente: data.propietarioNombre, numeroDepto: data.numero,
               unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-              etapaNombre: etapaData.nombre || 'N/A', torreNombre: torreDoc.data().nombre || 'N/A',
+              etapaNombre: data.etapaNombre, torreNombre: data.torreNombre,
               correo: data.correo, celular: data.celular,
-              url_foto_lectura_actual: data.url_foto_lectura_actual || null, url_foto_lectura_anterior: data.url_foto_lectura_anterior || null,
+              url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
               participacion: data.participacion?.toString(),
-              lectura_actual_contometro: data.lectura_actual_contometro, lectura_anterior_contometro: data.lectura_anterior_contometro,
-              etapaNombreTitularCuenta: etapaData.nombreTitularCuentaEtapa || null,
-              etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa || null,
-              etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa || null,
-              etapaCci: etapaData.cciEtapa || null,
-              torreNombreTitularCuenta: torreData.nombreTitularCuentaTorre || null,
-              torreBancoRecaudacion: torreData.bancoRecaudacionTorre || null,
-              torreCuentaRecaudacion: torreData.cuentaRecaudacionTorre || null,
-              torreCci: torreData.cciTorre || null,
-            });
+            } as DepartamentoInfoPDF;
           });
-        }
-      }
-      allDeptsData.sort((a,b) => (a.etapaNombre + a.torreNombre + a.numeroDepto).localeCompare(b.etapaNombre + b.torreNombre + b.numeroDepto, undefined, { numeric: true }));
-      
-      const calculosRecibosPromises: Promise<CalculoReciboItem>[] = allDeptsData.map(async (depto) => {
+        })(),
+        // Todas las deudas históricas
+        (async () => {
+            const historicalReceiptsRef = collectionGroup(db, `recibos_historicos`);
+            const q = firestoreQuery(historicalReceiptsRef, where('condominioIdAplicable', '==', selectedCondominio.id), where('estado', '==', 'Vencido'));
+            return await getDocs(q);
+        })(),
+        // Todos los saldos a favor históricos
+        (async () => {
+            const historicalFavorsRef = collectionGroup(db, `recibos_historicos`);
+            const q = firestoreQuery(historicalFavorsRef, where('condominioIdAplicable', '==', selectedCondominio.id), where('estado', '==', 'aFavor'));
+            return await getDocs(q);
+        })()
+      ]);
+
+      // Step 2: Process data in memory
+      const debtsMap = new Map<string, number>();
+      historicalDebts.forEach(doc => {
+          const data = doc.data();
+          const deptoInfo = data.deptoInfoSnapshot;
+          if (deptoInfo?.id && deptoInfo?.etapaId && deptoInfo?.torreId) {
+              const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+              const currentDebt = debtsMap.get(compositeId) || 0;
+              debtsMap.set(compositeId, currentDebt + (Number(data.montoTotal) || 0) + (Number(data.morasAcumuladas) || 0));
+          }
+      });
+      const favorsMap = new Map<string, number>();
+      historicalFavors.forEach(doc => {
+          const data = doc.data();
+          const deptoInfo = data.deptoInfoSnapshot;
+           if (deptoInfo?.id && deptoInfo?.etapaId && deptoInfo?.torreId) {
+              const compositeId = `${deptoInfo.etapaId}-${deptoInfo.torreId}-${deptoInfo.id}`;
+              const currentFavor = favorsMap.get(compositeId) || 0;
+              favorsMap.set(compositeId, currentFavor + (Number(data.montoTotal) || 0));
+           }
+      });
+
+      // Step 3: Calculate receipt for each department
+      const calculosRecibos = allDeptsData.map(depto => {
         let precioM3: number | null = null;
         for (const suministro of suministrosDataMap.values()) {
-            if (suministro.lecturasEtapas?.some(e => e.etapaId === depto.etapaId)) {
-                precioM3 = suministro.precioAguaM3Calculado ?? null;
-                break;
-            }
+          if (suministro.lecturasEtapas?.some(e => e.etapaId === depto.etapaId)) {
+            precioM3 = suministro.precioAguaM3Calculado ?? null;
+            break;
+          }
         }
-
-        const conceptosDelMes: CargoItem[] = [];
+        
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
         
+        const conceptosDelMes: CargoItem[] = [];
         if (costoAguaSoles > 0 && precioM3 !== null) {
           conceptosDelMes.push({ concepto: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
         }
@@ -361,48 +387,29 @@ export default function EmisionRecibosGeneralesPage() {
             if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
                 nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
             }
-
             conceptosDelMes.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
           }
         });
         
         const subtotalMesSoles = conceptosDelMes.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
         
-        let deudaAnteriorTotal = 0;
-        let saldoAFavorTotal = 0;
-        if (depto.etapaId && depto.torreId && depto.id) {
-          const historicalReceiptsRef = collection(db, `condominios/${selectedCondominio.id}/etapas/${depto.etapaId}/torres/${depto.torreId}/departamentos/${depto.id}/recibos_historicos`);
-          const qHistoricos = firestoreQuery(historicalReceiptsRef, where('estado', 'in', ['Vencido', 'aFavor']));
-          const snapshotHistoricos = await getDocs(qHistoricos);
-          snapshotHistoricos.forEach(docSnap => {
-              const reciboData = docSnap.data();
-              if (reciboData.estado === 'aFavor') {
-                  saldoAFavorTotal += (Number(reciboData.montoTotal) || 0);
-              } else {
-                 deudaAnteriorTotal += (Number(reciboData.montoTotal) || 0) + (Number(reciboData.morasAcumuladas) || 0);
-              }
-          });
-        }
+        const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
+        const deudaAnteriorTotal = debtsMap.get(compositeId) || 0;
+        const saldoAFavorTotal = favorsMap.get(compositeId) || 0;
         
         const montoTotalReciboSoles = subtotalMesSoles + deudaAnteriorTotal - saldoAFavorTotal;
-        const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const reciboGuardado = recibosGuardadosData[compositeId];
         const estadoEmision = reciboGuardado ? reciboGuardado.estadoNotificacion : 'Pendiente';
 
         return { 
-          deptoInfo: depto, 
-          consumoAguaM3, 
-          precioAguaM3Aplicado: precioM3,
-          conceptosAplicados: conceptosDelMes,
-          subtotalMesSoles,
-          deudaAnteriorTotal,
-          saldoAFavorTotal,
-          montoTotalReciboSoles,
-          estadoEmision,
+          deptoInfo: depto, consumoAguaM3, precioAguaM3Aplicado: precioM3,
+          conceptosAplicados: conceptosDelMes, subtotalMesSoles,
+          deudaAnteriorTotal, saldoAFavorTotal, montoTotalReciboSoles, estadoEmision,
         };
       });
-      
-      const calculosRecibos = await Promise.all(calculosRecibosPromises);
+
+      calculosRecibos.sort((a,b) => (a.deptoInfo.etapaNombre + a.deptoInfo.torreNombre + a.deptoInfo.numeroDepto).localeCompare(b.deptoInfo.etapaNombre + b.deptoInfo.torreNombre + b.deptoInfo.numeroDepto, undefined, { numeric: true }));
+
       setCierreMesData(calculosRecibos);
 
     } catch (error) {
