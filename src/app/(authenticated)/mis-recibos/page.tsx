@@ -501,13 +501,24 @@ export default function MisRecibosPage() {
             fecha: Timestamp.now(),
             realizadoPor: user.email,
         };
+
+        const esVencido = recibo.fechaVencimiento && isPast(recibo.fechaVencimiento.toDate());
+
+        let nuevoEstado = recibo.estado;
+        if (values.tipoAjuste === 'anular') {
+            nuevoEstado = 'Anulado';
+        } else if (nuevoMonto < 0.01) {
+            nuevoEstado = 'Pagado';
+        } else if (recibo.estado === 'Pagado' || recibo.estado === 'Al día') {
+            nuevoEstado = esVencido ? 'Vencido' : 'Pendiente';
+        }
         
         await updateDoc(reciboDocRef, {
             montoTotal: nuevoMonto,
-            ajuste: values.tipoAjuste, // Keep this for badge
-            notaAjuste: values.notaAjuste, // Keep this for quick view
-            montoAjuste: values.montoAjuste || null, // Keep this for quick view
-            estado: values.tipoAjuste === 'anular' ? 'Anulado' : (nuevoMonto < 0.01 ? 'Pagado' : recibo.estado),
+            ajuste: values.tipoAjuste,
+            notaAjuste: values.notaAjuste,
+            montoAjuste: values.montoAjuste || null,
+            estado: nuevoEstado,
             historialAjustes: arrayUnion(nuevoAjuste)
         });
         toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
@@ -585,10 +596,8 @@ export default function MisRecibosPage() {
             const yearMatch = normalizedPeriodo.match(/\d{4}/);
             const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
 
-            let debtValue = 0;
-            if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
-                debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
-            }
+            const isDebtState = receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado' && receipt.estado !== 'Al día';
+            const debtValue = isDebtState ? (receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0)) : 0;
 
             if (receiptYear === currentYear && monthIndex !== -1) {
                 deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
@@ -1101,5 +1110,7 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
 
     
