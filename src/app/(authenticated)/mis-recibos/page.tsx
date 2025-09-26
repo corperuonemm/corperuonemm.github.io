@@ -601,7 +601,7 @@ export default function MisRecibosPage() {
         
         const currentRow = rowIndex + 2;
         const startCol = XLSX.utils.encode_col(5); // Column F (EXTRAS)
-        const endCol = XLSX.utils.encode_col(17); // Column R (December)
+        const endCol = XLSX.utils.encode_col(16); // Column Q (December)
         const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
 
         return [
@@ -1101,3 +1101,5 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
