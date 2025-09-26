@@ -4,7 +4,7 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, FileText, Droplets, Receipt, Store, CalendarDays, BookCopy } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
@@ -327,9 +327,11 @@ export default function ManagerDashboardPage() {
   }, [toast, isGerente]);
 
   React.useEffect(() => {
-    fetchPendingAdmins();
-    fetchAllRegisteredUsers();
-  }, [fetchPendingAdmins, fetchAllRegisteredUsers]);
+    if (isGerente) {
+        fetchPendingAdmins();
+        fetchAllRegisteredUsers();
+    }
+  }, [isGerente, fetchPendingAdmins, fetchAllRegisteredUsers]);
 
   const handleOpenApprovalDialog = (admin: PendingAdmin) => {
     setAdminToApprove(admin);
@@ -452,6 +454,12 @@ export default function ManagerDashboardPage() {
     }
   };
 
+  const canManageCondominios = useMemo(() => {
+    if (currentUserRole === 'gerente') return true;
+    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
+    return false;
+  }, [currentUserRole, privileges]);
+
 
   const isAnyFunctionDisabled = !selectedCondominio;
   const handleNextTutorialPage = () => setCurrentTutorialPage(prev => Math.min(prev + 1, tutorialPages.length - 1));
@@ -484,12 +492,16 @@ export default function ManagerDashboardPage() {
           ) : selectedCondominio ? (
             <Card className="shadow-lg rounded-2xl border-2 border-primary/50 bg-primary/5 lg:col-span-1">
               <CardHeader><CardTitle className="text-xl text-primary flex items-center gap-2"><Building className="h-6 w-6" />Condominio Activo: {selectedCondominio.nombre}</CardTitle><CardDescription className="text-primary/80">{selectedCondominio.direccion}</CardDescription></CardHeader>
-              <CardFooter><Link href="/condominio"><Button variant="outline" size="sm" className="rounded-lg border-primary/50 text-primary hover:bg-primary/10">Cambiar / Ver Detalles</Button></Link></CardFooter>
+              {canManageCondominios && (
+                <CardFooter><Link href="/condominio"><Button variant="outline" size="sm" className="rounded-lg border-primary/50 text-primary hover:bg-primary/10">Cambiar / Ver Detalles</Button></Link></CardFooter>
+              )}
             </Card>
           ) : (
             <Card className="shadow-lg rounded-2xl p-6 text-center bg-amber-50 border-amber-300 lg:col-span-1">
               <AlertTriangle className="mx-auto h-10 w-10 text-amber-600" /><p className="mt-2 font-semibold text-amber-700">Ningún condominio activo seleccionado</p><p className="text-sm text-amber-600">Selecciona un condominio para activar todas las funciones.</p>
-              <Link href="/condominio" className="mt-3 inline-block"><Button variant="outline" className="rounded-lg border-amber-500 text-amber-700 hover:bg-amber-100">Ir a Gestión de Condominios</Button></Link>
+              {canManageCondominios && (
+                <Link href="/condominio" className="mt-3 inline-block"><Button variant="outline" className="rounded-lg border-amber-500 text-amber-700 hover:bg-amber-100">Ir a Gestión de Condominios</Button></Link>
+              )}
             </Card>
           )}
           <Card className="shadow-lg rounded-2xl lg:col-span-1">
