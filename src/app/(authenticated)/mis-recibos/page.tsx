@@ -19,14 +19,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion, type DocumentReference } from 'firebase/firestore';
 import { format, isPast, parse, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import * as XLSX from 'xlsx';
 import {
   Dialog,
@@ -664,8 +663,9 @@ export default function MisRecibosPage() {
             const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
             const batch = writeBatch(db);
-            let pagosProcesados = 0, ajustesProcesados = 0, nuevosRecibos = 0;
+            let pagosProcesados = 0, ajustesProcesados = 0, nuevosRecibos = 0, extrasSaldados = 0;
             const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+            const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
             for (const row of jsonData as any[]) {
                 const deptoIdCompleto = row['ID Depto (No editar)'];
@@ -676,7 +676,30 @@ export default function MisRecibosPage() {
                 
                 const { etapaId, torreId, deptoId } = group.deptoInfo;
 
-                // --- 1. Procesar Ajustes y Creación de Deuda Retroactiva ---
+                // --- 1. Procesar columna EXTRAS ---
+                const extrasMontoExcel = row['EXTRAS'];
+                if (extrasMontoExcel !== undefined && parseFloat(extrasMontoExcel) === 0) {
+                    const currentYear = new Date().getFullYear();
+                    const recibosNoMensuales = group.receipts.filter(r => {
+                         const normalizedPeriodo = r.periodo.toLowerCase();
+                         const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
+                         const yearMatch = normalizedPeriodo.match(/\d{4}/);
+                         const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+                         return !(monthIndex !== -1 && receiptYear === currentYear);
+                    });
+
+                    if (recibosNoMensuales.length > 0) {
+                        extrasSaldados++;
+                        recibosNoMensuales.forEach(recibo => {
+                            if (recibo.estado !== 'Pagado' && recibo.estado !== 'Anulado') {
+                                const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
+                                batch.update(docRef, { montoTotal: 0, estado: 'Pagado' });
+                            }
+                        });
+                    }
+                }
+
+                // --- 2. Procesar Ajustes y Creación de Deuda Retroactiva (Meses) ---
                 const currentYear = new Date().getFullYear();
                 for (let i = 0; i < monthHeaders.length; i++) {
                     const monthName = monthHeaders[i];
@@ -731,7 +754,7 @@ export default function MisRecibosPage() {
                     }
                 }
                 
-                // --- 2. Procesar Pagos (si existen) ---
+                // --- 3. Procesar Pagos (si existen) ---
                 const montoPagado = parseFloat(row['Monto Pagado']);
                 if (!isNaN(montoPagado) && montoPagado > 0) {
                     pagosProcesados++;
@@ -802,9 +825,9 @@ export default function MisRecibosPage() {
                 }
             }
 
-            if (pagosProcesados > 0 || ajustesProcesados > 0 || nuevosRecibos > 0) {
+            if (pagosProcesados > 0 || ajustesProcesados > 0 || nuevosRecibos > 0 || extrasSaldados > 0) {
                 await batch.commit();
-                toast({ title: "Proceso Completado", description: `${pagosProcesados} pagos, ${ajustesProcesados} ajustes y ${nuevosRecibos} deudas nuevas registradas desde Excel.`, duration: 8000 });
+                toast({ title: "Proceso Completado", description: `${pagosProcesados} pagos, ${ajustesProcesados} ajustes, ${nuevosRecibos} deudas y ${extrasSaldados} limpiezas de extras procesados.`, duration: 8000 });
                 fetchReceipts();
             } else {
                 toast({ title: "Sin Cambios", description: "No se encontraron pagos o ajustes válidos para registrar.", variant: "default" });
