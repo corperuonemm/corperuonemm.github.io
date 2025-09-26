@@ -4,12 +4,12 @@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, KeySquare as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2 } from "lucide-react";
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, KeySquare as KeyIcon, CalendarDays, Droplets, FileText, Receipt, Store, BookCopy, LayoutDashboard, UserMinus, UserCheck2, DatabaseZap } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import React from "react";
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc, getDoc, setDoc, writeBatch } from 'firebase/firestore';
 import Link from "next/link";
 import { useCondominio } from "@/contexts/CondominioContext";
 import {
@@ -268,7 +268,7 @@ const EDITABLE_ROLES: UserRoleType[] = ["supervisor", "administrador", "agente_l
 export default function ManagerDashboardPage() {
   const { user, role: currentUserRole, privileges, sendPasswordReset } = useAuth();
   const { toast } = useToast();
-  const { selectedCondominio, isLoadingCondominio } = useCondominio();
+  const { selectedCondominio, isLoadingCondominio, allCondominios } = useCondominio(); // Added allCondominios
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
   const [isLoadingPendingAdmins, setIsLoadingPendingAdmins] = React.useState(true);
   const [isTutorialOpen, setIsTutorialOpen] = React.useState(false);
@@ -299,6 +299,9 @@ export default function ManagerDashboardPage() {
   // State for Password Reset Dialog
   const [isPasswordResetDialogOpen, setIsPasswordResetDialogOpen] = React.useState(false);
   const [userForPasswordReset, setUserForPasswordReset] = React.useState<RegisteredUser | null>(null);
+  
+  // State for Data Migration
+  const [isMigrating, setIsMigrating] = React.useState(false);
 
 
   const isGerente = currentUserRole === 'gerente';
@@ -541,6 +544,70 @@ export default function ManagerDashboardPage() {
     }
   };
 
+  const handleDataMigration = async () => {
+    if (!isGerente) {
+      toast({ title: "Acción no permitida", variant: "destructive" });
+      return;
+    }
+    setIsMigrating(true);
+    toast({ title: "Iniciando migración de datos...", description: "Este proceso puede tardar varios minutos.", duration: 8000 });
+
+    let updatedCount = 0;
+    try {
+      const condominiosSnapshot = await getDocs(collection(db, "condominios"));
+      
+      for (const condominioDoc of condominiosSnapshot.docs) {
+        const condominioData = condominioDoc.data();
+        const etapasSnapshot = await getDocs(collection(condominioDoc.ref, "etapas"));
+        
+        for (const etapaDoc of etapasSnapshot.docs) {
+          const etapaData = etapaDoc.data();
+          const torresSnapshot = await getDocs(collection(etapaDoc.ref, "torres"));
+
+          for (const torreDoc of torresSnapshot.docs) {
+            const torreData = torreDoc.data();
+            let batch = writeBatch(db);
+            let operationsInBatch = 0;
+            const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
+
+            for (const deptoDoc of deptosSnapshot.docs) {
+              const deptoData = deptoDoc.data();
+              if (!deptoData.condominioId) {
+                batch.update(deptoDoc.ref, {
+                  condominioId: condominioDoc.id,
+                  etapaId: etapaDoc.id,
+                  etapaNombre: etapaData.nombre,
+                  torreId: torreDoc.id,
+                  torreNombre: torreData.nombre,
+                });
+                operationsInBatch++;
+                updatedCount++;
+
+                if (operationsInBatch >= 499) {
+                  await batch.commit();
+                  batch = writeBatch(db);
+                  operationsInBatch = 0;
+                  toast({ title: "Migración en progreso...", description: `${updatedCount} departamentos actualizados...` });
+                }
+              }
+            }
+            if (operationsInBatch > 0) {
+              await batch.commit();
+            }
+          }
+        }
+      }
+      
+      toast({ title: "Migración Completa", description: `Se actualizaron ${updatedCount} departamentos con éxito.` });
+
+    } catch (error: any) {
+      console.error("Error during data migration:", error);
+      toast({ title: "Error en la Migración", description: error.message, variant: "destructive" });
+    } finally {
+      setIsMigrating(false);
+    }
+  };
+
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
@@ -625,6 +692,22 @@ export default function ManagerDashboardPage() {
 
         {isGerente && (
           <>
+            <Card className="shadow-lg w-full rounded-2xl">
+              <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><DatabaseZap className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Mantenimiento de Datos</CardTitle></CardHeader>
+              <CardContent className="px-4 pb-4">
+                <p className="text-sm text-muted-foreground mb-3">
+                  Ejecuta acciones de mantenimiento para actualizar la estructura de la base de datos y asegurar un rendimiento óptimo.
+                </p>
+                <Button onClick={handleDataMigration} disabled={isMigrating}>
+                  {isMigrating ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                  {isMigrating ? "Actualizando Estructura..." : "Actualizar Estructura de Deptos."}
+                </Button>
+                 <p className="text-xs text-muted-foreground mt-2">
+                  Esta acción recorre todos los departamentos existentes y les añade los campos de ubicación (`condominioId`, `etapaId`, etc.) si no los tienen. Es seguro ejecutarlo varias veces.
+                </p>
+              </CardContent>
+            </Card>
+
             <Card className="shadow-lg w-full rounded-2xl">
               <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><ShieldAlert className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle></CardHeader>
               <CardContent className="px-4 pb-4">
