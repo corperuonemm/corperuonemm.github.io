@@ -42,23 +42,15 @@ export default function ProtectedRouteClient({ children, allowedRoles }: Protect
 
     // Specific logic for Supervisors based on privileges
     if (role === 'supervisor') {
-      const privilegeId = pathname.substring(1).replace(/-/g, '_');
-      
-      // Special case: supervisor must have 'manager-dashboard' view privilege to see their dashboard
-      if (pathname === '/manager-dashboard' && privileges?.['manager-dashboard']?.view !== true) {
-         // If they can't see the dashboard, where do they go? Maybe just an empty page or a generic "access denied" page.
-         // For now, let's redirect to a safe page like /mi-edificio if they have access, or / if not.
-         if (privileges?.['mi_edificio']?.view === true) {
-           router.push('/mi-edificio');
-         } else {
-           router.push('/'); // Fallback to a completely generic page if they have no dashboard access
-         }
-         return;
+      // Allow access to the main dashboard without a specific privilege check
+      if (pathname === '/manager-dashboard') {
+        return; // Let them see their dashboard
       }
+
+      const privilegeId = pathname.substring(1).replace(/-/g, '_');
       
       // For all other pages, check the privilege
       if (allowedRoles && allowedRoles.includes('supervisor')) {
-        // The page is theoretically available to supervisors. Check specific privilege.
         // A privilege MUST exist and its `view` property must be true.
         if (privileges?.[privilegeId]?.view !== true) {
             redirectToDashboard(); // Redirect if they don't have explicit view permission
@@ -99,7 +91,13 @@ export default function ProtectedRouteClient({ children, allowedRoles }: Protect
       if (pathname === '/') return <>{children}</>; 
       return null; 
   }
-  if (allowedRoles && allowedRoles.length > 0 && (!role || !allowedRoles.includes(role))) return null; 
+  if (allowedRoles && allowedRoles.length > 0 && (!role || !allowedRoles.includes(role))) {
+      // Exception for supervisor on the dashboard page, as it is their entry point.
+      if (role === 'supervisor' && pathname === '/manager-dashboard') {
+          return <>{children}</>;
+      }
+      return null; 
+  }
  
   return <>{children}</>;
 }
