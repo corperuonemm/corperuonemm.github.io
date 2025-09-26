@@ -562,7 +562,7 @@ export default function MisRecibosPage() {
     }
   
     const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-    const headers = ["Etapa", "Torre", "N° Depto", "Propietario", "ID Depto (No editar)", ...monthHeaders, "Total Deuda", "Monto Pagado", "Fecha de Pago (YYYY-MM-DD)", "Método de Pago", "N° de Operación"];
+    const headers = ["Etapa", "Torre", "N° Depto", "Propietario", "ID Depto (No editar)", "EXTRAS", ...monthHeaders, "Total Deuda", "Monto Pagado", "Fecha de Pago (YYYY-MM-DD)", "Método de Pago", "N° de Operación"];
     
     // Sort the data for the Excel sheet
     const sortedGroups = [...groupedRecibos].sort((a, b) => {
@@ -575,30 +575,33 @@ export default function MisRecibosPage() {
 
     const dataForSheet = sortedGroups.map((group, rowIndex) => {
         const deudasPorMes: { [key: number]: number } = {};
+        let extrasTotal = 0;
         const currentYear = new Date().getFullYear();
+        const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
         group.receipts.forEach(receipt => {
             const normalizedPeriodo = receipt.periodo.toLowerCase();
-            const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-            
             const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
             const yearMatch = normalizedPeriodo.match(/\d{4}/);
-            const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear(); // Fallback to current year
+            const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+
+            let debtValue = 0;
+            if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
+                debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
+            }
 
             if (receiptYear === currentYear && monthIndex !== -1) {
-                let debtValue = 0;
-                if (receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado') {
-                    debtValue = receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0);
-                }
                 deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
+            } else {
+                extrasTotal += debtValue;
             }
         });
 
         const monthlyData = Array.from({ length: 12 }, (_, i) => deudasPorMes[i] || 0);
         
         const currentRow = rowIndex + 2;
-        const startCol = XLSX.utils.encode_col(5);
-        const endCol = XLSX.utils.encode_col(16);
+        const startCol = XLSX.utils.encode_col(5); // Column F (EXTRAS)
+        const endCol = XLSX.utils.encode_col(17); // Column R (December)
         const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
 
         return [
@@ -607,6 +610,7 @@ export default function MisRecibosPage() {
             group.deptoInfo.numeroDepto,
             group.deptoInfo.nombreCliente,
             group.deptoInfo.id,
+            extrasTotal,
             ...monthlyData,
             totalFormula, 
             0.00,
@@ -626,6 +630,7 @@ export default function MisRecibosPage() {
     XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
     worksheet['!cols'] = [
       { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 25 },
+      { wch: 12 }, // EXTRAS
       ...Array(12).fill({ wch: 10 }), // Monthly columns
       { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
     ];
