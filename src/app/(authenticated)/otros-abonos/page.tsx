@@ -22,13 +22,13 @@ import ProcesoFacturacion from '@/components/otros-abonos/ProcesoFacturacion';
 import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import DialogoDescargaPdf from '@/components/otros-abonos/DialogoDescargaPdf';
-import { Button } from '@/components/ui/button'; // <<< IMPORTACIÓN CORREGIDA
+import { Button } from '@/components/ui/button';
 
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
+import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -255,7 +255,6 @@ export default function EmisionRecibosGeneralesPage() {
     setIsLoadingCierre(true);
 
     try {
-      // Step 1: Efficiently fetch all required data in parallel
       const [
         suministrosDataMap,
         conceptosDelPeriodo,
@@ -264,7 +263,6 @@ export default function EmisionRecibosGeneralesPage() {
         historicalDebts,
         historicalFavors
       ] = await Promise.all([
-        // Suministros
         (async () => {
           const suministrosQuery = firestoreQuery(collection(db, `condominios/${selectedCondominio.id}/Agua`), where('estadoSuministro', '==', 'Activo'));
           const snapshot = await getDocs(suministrosQuery);
@@ -272,7 +270,6 @@ export default function EmisionRecibosGeneralesPage() {
           snapshot.forEach(doc => map.set(doc.id, doc.data() as SuministroAguaDataFirestore));
           return map;
         })(),
-        // Conceptos
         (async () => {
           const conceptosCollRef = collection(db, `condominios/${selectedCondominio.id}/conceptos_gasto`);
           const refDate = billingPeriod.referenceDate;
@@ -286,7 +283,6 @@ export default function EmisionRecibosGeneralesPage() {
             return creacion && c.frecuencia === 'eliminar_al_facturar' && creacion >= startOfBillingMonth && creacion <= endOfMonth(refDate);
           });
         })(),
-        // Recibos ya guardados para el mes actual
         (async () => {
           const recibosPath = `condominios/${selectedCondominio.id}/recibos/${billingPeriod.yearMonth}/departamentos`;
           const snapshot = await getDocs(collection(db, recibosPath));
@@ -294,7 +290,6 @@ export default function EmisionRecibosGeneralesPage() {
           snapshot.forEach(doc => data[doc.id] = doc.data() as any);
           return data;
         })(),
-        // Todos los departamentos (eficiente)
         (async () => {
           const deptosQuery = collectionGroup(db, 'departamentos');
           const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
@@ -307,18 +302,18 @@ export default function EmisionRecibosGeneralesPage() {
               unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
               etapaNombre: data.etapaNombre, torreNombre: data.torreNombre,
               correo: data.correo, celular: data.celular,
+              lectura_actual_contometro: data.lectura_actual_contometro,
+              lectura_anterior_contometro: data.lectura_anterior_contometro,
               url_foto_lectura_actual: data.url_foto_lectura_actual, url_foto_lectura_anterior: data.url_foto_lectura_anterior,
               participacion: data.participacion?.toString(),
             } as DepartamentoInfoPDF;
           });
         })(),
-        // Todas las deudas históricas
         (async () => {
             const historicalReceiptsRef = collectionGroup(db, `recibos_historicos`);
             const q = firestoreQuery(historicalReceiptsRef, where('condominioIdAplicable', '==', selectedCondominio.id), where('estado', '==', 'Vencido'));
             return await getDocs(q);
         })(),
-        // Todos los saldos a favor históricos
         (async () => {
             const historicalFavorsRef = collectionGroup(db, `recibos_historicos`);
             const q = firestoreQuery(historicalFavorsRef, where('condominioIdAplicable', '==', selectedCondominio.id), where('estado', '==', 'aFavor'));
@@ -326,7 +321,6 @@ export default function EmisionRecibosGeneralesPage() {
         })()
       ]);
 
-      // Step 2: Process data in memory
       const debtsMap = new Map<string, number>();
       historicalDebts.forEach(doc => {
           const data = doc.data();
@@ -348,7 +342,6 @@ export default function EmisionRecibosGeneralesPage() {
            }
       });
 
-      // Step 3: Calculate receipt for each department
       const calculosRecibos = allDeptsData.map(depto => {
         let precioM3: number | null = null;
         for (const suministro of suministrosDataMap.values()) {
@@ -740,11 +733,10 @@ export default function EmisionRecibosGeneralesPage() {
             fechaVencimiento: dueDate ? Timestamp.fromDate(dueDate) : Timestamp.now(),
             fechaInicioMorosidad: morosidadDate ? Timestamp.fromDate(morosidadDate) : null,
             fechaCorte: corteDate ? Timestamp.fromDate(corteDate) : null,
-            montoTotal: receiptDetails.subtotalMesSoles, // CORRECTED: Use subtotal of the month
+            montoTotal: receiptDetails.subtotalMesSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
             conceptosAplicados: [
                 ...receiptDetails.conceptosAplicados,
-                // These are added for display purposes in historical view, but not part of the base amount
                 ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ concepto: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal.toFixed(2) }] : []),
                 ...(receiptDetails.saldoAFavorTotal > 0 ? [{ concepto: 'Saldo a Favor', monto: `-${receiptDetails.saldoAFavorTotal.toFixed(2)}` }] : [])
             ],
