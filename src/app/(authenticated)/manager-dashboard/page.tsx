@@ -505,7 +505,7 @@ export default function ManagerDashboardPage() {
 
   const canManageCondominios = React.useMemo(() => {
     if (currentUserRole === 'gerente') return true;
-    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit === true) return true;
+    if (currentUserRole === 'supervisor' && privileges?.condominio?.edit) return true;
     return false;
   }, [currentUserRole, privileges]);
 
@@ -514,7 +514,7 @@ export default function ManagerDashboardPage() {
   const handleNextTutorialPage = () => setCurrentTutorialPage(prev => Math.min(prev + 1, tutorialPages.length - 1));
   const handlePrevTutorialPage = () => setCurrentTutorialPage(prev => Math.max(prev - 1, 0));
 
-  const { activeUsers, suspendedUsers } = React.useMemo(() => {
+  const userGroups = React.useMemo(() => {
     const active: RegisteredUser[] = [];
     const suspended: RegisteredUser[] = [];
     allRegisteredUsers.forEach(user => {
@@ -524,17 +524,21 @@ export default function ManagerDashboardPage() {
         active.push(user);
       }
     });
-    return { activeUsers, suspendedUsers };
+    return { activeUsers: active, suspendedUsers: suspended };
   }, [allRegisteredUsers]);
 
+  const { activeUsers, suspendedUsers } = userGroups;
+
+  const activeUsersMemo = React.useMemo(() => activeUsers, [activeUsers]);
+
   const groupedUsers = React.useMemo(() => {
-    return activeUsers.reduce((acc, user) => {
+    return activeUsersMemo.reduce((acc, user) => {
         const roleKey = user.role || 'otros';
         if (!acc[roleKey]) acc[roleKey] = [];
         acc[roleKey].push(user);
         return acc;
     }, {} as Record<UserRoleType | string, RegisteredUser[]>);
-  }, [activeUsers]);
+  }, [activeUsersMemo]);
 
   const displayOrder: UserRoleType[] = ["gerente", "supervisor", "administrador", "agente_lecturas", "propietario"];
 
@@ -757,3 +761,5 @@ export default function ManagerDashboardPage() {
     </ProtectedRouteClient>
   );
 }
+
+    
