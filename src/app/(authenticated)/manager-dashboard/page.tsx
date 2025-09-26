@@ -1,14 +1,15 @@
+
 "use client";
 
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { User, ShieldAlert, UserCheck, UserX, Building, Coins, Droplets, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2 } from "lucide-react"; // Loader2 importado
+import { User, ShieldAlert, UserCheck, UserX, Building, Coins, FileCog, UsersRound, Settings2, AlertTriangle, LayoutGrid, BarChart3, Megaphone, HelpCircle, BookOpenText, ExternalLink, Layers, Scroll, ArrowLeft, ArrowRight, Edit3, Trash2, Briefcase, Eye as EyeIcon, UserCog as AdminIcon, User as AgentIcon, Home, Loader2, Key as KeyIcon, FileText, Droplets, Receipt, Store } from "lucide-react";
 import { useAuth, type UserRoleType } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import * as React from "react";
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, Timestamp, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import Link from "next/link";
 import { useCondominio } from "@/contexts/CondominioContext";
 import {
@@ -36,6 +37,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
+
+// --- Type Definitions ---
+
+interface Privilege {
+  view: boolean;
+  edit: boolean;
+}
+
+export type Privileges = Record<string, Privilege>;
+
+interface PrivilegeConfig {
+  id: string;
+  label: string;
+  icon: React.ElementType;
+}
+
+const privilegeSections: PrivilegeConfig[] = [
+  { id: 'mi_edificio', label: 'Fechas Facturación', icon: CalendarDays },
+  { id: 'facturacion_agua', label: 'Registro Contómetro', icon: Droplets },
+  { id: 'facturacion_individual', label: 'Facturación Individual', icon: FileText },
+  { id: 'recibo_usuario', label: 'Recibo Usuario', icon: Scroll },
+  { id: 'otros_abonos', label: 'Proceso de Facturación', icon: Coins },
+  { id: 'mis_recibos', label: 'Pago de Recibos', icon: Receipt },
+  { id: 'contable', label: 'Módulo Contable', icon: BookCopy },
+  { id: 'alquiler_locales', label: 'Alquiler de Locales', icon: Store },
+  { id: 'zona_sum', label: 'Reservas (SUM)', icon: UsersRound },
+];
 
 interface PendingAdmin {
   id: string;
@@ -47,6 +76,7 @@ interface PendingAdmin {
 
 interface RegisteredUser extends PendingAdmin {
   role: UserRoleType;
+  privileges?: Privileges;
 }
 
 interface DashboardCardProps {
@@ -60,6 +90,8 @@ interface DashboardCardProps {
   buttonVariant?: "default" | "outline" | "secondary" | "ghost" | "link" | "destructive";
   disabled?: boolean;
 }
+
+// --- Components ---
 
 const DashboardCard: React.FC<DashboardCardProps> = ({ title, description, icon: Icon, link, buttonText, className, action, buttonVariant = "outline", disabled = false }) => (
   <Card className={cn("shadow-lg rounded-xl hover:shadow-2xl transition-shadow duration-300 flex flex-col", className)}>
@@ -228,9 +260,10 @@ const ROLE_ICONS: Record<UserRoleType | string, React.ElementType> = {
 
 const EDITABLE_ROLES: UserRoleType[] = ["supervisor", "administrador", "agente_lecturas", "propietario"];
 
+// --- Main Page Component ---
 
 export default function ManagerDashboardPage() {
-  const { user, role: currentUserRole } = useAuth();
+  const { user, role: currentUserRole, privileges } = useAuth();
   const { toast } = useToast();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const [pendingAdmins, setPendingAdmins] = React.useState<PendingAdmin[]>([]);
@@ -244,206 +277,182 @@ export default function ManagerDashboardPage() {
   // State for registered users management
   const [allRegisteredUsers, setAllRegisteredUsers] = React.useState<RegisteredUser[]>([]);
   const [isLoadingRegisteredUsers, setIsLoadingRegisteredUsers] = React.useState(true);
-  const [userToEditRole, setUserToEditRole] = React.useState<RegisteredUser | null>(null);
+  const [userToManage, setUserToManage] = React.useState<RegisteredUser | null>(null);
   const [isEditRoleDialogOpen, setIsEditRoleDialogOpen] = React.useState(false);
   const [selectedNewRoleForEdit, setSelectedNewRoleForEdit] = React.useState<UserRoleType | null>(null);
-  const [userToDelete, setUserToDelete] = React.useState<RegisteredUser | null>(null);
   const [isDeleteUserDialogOpen, setIsDeleteUserDialogOpen] = React.useState(false);
   const [deleteUserConfirmInput, setDeleteUserConfirmInput] = React.useState("");
   const [isProcessingUserAction, setIsProcessingUserAction] = React.useState(false);
 
+  // State for Privileges Dialog
+  const [isPrivilegesDialogOpen, setIsPrivilegesDialogOpen] = React.useState(false);
+  const [currentPrivileges, setCurrentPrivileges] = React.useState<Privileges>({});
+  const [isSavingPrivileges, setIsSavingPrivileges] = React.useState(false);
+
   const isGerente = currentUserRole === 'gerente';
 
   const fetchPendingAdmins = React.useCallback(async () => {
-    if (!isGerente) {
-      setIsLoadingPendingAdmins(false);
-      setPendingAdmins([]);
-      return;
-    }
+    if (!isGerente) { setIsLoadingPendingAdmins(false); setPendingAdmins([]); return; }
     setIsLoadingPendingAdmins(true);
     try {
       const q = query(collection(db, "users"), where("role", "==", "pending_approval"));
       const querySnapshot = await getDocs(q);
-      const fetchedAdmins: PendingAdmin[] = [];
-      querySnapshot.forEach((docSnap) => {
-        const data = docSnap.data();
-        fetchedAdmins.push({
-          id: docSnap.id,
-          email: data.email,
-          name: data.name || data.email.split('@')[0],
-          requestDate: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toLocaleDateString() : 'N/A',
-          requestedRole: data.requestedRole as PendingAdmin['requestedRole']
-        });
-      });
-      setPendingAdmins(fetchedAdmins);
-    } catch (error) {
-      console.error("Error loading pending admins:", error);
-      toast({ title: "Error al Cargar Aprobaciones", variant: "destructive" });
-    } finally {
-      setIsLoadingPendingAdmins(false);
-    }
+      setPendingAdmins(querySnapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data() as Omit<PendingAdmin, 'id'>
+      })));
+    } catch (error) { toast({ title: "Error al Cargar Aprobaciones", variant: "destructive" }); } 
+    finally { setIsLoadingPendingAdmins(false); }
   }, [toast, isGerente]);
 
   const fetchAllRegisteredUsers = React.useCallback(async () => {
-    if (!isGerente) {
-        setIsLoadingRegisteredUsers(false);
-        setAllRegisteredUsers([]);
-        return;
-    }
     setIsLoadingRegisteredUsers(true);
     try {
-        const usersRef = collection(db, "users");
-        // Query for users whose role is NOT 'pending_approval' and NOT 'rejected'
-        const q = query(usersRef, 
-            where("role", "not-in", ["pending_approval", "rejected"])
-        );
-        const querySnapshot = await getDocs(q);
-        const fetchedUsers: RegisteredUser[] = [];
-        querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            // Ensure only users with a valid, non-null role are included
-            if (data.role && data.role !== null) {
-                fetchedUsers.push({
-                    id: docSnap.id,
-                    email: data.email,
-                    name: data.name || data.email.split('@')[0],
-                    role: data.role as UserRoleType,
-                    requestDate: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toLocaleDateString() : 'N/A',
-                });
-            }
-        });
-        setAllRegisteredUsers(fetchedUsers);
-    } catch (error) {
-        console.error("Error fetching registered users:", error);
-        toast({ title: "Error al Cargar Usuarios", description: "No se pudieron obtener los usuarios registrados.", variant: "destructive" });
-    } finally {
+      let usersQuery;
+      if (isGerente) {
+        usersQuery = query(collection(db, "users"), where("role", "not-in", ["pending_approval", "rejected"]));
+      } else if (currentUserRole === 'supervisor') {
+        usersQuery = query(collection(db, "users"), where("role", "in", ["administrador", "agente_lecturas", "propietario"]));
+      } else {
+        setAllRegisteredUsers([]);
         setIsLoadingRegisteredUsers(false);
-    }
-  }, [toast, isGerente]);
+        return;
+      }
+      const querySnapshot = await getDocs(usersQuery);
+      setAllRegisteredUsers(querySnapshot.docs.map(docSnap => ({
+          id: docSnap.id,
+          ...docSnap.data()
+      } as RegisteredUser)));
+    } catch (error) { toast({ title: "Error al Cargar Usuarios", variant: "destructive" }); } 
+    finally { setIsLoadingRegisteredUsers(false); }
+  }, [toast, isGerente, currentUserRole]);
 
   React.useEffect(() => {
     fetchPendingAdmins();
     fetchAllRegisteredUsers();
   }, [fetchPendingAdmins, fetchAllRegisteredUsers]);
 
-
   const handleOpenApprovalDialog = (admin: PendingAdmin) => {
     setAdminToApprove(admin);
-    setSelectedFinalRoleForApproval(admin.requestedRole || 'administrador'); // Default to 'administrador' if requestedRole is missing
+    setSelectedFinalRoleForApproval(admin.requestedRole || 'administrador');
     setIsApprovalDialogOpen(true);
   };
-
+  
   const handleConfirmApproval = async () => {
-    if (!isGerente || !adminToApprove || !selectedFinalRoleForApproval ) {
-      toast({ title: "Error de Aprobación", description: "Rol final no válido o datos incompletos.", variant: "destructive" });
-      return;
-    }
-    // Validate that the selectedFinalRoleForApproval is one of the expected approval targets
-    if (!['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)) {
-         toast({ title: "Error de Aprobación", description: `El rol "${selectedFinalRoleForApproval}" no es un rol válido para aprobar.`, variant: "destructive" });
-        return;
-    }
-
+    if (!isGerente || !adminToApprove || !selectedFinalRoleForApproval) { toast({ title: "Error", variant: "destructive" }); return; }
+    if (!['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)) { toast({ title: "Error de Rol", variant: "destructive" }); return; }
     setIsProcessingUserAction(true);
     try {
-      const adminDocRef = doc(db, "users", adminToApprove.id);
-      await updateDoc(adminDocRef, { 
-        role: selectedFinalRoleForApproval, 
-        requestedRole: null // Clear the requestedRole field
-      });
-      setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminToApprove.id));
-      fetchAllRegisteredUsers(); // Refresh the list of registered users
-      toast({ title: "Usuario Aprobado", description: `${adminToApprove.email} aprobado como ${ROLE_DISPLAY_NAMES[selectedFinalRoleForApproval] || selectedFinalRoleForApproval}.` });
-    } catch (error) {
-      console.error("Error approving admin:", error);
-      toast({ title: "Error al Aprobar", variant: "destructive" });
-    } finally {
-      setIsApprovalDialogOpen(false);
-      setAdminToApprove(null);
-      setSelectedFinalRoleForApproval(null);
-      setIsProcessingUserAction(false);
-    }
+      await updateDoc(doc(db, "users", adminToApprove.id), { role: selectedFinalRoleForApproval, requestedRole: null });
+      setPendingAdmins(prev => prev.filter(admin => admin.id !== adminToApprove.id));
+      fetchAllRegisteredUsers();
+      toast({ title: "Usuario Aprobado" });
+    } catch (error) { toast({ title: "Error al Aprobar", variant: "destructive" }); }
+    finally { setIsApprovalDialogOpen(false); setAdminToApprove(null); setSelectedFinalRoleForApproval(null); setIsProcessingUserAction(false); }
   };
-
-  const handleRejectAdmin = async (adminId: string, adminEmail: string) => {
+  
+  const handleRejectAdmin = async (adminId: string) => {
     if (!isGerente) return;
     setIsProcessingUserAction(true);
     try {
-      const adminDocRef = doc(db, "users", adminId);
-      await updateDoc(adminDocRef, { role: "rejected", requestedRole: null });
-      setPendingAdmins(prevAdmins => prevAdmins.filter(admin => admin.id !== adminId));
-      toast({ title: "Solicitud Rechazada", description: `Solicitud de ${adminEmail} rechazada.` });
-    } catch (error) {
-      console.error("Error rejecting admin:", error);
-      toast({ title: "Error al Rechazar", variant: "destructive" });
-    } finally {
-        setIsProcessingUserAction(false);
-    }
+      await updateDoc(doc(db, "users", adminId), { role: "rejected", requestedRole: null });
+      setPendingAdmins(prev => prev.filter(admin => admin.id !== adminId));
+      toast({ title: "Solicitud Rechazada" });
+    } catch (error) { toast({ title: "Error al Rechazar", variant: "destructive" }); }
+    finally { setIsProcessingUserAction(false); }
   };
 
   const handleOpenEditRoleDialog = (userToEdit: RegisteredUser) => {
-    if (!user || userToEdit.id === user.uid) { 
-        toast({ title: "Acción no permitida", description: "No puedes editar tu propio rol.", variant: "destructive" });
-        return;
-    }
-    setUserToEditRole(userToEdit);
+    if (user?.uid === userToEdit.id) { toast({ title: "Acción no permitida", description: "No puedes editar tu propio rol." }); return; }
+    setUserToManage(userToEdit);
     setSelectedNewRoleForEdit(userToEdit.role);
     setIsEditRoleDialogOpen(true);
   };
 
   const handleConfirmEditRole = async () => {
-    if (!isGerente || !userToEditRole || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)) {
-        toast({ title: "Error de Edición de Rol", description: "Rol seleccionado no válido o datos incompletos.", variant: "destructive" });
-        return;
-    }
+    if (!isGerente || !userToManage || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)) { toast({ title: "Error de Edición", variant: "destructive" }); return; }
     setIsProcessingUserAction(true);
     try {
-        const userDocRef = doc(db, "users", userToEditRole.id);
-        await updateDoc(userDocRef, { role: selectedNewRoleForEdit });
-        fetchAllRegisteredUsers(); // Refresh list
-        toast({ title: "Rol Actualizado", description: `El rol de ${userToEditRole.email} ha sido cambiado a ${ROLE_DISPLAY_NAMES[selectedNewRoleForEdit] || selectedNewRoleForEdit}.` });
-    } catch (error) {
-        console.error("Error updating user role:", error);
-        toast({ title: "Error al Actualizar Rol", variant: "destructive" });
-    } finally {
-        setIsEditRoleDialogOpen(false);
-        setUserToEditRole(null);
-        setSelectedNewRoleForEdit(null);
-        setIsProcessingUserAction(false);
-    }
+      await updateDoc(doc(db, "users", userToManage.id), { role: selectedNewRoleForEdit });
+      fetchAllRegisteredUsers();
+      toast({ title: "Rol Actualizado" });
+    } catch (error) { toast({ title: "Error al Actualizar Rol", variant: "destructive" }); }
+    finally { setIsEditRoleDialogOpen(false); setUserToManage(null); setSelectedNewRoleForEdit(null); setIsProcessingUserAction(false); }
   };
 
   const handleOpenDeleteUserDialog = (userToDelete: RegisteredUser) => {
-     if (!user || userToDelete.id === user.uid) {
-        toast({ title: "Acción no permitida", description: "No puedes eliminar tu propia cuenta.", variant: "destructive" });
-        return;
-    }
-    setUserToDelete(userToDelete);
+    if (user?.uid === userToDelete.id) { toast({ title: "Acción no permitida", description: "No puedes eliminar tu propia cuenta." }); return; }
+    setUserToManage(userToDelete);
     setIsDeleteUserDialogOpen(true);
     setDeleteUserConfirmInput("");
   };
 
   const handleConfirmDeleteUser = async () => {
-    if (!isGerente || !userToDelete || deleteUserConfirmInput.toLowerCase() !== 'eliminar') {
-        toast({ title: "Error de Eliminación", description: "Confirmación incorrecta o datos incompletos.", variant: "destructive" });
-        return;
-    }
+    if (!isGerente || !userToManage || deleteUserConfirmInput.toLowerCase() !== 'eliminar') { toast({ title: "Error de Eliminación", variant: "destructive" }); return; }
     setIsProcessingUserAction(true);
     try {
-        const userDocRef = doc(db, "users", userToDelete.id);
-        await deleteDoc(userDocRef);
-        fetchAllRegisteredUsers(); // Refresh list
-        toast({ title: "Usuario Eliminado", description: `El usuario ${userToDelete.email} ha sido eliminado del sistema.` });
+      await deleteDoc(doc(db, "users", userToManage.id));
+      fetchAllRegisteredUsers();
+      toast({ title: "Usuario Eliminado" });
+    } catch (error) { toast({ title: "Error al Eliminar Usuario", variant: "destructive" }); }
+    finally { setIsDeleteUserDialogOpen(false); setUserToManage(null); setDeleteUserConfirmInput(""); setIsProcessingUserAction(false); }
+  };
+  
+  const handleOpenPrivilegesDialog = async (userToManage: RegisteredUser) => {
+    setUserToManage(userToManage);
+    const userDocRef = doc(db, "users", userToManage.id);
+    const docSnap = await getDoc(userDocRef);
+    const existingPrivileges = docSnap.exists() ? docSnap.data().privileges || {} : {};
+
+    const initialPrivileges: Privileges = {};
+    privilegeSections.forEach(section => {
+        initialPrivileges[section.id] = {
+            view: existingPrivileges[section.id]?.view ?? true, // Default to true if undefined
+            edit: existingPrivileges[section.id]?.edit ?? false, // Default to false if undefined
+        };
+    });
+     // Special default for manager-dashboard
+    if (existingPrivileges['manager-dashboard'] === undefined) {
+        initialPrivileges['manager-dashboard'] = { view: false, edit: false };
+    }
+
+
+    setCurrentPrivileges(initialPrivileges);
+    setIsPrivilegesDialogOpen(true);
+  };
+  
+  const handlePrivilegeChange = (sectionId: string, type: 'view' | 'edit', value: boolean) => {
+    const newPrivileges = { ...currentPrivileges };
+    if (!newPrivileges[sectionId]) {
+      newPrivileges[sectionId] = { view: false, edit: false };
+    }
+    newPrivileges[sectionId][type] = value;
+    if (type === 'edit' && value) {
+      newPrivileges[sectionId].view = true;
+    }
+    if (type === 'view' && !value) {
+      newPrivileges[sectionId].edit = false;
+    }
+    setCurrentPrivileges(newPrivileges);
+  };
+
+  const handleSavePrivileges = async () => {
+    if (!userToManage) return;
+    setIsSavingPrivileges(true);
+    try {
+        const userDocRef = doc(db, "users", userToManage.id);
+        await setDoc(userDocRef, { privileges: currentPrivileges }, { merge: true });
+        toast({ title: "Privilegios Guardados", description: `Se actualizaron los permisos para ${userToManage.email}.` });
+        fetchAllRegisteredUsers(); // Refresh to get latest privileges data
     } catch (error) {
-        console.error("Error deleting user:", error);
-        toast({ title: "Error al Eliminar Usuario", variant: "destructive" });
+        toast({ title: "Error al Guardar", description: "No se pudieron guardar los privilegios.", variant: "destructive" });
     } finally {
-        setIsDeleteUserDialogOpen(false);
-        setUserToDelete(null);
-        setDeleteUserConfirmInput("");
-        setIsProcessingUserAction(false);
+        setIsSavingPrivileges(false);
+        setIsPrivilegesDialogOpen(false);
+        setUserToManage(null);
     }
   };
+
 
   const isAnyFunctionDisabled = !selectedCondominio;
   const handleNextTutorialPage = () => setCurrentTutorialPage(prev => Math.min(prev + 1, tutorialPages.length - 1));
@@ -451,17 +460,14 @@ export default function ManagerDashboardPage() {
 
   const groupedUsers = React.useMemo(() => {
     return allRegisteredUsers.reduce((acc, user) => {
-        const roleKey = user.role || 'otros'; // Group users with null/undefined roles under 'otros'
-        if (!acc[roleKey]) {
-            acc[roleKey] = [];
-        }
+        const roleKey = user.role || 'otros';
+        if (!acc[roleKey]) acc[roleKey] = [];
         acc[roleKey].push(user);
         return acc;
     }, {} as Record<UserRoleType | string, RegisteredUser[]>);
   }, [allRegisteredUsers]);
 
   const displayOrder: UserRoleType[] = ["gerente", "supervisor", "administrador", "agente_lecturas", "propietario"];
-
 
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
@@ -474,9 +480,8 @@ export default function ManagerDashboardPage() {
 
         {/* Condominio Activo y Guía Rápida */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Condominio Activo */}
           {isLoadingCondominio ? (
-            <Card className="shadow-lg rounded-2xl p-6 text-center lg:col-span-1"><UserX className="mx-auto h-10 w-10 text-muted-foreground animate-pulse" /><p className="text-muted-foreground mt-2">Cargando estado del condominio...</p></Card>
+            <Card className="shadow-lg rounded-2xl p-6 text-center lg:col-span-1"><Loader2 className="mx-auto h-10 w-10 text-muted-foreground animate-pulse" /><p className="text-muted-foreground mt-2">Cargando estado del condominio...</p></Card>
           ) : selectedCondominio ? (
             <Card className="shadow-lg rounded-2xl border-2 border-primary/50 bg-primary/5 lg:col-span-1">
               <CardHeader><CardTitle className="text-xl text-primary flex items-center gap-2"><Building className="h-6 w-6" />Condominio Activo: {selectedCondominio.nombre}</CardTitle><CardDescription className="text-primary/80">{selectedCondominio.direccion}</CardDescription></CardHeader>
@@ -488,7 +493,6 @@ export default function ManagerDashboardPage() {
               <Link href="/condominio" className="mt-3 inline-block"><Button variant="outline" className="rounded-lg border-amber-500 text-amber-700 hover:bg-amber-100">Ir a Gestión de Condominios</Button></Link>
             </Card>
           )}
-          {/* Guía Rápida */}
           <Card className="shadow-lg rounded-2xl lg:col-span-1">
             <CardHeader><CardTitle className="text-xl text-accent-foreground flex items-center gap-2"><BookOpenText className="h-6 w-6 text-accent" />Guía Rápida</CardTitle><CardDescription className="text-accent-foreground/80">Aprende a usar las funciones principales de CorperuOne.</CardDescription></CardHeader>
             <CardContent><p className="text-xs text-muted-foreground text-justify mb-3">Consulta el tutorial paso a paso para configurar tu condominio, registrar consumos, gestionar la facturación y personalizar la aplicación.</p></CardContent>
@@ -496,7 +500,6 @@ export default function ManagerDashboardPage() {
           </Card>
         </div>
 
-        {/* Tutorial Dialog */}
         <Dialog open={isTutorialOpen} onOpenChange={setIsTutorialOpen}>
             <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col"><DialogHeader><DialogTitle className="text-2xl">Guía Rápida: {tutorialPages[currentTutorialPage].title}</DialogTitle><DialogDescription>Página {currentTutorialPage + 1} de {tutorialPages.length}</DialogDescription></DialogHeader><div className="flex-1 min-h-0 overflow-y-auto p-4">{tutorialPages[currentTutorialPage].content}</div><DialogFooter className="pt-2 flex-col sm:flex-row sm:justify-between"><div className="flex gap-2"><Button variant="outline" onClick={handlePrevTutorialPage} disabled={currentTutorialPage === 0} className="rounded-lg"><ArrowLeft className="mr-2 h-4 w-4"/> Anterior</Button><Button onClick={handleNextTutorialPage} disabled={currentTutorialPage === tutorialPages.length - 1} className="rounded-lg">Siguiente <ArrowRight className="ml-2 h-4 w-4"/></Button></div><DialogClose asChild><Button variant="outline" className="rounded-lg mt-2 sm:mt-0">Cerrar Tutorial</Button></DialogClose></DialogFooter></DialogContent>
         </Dialog>
@@ -506,7 +509,6 @@ export default function ManagerDashboardPage() {
             <DashboardCard title="Comunicados" description="Envía anuncios y notificaciones a los residentes del condominio. (Próximamente)" icon={Megaphone} buttonText="Gestionar Comunicados" buttonVariant="outline" disabled={true} />
         </div>
 
-        {/* Aprobaciones Pendientes (Solo Gerente) */}
         {isGerente && (
           <Card className="shadow-lg w-full rounded-2xl">
             <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3"><ShieldAlert className="h-5 w-5 text-primary" /><CardTitle className="text-base font-semibold">Aprobaciones de Roles Pendientes</CardTitle></CardHeader>
@@ -519,66 +521,50 @@ export default function ManagerDashboardPage() {
                         <p className="text-sm font-medium text-foreground">{admin.name || 'Sin nombre'}</p>
                         <p className="text-xs text-muted-foreground">{admin.email}</p>
                         {admin.requestedRole && (<p className="text-xs text-muted-foreground/80">Solicitó rol: <span className="font-medium text-foreground/90">{ROLE_DISPLAY_NAMES[admin.requestedRole] || admin.requestedRole}</span></p>)}
-                        {admin.requestDate && (<p className="text-[10px] text-muted-foreground/80">Solicitado: {admin.requestDate}</p>)}
                     </div><div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
                         <Button onClick={() => handleOpenApprovalDialog(admin)} size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserCheck className="mr-1.5 h-3.5 w-3.5" />Aprobar</Button>
-                        <Button onClick={() => handleRejectAdmin(admin.id, admin.email)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserX className="mr-1.5 h-3.5 w-3.5" />Rechazar</Button>
+                        <Button onClick={() => handleRejectAdmin(admin.id)} size="sm" variant="outline" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><UserX className="mr-1.5 h-3.5 w-3.5" />Rechazar</Button>
                     </div></div></Card>
                   ))}
                 </div>)}
             </CardContent>
           </Card>
         )}
-         {/* Gestión de Usuarios Registrados (Solo Gerente) */}
-        {isGerente && (
+        
+        {(isGerente || (currentUserRole === 'supervisor' && privileges?.['manager-dashboard']?.edit)) && (
             <Card className="shadow-lg w-full rounded-2xl mt-4">
                 <CardHeader className="flex flex-row items-center gap-2 px-4 pt-4 pb-3">
                     <UsersRound className="h-5 w-5 text-primary" />
                     <CardTitle className="text-base font-semibold">Gestión de Usuarios Registrados</CardTitle>
                 </CardHeader>
                 <CardContent className="px-4 pb-4 space-y-4">
-                    {isLoadingRegisteredUsers ? (
-                        <p className="text-xs text-muted-foreground text-center py-3">Cargando usuarios registrados...</p>
-                    ) : allRegisteredUsers.length === 0 ? (
-                        <p className="text-xs text-muted-foreground text-center py-3">No hay usuarios registrados (además de los pendientes).</p>
-                    ) : (
-                        displayOrder.map(roleKey => {
+                    {isLoadingRegisteredUsers ? ( <p className="text-xs text-muted-foreground text-center py-3">Cargando usuarios...</p>
+                    ) : allRegisteredUsers.length === 0 ? ( <p className="text-xs text-muted-foreground text-center py-3">No hay usuarios registrados.</p>
+                    ) : ( displayOrder.map(roleKey => {
                             const usersInRole = groupedUsers[roleKey];
                             if (!usersInRole || usersInRole.length === 0) return null;
                             const RoleIcon = ROLE_ICONS[roleKey] || User;
                             return (
                                 <Card key={roleKey} className="rounded-xl overflow-hidden shadow-md">
-                                    <CardHeader className="bg-muted/50 p-3">
-                                        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                                            <RoleIcon className="h-4 w-4 text-muted-foreground" />
-                                            {ROLE_DISPLAY_NAMES[roleKey] || roleKey} ({usersInRole.length})
-                                        </CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="p-0">
-                                        <div className="max-h-60 overflow-y-auto">
+                                    <CardHeader className="bg-muted/50 p-3"><CardTitle className="text-sm font-semibold flex items-center gap-2"><RoleIcon className="h-4 w-4 text-muted-foreground" />{ROLE_DISPLAY_NAMES[roleKey] || roleKey} ({usersInRole.length})</CardTitle></CardHeader>
+                                    <CardContent className="p-0"><div className="max-h-60 overflow-y-auto">
                                             {usersInRole.map(u => (
                                                 <div key={u.id} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 p-3 border-b last:border-b-0">
-                                                    <div>
-                                                        <p className="text-sm font-medium text-foreground">{u.name}</p>
-                                                        <p className="text-xs text-muted-foreground">{u.email}</p>
-                                                        <p className="text-[10px] text-muted-foreground/80">ID: {u.id}</p>
-                                                    </div>
+                                                    <div><p className="text-sm font-medium text-foreground">{u.name}</p><p className="text-xs text-muted-foreground">{u.email}</p></div>
                                                     <div className="flex gap-2 mt-2 sm:mt-0 flex-shrink-0">
-                                                        {user && u.id !== user.uid && EDITABLE_ROLES.includes(u.role || "") && u.role !== 'gerente' && ( 
-                                                          <Button onClick={() => handleOpenEditRoleDialog(u)} variant="outline" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}>
-                                                              <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Editar Rol
-                                                          </Button>
+                                                        {isGerente && u.role === 'supervisor' && (
+                                                            <Button onClick={() => handleOpenPrivilegesDialog(u)} variant="secondary" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><KeyIcon className="mr-1.5 h-3.5 w-3.5" />Privilegios</Button>
                                                         )}
-                                                        {user && u.id !== user.uid && u.role !== 'gerente' && ( 
-                                                            <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}>
-                                                                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar
-                                                            </Button>
+                                                        {isGerente && user && u.id !== user.uid && EDITABLE_ROLES.includes(u.role || "") && u.role !== 'gerente' && ( 
+                                                          <Button onClick={() => handleOpenEditRoleDialog(u)} variant="outline" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Edit3 className="mr-1.5 h-3.5 w-3.5" /> Editar Rol</Button>
+                                                        )}
+                                                        {isGerente && user && u.id !== user.uid && u.role !== 'gerente' && ( 
+                                                            <Button onClick={() => handleOpenDeleteUserDialog(u)} variant="destructive" size="sm" className="rounded-md text-xs py-1 h-auto" disabled={isProcessingUserAction}><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Eliminar</Button>
                                                         )}
                                                     </div>
                                                 </div>
                                             ))}
-                                        </div>
-                                    </CardContent>
+                                    </div></CardContent>
                                 </Card>
                             );
                         })
@@ -588,70 +574,64 @@ export default function ManagerDashboardPage() {
         )}
       </div>
 
-      {/* Diálogo de Aprobación */}
-      {adminToApprove && (
+      {isGerente && adminToApprove && (
         <Dialog open={isApprovalDialogOpen} onOpenChange={setIsApprovalDialogOpen}>
-          <DialogContent><DialogHeader><DialogTitle>Aprobar Usuario: {adminToApprove.email}</DialogTitle>
-            <DialogDescription>Confirma el rol final para este usuario. Solicitó: <strong className="text-foreground">{ROLE_DISPLAY_NAMES[adminToApprove.requestedRole || ''] || adminToApprove.requestedRole || 'No especificado'}</strong>.</DialogDescription>
-          </DialogHeader><div className="py-4 space-y-2"><Label htmlFor="final-role-select-approval">Asignar Rol Final</Label>
-            <Select value={selectedFinalRoleForApproval || ""} onValueChange={(value) => setSelectedFinalRoleForApproval(value as UserRoleType)}>
-              <SelectTrigger id="final-role-select-approval"><SelectValue placeholder="Seleccionar rol final" /></SelectTrigger>
-              <SelectContent>
-                {['supervisor', 'administrador', 'agente_lecturas'].map(r => (
-                    <SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select></div><DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose>
-            <Button onClick={handleConfirmApproval} disabled={isProcessingUserAction || !selectedFinalRoleForApproval || !['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)}>
-                {isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Confirmar Aprobación
-            </Button>
-          </DialogFooter></DialogContent>
+          <DialogContent><DialogHeader><DialogTitle>Aprobar Usuario: {adminToApprove.email}</DialogTitle><DialogDescription>Confirma el rol final para este usuario. Solicitó: <strong className="text-foreground">{ROLE_DISPLAY_NAMES[adminToApprove.requestedRole || ''] || 'No especificado'}</strong>.</DialogDescription></DialogHeader>
+          <div className="py-4 space-y-2"><Label htmlFor="final-role-select-approval">Asignar Rol Final</Label>
+            <Select value={selectedFinalRoleForApproval || ""} onValueChange={(value) => setSelectedFinalRoleForApproval(value as UserRoleType)}><SelectTrigger id="final-role-select-approval"><SelectValue placeholder="Rol final" /></SelectTrigger>
+              <SelectContent>{['supervisor', 'administrador', 'agente_lecturas'].map(r => (<SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>))}</SelectContent>
+            </Select></div>
+            <DialogFooter><DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose><Button onClick={handleConfirmApproval} disabled={isProcessingUserAction || !selectedFinalRoleForApproval || !['supervisor', 'administrador', 'agente_lecturas'].includes(selectedFinalRoleForApproval)}>{isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar</Button></DialogFooter>
+          </DialogContent>
         </Dialog>
       )}
 
-      {/* Diálogo Editar Rol de Usuario Registrado */}
-      {userToEditRole && (
+      {isGerente && userToManage && (
         <Dialog open={isEditRoleDialogOpen} onOpenChange={setIsEditRoleDialogOpen}>
-            <DialogContent>
-                <DialogHeader><DialogTitle>Editar Rol de: {userToEditRole.email}</DialogTitle>
-                <DialogDescription>Selecciona el nuevo rol para este usuario.</DialogDescription></DialogHeader>
-                <div className="py-4 space-y-2">
-                    <Label htmlFor="edit-role-select">Nuevo Rol</Label>
-                    <Select value={selectedNewRoleForEdit || ""} onValueChange={(value) => setSelectedNewRoleForEdit(value as UserRoleType)}>
-                        <SelectTrigger id="edit-role-select"><SelectValue placeholder="Seleccionar nuevo rol" /></SelectTrigger>
-                        <SelectContent>
-                            {EDITABLE_ROLES.map(r => (
-                                <SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>
-                            ))}
-                        </SelectContent>
+            <DialogContent><DialogHeader><DialogTitle>Editar Rol de: {userToManage.email}</DialogTitle><DialogDescription>Selecciona el nuevo rol.</DialogDescription></DialogHeader>
+                <div className="py-4 space-y-2"><Label htmlFor="edit-role-select">Nuevo Rol</Label>
+                    <Select value={selectedNewRoleForEdit || ""} onValueChange={(value) => setSelectedNewRoleForEdit(value as UserRoleType)}><SelectTrigger id="edit-role-select"><SelectValue /></SelectTrigger>
+                        <SelectContent>{EDITABLE_ROLES.map(r => (<SelectItem key={r} value={r}>{ROLE_DISPLAY_NAMES[r] || r}</SelectItem>))}</SelectContent>
                     </Select>
                 </div>
-                <DialogFooter>
-                    <DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose>
-                    <Button onClick={handleConfirmEditRole} disabled={isProcessingUserAction || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)}>
-                        {isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Guardar Cambios
-                    </Button>
-                </DialogFooter>
+                <DialogFooter><DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingUserAction}>Cancelar</Button></DialogClose><Button onClick={handleConfirmEditRole} disabled={isProcessingUserAction || !selectedNewRoleForEdit || !EDITABLE_ROLES.includes(selectedNewRoleForEdit)}>{isProcessingUserAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Guardar</Button></DialogFooter>
+            </DialogContent>
+        </Dialog>
+      )}
+      
+      {isGerente && userToManage && (
+        <Dialog open={isPrivilegesDialogOpen} onOpenChange={setIsPrivilegesDialogOpen}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader><DialogTitle>Gestionar Privilegios para Supervisor</DialogTitle><DialogDescription>Controla el acceso de <strong>{userToManage.email}</strong> a las diferentes secciones.</DialogDescription></DialogHeader>
+                <div className="py-2 max-h-[60vh] overflow-y-auto space-y-3 pr-2">
+                    {privilegeSections.map((section) => {
+                        const privilege = currentPrivileges[section.id] || { view: false, edit: false };
+                        const Icon = section.icon;
+                        return (
+                            <div key={section.id} className="p-3 border rounded-lg flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <Icon className="h-5 w-5 text-muted-foreground"/>
+                                    <span className="text-sm font-medium">{section.label}</span>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                    <div className="flex items-center gap-1.5"><Checkbox id={`view-${section.id}`} checked={privilege.view} onCheckedChange={(checked) => handlePrivilegeChange(section.id, 'view', !!checked)} disabled={privilege.edit} /><Label htmlFor={`view-${section.id}`} className="text-xs">Ver</Label></div>
+                                    <div className="flex items-center gap-1.5"><Checkbox id={`edit-${section.id}`} checked={privilege.edit} onCheckedChange={(checked) => handlePrivilegeChange(section.id, 'edit', !!checked)} /><Label htmlFor={`edit-${section.id}`} className="text-xs">Editar</Label></div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <DialogFooter><DialogClose asChild><Button type="button" variant="outline" disabled={isSavingPrivileges}>Cancelar</Button></DialogClose><Button onClick={handleSavePrivileges} disabled={isSavingPrivileges}>{isSavingPrivileges ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}Aplicar Cambios</Button></DialogFooter>
             </DialogContent>
         </Dialog>
       )}
 
-      {/* Diálogo Eliminar Usuario Registrado */}
-      {userToDelete && (
+      {isGerente && userToManage && (
           <AlertDialog open={isDeleteUserDialogOpen} onOpenChange={setIsDeleteUserDialogOpen}>
             <AlertDialogPrimContent>
-              <AlertDialogPrimHeader><AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive"/>¿Confirmar Eliminación de Usuario?</AlertDialogPrimTitle>
-                <AlertDialogPrimDescription asChild><div className="text-justify space-y-2"><div>Estás a punto de eliminar al usuario <strong className="text-foreground">{userToDelete.email}</strong>. Esta acción <strong className="text-destructive">no se puede deshacer</strong> y eliminará su registro del sistema.</div><div>Para confirmar, escribe <strong className="text-foreground">eliminar</strong> abajo.</div></div></AlertDialogPrimDescription>
-              </AlertDialogPrimHeader>
-              <div className="py-2"><Label htmlFor="delete-user-confirm-input" className="sr-only">Confirmar eliminación</Label><Input id="delete-user-confirm-input" placeholder='Escribe "eliminar"' value={deleteUserConfirmInput} onChange={(e) => setDeleteUserConfirmInput(e.target.value)} disabled={isProcessingUserAction} className="border-destructive focus:ring-destructive/50"/></div>
-              <AlertDialogPrimFooter><AlertDialogCancel onClick={() => setIsDeleteUserDialogOpen(false)} disabled={isProcessingUserAction}>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={handleConfirmDeleteUser} disabled={deleteUserConfirmInput.toLowerCase() !== "eliminar" || isProcessingUserAction} className={buttonVariants({ variant: "destructive" })}>
-                  {isProcessingUserAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}Eliminar Usuario
-                </AlertDialogAction>
-              </AlertDialogPrimFooter>
+              <AlertDialogPrimHeader><AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-6 w-6 text-destructive"/>Confirmar Eliminación</AlertDialogPrimTitle><AlertDialogPrimDescription>Estás a punto de eliminar a <strong className="text-foreground">{userToManage.email}</strong>. Escribe <strong className="text-foreground">eliminar</strong> para confirmar.</AlertDialogPrimDescription></AlertDialogPrimHeader>
+              <div className="py-2"><Input placeholder='Escribe "eliminar"' value={deleteUserConfirmInput} onChange={(e) => setDeleteUserConfirmInput(e.target.value)} disabled={isProcessingUserAction} /></div>
+              <AlertDialogPrimFooter><AlertDialogCancel disabled={isProcessingUserAction}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleConfirmDeleteUser} disabled={deleteUserConfirmInput.toLowerCase() !== "eliminar" || isProcessingUserAction} className={buttonVariants({ variant: "destructive" })}>{isProcessingUserAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}Eliminar</AlertDialogAction></AlertDialogPrimFooter>
             </AlertDialogPrimContent>
           </AlertDialog>
       )}

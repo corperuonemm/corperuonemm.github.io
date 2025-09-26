@@ -14,13 +14,15 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, Timestamp, updateDoc } from 'firebase/firestore'; 
 import { useToast } from '@/hooks/use-toast';
+import type { Privileges } from '@/app/(authenticated)/manager-dashboard/page';
 
 export type UserRoleType = 'gerente' | 'supervisor' | 'administrador' | 'agente_lecturas' | 'propietario' | 'pending_approval' | 'rejected' | null;
 
 export interface AuthContextType {
   user: User | null;
-  loading: boolean; // Represents initial auth state resolution
+  loading: boolean;
   role: UserRoleType;
+  privileges: Privileges | null;
   signInUser: (email: string, pass: string) => Promise<User | null>;
   signOutUser: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -38,11 +40,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true); 
   const [role, setRole] = useState<UserRoleType>(null);
+  const [privileges, setPrivileges] = useState<Privileges | null>(null);
   const router = useRouter();
   const { toast } = useToast();
 
-  const determineRole = useCallback(async (fbUser: User | null): Promise<UserRoleType> => {
-    if (!fbUser || !fbUser.email) return null;
+  const fetchUserSessionData = useCallback(async (fbUser: User | null): Promise<{role: UserRoleType, privileges: Privileges | null}> => {
+    if (!fbUser || !fbUser.email) return { role: null, privileges: null };
 
     try {
       const userDocRef = doc(db, "users", fbUser.uid);
@@ -50,90 +53,68 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (userDocSnap.exists()) {
         const userData = userDocSnap.data();
-        return userData.role as UserRoleType;
+        return {
+            role: userData.role as UserRoleType,
+            privileges: userData.privileges || null
+        };
       } else {
-        console.warn(`No user document found in Firestore for UID: ${fbUser.uid}. Defaulting role to null.`);
-        return null; 
+        console.warn(`No user document found in Firestore for UID: ${fbUser.uid}. Defaulting role and privileges to null.`);
+        return { role: null, privileges: null };
       }
     } catch (error) {
-      console.error("Error fetching user role from Firestore:", error);
+      console.error("Error fetching user session data from Firestore:", error);
       toast({
-        title: "Error al Cargar Rol",
-        description: "No se pudo determinar tu rol desde Firestore. Intenta recargar la página o contacta a soporte.",
+        title: "Error al Cargar Sesión",
+        description: "No se pudo cargar la información de tu rol y privilegios.",
         variant: "destructive"
       });
-      return null; 
+      return { role: null, privileges: null };
     }
   }, [toast]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
-        const userRole = await determineRole(fbUser); 
+        const { role: userRole, privileges: userPrivileges } = await fetchUserSessionData(fbUser); 
         setUser(fbUser); 
         setRole(userRole); 
+        setPrivileges(userPrivileges);
       } else {
         setUser(null);
         setRole(null);
+        setPrivileges(null);
       }
       setLoading(false); 
     });
     return () => unsubscribe();
-  }, [determineRole]);
+  }, [fetchUserSessionData]);
 
   const signInUser = async (email: string, pass: string): Promise<User | null> => {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, pass);
-      const determinedRoleForToast = await determineRole(userCredential.user);
+      const { role: determinedRoleForToast } = await fetchUserSessionData(userCredential.user);
 
       if (determinedRoleForToast === 'pending_approval') {
-        toast({ 
-          title: "Acceso Pendiente", 
-          description: "Tu cuenta está pendiente de aprobación por un gerente.", 
-          variant: "default"
-        });
+        toast({ title: "Acceso Pendiente", description: "Tu cuenta está pendiente de aprobación por un gerente." });
       } else if (determinedRoleForToast === 'rejected') {
-        toast({ 
-          title: "Acceso Denegado", 
-          description: "Tu solicitud de cuenta ha sido rechazada.", 
-          variant: "destructive" 
-        });
+        toast({ title: "Acceso Denegado", description: "Tu solicitud de cuenta ha sido rechazada.", variant: "destructive" });
       } else if (determinedRoleForToast === null && userCredential.user.email) {
-         toast({
-          title: "Problema con la Cuenta",
-          description: `No se pudo verificar el estado de tu cuenta (${userCredential.user.email}). Por favor, contacta a soporte.`,
-          variant: "destructive",
-        });
+         toast({ title: "Problema con la Cuenta", description: `No se pudo verificar el estado de tu cuenta (${userCredential.user.email}).`, variant: "destructive"});
       } else if (['gerente', 'administrador', 'supervisor', 'agente_lecturas', 'propietario'].includes(determinedRoleForToast as string) ) {
         toast({ title: "Inicio de Sesión Exitoso", description: `¡Bienvenido de nuevo!` });
       } else {
-         toast({ title: "Inicio de Sesión Completado", description: "No tienes un rol asignado para acceder a funciones específicas." });
+         toast({ title: "Inicio de Sesión Completado", description: "No tienes un rol asignado." });
       }
       return userCredential.user;
 
     } catch (error: any) {
       console.error("Login error:", error);
       let errorMessage = "No se pudo iniciar sesión. Por favor, verifica tus credenciales.";
-      let errorTitle = "Error al Iniciar Sesión";
-
-      if (error.code) {
-        console.error("Firebase Auth Error Code:", error.code);
-      }
-
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
-        errorMessage = "Credenciales incorrectas. Verifica tu correo y contraseña.";
-      } else if (error.code === 'auth/too-many-requests') {
-        errorMessage = "Demasiados intentos fallidos. Intenta más tarde.";
-      } else if (error.code === 'auth/network-request-failed') {
-        errorMessage = "Error de red. Verifica tu conexión a internet e inténtalo de nuevo.";
-      } else if (error.code === 'auth/visibility-check-was-unavailable') {
-        errorTitle = "Error de Conexión con Firebase";
-        errorMessage = "Firebase no pudo realizar una comprobación interna (visibility-check-was-unavailable). Por favor, inténtalo de nuevo. Si el problema persiste, revisa tu conexión y la configuración del proyecto Firebase, o contacta a soporte.";
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
+      if (error.code === 'auth/invalid-credential') errorMessage = "Credenciales incorrectas.";
+      else if (error.code === 'auth/too-many-requests') errorMessage = "Demasiados intentos fallidos. Intenta más tarde.";
+      else if (error.code === 'auth/network-request-failed') errorMessage = "Error de red. Verifica tu conexión.";
       
-      toast({ title: errorTitle, description: errorMessage, variant: "destructive" });
+      toast({ title: "Error al Iniciar Sesión", description: errorMessage, variant: "destructive" });
       return null; 
     }
   };
@@ -142,9 +123,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       await signOut(auth);
       router.push('/login'); 
-      toast({ title: "Sesión Cerrada", description: "Has cerrado sesión exitosamente." });
+      toast({ title: "Sesión Cerrada" });
     } catch (error: any) {
-      console.error("Sign out error:", error);
       toast({ title: "Error al Cerrar Sesión", description: error.message, variant: "destructive" });
     }
   };
@@ -152,10 +132,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const sendPasswordReset = async (email: string) => {
     try {
       await firebaseSendPasswordResetEmail(auth, email);
-      toast({ title: "Correo de Restablecimiento Enviado", description: "Revisa tu bandeja de entrada para ver las instrucciones." });
-    } catch (error: any)
-{
-      console.error("Password reset error:", error);
+      toast({ title: "Correo de Restablecimiento Enviado" });
+    } catch (error: any) {
       toast({ title: "Error al Restablecer Contraseña", description: error.message, variant: "destructive" });
       throw error;
     }
@@ -168,74 +146,57 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     managerKey?: string
   ): Promise<{ success: boolean; user?: User | null; error?: string }> => {
     if (selectedRole === 'gerente' && managerKey !== "9898") {
-      toast({ title: "Error de Registro", description: "Clave de Gerente incorrecta.", variant: "destructive" });
       return { success: false, error: "Clave de Gerente incorrecta." };
     }
     if (selectedRole === 'propietario') {
-      toast({ title: "Registro Deshabilitado", description: "El registro de propietarios no está disponible en este momento.", variant: "default" });
       return { success: false, error: "Registro de propietarios deshabilitado." };
     }
 
-    let userCredential;
     try {
-      userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+      const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const newUser = userCredential.user;
       let userRoleInFirestore: UserRoleType = null;
       let successMessage = "";
       let requestedRoleForApproval: Extract<UserRoleType, "supervisor" | "administrador" | "agente_lecturas"> | undefined = undefined;
 
-      if (selectedRole === 'administrador' || selectedRole === 'supervisor' || selectedRole === 'agente_lecturas') { 
+      if (['administrador', 'supervisor', 'agente_lecturas'].includes(selectedRole)) { 
         userRoleInFirestore = 'pending_approval';
-        requestedRoleForApproval = selectedRole;
-        successMessage = `Tu cuenta de ${selectedRole} ha sido creada y está pendiente de aprobación por un gerente.`;
+        requestedRoleForApproval = selectedRole as any;
+        successMessage = `Tu cuenta de ${selectedRole} ha sido creada y está pendiente de aprobación.`;
       } else if (selectedRole === 'gerente') {
         userRoleInFirestore = 'gerente';
         successMessage = "Tu cuenta de gerente ha sido creada exitosamente.";
       }
 
-
       if (newUser && newUser.email && userRoleInFirestore) {
-        const userDocRef = doc(db, "users", newUser.uid);
-        await setDoc(userDocRef, {
+        await setDoc(doc(db, "users", newUser.uid), {
           uid: newUser.uid,
           email: newUser.email,
           role: userRoleInFirestore,
-          requestedRole: requestedRoleForApproval || null, // FIX: Ensure value is not undefined
+          requestedRole: requestedRoleForApproval || null,
           name: newUser.email.split('@')[0] || 'Usuario',
           createdAt: Timestamp.fromDate(new Date()),
         });
         toast({ title: "Cuenta Creada", description: successMessage });
       } else {
-        throw new Error("No se pudo crear el perfil de usuario en Firestore. El objeto newUser o su email es nulo, o el rol no es válido.");
+        throw new Error("No se pudo crear el perfil de usuario en Firestore.");
       }
       
       await signOut(auth); 
       return { success: true, user: newUser };
 
     } catch (error: any) {
-      console.error("Sign up error:", error);
       let errorMessage = "No se pudo crear la cuenta.";
-      if (error.code === 'auth/email-already-in-use') {
-        errorMessage = "Este correo electrónico ya está registrado.";
-      } else if (error.code === 'auth/weak-password') {
-        errorMessage = "La contraseña es demasiado débil. Debe tener al menos 6 caracteres.";
-      } else if (error.code === 'auth/invalid-email') {
-        errorMessage = "El formato del correo electrónico no es válido.";
-      } else if (error.code === 'auth/network-request-failed') {
-        errorMessage = "Error de red. Verifica tu conexión e inténtalo de nuevo.";
-      } else if (error.message?.includes("Firestore")) {
-        errorMessage = `Error al guardar perfil: ${error.message}. La cuenta de autenticación podría haberse creado. Intenta iniciar sesión o contacta a soporte.`;
-        if (userCredential && userCredential.user) {
-            await signOut(auth); 
-        }
-      }
+      if (error.code === 'auth/email-already-in-use') errorMessage = "Este correo ya está en uso.";
+      else if (error.code === 'auth/weak-password') errorMessage = "La contraseña debe tener al menos 6 caracteres.";
+      
       toast({ title: "Error al Crear Cuenta", description: errorMessage, variant: "destructive" });
       return { success: false, error: errorMessage };
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, role, signInUser, signOutUser, sendPasswordReset, signUpUser }}>
+    <AuthContext.Provider value={{ user, loading, role, privileges, signInUser, signOutUser, sendPasswordReset, signUpUser }}>
       {children}
     </AuthContext.Provider>
   );

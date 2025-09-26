@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/sidebar";
 import type { MenuGroup } from '@/app/(authenticated)/layout';
 import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import type { Privileges } from '@/app/(authenticated)/manager-dashboard/page';
 
 interface SidebarMenuItemsProps {
   menuConfig: MenuGroup[];
@@ -24,11 +25,9 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
   currentPathname,
   onItemClick,
 }) => {
-  const { loading: authLoading, role } = useAuth(); // Get loading state and role
+  const { loading: authLoading, role, privileges } = useAuth();
 
   if (authLoading) {
-    // Render skeleton loaders based on a typical menu structure
-    // Adjust the number of skeletons to match your menu approximately
     return (
       <>
         <SidebarMenu className="space-y-1">
@@ -53,17 +52,33 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
     );
   }
 
-  // Filter menu based on role after loading is complete
+  // Filter menu based on role and privileges after loading is complete
   const filteredMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
-    if (group.condition === undefined || (role && group.condition(role))) {
-      acc.push({
-        ...group,
-        items: group.items,
+    let groupVisible = group.condition === undefined || (role && group.condition(role));
+
+    if (groupVisible) {
+      const filteredItems = group.items.filter(item => {
+        const itemVisibleByRole = item.condition === undefined || (role && item.condition(role));
+        if (!itemVisibleByRole) return false;
+
+        // Supervisor specific privilege check
+        if (role === 'supervisor') {
+          // Extract privilege ID from href, e.g., '/facturacion-agua' -> 'facturacion_agua'
+          const privilegeId = item.href.substring(1).replace(/-/g, '_');
+          // If a privilege is defined for this ID, the user must have 'view' permission.
+          // If no privilege is defined at all for this ID, we deny access by default.
+          return privileges?.[privilegeId]?.view === true;
+        }
+
+        return true; // Visible for other roles if their role condition passes
       });
+
+      if (filteredItems.length > 0) {
+        acc.push({ ...group, items: filteredItems });
+      }
     }
     return acc;
   }, []);
-
 
   return (
     <>
