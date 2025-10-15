@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button';
 import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
+import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -730,10 +730,27 @@ export default function EmisionRecibosGeneralesPage() {
         
         const { url_foto_lectura_actual, url_foto_lectura_anterior, ...deptoInfoToSaveRaw } = deptoInfo;
         const deptoInfoToSave = {
-          ...deptoInfoToSaveRaw,
-          lectura_actual_contometro: deptoInfo.lectura_actual_contometro ?? null,
-          lectura_anterior_contometro: deptoInfo.lectura_anterior_contometro ?? null,
-          participacion: deptoInfo.participacion ?? null,
+          id: deptoInfoToSaveRaw.id || null,
+          etapaId: deptoInfoToSaveRaw.etapaId || null,
+          torreId: deptoInfoToSaveRaw.torreId || null,
+          nombreCliente: deptoInfoToSaveRaw.nombreCliente || null,
+          numeroDepto: deptoInfoToSaveRaw.numeroDepto || null,
+          unidades: deptoInfoToSaveRaw.unidades || null,
+          etapaNombre: deptoInfoToSaveRaw.etapaNombre || null,
+          torreNombre: deptoInfoToSaveRaw.torreNombre || null,
+          correo: deptoInfoToSaveRaw.correo || null,
+          celular: deptoInfoToSaveRaw.celular || null,
+          lectura_actual_contometro: deptoInfoToSaveRaw.lectura_actual_contometro ?? null,
+          lectura_anterior_contometro: deptoInfoToSaveRaw.lectura_anterior_contometro ?? null,
+          participacion: deptoInfoToSaveRaw.participacion ?? null,
+          etapaNombreTitularCuenta: deptoInfoToSaveRaw.etapaNombreTitularCuenta || null,
+          etapaBancoRecaudacion: deptoInfoToSaveRaw.etapaBancoRecaudacion || null,
+          etapaCuentaRecaudacion: deptoInfoToSaveRaw.etapaCuentaRecaudacion || null,
+          etapaCci: deptoInfoToSaveRaw.etapaCci || null,
+          torreNombreTitularCuenta: deptoInfoToSaveRaw.torreNombreTitularCuenta || null,
+          torreBancoRecaudacion: deptoInfoToSaveRaw.torreBancoRecaudacion || null,
+          torreCuentaRecaudacion: deptoInfoToSaveRaw.torreCuentaRecaudacion || null,
+          torreCci: deptoInfoToSaveRaw.torreCci || null,
         };
 
         const dataToSave = {
