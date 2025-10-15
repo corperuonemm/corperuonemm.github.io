@@ -5,7 +5,7 @@ import type React from 'react';
 
 interface CargoItem {
   concepto: string;
-  monto: string;
+  monto: number;
 }
 
 interface SeccionCargosProps {
@@ -31,7 +31,7 @@ const SeccionCargos: React.FC<SeccionCargosProps> = ({ cargos, subtotalMes }) =>
               cargos.map((cargo, index) => (
                 <tr key={index} className={`border-b border-border hover:bg-muted/30 print:border-gray-300 ${index === cargos.length -1 ? 'last:border-b-0' : ''}`}>
                   <td className="p-1 sm:p-1.5 border-r border-border print:border-gray-300">{cargo.concepto}</td>
-                  <td className="p-1 sm:p-1.5 text-right">{cargo.monto}</td>
+                  <td className="p-1 sm:p-1.5 text-right">{cargo.monto.toFixed(2)}</td>
                 </tr>
               ))
             ) : (

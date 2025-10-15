@@ -36,7 +36,7 @@ export interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
   precioAguaM3Aplicado: number | null;
-  conceptosAplicados: CargoItem[]; // Changed to CargoItem
+  conceptosAplicados: { nombre: string; monto: number }[]; // Changed monto to number
   subtotalMesSoles: number;
   deudaAnteriorTotal: number;
   saldoAFavorTotal: number;
@@ -367,9 +367,9 @@ export default function EmisionRecibosGeneralesPage() {
         const consumoAguaM3 = (typeof depto.lectura_actual_contometro === 'number' && typeof depto.lectura_anterior_contometro === 'number') ? Math.max(0, depto.lectura_actual_contometro - depto.lectura_anterior_contometro) : 0;
         const costoAguaSoles = precioM3 !== null ? consumoAguaM3 * precioM3 : 0;
         
-        const conceptosDelMes: CargoItem[] = [];
+        const conceptosDelMes: { nombre: string; monto: number }[] = [];
         if (costoAguaSoles > 0 && precioM3 !== null) {
-          conceptosDelMes.push({ concepto: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles.toFixed(2) });
+          conceptosDelMes.push({ nombre: `Consumo de agua (${consumoAguaM3.toFixed(3)} m³ @ S/. ${precioM3.toFixed(3)}/m³)`, monto: costoAguaSoles });
         }
         
         conceptosDelPeriodo.forEach(concepto => {
@@ -393,11 +393,11 @@ export default function EmisionRecibosGeneralesPage() {
             if (concepto.tipoConcepto === 'suministro_energia' && concepto.numeroSuministro) {
                 nombreConceptoDisplay += ` (Suministro: ${concepto.numeroSuministro})`;
             }
-            conceptosDelMes.push({ concepto: nombreConceptoDisplay, monto: montoConceptoParaDepto.toFixed(2) });
+            conceptosDelMes.push({ nombre: nombreConceptoDisplay, monto: montoConceptoParaDepto });
           }
         });
         
-        const subtotalMesSoles = conceptosDelMes.reduce((sum, cargo) => sum + parseFloat(cargo.monto), 0);
+        const subtotalMesSoles = conceptosDelMes.reduce((sum, cargo) => sum + cargo.monto, 0);
         
         const compositeId = `${depto.etapaId}-${depto.torreId}-${depto.id}`;
         const deudaAnteriorTotal = debtsMap.get(compositeId) || 0;
@@ -453,7 +453,7 @@ export default function EmisionRecibosGeneralesPage() {
               total: `${consumoAguaM3.toFixed(3)} m³`,
               totalNumerico: consumoAguaM3,
           },
-          cargosDelMes: item.conceptosAplicados,
+          cargosDelMes: item.conceptosAplicados.map(c => ({...c, monto: c.monto.toFixed(2)})),
           subtotalMes: item.subtotalMesSoles,
           deudaAnterior: item.deudaAnteriorTotal,
           saldoAFavor: item.saldoAFavorTotal,
@@ -463,7 +463,7 @@ export default function EmisionRecibosGeneralesPage() {
           lugaresDePago: lugaresDePago,
       };
 
-      const pdfDoc = await generateReciboPDF(pdfData);
+      const pdfDoc = await generateReciboPDF(pdfData as any);
       if (!pdfDoc) throw new Error("La generación de PDF falló.");
       
       const pdfBlob = pdfDoc.output('blob');
@@ -641,7 +641,7 @@ export default function EmisionRecibosGeneralesPage() {
           nombreCliente: item.deptoInfo.nombreCliente,
           numeroDepto: item.deptoInfo.numeroDepto,
           montoTotal: item.montoTotalReciboSoles,
-          conceptos: item.conceptosAplicados.map(c => ({ nombre: c.concepto, monto: parseFloat(c.monto) })),
+          conceptos: item.conceptosAplicados.map(c => ({ nombre: c.concepto, monto: c.monto })),
         };
 
         const response = await fetch('/api/sendBrevoEmail', {
@@ -729,6 +729,7 @@ export default function EmisionRecibosGeneralesPage() {
         );
         
         const { url_foto_lectura_actual, url_foto_lectura_anterior, ...deptoInfoToSaveRaw } = deptoInfo;
+        
         const deptoInfoToSave = {
           id: deptoInfoToSaveRaw.id || null,
           etapaId: deptoInfoToSaveRaw.etapaId || null,
@@ -767,8 +768,8 @@ export default function EmisionRecibosGeneralesPage() {
             consumoAguaM3: receiptDetails.consumoAguaM3,
             conceptosAplicados: [
                 ...receiptDetails.conceptosAplicados,
-                ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ concepto: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal.toFixed(2) }] : []),
-                ...(receiptDetails.saldoAFavorTotal > 0 ? [{ concepto: 'Saldo a Favor', monto: `-${receiptDetails.saldoAFavorTotal.toFixed(2)}` }] : [])
+                ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ concepto: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal }] : []),
+                ...(receiptDetails.saldoAFavorTotal > 0 ? [{ concepto: 'Saldo a Favor', monto: -receiptDetails.saldoAFavorTotal }] : [])
             ],
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
