@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { FileDown, Mail, Loader2, ShieldAlert, FileText as ExcelIcon } from "lucide-react";
+import { FileDown, Mail, Loader2, ShieldAlert, FileText as ExcelIcon, AlertTriangle, DownloadCloud } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CalculoReciboItem } from '@/app/(authenticated)/otros-abonos/page';
 
@@ -53,6 +53,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
   cierreMesData,
 }) => {
   const [isCierreDialogOpen, setIsCierreDialogOpen] = useState(false);
+  const [isGeneratePdfsConfirmOpen, setIsGeneratePdfsConfirmOpen] = useState(false);
   
   const disableCierreButton = useMemo(() => {
     return isMonthClosed || isClosingMonth || isGeneratingAll || isNotifyingAll || resumen.numeroRecibos === 0 || !emissionDateHasPassed;
@@ -80,7 +81,7 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
               <p className="text-sm text-muted-foreground mb-3 flex-grow">
                 Crea todos los archivos PDF para los recibos que están en estado "Pendiente". ({resumen.recibosPendientes} pendientes)
               </p>
-              <Button onClick={handleGenerateAllPdfs} disabled={isMonthClosed || isGeneratingAll || isNotifyingAll || isLoading || resumen.recibosPendientes === 0} className="mt-auto">
+              <Button onClick={() => setIsGeneratePdfsConfirmOpen(true)} disabled={isMonthClosed || isGeneratingAll || isNotifyingAll || isLoading || resumen.recibosPendientes === 0} className="mt-auto">
                 {isGeneratingAll ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
                 {isGeneratingAll ? `Generando... (${generationProgress}/${generationTotal})` : `Generar PDFs Pendientes`}
               </Button>
@@ -100,19 +101,25 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
             </div>
           </div>
           
-           <div className="p-4 border rounded-lg space-y-3">
-              <h3 className="font-semibold">Descargas y Reportes</h3>
+           <Card className="p-4 border-2 border-primary/40 rounded-lg space-y-3 bg-primary/5 shadow-inner">
+              <h3 className="font-semibold flex items-center gap-2 text-primary">
+                <DownloadCloud className="h-6 w-6"/>
+                Descargas y Reportes
+              </h3>
+               <p className="text-sm text-primary/80">
+                Esta es la sección recomendada para descargar archivos consolidados.
+              </p>
               <div className="flex flex-col sm:flex-row gap-2">
-                <Button onClick={onOpenDownloadDialog} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                <Button onClick={onOpenDownloadDialog} variant="default" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
                    <FileDown className="mr-2 h-4 w-4" />
                   Descargar Consolidado PDF
                 </Button>
-                 <Button onClick={handleDownloadExcelReport} variant="outline" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
+                 <Button onClick={handleDownloadExcelReport} variant="secondary" disabled={isMonthClosed || isGeneratingAll || isLoading || cierreMesData.length === 0}>
                   <ExcelIcon className="mr-2 h-4 w-4" />
                   Descargar Reporte Excel
                 </Button>
               </div>
-           </div>
+           </Card>
 
           <div className="p-4 border-2 border-destructive/50 rounded-lg bg-destructive/5">
             <h3 className="font-semibold text-destructive flex items-center gap-2">
@@ -172,6 +179,31 @@ const ProcesoFacturacion: React.FC<ProcesoFacturacionProps> = ({
         </CardContent>
       </Card>
       
+      <AlertDialog open={isGeneratePdfsConfirmOpen} onOpenChange={setIsGeneratePdfsConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              ¿Confirmar Generación de PDFs?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción <strong>generará los archivos PDF en el servidor</strong>, pero <strong>NO</strong> los descargará a tu computadora.
+              <br/><br/>
+              El propósito principal es preparar los PDFs para que puedan ser enviados por correo electrónico en el 'Paso 2'.
+              <br/><br/>
+              Si tu objetivo es descargar un archivo con todos los recibos, utiliza la opción <strong>"Descargar Consolidado PDF"</strong> en la sección "Descargas y Reportes".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isGeneratingAll}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleGenerateAllPdfs} disabled={isGeneratingAll}>
+              {isGeneratingAll && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Sí, Entendido y Generar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={isCierreDialogOpen} onOpenChange={setIsCierreDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
