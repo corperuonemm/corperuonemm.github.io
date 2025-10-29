@@ -143,7 +143,7 @@ const DialogoDescargaPdf: React.FC<DialogoDescargaPdfProps> = ({ isOpen, onOpenC
               total: `${(item.consumoAguaM3 ?? 0) .toFixed(3)} m³`,
               totalNumerico: item.consumoAguaM3 ?? 0,
             },
-            cargosDelMes: item.conceptosAplicados,
+            cargosDelMes: (item.conceptosAplicados || []).map(c => ({ concepto: c.nombre, monto: c.monto })),
             subtotalMes: item.subtotalMesSoles,
             deudaAnterior: item.deudaAnteriorTotal,
             saldoAFavor: item.saldoAFavorTotal,
