@@ -118,7 +118,9 @@ export default function SignUpForm() {
   const currentEmailLength = form.watch("email")?.length || 0;
   const actualPasswordFocus = isPasswordFocused || isConfirmPasswordFocused;
 
-  const isFormDisabledForPropietario = selectedRole === 'propietario' && !selectedCondominioId;
+  // Now, the button will be disabled if role is 'propietario'
+  const isFormDisabled = authLoading || isSubmitting || selectedRole === 'propietario';
+
 
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
     if (!showInternalRolesOptions && values.role !== "propietario") {
@@ -370,7 +372,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
-                          disabled={isFormDisabledForPropietario}
+                          disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -394,7 +396,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => setIsPasswordFocused(false)}
-                           disabled={isFormDisabledForPropietario}
+                           disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -418,7 +420,7 @@ export default function SignUpForm() {
                           className="pl-10"
                            onFocus={() => setIsConfirmPasswordFocused(true)}
                            onBlur={() => setIsConfirmPasswordFocused(false)}
-                           disabled={isFormDisabledForPropietario}
+                           disabled={selectedRole === 'propietario'}
                         />
                       </FormControl>
                     </div>
@@ -454,9 +456,12 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || isFormDisabledForPropietario}>
+                <Button type="submit" className="w-full" disabled={isFormDisabled}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
+                 {selectedRole === 'propietario' && (
+                    <p className="text-xs text-center mt-2 text-destructive">El registro de propietarios está temporalmente deshabilitado.</p>
+                )}
               </div>
             </form>
           </Form>
@@ -507,3 +512,5 @@ export default function SignUpForm() {
     </>
   );
 }
+
+    
