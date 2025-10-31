@@ -47,6 +47,7 @@ import { Separator } from '@/components/ui/separator';
 import HistorialPagosDialog, { type Pago } from '@/components/mis-recibos/HistorialPagosDialog'; // Import new component
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import EstadoSummaryCard from '@/components/mis-recibos/EstadoSummaryCard';
 
 // --- Type Definitions ---
 interface Adjustment {
@@ -389,6 +390,22 @@ export default function MisRecibosPage() {
     setSortOption("alfabetico");
     setStatusFilter("all");
   };
+
+  const summaryData = useMemo(() => {
+    if (statusFilter === 'all' || filteredAndSortedRecibos.length === 0) {
+        return null;
+    }
+    const count = filteredAndSortedRecibos.length;
+    let totalAmount = 0;
+    if (['Vencido', 'Moroso', 'Corte', 'aFavor'].includes(statusFilter)) {
+        totalAmount = filteredAndSortedRecibos.reduce((sum, group) => sum + group.deudaTotalNeta, 0);
+    }
+    return {
+        count,
+        totalAmount,
+        status: statusFilter as StatusFilterOption,
+    };
+  }, [filteredAndSortedRecibos, statusFilter]);
 
 
   const handleOpenPagoDialog = (deptoInfo: DeptoInfo, recibosDeuda: ReceiptInfo[], saldosAFavorDisponibles: ReceiptInfo[], totalDeudaSeleccionada: number) => { 
@@ -1005,6 +1022,8 @@ export default function MisRecibosPage() {
               </CardContent>
             </Card>
 
+            {summaryData && <EstadoSummaryCard summary={summaryData} />}
+
             <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Recibos de Condominio</CardTitle><CardDescription>Historial de recibos para {selectedCondominio?.nombre || 'el condominio seleccionado'}.</CardDescription></CardHeader>
               <CardContent>{isLoadingRecibos || isLoadingCondominio ? ( <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando recibos...</p></div>) : filteredAndSortedRecibos.length === 0 ? (<p className="text-center text-muted-foreground py-10">No hay recibos que coincidan con los filtros.</p>) : (
                 <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado</TableHead><TableHead className="text-right">Deuda / Saldo Neto</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
@@ -1045,7 +1064,8 @@ export default function MisRecibosPage() {
                     </TableBody>
                 </Table></div>)}
               </CardContent></Card>
-          </>)}
+          </>
+        )}
       </div>
 
       <Dialog open={isPagoDialogOpen} onOpenChange={setIsPagoDialogOpen}>
@@ -1149,8 +1169,3 @@ export default function MisRecibosPage() {
     </ProtectedRouteClient>
   );
 }
-
-    
-
-    
-
