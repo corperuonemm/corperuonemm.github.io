@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing, BadgeInfo } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -106,6 +106,7 @@ interface BillingConfig {
 interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
 type SortOption = 'default' | 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor' | 'fecha-creacion';
+type StatusFilterOption = 'all' | 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor' | 'Anulado';
 
 
 // --- Zod Schemas ---
@@ -178,6 +179,7 @@ export default function MisRecibosPage() {
   const [selectedEtapa, setSelectedEtapa] = useState<string>("all");
   const [selectedTorre, setSelectedTorre] = useState<string>("all");
   const [sortOption, setSortOption] = useState<SortOption>('alfabetico');
+  const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all'); // New filter state
 
   // New state for overdue update
   const [overduePendingDocs, setOverduePendingDocs] = useState<DocumentReference[]>([]);
@@ -334,6 +336,9 @@ export default function MisRecibosPage() {
     if (selectedTorre !== 'all') {
         result = result.filter(g => g.deptoInfo.torreId === selectedTorre);
     }
+    if (statusFilter !== 'all') {
+        result = result.filter(g => g.receipts.some(r => r.estado === statusFilter));
+    }
     // Sorting
     switch (sortOption) {
         case 'deuda-asc': result.sort((a, b) => a.deudaTotalNeta - b.deudaTotalNeta); break;
@@ -351,13 +356,14 @@ export default function MisRecibosPage() {
             result.sort((a, b) => a.primeraFechaGeneracion.toMillis() - b.primeraFechaGeneracion.toMillis()); break; 
     }
     return result;
-  }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, sortOption]);
+  }, [groupedRecibos, searchTerm, selectedEtapa, selectedTorre, statusFilter, sortOption]);
   
   const handleResetFilters = () => {
     setSearchTerm("");
     setSelectedEtapa("all");
     setSelectedTorre("all");
     setSortOption("alfabetico");
+    setStatusFilter("all");
   };
 
 
@@ -947,10 +953,22 @@ export default function MisRecibosPage() {
 
             <Card className="shadow-lg rounded-2xl">
               <CardHeader><CardTitle>Filtros y Búsqueda</CardTitle></CardHeader>
-              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 items-end">
-                  <div className="space-y-1 md:col-span-2 lg:col-span-1"><Label htmlFor="search-depto">Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input id="search-depto" placeholder="Nombre o N° de Depto..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4 items-end">
+                  <div className="space-y-1"><Label htmlFor="search-depto">Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input id="search-depto" placeholder="Nombre, Depto, Etapa, Torre..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
                   <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
+                  <div className="space-y-1"><Label htmlFor="filter-status">Filtrar por Estado</Label><Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilterOption)}><SelectTrigger id="filter-status"><SelectValue/></SelectTrigger><SelectContent>
+                      <SelectItem value="all">Todos los Estados</SelectItem>
+                      <SelectItem value="Vencido">Vencido</SelectItem>
+                      <SelectItem value="Pendiente">Pendiente</SelectItem>
+                      <SelectItem value="Pagado">Pagado</SelectItem>
+                      <SelectItem value="Al día">Al día</SelectItem>
+                      <SelectItem value="aFavor">Con Saldo a Favor</SelectItem>
+                      <SelectItem value="Anulado">Anulado</SelectItem>
+                      <SelectItem value="Refinanciado">Refinanciado</SelectItem>
+                      <SelectItem value="Moroso">Moroso</SelectItem>
+                      <SelectItem value="Corte">En Corte</SelectItem>
+                  </SelectContent></Select></div>
                   <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
                       <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
                       <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
