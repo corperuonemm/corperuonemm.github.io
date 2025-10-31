@@ -30,7 +30,9 @@ export interface AuthContextType {
     email: string, 
     pass: string, 
     role: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, 
-    managerKey?: string
+    managerKey?: string,
+    condominioId?: string,
+    condominioNombre?: string
   ) => Promise<{ success: boolean; user?: User | null; error?: string }>;
 }
 
@@ -143,10 +145,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     email: string, 
     pass: string, 
     selectedRole: Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">, 
-    managerKey?: string
+    managerKey?: string,
+    condominioId?: string,
+    condominioNombre?: string
   ): Promise<{ success: boolean; user?: User | null; error?: string }> => {
     if (selectedRole === 'gerente' && managerKey !== "9898") {
       return { success: false, error: "Clave de Gerente incorrecta." };
+    }
+    if (selectedRole === 'propietario' && !condominioId) {
+      return { success: false, error: "Se debe seleccionar un condominio para el rol de Propietario." };
     }
 
     try {
@@ -169,14 +176,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
 
       if (newUser && newUser.email && userRoleInFirestore) {
-        await setDoc(doc(db, "users", newUser.uid), {
+        const userDocData: any = {
           uid: newUser.uid,
           email: newUser.email,
           role: userRoleInFirestore,
           requestedRole: requestedRoleForApproval || null,
           name: newUser.email.split('@')[0] || 'Usuario',
           createdAt: Timestamp.fromDate(new Date()),
-        });
+        };
+
+        if (userRoleInFirestore === 'propietario') {
+          userDocData.condominioId = condominioId;
+          userDocData.condominioNombre = condominioNombre;
+        }
+
+        await setDoc(doc(db, "users", newUser.uid), userDocData);
+
         toast({ title: "Cuenta Creada", description: successMessage });
       } else {
         throw new Error("No se pudo crear el perfil de usuario en Firestore.");

@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
-import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User, KeySquare } from "lucide-react";
+import { Mail, LockKeyhole, Shield, UserCog, Briefcase, ArrowLeft, Eye, User, KeySquare, Building } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
 import KossliSoftLogo from "@/components/KossliSoftLogo";
 import CatSVG from "@/components/CatSVG";
@@ -26,6 +26,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,17 +38,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/hooks/useAuth";
+import { useCondominio } from "@/contexts/CondominioContext";
 import type { UserRoleType } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
 
 const signUpFormSchema = z.object({
-  email: z.string().email({ message: "Dirección de correo electrónico inválida." })
-    .refine(email => {
-      if (email.startsWith('admin@') || email.endsWith('@admin.kosslisoft.com')) {
-        return true;
-      }
-      return true;
-    }, { message: "El email de administrador debe ser admin@example.com o tuemail@admin.kosslisoft.com (ejemplo)."}).optional(),
+  condominioId: z.string().optional(),
+  email: z.string().email({ message: "Dirección de correo electrónico inválida." }).optional(),
   password: z.string().min(6, { message: "La contraseña debe tener al menos 6 caracteres." }),
   confirmPassword: z.string().min(6, {message: "La confirmación de contraseña debe tener al menos 6 caracteres."}),
   role: z.enum(["gerente", "administrador", "supervisor", "agente_lecturas", "propietario"], { required_error: "Debes seleccionar un rol." }) as z.ZodType<Extract<UserRoleType, "gerente" | "administrador" | "supervisor" | "agente_lecturas" | "propietario">>,
@@ -67,12 +64,21 @@ const signUpFormSchema = z.object({
   path: ["managerKey"],
 })
 .refine((data) => {
+  if (data.role === 'propietario' && !data.condominioId) {
+    return false;
+  }
+  return true;
+}, {
+  message: "Debes seleccionar un condominio.",
+  path: ["condominioId"],
+})
+.refine((data) => {
   if (!data.email) {
     return false;
   }
   return true;
 }, {
-  message: "El correo electrónico es obligatorio para este rol.",
+  message: "El correo electrónico es obligatorio.",
   path: ["email"],
 });
 
@@ -80,6 +86,7 @@ const INTERNAL_ACCESS_KEY = "9898";
 
 export default function SignUpForm() {
   const { signUpUser, loading: authLoading } = useAuth();
+  const { allCondominios, isLoadingCondominio } = useCondominio();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
 
@@ -102,12 +109,16 @@ export default function SignUpForm() {
       confirmPassword: "",
       role: "propietario",
       managerKey: "",
+      condominioId: undefined,
     },
   });
 
   const selectedRole = form.watch("role");
+  const selectedCondominioId = form.watch("condominioId");
   const currentEmailLength = form.watch("email")?.length || 0;
   const actualPasswordFocus = isPasswordFocused || isConfirmPasswordFocused;
+
+  const isFormDisabledForPropietario = selectedRole === 'propietario' && !selectedCondominioId;
 
   async function onSubmit(values: z.infer<typeof signUpFormSchema>) {
     if (!showInternalRolesOptions && values.role !== "propietario") {
@@ -116,7 +127,15 @@ export default function SignUpForm() {
     }
     setIsSubmitting(true);
     try {
-      const result = await signUpUser(values.email!, values.password, values.role, values.managerKey);
+      const condominioSeleccionado = allCondominios.find(c => c.id === values.condominioId);
+      const result = await signUpUser(
+        values.email!, 
+        values.password, 
+        values.role, 
+        values.managerKey, 
+        values.condominioId,
+        condominioSeleccionado?.nombre
+      );
       if (result?.success) {
         router.push("/login");
       }
@@ -213,80 +232,7 @@ export default function SignUpForm() {
         <CardContent>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Correo Electrónico</FormLabel>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          placeholder="tu@correo.com"
-                          {...field}
-                          ref={emailInputRef}
-                          className="pl-10"
-                          onFocus={handleEmailFocus}
-                          onBlur={handleEmailBlur}
-                          disabled={false}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contraseña</FormLabel>
-                    <div className="relative">
-                      <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="••••••••"
-                          {...field}
-                          className="pl-10"
-                          onFocus={() => setIsPasswordFocused(true)}
-                          onBlur={() => setIsPasswordFocused(false)}
-                           disabled={false}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Confirmar Contraseña</FormLabel>
-                    <div className="relative">
-                      <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="••••••••"
-                          {...field}
-                          className="pl-10"
-                           onFocus={() => setIsConfirmPasswordFocused(true)}
-                           onBlur={() => setIsConfirmPasswordFocused(false)}
-                           disabled={false}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="space-y-2 pt-2">
+               <div className="space-y-2 pt-2">
                  <div className="flex items-center space-x-2">
                     <Switch
                         id="internal-roles-switch"
@@ -297,7 +243,7 @@ export default function SignUpForm() {
                         Registrar como Personal Interno (requiere clave)
                     </Label>
                  </div>
-                  {showInternalRolesOptions && (
+                  {showInternalRolesOptions ? (
                     <FormField
                         control={form.control}
                         name="role"
@@ -336,8 +282,7 @@ export default function SignUpForm() {
                         </FormItem>
                         )}
                     />
-                  )}
-                {!showInternalRolesOptions && (
+                  ) : (
                      <FormField
                         control={form.control}
                         name="role"
@@ -382,6 +327,106 @@ export default function SignUpForm() {
                  </FormDescription>
               </div>
 
+              {selectedRole === 'propietario' && (
+                <FormField
+                  control={form.control}
+                  name="condominioId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Seleccionar Condominio</FormLabel>
+                       <Select onValueChange={field.onChange} value={field.value} disabled={isLoadingCondominio}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder={isLoadingCondominio ? "Cargando condominios..." : "Elige tu condominio"} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {allCondominios.map(condo => (
+                              <SelectItem key={condo.id} value={condo.id!}>
+                                {condo.nombre}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Correo Electrónico</FormLabel>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <FormControl>
+                        <Input
+                          placeholder="tu@correo.com"
+                          {...field}
+                          ref={emailInputRef}
+                          className="pl-10"
+                          onFocus={handleEmailFocus}
+                          onBlur={handleEmailBlur}
+                          disabled={isFormDisabledForPropietario}
+                        />
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Contraseña</FormLabel>
+                    <div className="relative">
+                      <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="••••••••"
+                          {...field}
+                          className="pl-10"
+                          onFocus={() => setIsPasswordFocused(true)}
+                          onBlur={() => setIsPasswordFocused(false)}
+                           disabled={isFormDisabledForPropietario}
+                        />
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="confirmPassword"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Confirmar Contraseña</FormLabel>
+                    <div className="relative">
+                      <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="••••••••"
+                          {...field}
+                          className="pl-10"
+                           onFocus={() => setIsConfirmPasswordFocused(true)}
+                           onBlur={() => setIsConfirmPasswordFocused(false)}
+                           disabled={isFormDisabledForPropietario}
+                        />
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               {showInternalRolesOptions && selectedRole === "gerente" && (
                 <FormField
                   control={form.control}
@@ -409,7 +454,7 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting}>
+                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || isFormDisabledForPropietario}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
               </div>
