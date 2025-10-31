@@ -67,7 +67,7 @@ const signUpFormSchema = z.object({
   path: ["managerKey"],
 })
 .refine((data) => {
-  if ((data.role === "administrador" || data.role === "gerente" || data.role === "supervisor" || data.role === "agente_lecturas") && !data.email) {
+  if (!data.email) {
     return false;
   }
   return true;
@@ -114,10 +114,6 @@ export default function SignUpForm() {
         form.setError("role", { type: "manual", message: "Selecciona un rol válido o activa las opciones internas."});
         return;
     }
-    if (values.role === 'propietario') {
-      form.setError("role", { type: "manual", message: "El registro de propietarios no está habilitado en este momento."});
-      return;
-    }
     setIsSubmitting(true);
     try {
       const result = await signUpUser(values.email!, values.password, values.role, values.managerKey);
@@ -145,7 +141,7 @@ export default function SignUpForm() {
     { value: "administrador", label: "Administrador", icon: UserCog, internal: true },
     { value: "supervisor", label: "Supervisor", icon: Eye, internal: true },
     { value: "agente_lecturas", label: "Agente de Lecturas", icon: User, internal: true },
-    { value: "propietario", label: "Propietario (Próximamente)", icon: User, disabled: true, internal: false },
+    { value: "propietario", label: "Propietario", icon: User, disabled: false, internal: false },
   ];
 
   const handleInternalRolesSwitchChange = (checked: boolean) => {
@@ -233,7 +229,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={handleEmailFocus}
                           onBlur={handleEmailBlur}
-                          disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
+                          disabled={false}
                         />
                       </FormControl>
                     </div>
@@ -257,7 +253,7 @@ export default function SignUpForm() {
                           className="pl-10"
                           onFocus={() => setIsPasswordFocused(true)}
                           onBlur={() => setIsPasswordFocused(false)}
-                           disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
+                           disabled={false}
                         />
                       </FormControl>
                     </div>
@@ -281,7 +277,7 @@ export default function SignUpForm() {
                           className="pl-10"
                            onFocus={() => setIsConfirmPasswordFocused(true)}
                            onBlur={() => setIsConfirmPasswordFocused(false)}
-                           disabled={form.getValues("role") === 'propietario' && !showInternalRolesOptions}
+                           disabled={false}
                         />
                       </FormControl>
                     </div>
@@ -382,7 +378,7 @@ export default function SignUpForm() {
                     />
                 )}
                  <FormDescription className="text-xs pt-1">
-                    El rol de administrador requiere aprobación. Propietario no disponible aún.
+                    El rol de administrador, supervisor y agente de lecturas requiere aprobación de un gerente.
                  </FormDescription>
               </div>
 
@@ -413,7 +409,7 @@ export default function SignUpForm() {
                 />
               )}
               <div className="pt-4">
-                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting || (form.getValues("role") === 'propietario' && !showInternalRolesOptions)}>
+                <Button type="submit" className="w-full" disabled={authLoading || isSubmitting}>
                   {authLoading || isSubmitting ? "Creando Cuenta..." : "Crear Cuenta"}
                 </Button>
               </div>

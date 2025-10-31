@@ -148,9 +148,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (selectedRole === 'gerente' && managerKey !== "9898") {
       return { success: false, error: "Clave de Gerente incorrecta." };
     }
-    if (selectedRole === 'propietario') {
-      return { success: false, error: "Registro de propietarios deshabilitado." };
-    }
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
@@ -166,6 +163,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else if (selectedRole === 'gerente') {
         userRoleInFirestore = 'gerente';
         successMessage = "Tu cuenta de gerente ha sido creada exitosamente.";
+      } else if (selectedRole === 'propietario') {
+        userRoleInFirestore = 'propietario';
+        successMessage = "Tu cuenta de propietario ha sido creada exitosamente.";
       }
 
       if (newUser && newUser.email && userRoleInFirestore) {
