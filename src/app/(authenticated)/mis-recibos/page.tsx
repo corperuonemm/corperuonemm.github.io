@@ -93,6 +93,7 @@ interface GroupedReceipt {
   receipts: ReceiptInfo[];
   deudaTotalNeta: number; // Add this for sorting
   primeraFechaGeneracion: Timestamp; // For default sorting
+  estadoGeneral: ReceiptInfo['estado']; // Added for correct filtering
 }
 
 interface BillingConfig {
@@ -179,7 +180,7 @@ export default function MisRecibosPage() {
   const [selectedEtapa, setSelectedEtapa] = useState<string>("all");
   const [selectedTorre, setSelectedTorre] = useState<string>("all");
   const [sortOption, setSortOption] = useState<SortOption>('alfabetico');
-  const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all'); // New filter state
+  const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all'); 
 
   // New state for overdue update
   const [overduePendingDocs, setOverduePendingDocs] = useState<DocumentReference[]>([]);
@@ -245,7 +246,7 @@ export default function MisRecibosPage() {
     try {
       const recibosQuery = firestoreQuery(collectionGroup(db, 'recibos_historicos'), where('condominioIdAplicable', '==', selectedCondominio.id), orderBy('fechaVencimiento', 'desc'));
       const recibosSnapshot = await getDocs(recibosQuery);
-      const receiptsByDepto: { [key: string]: GroupedReceipt } = {};
+      const receiptsByDepto: { [key: string]: Omit<GroupedReceipt, 'deudaTotalNeta' | 'estadoGeneral'> & { receipts: ReceiptInfo[] } } = {};
       const today = startOfDay(new Date());
       const overdueDocsToUpdate: DocumentReference[] = [];
 
@@ -261,7 +262,6 @@ export default function MisRecibosPage() {
 
         if (estado === 'Pendiente' && fechaVencimiento && today > startOfDay(fechaVencimiento)) {
             overdueDocsToUpdate.push(reciboDoc.ref);
-            // We don't change the state here, we just collect the refs to update
         }
         
         let morasAcumuladas = 0;
@@ -272,9 +272,9 @@ export default function MisRecibosPage() {
         
         const currentReceiptInfo: ReceiptInfo = { id: reciboDoc.id, periodo: reciboData.periodo || (reciboData.fechaEmision ? format(reciboData.fechaEmision.toDate(), "MMMM yyyy", { locale: es }) : 'N/A'), fechaGeneracion: reciboData.fechaGeneracion, fechaVencimiento: reciboData.fechaVencimiento, fechaInicioMorosidad: reciboData.fechaInicioMorosidad, fechaCorte: reciboData.fechaCorte, montoTotal: montoTotal, estado: estado, morasAcumuladas: morasAcumuladas, esFavor: estado === 'aFavor', ajuste: reciboData.ajuste, notaAjuste: reciboData.notaAjuste, montoAjuste: reciboData.montoAjuste, historialAjustes: reciboData.historialAjustes || [], deptoInfoSnapshot: reciboData.deptoInfoSnapshot };
         
-        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '', nombreCliente: deptoInfoFromSnapshot.nombreCliente || 'S/N', createdAt: deptoInfoFromSnapshot.createdAt }, receipts: [], deudaTotalNeta: 0, primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
+        if (!receiptsByDepto[deptoCompositeId]) { receiptsByDepto[deptoCompositeId] = { deptoInfo: { id: deptoCompositeId, etapaId: deptoInfoFromSnapshot.etapaId, torreId: deptoInfoFromSnapshot.torreId, deptoId: deptoInfoFromSnapshot.id, nombreCompleto: `${deptoInfoFromSnapshot.etapaNombre || 'S/E'} - ${deptoInfoFromSnapshot.torreNombre || 'S/T'} - ${deptoInfoFromSnapshot.numeroDepto || 'S/D'} (${deptoInfoFromSnapshot.nombreCliente || 'S/N'})`, etapaNombre: deptoInfoFromSnapshot.etapaNombre || '', torreNombre: deptoInfoFromSnapshot.torreNombre || '', numeroDepto: deptoInfoFromSnapshot.numeroDepto || '', nombreCliente: deptoInfoFromSnapshot.nombreCliente || 'S/N', createdAt: deptoInfoFromSnapshot.createdAt }, receipts: [], primeraFechaGeneracion: currentReceiptInfo.fechaGeneracion }; }
         receiptsByDepto[deptoCompositeId].receipts.push(currentReceiptInfo);
-        // Ensure primeraFechaGeneracion is the earliest
+        
         if (currentReceiptInfo.fechaGeneracion.toMillis() < receiptsByDepto[deptoCompositeId].primeraFechaGeneracion.toMillis()) {
             receiptsByDepto[deptoCompositeId].primeraFechaGeneracion = currentReceiptInfo.fechaGeneracion;
         }
@@ -282,14 +282,38 @@ export default function MisRecibosPage() {
       
       setOverduePendingDocs(overdueDocsToUpdate);
 
-      Object.values(receiptsByDepto).forEach(group => {
+      const statusPriority: Record<ReceiptInfo['estado'], number> = {
+        'Corte': 1, 'Moroso': 2, 'Vencido': 3, 'Pendiente': 4,
+        'aFavor': 5, 'Refinanciado': 6, 'Anulado': 7, 'Pagado': 8, 'Al día': 9
+      };
+
+      const finalGroupedReceipts: GroupedReceipt[] = Object.values(receiptsByDepto).map(group => {
         const deudaAcumulada = group.receipts.reduce((sum, recibo) => (recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor) ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
         const favorAcumulado = group.receipts.reduce((sum, recibo) => (recibo.esFavor && recibo.estado !== 'Pagado') ? sum + recibo.montoTotal : sum, 0);
-        group.deudaTotalNeta = deudaAcumulada - favorAcumulado;
+        
+        let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
+        if (group.receipts.length > 0) {
+          const sortedByPriority = [...group.receipts].sort((a,b) => statusPriority[a.estado] - statusPriority[b.estado]);
+          estadoGeneral = sortedByPriority[0].estado;
+        }
+        if (deudaAcumulada - favorAcumulado < 0) {
+            estadoGeneral = 'aFavor';
+        } else if (deudaAcumulada - favorAcumulado < 0.01) {
+            // Check if all are paid/anulado/refinanciado to set 'Al día'
+            const allSettled = group.receipts.every(r => ['Pagado', 'Al día', 'Refinanciado', 'Anulado', 'aFavor'].includes(r.estado));
+            if (allSettled) {
+                estadoGeneral = 'Al día';
+            }
+        }
+
+        return {
+          ...group,
+          deudaTotalNeta: deudaAcumulada - favorAcumulado,
+          estadoGeneral: estadoGeneral,
+        };
       });
 
-      const sortedReceipts = Object.values(receiptsByDepto);
-      setGroupedRecibos(sortedReceipts);
+      setGroupedRecibos(finalGroupedReceipts);
 
     } catch (error) { console.error("Error fetching receipts:", error); toast({ title: "Error al Cargar Recibos", variant: "destructive" }); } 
     finally { setIsLoadingRecibos(false); }
@@ -337,7 +361,7 @@ export default function MisRecibosPage() {
         result = result.filter(g => g.deptoInfo.torreId === selectedTorre);
     }
     if (statusFilter !== 'all') {
-        result = result.filter(g => g.receipts.some(r => r.estado === statusFilter));
+        result = result.filter(g => g.estadoGeneral === statusFilter);
     }
     // Sorting
     switch (sortOption) {
@@ -989,19 +1013,16 @@ export default function MisRecibosPage() {
                         const totalSeleccionado = group.receipts.reduce((sum, recibo) => (deptoSelections.has(recibo.id) && !recibo.esFavor && recibo.estado !== 'Anulado') ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
 
                         const latestReceipt = group.receipts[0]; const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
-                        let estadoGeneral: ReceiptInfo['estado'] = 'Al día';
-                        if (group.receipts.some(r => r.estado === 'Anulado')) estadoGeneral = 'Anulado'; else if (group.receipts.some(r => r.estado === 'Corte')) estadoGeneral = 'Corte'; else if (group.receipts.some(r => r.estado === 'Moroso')) estadoGeneral = 'Moroso'; else if (group.receipts.some(r => r.estado === 'Vencido')) estadoGeneral = 'Vencido'; else if (group.receipts.some(r => r.estado === 'Pendiente')) estadoGeneral = 'Pendiente'; else if (group.receipts.every(r => r.estado === 'Pagado' || r.estado === 'Al día' || r.estado === 'Refinanciado' || r.estado === 'Anulado')) estadoGeneral = 'Al día';
-                        if (group.deudaTotalNeta < 0) estadoGeneral = 'aFavor';
-
+                        
                         const isExpanded = expandedRows.has(group.deptoInfo.id); const hasOlderReceipts = group.receipts.length > 0;
                         const puedePagar = totalSeleccionado > 0.009;
                         const puedeFraccionarTotal = puedeHacerAjustes && totalSeleccionado > 0.009;
 
                         return (<React.Fragment key={group.deptoInfo.id}>
-                            <TableRow className={estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
+                            <TableRow className={group.estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : group.estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : group.estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
                               <TableCell className="font-medium"><div className="flex items-center gap-1">{hasOlderReceipts && (<Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>{isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}<span className="sr-only">Expandir</span></Button>)}<span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span></div></TableCell>
                               <TableCell>{latestDueDate}</TableCell><TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell><TableCell className={cn("text-right font-bold", group.deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${group.deudaTotalNeta.toFixed(2)}`}</TableCell>
-                              <TableCell className="text-center"><Badge variant={estadoGeneral === 'Pagado' || estadoGeneral === 'Al día' ? 'default' : estadoGeneral === 'aFavor' ? 'secondary' : 'destructive'} className={cn((estadoGeneral === 'Pagado' || estadoGeneral === 'Al día') && 'bg-green-600', (estadoGeneral === 'aFavor') && 'bg-teal-500', (estadoGeneral === 'Moroso') && 'bg-orange-600', (estadoGeneral === 'Corte') && 'bg-red-800')}>{estadoGeneral}</Badge></TableCell>
+                              <TableCell className="text-center"><Badge variant={group.estadoGeneral === 'Pagado' || group.estadoGeneral === 'Al día' ? 'default' : group.estadoGeneral === 'aFavor' ? 'secondary' : 'destructive'} className={cn((group.estadoGeneral === 'Pagado' || group.estadoGeneral === 'Al día') && 'bg-green-600', (group.estadoGeneral === 'aFavor') && 'bg-teal-500', (group.estadoGeneral === 'Moroso') && 'bg-orange-600', (group.estadoGeneral === 'Corte') && 'bg-red-800')}>{group.estadoGeneral}</Badge></TableCell>
                               <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado)}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
                             </TableRow>
                             {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
@@ -1132,3 +1153,4 @@ export default function MisRecibosPage() {
     
 
     
+
