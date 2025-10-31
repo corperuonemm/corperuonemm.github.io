@@ -300,7 +300,6 @@ export default function MisRecibosPage() {
         if (deudaAcumulada - favorAcumulado < 0) {
             estadoGeneral = 'aFavor';
         } else if (deudaAcumulada - favorAcumulado < 0.01) {
-            // Check if all are paid/anulado/refinanciado to set 'Al día'
             const allSettled = group.receipts.every(r => ['Pagado', 'Al día', 'Refinanciado', 'Anulado', 'aFavor'].includes(r.estado));
             if (allSettled) {
                 estadoGeneral = 'Al día';
@@ -350,7 +349,11 @@ export default function MisRecibosPage() {
 
   const filteredAndSortedRecibos = useMemo(() => {
     let result = [...groupedRecibos];
-    // Filtering
+    // Filtering by status first
+    if (statusFilter !== 'all') {
+        result = result.filter(g => g.estadoGeneral === statusFilter);
+    }
+    // Then by search term and other filters
     if (searchTerm) {
         const normalizedSearchTerm = normalizeString(searchTerm);
         result = result.filter(g => normalizeString(g.deptoInfo.nombreCompleto).includes(normalizedSearchTerm));
@@ -360,9 +363,6 @@ export default function MisRecibosPage() {
     }
     if (selectedTorre !== 'all') {
         result = result.filter(g => g.deptoInfo.torreId === selectedTorre);
-    }
-    if (statusFilter !== 'all') {
-        result = result.filter(g => g.estadoGeneral === statusFilter);
     }
     // Sorting
     switch (sortOption) {
@@ -1002,7 +1002,6 @@ export default function MisRecibosPage() {
                       <SelectItem value="all">Todos los Estados</SelectItem>
                       <SelectItem value="Vencido">Vencido</SelectItem>
                       <SelectItem value="Pendiente">Pendiente</SelectItem>
-                      <SelectItem value="Pagado">Pagado</SelectItem>
                       <SelectItem value="Al día">Al día</SelectItem>
                       <SelectItem value="aFavor">Con Saldo a Favor</SelectItem>
                       <SelectItem value="Anulado">Anulado</SelectItem>

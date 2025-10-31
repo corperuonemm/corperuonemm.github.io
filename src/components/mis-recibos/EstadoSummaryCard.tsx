@@ -49,15 +49,6 @@ const EstadoSummaryCard: React.FC<EstadoSummaryCardProps> = ({ summary }) => {
       </CardHeader>
       <CardContent className="px-4 pb-4">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          {shouldShowAmount && (
-            <div className="flex items-baseline">
-              <DollarSign className="h-5 w-5 mr-1" />
-              <div>
-                <p className="text-2xl font-bold">{Math.abs(summary.totalAmount).toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">{amountLabel}</p>
-              </div>
-            </div>
-          )}
           <div className="flex items-baseline">
             <Hash className="h-5 w-5 mr-1" />
             <div>
@@ -65,6 +56,15 @@ const EstadoSummaryCard: React.FC<EstadoSummaryCardProps> = ({ summary }) => {
               <p className="text-xs text-muted-foreground">Departamentos</p>
             </div>
           </div>
+          {shouldShowAmount && (
+            <div className="flex items-baseline">
+              <span className="text-2xl font-bold mr-1">S/.</span>
+              <div>
+                <p className="text-2xl font-bold">{Math.abs(summary.totalAmount).toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">{amountLabel}</p>
+              </div>
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -72,4 +72,3 @@ const EstadoSummaryCard: React.FC<EstadoSummaryCardProps> = ({ summary }) => {
 };
 
 export default EstadoSummaryCard;
-
