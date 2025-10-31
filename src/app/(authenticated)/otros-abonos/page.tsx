@@ -1,7 +1,7 @@
 
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Printer, AlertTriangle, Building, Loader2 } from "lucide-react";
+import { Printer, AlertTriangle, Building, Loader2, Link as LinkIcon } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
@@ -23,12 +23,15 @@ import TablaCierreMes from '@/components/otros-abonos/TablaCierreMes';
 import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
 import DialogoDescargaPdf from '@/components/otros-abonos/DialogoDescargaPdf';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 
 // Type Imports
 import type { ConceptoHistorialItem as ConceptoGastoData, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
-import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
+import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import { generateReciboPDF, appendReceiptToDocument } from '@/lib/pdfGenerator';
 import type { DepartamentoInfoPDF, CondominioInfoPDF, CalculatedReceiptDates, ConsumoData, CargoItem } from '@/app/(authenticated)/recibo-usuario/page';
 
@@ -80,6 +83,9 @@ export default function EmisionRecibosGeneralesPage() {
 
   const [isDownloadDialogOpen, setIsDownloadDialogOpen] = useState(false);
 
+  // New state for overdue "Pendiente" receipts check
+  const [hasOverduePendingReceipts, setHasOverduePendingReceipts] = useState(false);
+  const [isLoadingOverdueCheck, setIsLoadingOverdueCheck] = useState(true);
 
   const [billingPeriod, setBillingPeriod] = useState<{
     yearMonth: string;
@@ -191,30 +197,48 @@ export default function EmisionRecibosGeneralesPage() {
     if (!selectedCondominio?.id || !billingPeriod) {
       setIsMonthClosed(false);
       setMonthClosedAt(null);
+      setHasOverduePendingReceipts(false); // Reset check state
       return;
     }
-    const checkCierre = async () => {
+    
+    const checkCierreYPendientes = async () => {
+      setIsLoadingOverdueCheck(true);
       const cierreDocRef = doc(db, `condominios/${selectedCondominio.id}/cierres_mes/${billingPeriod.yearMonth}`);
+      
       try {
         const cierreDocSnap = await getDoc(cierreDocRef);
         const data = cierreDocSnap.data();
         if (cierreDocSnap.exists() && data?.cerrado === true) {
           setIsMonthClosed(true);
+          setHasOverduePendingReceipts(false); // If month is closed, no action is needed
           if (data.cerradoEn instanceof Timestamp) {
             setMonthClosedAt(format(data.cerradoEn.toDate(), 'PPP p', { locale: es }));
           }
         } else {
           setIsMonthClosed(false);
           setMonthClosedAt(null);
+          // If month is not closed, check for overdue pending receipts
+          const recibosQuery = firestoreQuery(
+            collectionGroup(db, 'recibos_historicos'),
+            where('condominioIdAplicable', '==', selectedCondominio.id),
+            where('estado', '==', 'Pendiente'),
+            where('fechaVencimiento', '<', Timestamp.fromDate(new Date()))
+          );
+          const pendientesVencidosSnapshot = await getDocs(recibosQuery);
+          setHasOverduePendingReceipts(!pendientesVencidosSnapshot.empty);
         }
       } catch (error) {
-        console.error("Error checking for month closure:", error);
+        console.error("Error checking for month closure or pending receipts:", error);
         setIsMonthClosed(false);
         setMonthClosedAt(null);
+        setHasOverduePendingReceipts(false);
+      } finally {
+        setIsLoadingOverdueCheck(false);
       }
     };
-    checkCierre();
+    checkCierreYPendientes();
   }, [selectedCondominio, billingPeriod]);
+
 
   const calculatedReceiptDates = useMemo<CalculatedReceiptDates | null>(() => {
     if (!billingConfig?.fechaEmision || !billingConfig.fechaVencimiento || !billingPeriod) return null;
@@ -453,7 +477,7 @@ export default function EmisionRecibosGeneralesPage() {
               total: `${consumoAguaM3.toFixed(3)} m³`,
               totalNumerico: consumoAguaM3,
           },
-          cargosDelMes: item.conceptosAplicados.map(c => ({...c, monto: c.monto.toFixed(2)})),
+          cargosDelMes: item.conceptosAplicados.map(c => ({...c, monto: c.monto})),
           subtotalMes: item.subtotalMesSoles,
           deudaAnterior: item.deudaAnteriorTotal,
           saldoAFavor: item.saldoAFavorTotal,
@@ -641,7 +665,7 @@ export default function EmisionRecibosGeneralesPage() {
           nombreCliente: item.deptoInfo.nombreCliente,
           numeroDepto: item.deptoInfo.numeroDepto,
           montoTotal: item.montoTotalReciboSoles,
-          conceptos: item.conceptosAplicados.map(c => ({ nombre: c.concepto, monto: c.monto })),
+          conceptos: item.conceptosAplicados,
         };
 
         const response = await fetch('/api/sendBrevoEmail', {
@@ -767,9 +791,9 @@ export default function EmisionRecibosGeneralesPage() {
             montoTotal: receiptDetails.subtotalMesSoles,
             consumoAguaM3: receiptDetails.consumoAguaM3,
             conceptosAplicados: [
-                ...receiptDetails.conceptosAplicados,
-                ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ concepto: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal }] : []),
-                ...(receiptDetails.saldoAFavorTotal > 0 ? [{ concepto: 'Saldo a Favor', monto: -receiptDetails.saldoAFavorTotal }] : [])
+                ...receiptDetails.conceptosAplicados.map(c => ({...c, monto: Number(c.monto)})),
+                ...(receiptDetails.deudaAnteriorTotal > 0 ? [{ nombre: 'Deuda Anterior', monto: receiptDetails.deudaAnteriorTotal }] : []),
+                ...(receiptDetails.saldoAFavorTotal > 0 ? [{ nombre: 'Saldo a Favor', monto: -receiptDetails.saldoAFavorTotal }] : [])
             ],
             deptoInfoSnapshot: deptoInfoToSave,
             condominioInfoSnapshot: { nombre: selectedCondominio.nombre, direccion: selectedCondominio.direccion },
@@ -932,28 +956,61 @@ export default function EmisionRecibosGeneralesPage() {
         ) : (
           <>
             <ResumenCierre resumen={resumenGeneral} isLoading={isLoadingCierre} condominioNombre={selectedCondominio.nombre} />
-            <ProcesoFacturacion
-              resumen={resumenGeneral}
-              isMonthClosed={isMonthClosed}
-              monthClosedAt={monthClosedAt}
-              isLoading={isLoadingCierre}
-              isGeneratingAll={isGeneratingAll}
-              generationProgress={generationProgress}
-              generationTotal={generationTotal}
-              isNotifyingAll={isNotifyingAll}
-              notificationProgress={notificationProgress}
-              notificationTotal={notificationTotal}
-              handleGenerateAllPdfs={handleGenerateAllPdfs}
-              handleNotifyAllByEmail={handleNotifyAllByEmail}
-              confirmCierreMes={confirmCierreMes}
-              isClosingMonth={isClosingMonth}
-              displayMonth={billingPeriod?.displayMonth}
-              nextCycleStartDate={nextCycleStartDate}
-              emissionDateHasPassed={emissionDateHasPassed}
-              onOpenDownloadDialog={() => setIsDownloadDialogOpen(true)}
-              handleDownloadExcelReport={handleDownloadExcelReport}
-              cierreMesData={cierreMesData}
-            />
+            
+            {isLoadingOverdueCheck ? (
+              <Card className="shadow-lg rounded-2xl p-6 flex items-center justify-center">
+                <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+                <p className="text-muted-foreground">Verificando estado de recibos...</p>
+              </Card>
+            ) : hasOverduePendingReceipts ? (
+              <Card className="shadow-lg rounded-2xl border-destructive/50 bg-destructive/5">
+                <CardHeader>
+                  <CardTitle className="text-destructive flex items-center gap-2">
+                    <AlertTriangle className="h-6 w-6"/>
+                    ¡Acción Requerida Urgente!
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <AlertDescription>
+                    Se han detectado recibos vencidos que aún figuran como "Pendiente". Para asegurar la integridad de los datos y evitar errores en la facturación, <strong>las acciones de esta página han sido deshabilitadas</strong>.
+                    <br/><br/>
+                    Por favor, ve a la sección <strong>"Pago de Recibos"</strong> y haz clic en el botón de "Acción Requerida" para actualizar los estados.
+                  </AlertDescription>
+                </CardContent>
+                 <CardFooter>
+                    <Link href="/mis-recibos">
+                        <Button variant="destructive">
+                            <LinkIcon className="mr-2 h-4 w-4"/>
+                            Ir a Pago de Recibos Ahora
+                        </Button>
+                    </Link>
+                </CardFooter>
+              </Card>
+            ) : (
+               <ProcesoFacturacion
+                resumen={resumenGeneral}
+                isMonthClosed={isMonthClosed}
+                monthClosedAt={monthClosedAt}
+                isLoading={isLoadingCierre}
+                isGeneratingAll={isGeneratingAll}
+                generationProgress={generationProgress}
+                generationTotal={generationTotal}
+                isNotifyingAll={isNotifyingAll}
+                notificationProgress={notificationProgress}
+                notificationTotal={notificationTotal}
+                handleGenerateAllPdfs={handleGenerateAllPdfs}
+                handleNotifyAllByEmail={handleNotifyAllByEmail}
+                confirmCierreMes={confirmCierreMes}
+                isClosingMonth={isClosingMonth}
+                displayMonth={billingPeriod?.displayMonth}
+                nextCycleStartDate={nextCycleStartDate}
+                emissionDateHasPassed={emissionDateHasPassed}
+                onOpenDownloadDialog={() => setIsDownloadDialogOpen(true)}
+                handleDownloadExcelReport={handleDownloadExcelReport}
+                cierreMesData={cierreMesData}
+              />
+            )}
+            
             <TablaCierreMes
               cierreMesData={cierreMesData}
               isLoading={isLoadingCierre}
@@ -982,7 +1039,7 @@ export default function EmisionRecibosGeneralesPage() {
                 total: `${(reciboParaVisualizar.consumoAguaM3 ?? 0).toFixed(3)} m³`,
                 totalNumerico: reciboParaVisualizar.consumoAguaM3 ?? 0,
             },
-            cargosDelMes: reciboParaVisualizar.conceptosAplicados,
+            cargosDelMes: reciboParaVisualizar.conceptosAplicados.map(c => ({...c, monto: Number(c.monto)})),
             subtotalMes: reciboParaVisualizar.subtotalMesSoles,
             deudaAnterior: reciboParaVisualizar.deudaAnteriorTotal,
             saldoAFavor: reciboParaVisualizar.saldoAFavorTotal,
