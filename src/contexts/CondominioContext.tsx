@@ -66,65 +66,60 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, []);
 
   const refreshCondominios = useCallback(async () => {
-      setIsLoadingCondominio(true);
+    setIsLoadingCondominio(true);
+    
+    // Always fetch the list of condominios, regardless of auth state.
+    const fetchedList = await fetchAllCondominios();
+    setAllCondominios(fetchedList);
 
-      if (auth.loading || !auth.user || !auth.user.uid) {
-        localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
-        setAllCondominios([]);
-        setSelectedCondominioState(null);
-        setIsLoadingCondominio(false);
-        return;
-      }
-      
-      if (auth.role === null && !auth.loading) { 
-        setAllCondominios([]);
-        setSelectedCondominioState(null);
-        setIsLoadingCondominio(false);
-        return;
-      }
+    // Logic that depends on authentication runs only if user is logged in.
+    if (!auth.loading && auth.user && auth.user.uid) {
+        if (auth.role === null) {
+            setSelectedCondominioState(null);
+        } else {
+            let determinedSelectedCondo: CondominioDisplayData | null = null;
+            const userRole = auth.role;
+            const userEmail = auth.user.email;
 
-      const fetchedList = await fetchAllCondominios();
-      setAllCondominios(fetchedList);
+            if (userRole === 'gerente' || userRole === 'supervisor') {
+                const storedSelectedName = localStorage.getItem(SELECTED_CONDOMINIO_NAME_KEY);
+                if (storedSelectedName && fetchedList.length > 0) {
+                    const found = fetchedList.find(c => c.nombre === storedSelectedName);
+                    determinedSelectedCondo = found || null;
+                    if (!found) {
+                        localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
+                    }
+                }
+            } else if ((userRole === 'administrador' || userRole === 'agente_lecturas') && userEmail) {
+                const emailLower = userEmail.toLowerCase();
+                const assigned = fetchedList.find(c => c.adminEmail?.toLowerCase() === emailLower);
+                determinedSelectedCondo = assigned || null;
 
-      let determinedSelectedCondo: CondominioDisplayData | null = null;
-      const userRole = auth.role;
-      const userEmail = auth.user.email;
-
-      if (userRole === 'gerente' || userRole === 'supervisor') {
-        const storedSelectedName = localStorage.getItem(SELECTED_CONDOMINIO_NAME_KEY);
-        if (storedSelectedName && fetchedList.length > 0) {
-          const found = fetchedList.find(c => c.nombre === storedSelectedName);
-          determinedSelectedCondo = found || null;
-          if (!found) {
-            localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
-          }
+                if (!assigned && fetchedList.length > 0 && !auth.loading) {
+                    toast({
+                        title: "Condominio No Asignado",
+                        description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
+                        variant: "destructive",
+                    });
+                }
+            }
+            setSelectedCondominioState(determinedSelectedCondo);
         }
-      } else if ((userRole === 'administrador' || userRole === 'agente_lecturas') && userEmail) {
-        const emailLower = userEmail.toLowerCase();
-        const assigned = fetchedList.find(c => c.adminEmail?.toLowerCase() === emailLower);
-        determinedSelectedCondo = assigned || null;
-
-        if (!assigned && fetchedList.length > 0 && !auth.loading) { 
-          toast({
-            title: "Condominio No Asignado",
-            description: `Tu cuenta (${userEmail}) no está asignada a ningún condominio. Contacta a un gerente.`,
-            variant: "destructive",
-          });
-        }
-      }
-      
-      setSelectedCondominioState(determinedSelectedCondo);
-      setIsLoadingCondominio(false);
-  }, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
+    } else {
+        // If there's no user, ensure no condominio is selected.
+        setSelectedCondominioState(null);
+    }
+    
+    setIsLoadingCondominio(false);
+}, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
 
 
   useEffect(() => {
-    if (!auth.loading) {
-      refreshCondominios();
-    } else {
-      setIsLoadingCondominio(true);
-    }
-  }, [auth.loading, auth.user, auth.role, refreshCondominios]);
+    // We run refreshCondominios regardless of the auth state, 
+    // but the inner logic of refreshCondominios handles auth specifics.
+    // The dependency on auth.loading ensures it re-runs when auth state is resolved.
+    refreshCondominios();
+  }, [auth.loading, refreshCondominios]);
 
   const setSelectedCondominio = useCallback((condominio: CondominioDisplayData | null) => {
     if (condominio) {
