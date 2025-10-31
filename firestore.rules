@@ -76,8 +76,15 @@ service cloud.firestore {
         allow read: if isActiveUser();
         allow write, delete: if isManagement(); // Only management can manually edit historical records.
     }
+    
+    // Allow public read access to the list of condominios for signup page,
+    // but keep write access restricted.
+    match /condominios/{condominioId} {
+      allow list, get: if true; // Allows anyone to see the list of condos and their main document
+      allow create, update, delete: if isGerente(); // Only managers can create/update/delete the main condo doc
+    }
 
-    // Rules for 'condominios' collection and all its subcollections recursively
+    // Rules for all subcollections within a condominio document remain protected.
     match /condominios/{condominioId}/{document=**} {
        allow read, write: if isManagement() || isAgenteLecturas();
     }
