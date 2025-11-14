@@ -1,4 +1,3 @@
-
 import React from 'react';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import AuthenticatedLayoutShell from '@/components/layout/AuthenticatedLayoutShell';

@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Inter as FontSans } from "next/font/google";
 import "@/app/globals.css";
@@ -8,7 +7,7 @@ import { PaletteProvider } from '@/contexts/PaletteContext';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { ThemeProvider } from "@/components/theme-provider";
-import { cookies } from 'next/headers'; 
+import { AppStatusProvider } from '@/contexts/AppStatusContext';
 
 const fontSans = FontSans({
   subsets: ['latin'],
@@ -20,11 +19,9 @@ export const metadata: Metadata = {
   description: 'Sistema de Gestión de Condominios por CorperuOne', 
 };
 
-const PALETTE_STORAGE_KEY = 'corperuone_selected_palette_id'; // Updated key
+const PALETTE_STORAGE_KEY = 'corperuone_selected_palette_id';
 const VALID_PALETTE_IDS = ['kossli-default', 'oceanic', 'forest', 'sunset', 'mono-blue', 'high-contrast', 'warm-cozy', 'cool-modern'];
 const DEFAULT_PALETTE_ID = 'cool-modern'; 
-const THEME_COOKIE_NAME = "kosslisoft-theme"; 
-
 
 const InitializePaletteThemeScript = () => (
   <script
@@ -57,6 +54,14 @@ const InitializePaletteThemeScript = () => (
   />
 );
 
+const Favicon = () => (
+  <link
+    rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>"
+  />
+);
+
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -66,6 +71,7 @@ export default function RootLayout({
     <html lang="es" suppressHydrationWarning>
       <head>
         <InitializePaletteThemeScript />
+        <Favicon />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       </head>
@@ -80,14 +86,16 @@ export default function RootLayout({
           defaultTheme="light" 
           enableSystem
         >
-          <PaletteProvider>
-            <AuthProvider>
-              <CondominioProvider>
-                {children}
-                <Toaster />
-              </CondominioProvider>
-            </AuthProvider>
-          </PaletteProvider>
+          <AppStatusProvider>
+            <PaletteProvider>
+              <AuthProvider>
+                <CondominioProvider>
+                  {children}
+                  <Toaster />
+                </CondominioProvider>
+              </AuthProvider>
+            </PaletteProvider>
+          </AppStatusProvider>
         </ThemeProvider>
       </body>
     </html>

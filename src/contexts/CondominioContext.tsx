@@ -1,4 +1,3 @@
-
 "use client";
 
 import type React from 'react';
@@ -6,7 +5,8 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { useToast } from '@/hooks/use-toast';
 import { useAuth, type UserRoleType } from '@/hooks/useAuth'; // Added UserRoleType
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, where, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, getDocs, query, where, Timestamp, orderBy, collectionGroup } from 'firebase/firestore';
+import { useAppStatus } from './AppStatusContext'; // Importar el nuevo contexto
 
 export interface CondominioDisplayData {
   id?: string; 
@@ -48,6 +48,28 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [isLoadingCondominio, setIsLoadingCondominio] = useState(true);
   const { toast } = useToast();
   const auth = useAuth();
+  const { setActionRequired } = useAppStatus(); // Usar el nuevo contexto
+
+  const checkForPendingActions = useCallback(async (condominioId: string) => {
+    if (!condominioId) {
+      setActionRequired({ hasPendingOverdueReceipts: false });
+      return;
+    }
+    try {
+      const q = query(
+        collectionGroup(db, 'recibos_historicos'),
+        where('condominioIdAplicable', '==', condominioId),
+        where('estado', '==', 'Pendiente'),
+        where('fechaVencimiento', '<', Timestamp.now())
+      );
+      const querySnapshot = await getDocs(q);
+      const hasAction = !querySnapshot.empty;
+      setActionRequired({ hasPendingOverdueReceipts: hasAction });
+    } catch (error) {
+      console.error("Error checking for pending actions:", error);
+      setActionRequired({ hasPendingOverdueReceipts: false });
+    }
+  }, [setActionRequired]);
 
   const fetchAllCondominios = useCallback(async (): Promise<CondominioDisplayData[]> => {
     try {
@@ -67,12 +89,11 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const refreshCondominios = useCallback(async () => {
     setIsLoadingCondominio(true);
+    setActionRequired({ hasPendingOverdueReceipts: false });
     
-    // Always fetch the list of condominios, regardless of auth state.
     const fetchedList = await fetchAllCondominios();
     setAllCondominios(fetchedList);
 
-    // Logic that depends on authentication runs only if user is logged in.
     if (!auth.loading && auth.user && auth.user.uid) {
         if (auth.role === null) {
             setSelectedCondominioState(null);
@@ -104,20 +125,19 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                 }
             }
             setSelectedCondominioState(determinedSelectedCondo);
+            if (determinedSelectedCondo?.id) {
+              await checkForPendingActions(determinedSelectedCondo.id);
+            }
         }
     } else {
-        // If there's no user, ensure no condominio is selected.
         setSelectedCondominioState(null);
     }
     
     setIsLoadingCondominio(false);
-}, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast]);
+}, [auth.loading, auth.user, auth.role, fetchAllCondominios, toast, checkForPendingActions, setActionRequired]);
 
 
   useEffect(() => {
-    // We run refreshCondominios regardless of the auth state, 
-    // but the inner logic of refreshCondominios handles auth specifics.
-    // The dependency on auth.loading ensures it re-runs when auth state is resolved.
     refreshCondominios();
   }, [auth.loading, refreshCondominios]);
 
@@ -125,6 +145,9 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (condominio) {
       localStorage.setItem(SELECTED_CONDOMINIO_NAME_KEY, condominio.nombre);
       setSelectedCondominioState(condominio);
+      if (condominio.id) {
+        checkForPendingActions(condominio.id);
+      }
       if (auth.role === 'gerente' || auth.role === 'supervisor') {
         toast({
           title: "Condominio Seleccionado",
@@ -134,19 +157,21 @@ export const CondominioProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } else {
       localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
       setSelectedCondominioState(null);
+      setActionRequired({ hasPendingOverdueReceipts: false });
     }
-  }, [toast, auth.role]);
+  }, [toast, auth.role, setActionRequired, checkForPendingActions]);
 
   const clearSelectedCondominio = useCallback(() => {
     localStorage.removeItem(SELECTED_CONDOMINIO_NAME_KEY);
     setSelectedCondominioState(null);
+    setActionRequired({ hasPendingOverdueReceipts: false });
     if (auth.role === 'gerente' || auth.role === 'supervisor') {
         toast({
             title: "Selección de Condominio Limpiada",
             description: "Ya no hay un condominio activo seleccionado.",
         });
     }
-  }, [toast, auth.role]);
+  }, [toast, auth.role, setActionRequired]);
 
 
   return (

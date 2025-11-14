@@ -1,4 +1,3 @@
-
 "use client";
 import React from 'react';
 import Link from "next/link";
@@ -8,10 +7,11 @@ import {
   SidebarMenuButton,
   SidebarGroupLabel,
   SidebarSeparator,
-  SidebarMenuSkeleton, // Import skeleton
+  SidebarMenuSkeleton,
 } from "@/components/ui/sidebar";
 import type { MenuGroup } from '@/app/(authenticated)/layout';
-import { useAuth } from '@/hooks/useAuth'; // Import useAuth
+import { useAuth } from '@/hooks/useAuth';
+import { useAppStatus } from '@/contexts/AppStatusContext'; // Importar el contexto de estado
 import type { Privileges } from '@/app/(authenticated)/manager-dashboard/page';
 
 interface SidebarMenuItemsProps {
@@ -26,6 +26,7 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
   onItemClick,
 }) => {
   const { loading: authLoading, role, privileges } = useAuth();
+  const { isPulsating } = useAppStatus(); // Usar el hook para obtener el estado de pulsación
 
   if (authLoading) {
     return (
@@ -52,7 +53,6 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
     );
   }
 
-  // Filter menu based on role and privileges after loading is complete
   const filteredMenuConfig = menuConfig.reduce((acc: MenuGroup[], group) => {
     let groupVisible = group.condition === undefined || (role && group.condition(role));
 
@@ -61,18 +61,15 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
         const itemVisibleByRole = item.condition === undefined || (role && item.condition(role));
         if (!itemVisibleByRole) return false;
 
-        // Supervisor specific privilege check
         if (role === 'supervisor') {
-          // Always show the manager dashboard to supervisors as it's their landing page.
           if (item.href === '/manager-dashboard') {
             return true;
           }
-          // For all other pages, check privileges.
           const privilegeId = item.href.substring(1).replace(/-/g, '_');
           return privileges?.[privilegeId]?.view === true;
         }
 
-        return true; // Visible for other roles if their role condition passes
+        return true;
       });
 
       if (filteredItems.length > 0) {
@@ -81,6 +78,8 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
     }
     return acc;
   }, []);
+
+  const actionRequiredPulse = isPulsating('hasPendingOverdueReceipts') ? 'action-required-pulse' : '';
 
   return (
     <>
@@ -93,7 +92,10 @@ const SidebarMenuItems: React.FC<SidebarMenuItemsProps> = ({
               </SidebarGroupLabel>
             )}
             {group.items.map(item => (
-              <SidebarMenuItem key={item.href}>
+              <SidebarMenuItem
+                key={item.href}
+                className={item.href === '/mis-recibos' ? actionRequiredPulse : ''}
+              >
                 <SidebarMenuButton
                   asChild
                   isActive={currentPathname === item.href}
