@@ -1,4 +1,3 @@
-
 "use client";
 
 import LoginForm from "@/components/auth/LoginForm";
@@ -30,21 +29,11 @@ export default function LoginPage() {
     }
   }, [user, authLoading, role, router]);
  
-  const bucketName = "condocentral-rfek2-ct5ox.firebasestorage.app";
-  const imageName = "buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg";
-  const token = "64722134-70f4-4188-8e5a-b4d0db260d94";
-  const backgroundImageUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(imageName)}?alt=media&token=${token}`;
-
-
   if (authLoading || (!authLoading && user)) { 
     return (
       <div 
-        className="flex min-h-screen items-center justify-center"
+        className="login-background flex min-h-screen items-center justify-center"
         style={{
-          backgroundImage: `url('${backgroundImageUrl}')`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
           backgroundColor: 'hsl(var(--secondary))', 
           padding: '1rem', 
         }}
@@ -67,12 +56,8 @@ export default function LoginPage() {
   
   return (
     <div 
-      className="flex min-h-screen flex-col items-center justify-center" 
+      className="login-background flex min-h-screen flex-col items-center justify-center" 
       style={{
-        backgroundImage: `url('${backgroundImageUrl}')`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
         backgroundColor: 'hsl(var(--secondary))', 
         padding: '1rem', 
       }}

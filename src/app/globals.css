@@ -12,6 +12,13 @@
   html { height: 100%; font-family: var(--font-sans); }
   body { min-height: 100%; display: flex; flex-direction: column; @apply bg-background text-foreground; }
   #__next { display: flex; flex-direction: column; flex-grow: 1; height: 100%; }
+
+  .login-background {
+    background-image: url('https://firebasestorage.googleapis.com/v0/b/condocentral-rfek2-ct5ox.firebasestorage.app/o/buildings-1920-x-1200-background-o64don9s6g1owrbd.jpg?alt=media&token=64722134-70f4-4188-8e5a-b4d0db260d94');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
 }
 
 @layer utilities {
