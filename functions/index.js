@@ -1,5 +1,4 @@
 
-// CÓDIGO FINAL, POTENTE Y FORMATEADO
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 
@@ -56,68 +55,140 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   // --- PERMISSION CHECK ---
   if (!context.auth) {
     throw new functions.https.HttpsError(
-        "unauthenticated", "Solo usuarios autenticados pueden llamar a esta función.",
+      "unauthenticated",
+      "Solo usuarios autenticados pueden llamar a esta función."
     );
   }
 
   const userDocRef = db.collection("users").doc(context.auth.uid);
   let userRole;
+
   try {
     const userDoc = await userDocRef.get();
+
     if (!userDoc.exists) {
-      throw new functions.https.HttpsError("not-found", "Perfil de usuario no encontrado.");
+      throw new functions.https.HttpsError(
+        "not-found",
+        "Perfil de usuario no encontrado."
+      );
     }
+
     userRole = userDoc.data().role;
   } catch (e) {
-    functions.logger.error(`Could not fetch user role for UID ${context.auth.uid}`, e);
-    throw new functions.https.HttpsError("internal", "Error al verificar permisos.");
+    const errorMsg = `Could not fetch user role for UID ${context.auth.uid}`;
+    functions.logger.error(errorMsg, e);
+
+    throw new functions.https.HttpsError(
+      "internal",
+      "Error al verificar permisos."
+    );
   }
 
   if (userRole !== "gerente") {
     throw new functions.https.HttpsError(
-        "permission-denied", "Solo los gerentes pueden ejecutar esta acción.",
+      "permission-denied",
+      "Solo los gerentes pueden ejecutar esta acción."
     );
   }
+
   // --- END PERMISSION CHECK ---
 
   const condominioId = data.condominioId;
+
   if (!condominioId || typeof condominioId !== "string") {
     throw new functions.https.HttpsError(
-        "invalid-argument", "Se debe proporcionar un 'condominioId' válido.",
+      "invalid-argument",
+      "Se debe proporcionar un 'condominioId' válido."
     );
   }
 
-  const logMsg = `Iniciando borrado recursivo de "${condominioId}" por el gerente ${context.auth.uid}.`;
+  const logMsg =
+    `Iniciando borrado recursivo de "${condominioId}" ` +
+    `por el gerente ${context.auth.uid}.`;
+
   functions.logger.info(logMsg);
 
   // --- 1. DELETE ENTIRE STORAGE FOLDER FOR THIS CONDOMINIO ---
   const storagePrefix = `condominios/${condominioId}/`;
+
   try {
-    await storage.deleteFiles({prefix: storagePrefix, force: true});
-    functions.logger.info(`Archivos de Storage eliminados en: ${storagePrefix}`);
+    await storage.deleteFiles({ prefix: storagePrefix, force: true });
+
+    functions.logger.info(
+      `Archivos de Storage eliminados en: ${storagePrefix}`
+    );
   } catch (error) {
-    functions.logger.error(`Error al borrar en Storage para ${storagePrefix}. El proceso continuará.`, error);
+    const errorMsg =
+      `Error al borrar en Storage para ${storagePrefix}. ` +
+      "El proceso continuará.";
+    functions.logger.error(errorMsg, error);
   }
 
   // --- 2. RECURSIVELY DELETE FIRESTORE DATA ---
   const condominioDocRef = db.doc(`condominios/${condominioId}`);
 
-  // Fetch all top-level subcollections dynamically
   const subcollections = await condominioDocRef.listCollections();
 
   for (const subcollection of subcollections) {
     const subcollectionPath = `${condominioDocRef.path}/${subcollection.id}`;
+
     functions.logger.info(`Eliminando subcolección: ${subcollectionPath}`);
+
     await deleteCollectionByPath(subcollectionPath, 500);
   }
 
-  // Delete the main condominio document itself
   await condominioDocRef.delete();
 
-  functions.logger.info(`Borrado completo de Firestore para "${condominioId}" finalizado.`);
+  functions.logger.info(
+    `Borrado completo de Firestore para "${condominioId}" finalizado.`
+  );
 
   return {
     success: true,
-    message: `El condominio "${condominioId}" y todos sus datos han sido eliminados.`,
+    message:
+      `El condominio "${condominioId}" y todos sus datos ` +
+      "han sido eliminados.",
   };
 });
+
+
+/**
+ * Scheduled function that runs daily to update overdue receipts.
+ */
+exports.actualizarRecibosVencidosDiariamente = functions.pubsub
+  .schedule("every day 03:00")
+  .timeZone("America/Lima")
+  .onRun(async (context) => {
+    functions.logger.info("Iniciando tarea programada: actualizarRecibosVencidosDiariamente");
+
+    const ahora = admin.firestore.Timestamp.now();
+    const recibosVencidosQuery = db
+      .collectionGroup("recibos_historicos")
+      .where("estado", "==", "Pendiente")
+      .where("fechaVencimiento", "<", ahora);
+
+    try {
+      const snapshot = await recibosVencidosQuery.get();
+
+      if (snapshot.empty) {
+        functions.logger.info("No se encontraron recibos pendientes vencidos para actualizar.");
+        return null;
+      }
+
+      const batch = db.batch();
+      snapshot.forEach((doc) => {
+        functions.logger.log(`Marcando recibo ${doc.id} como 'Vencido'.`);
+        batch.update(doc.ref, { estado: "Vencido" });
+      });
+
+      await batch.commit();
+      functions.logger.info(`Tarea completada. Se actualizaron ${snapshot.size} recibos a 'Vencido'.`);
+      return { success: true, updatedCount: snapshot.size };
+    } catch (error) {
+      functions.logger.error("Error al actualizar recibos vencidos:", error);
+      // It's better to re-throw the error or handle it to signal a failure
+      // to Cloud Functions monitoring.
+      throw new functions.https.HttpsError("internal", "No se pudo completar la actualización de recibos.", error);
+    }
+  });
+
