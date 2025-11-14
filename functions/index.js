@@ -55,8 +55,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   // --- PERMISSION CHECK ---
   if (!context.auth) {
     throw new functions.https.HttpsError(
-      "unauthenticated",
-      "Solo usuarios autenticados pueden llamar a esta función."
+        "unauthenticated",
+        "Solo usuarios autenticados pueden llamar a esta función.",
     );
   }
 
@@ -68,8 +68,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
 
     if (!userDoc.exists) {
       throw new functions.https.HttpsError(
-        "not-found",
-        "Perfil de usuario no encontrado."
+          "not-found",
+          "Perfil de usuario no encontrado.",
       );
     }
 
@@ -79,15 +79,15 @@ exports.recursivelyDeleteCondominio = functions.runWith({
     functions.logger.error(errorMsg, e);
 
     throw new functions.https.HttpsError(
-      "internal",
-      "Error al verificar permisos."
+        "internal",
+        "Error al verificar permisos.",
     );
   }
 
   if (userRole !== "gerente") {
     throw new functions.https.HttpsError(
-      "permission-denied",
-      "Solo los gerentes pueden ejecutar esta acción."
+        "permission-denied",
+        "Solo los gerentes pueden ejecutar esta acción.",
     );
   }
 
@@ -97,8 +97,8 @@ exports.recursivelyDeleteCondominio = functions.runWith({
 
   if (!condominioId || typeof condominioId !== "string") {
     throw new functions.https.HttpsError(
-      "invalid-argument",
-      "Se debe proporcionar un 'condominioId' válido."
+        "invalid-argument",
+        "Se debe proporcionar un 'condominioId' válido.",
     );
   }
 
@@ -112,10 +112,10 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   const storagePrefix = `condominios/${condominioId}/`;
 
   try {
-    await storage.deleteFiles({ prefix: storagePrefix, force: true });
+    await storage.deleteFiles({prefix: storagePrefix, force: true});
 
     functions.logger.info(
-      `Archivos de Storage eliminados en: ${storagePrefix}`
+        `Archivos de Storage eliminados en: ${storagePrefix}`,
     );
   } catch (error) {
     const errorMsg =
@@ -140,7 +140,7 @@ exports.recursivelyDeleteCondominio = functions.runWith({
   await condominioDocRef.delete();
 
   functions.logger.info(
-    `Borrado completo de Firestore para "${condominioId}" finalizado.`
+      `Borrado completo de Firestore para "${condominioId}" finalizado.`,
   );
 
   return {
@@ -156,39 +156,50 @@ exports.recursivelyDeleteCondominio = functions.runWith({
  * Scheduled function that runs daily to update overdue receipts.
  */
 exports.actualizarRecibosVencidosDiariamente = functions.pubsub
-  .schedule("every day 03:00")
-  .timeZone("America/Lima")
-  .onRun(async (context) => {
-    functions.logger.info("Iniciando tarea programada: actualizarRecibosVencidosDiariamente");
+    .schedule("every day 03:00")
+    .timeZone("America/Lima")
+    .onRun(async (context) => {
+      const functionLogPrefix = "actualizarRecibosVencidosDiariamente:";
+      functions.logger.info(`${functionLogPrefix} Iniciando tarea programada.`);
 
-    const ahora = admin.firestore.Timestamp.now();
-    const recibosVencidosQuery = db
-      .collectionGroup("recibos_historicos")
-      .where("estado", "==", "Pendiente")
-      .where("fechaVencimiento", "<", ahora);
+      const ahora = admin.firestore.Timestamp.now();
+      const recibosVencidosQuery = db
+          .collectionGroup("recibos_historicos")
+          .where("estado", "==", "Pendiente")
+          .where("fechaVencimiento", "<", ahora);
 
-    try {
-      const snapshot = await recibosVencidosQuery.get();
+      try {
+        const snapshot = await recibosVencidosQuery.get();
 
-      if (snapshot.empty) {
-        functions.logger.info("No se encontraron recibos pendientes vencidos para actualizar.");
-        return null;
+        if (snapshot.empty) {
+          functions.logger.info(
+              `${functionLogPrefix} No se encontraron recibos vencidos.`,
+          );
+          return null;
+        }
+
+        const batch = db.batch();
+        snapshot.forEach((doc) => {
+          functions.logger.log(
+              `${functionLogPrefix} Marcando ${doc.id} como 'Vencido'.`,
+          );
+          batch.update(doc.ref, {estado: "Vencido"});
+        });
+
+        await batch.commit();
+        const successMsg =
+        `${functionLogPrefix} Tarea completada. ${snapshot.size} recibos ` +
+        "actualizados a 'Vencido'.";
+        functions.logger.info(successMsg);
+        return {success: true, updatedCount: snapshot.size};
+      } catch (error) {
+        functions.logger.error(
+            `${functionLogPrefix} Error al actualizar:`, error,
+        );
+        throw new functions.https.HttpsError(
+            "internal",
+            "No se pudo completar la actualización de recibos.",
+            error,
+        );
       }
-
-      const batch = db.batch();
-      snapshot.forEach((doc) => {
-        functions.logger.log(`Marcando recibo ${doc.id} como 'Vencido'.`);
-        batch.update(doc.ref, { estado: "Vencido" });
-      });
-
-      await batch.commit();
-      functions.logger.info(`Tarea completada. Se actualizaron ${snapshot.size} recibos a 'Vencido'.`);
-      return { success: true, updatedCount: snapshot.size };
-    } catch (error) {
-      functions.logger.error("Error al actualizar recibos vencidos:", error);
-      // It's better to re-throw the error or handle it to signal a failure
-      // to Cloud Functions monitoring.
-      throw new functions.https.HttpsError("internal", "No se pudo completar la actualización de recibos.", error);
-    }
-  });
-
+    });
