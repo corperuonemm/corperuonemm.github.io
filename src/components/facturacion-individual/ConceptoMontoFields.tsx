@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -10,42 +10,38 @@ import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-
 import { cn } from '@/lib/utils';
 
 const ConceptoMontoFields: React.FC = () => {
-  const { control, watch, setValue } = useFormContext<ConceptoGastoFormValues>();
+  const { control, watch, setValue, getValues } = useFormContext<ConceptoGastoFormValues>();
 
   const tipoConcepto = watch("tipoConcepto");
   const tipoCalculoMonto = watch("tipoCalculoMonto");
   const montoGasto = watch("montoGasto");
   const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
   const suministrosParaConcepto = watch("suministrosParaConcepto");
+  const suministroAguaMontoFijo = watch("suministroAguaMontoFijo");
 
   const isSuministroConLecturasDetalladas =
-    (tipoConcepto === 'suministro_agua') &&
+    tipoConcepto === 'suministro_agua' &&
     Array.isArray(suministrosParaConcepto) &&
     suministrosParaConcepto.length > 0;
 
-  // Create a dependency that changes if any monto within any detailed lectura changes
-  const stringifiedMontosDetallados = JSON.stringify(
-    (suministrosParaConcepto || []).map(s =>
-      (s.lecturasDetalladasParaEsteConcepto || []).map(l => l.monto)
-    )
-  );
-
+  // Recalculate montoGasto whenever detailed amounts or the fixed amount changes
   useEffect(() => {
     if (isSuministroConLecturasDetalladas) {
       let totalMontoDesdeSuministros = 0;
-      // Ensure we use the 'suministrosParaConcepto' from the watch call,
-      // which is reactive to form state changes.
       (suministrosParaConcepto || []).forEach(suministro => {
-        if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
-          suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
-            totalMontoDesdeSuministros += (Number(lectura.monto) || 0);
-          });
-        }
+        const sumOfLecturas = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subSum, lectura) => subSum + (Number(lectura.monto) || 0), 0);
+        totalMontoDesdeSuministros += sumOfLecturas;
       });
-      setValue('montoGasto', parseFloat(totalMontoDesdeSuministros.toFixed(2)), { shouldValidate: true, shouldDirty: true });
+
+      const montoFijo = Number(suministroAguaMontoFijo) || 0;
+      const finalMonto = totalMontoDesdeSuministros + montoFijo;
+      
+      // Update montoGasto only if it's different to avoid re-renders
+      if (getValues('montoGasto') !== finalMonto) {
+        setValue('montoGasto', parseFloat(finalMonto.toFixed(2)), { shouldValidate: true, shouldDirty: true });
+      }
     }
-    // Use stringifiedMontosDetallados in dependency array
-  }, [stringifiedMontosDetallados, isSuministroConLecturasDetalladas, setValue, tipoConcepto, suministrosParaConcepto]);
+  }, [suministrosParaConcepto, suministroAguaMontoFijo, isSuministroConLecturasDetalladas, setValue, getValues]);
 
 
   React.useEffect(() => {
@@ -60,7 +56,6 @@ const ConceptoMontoFields: React.FC = () => {
   if (tipoCalculoMonto === 'division') {
     if (typeof montoGasto === 'number' && !isNaN(montoGasto) && montoGasto >= 0) {
       if (typeof numeroDepartamentosParaDivision === 'number' && !isNaN(numeroDepartamentosParaDivision) && numeroDepartamentosParaDivision > 0) {
-        // Correct rounding logic
         const divisionResult = montoGasto / numeroDepartamentosParaDivision;
         montoPorDepartamentoDisplay = (Math.round(divisionResult * 100) / 100).toFixed(2);
       } else {
@@ -128,7 +123,7 @@ const ConceptoMontoFields: React.FC = () => {
             </FormControl>
             {isSuministroConLecturasDetalladas && (
               <p className="text-xs text-muted-foreground">
-                Este monto se calcula sumando los montos de las lecturas detalladas de todos los suministros añadidos.
+                Este monto se calcula sumando los montos de las lecturas detalladas y el monto fijo adicional (si existe).
               </p>
             )}
             <FormMessage />

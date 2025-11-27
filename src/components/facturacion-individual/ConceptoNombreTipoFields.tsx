@@ -1,4 +1,3 @@
-
 "use client";
 
 import React from 'react';
@@ -8,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator"; // Corrected import
-import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info } from 'lucide-react';
+import { TextIcon, Package, Edit2, Hash, Droplets, Zap, Loader2, ListChecks, PlusCircle, Trash2, Info, Coins } from 'lucide-react';
 import type { ConceptoGastoFormValues, SuministroActivo, EtapaConDetallesInfo, LecturaDetalladaSuministroItem, SuministroSeleccionadoParaConcepto } from '@/app/(authenticated)/facturacion-individual/page';
 import SuministroItemDetalles from './page-specific/SuministroItemDetalles';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 
 
 interface ConceptoNombreTipoFieldsProps {
@@ -29,6 +29,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 }) => {
   const { control, watch, setValue, getValues } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
+  const watchedTieneMontoFijo = watch("suministroAguaTieneMontoFijo"); // Watch the new switch
 
   const { fields: suministrosFields, append: appendSuministro, remove: removeSuministro, replace: replaceSuministros } = useFieldArray({
     control,
@@ -72,6 +73,8 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
     if (value !== 'suministro_agua') {
       replaceSuministros([]);
       setValue('suministrosParaConcepto', [], { shouldValidate: true });
+      setValue('suministroAguaTieneMontoFijo', false); // Reset new fields
+      setValue('suministroAguaMontoFijo', undefined); // Reset new fields
     } else if (getValues('suministrosParaConcepto')?.length === 0) {
       handleAddSuministro();
     }
@@ -177,6 +180,61 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
           <Button type="button" variant="link" size="sm" onClick={handleAddSuministro} className="text-xs h-auto p-1 mt-2">
             <PlusCircle className="mr-1.5 h-3.5 w-3.5" /> Añadir Otro Suministro al Concepto
           </Button>
+
+          <Separator />
+          
+          <div className="space-y-3 pt-2">
+            <FormField
+              control={control}
+              name="suministroAguaTieneMontoFijo"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-background">
+                  <div className="space-y-0.5">
+                    <FormLabel className="text-sm">¿Deseas agregar o restar un monto fijo?</FormLabel>
+                    <FormMessage />
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        if (!checked) {
+                          setValue("suministroAguaMontoFijo", undefined);
+                        }
+                      }}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            {watchedTieneMontoFijo && (
+              <FormField
+                control={control}
+                name="suministroAguaMontoFijo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-semibold">Monto Fijo (S/.)</FormLabel>
+                    <div className="relative">
+                      <Coins className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <FormControl>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="Ej: 50.00 o -20.00"
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                          className="pl-10 text-sm h-9"
+                        />
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </div>
+
         </div>
       )}
 
@@ -200,4 +258,3 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 };
 
 export default ConceptoNombreTipoFields;
-

@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -106,20 +105,24 @@ export const conceptoGastoSchema = z.object({
   conceptoGeneral: z.string().min(3, "El concepto debe tener al menos 3 caracteres.").max(100, "Máximo 100 caracteres."),
   tipoConcepto: z.enum(["suministro_energia", "suministro_agua", "cuota", "otros"], {
     required_error: "Debes seleccionar un tipo de concepto.",
-  }).optional(), // Make optional for initial state
-  numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')), // For "suministro_energia"
-  suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(), // For "suministro_agua"
+  }).optional(),
+  numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')),
+  suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
+  
+  suministroAguaTieneMontoFijo: z.boolean().optional(),
+  suministroAguaMontoFijo: z.coerce.number().optional(),
+
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
-  }).optional(), // Make optional for initial state
+  }).optional(),
   montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
 
   aplicableA: z.enum(["condominio", "etapa", "torre"], {
     required_error: "Debes seleccionar a quién aplica el concepto.",
-  }).optional(), // Make optional for initial state
+  }).optional(),
   etapasMultiplesIds: z.array(z.string()).optional(),
   etapaUnicaFiltroTorresId: z.string().optional(),
   torresMultiplesIds: z.array(z.string()).optional(),
@@ -357,7 +360,6 @@ export default function FacturacionIndividualPage() {
     fetchTorresForDialog,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    // Destructure validity flags from the logic hook
     isNombreTipoSectionValid,
     isAlcanceSelectionValid,
     isMontoSectionValid,
@@ -415,7 +417,7 @@ export default function FacturacionIndividualPage() {
             return sum + ((lc - la) * precioM3CalculadoSuministro);
         } return sum;
     }, 0);
-  }, [watchedLecturasEtapasString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasEtapas, precioM3CalculadoSuministro]);
 
   const totalCostoEstimadoAreasComunesConMedidor_Num = useMemo(() => {
     return (watchedLecturasAreasComunes || []).reduce((sum: number, ac: any) => {
@@ -427,7 +429,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasAreasComunesString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasAreasComunes, precioM3CalculadoSuministro]);
 
   const totalCostoEstimadoGaritasConMedidor_Num = useMemo(() => {
     return (watchedLecturasGaritas || []).reduce((sum: number, ga: any) => {
@@ -439,7 +441,7 @@ export default function FacturacionIndividualPage() {
             }
         } return sum;
     }, 0);
-  }, [watchedLecturasGaritasString, precioM3CalculadoSuministro]);
+  }, [watchedLecturasGaritas, precioM3CalculadoSuministro]);
 
   const montoTotalCubiertoPorMedidores_Num = useMemo(() => {
     return totalCostoEstimadoEtapasConMedidor_Num + totalCostoEstimadoAreasComunesConMedidor_Num + totalCostoEstimadoGaritasConMedidor_Num;
@@ -455,7 +457,7 @@ export default function FacturacionIndividualPage() {
     (watchedLecturasAreasComunes || []).forEach((ac: any) => { if (ac.areaComunSelectionKey && !ac.tieneLecturaPropia) count++; });
     (watchedLecturasGaritas || []).forEach((ga: any) => { if (ga.garitaSelectionKey && !ga.tieneLecturaPropia) count++; });
     return count;
-  }, [watchedLecturasAreasComunesString, watchedLecturasGaritasString]);
+  }, [watchedLecturasAreasComunes, watchedLecturasGaritas]);
 
   const costoEstimadoPorUnidadSinLectura = useMemo(() => {
     if (totalUnidadesSinLecturaParaDistribuirResto > 0 && montoRestanteDelReciboPrincipal_Num !== 0) {
@@ -1083,16 +1085,3 @@ export default function FacturacionIndividualPage() {
     </>
   );
 }
-    
-
-    
-
-
-
-
-
-
-
-
-
-
