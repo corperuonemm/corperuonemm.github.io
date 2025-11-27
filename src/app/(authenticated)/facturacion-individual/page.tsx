@@ -174,17 +174,19 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Debes seleccionar el número de meses para el fraccionamiento.", path: ["numeroMesesFraccionamiento"] })
 .superRefine((data, ctx) => {
-  let calculatedMontoTotal = 0;
-  if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto)) {
-    data.suministrosParaConcepto.forEach(suministro => {
-      if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
-        suministro.lecturasDetalladasParaEsteConcepto.forEach(lectura => {
-          calculatedMontoTotal += (Number(lectura.monto) || 0);
-        });
-      }
-    });
-     if (calculatedMontoTotal < 0) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
+  if (data.tipoConcepto === 'suministro_agua') {
+    let calculatedMontoDetallado = 0;
+    if (Array.isArray(data.suministrosParaConcepto)) {
+      data.suministrosParaConcepto.forEach(suministro => {
+        if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
+          calculatedMontoDetallado += suministro.lecturasDetalladasParaEsteConcepto.reduce((sum, lectura) => sum + (Number(lectura.monto) || 0), 0);
+        }
+      });
+    }
+    const montoFijo = Number(data.suministroAguaMontoFijo) || 0;
+    const montoTotalFinal = calculatedMontoDetallado + montoFijo;
+    if (montoTotalFinal < 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El Monto Total (calculado + fijo) no puede ser negativo.", path: ["montoGasto"] });
     }
   } else if (data.tipoConcepto !== 'suministro_energia' && data.tipoConcepto !== 'suministro_agua') {
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
