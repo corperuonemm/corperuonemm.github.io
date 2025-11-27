@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo } from 'react';
@@ -18,6 +19,7 @@ const ConceptoMontoFields: React.FC = () => {
   const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
   const suministrosParaConcepto = watch("suministrosParaConcepto");
   const suministroAguaMontoFijo = watch("suministroAguaMontoFijo");
+  const suministroAguaTieneMontoFijo = watch("suministroAguaTieneMontoFijo");
 
   const isSuministroConLecturasDetalladas =
     tipoConcepto === 'suministro_agua' &&
@@ -33,7 +35,7 @@ const ConceptoMontoFields: React.FC = () => {
         totalMontoDesdeSuministros += sumOfLecturas;
       });
 
-      const montoFijo = Number(suministroAguaMontoFijo) || 0;
+      const montoFijo = suministroAguaTieneMontoFijo ? (Number(suministroAguaMontoFijo) || 0) : 0;
       const finalMonto = totalMontoDesdeSuministros + montoFijo;
       
       // Update montoGasto only if it's different to avoid re-renders
@@ -41,7 +43,7 @@ const ConceptoMontoFields: React.FC = () => {
         setValue('montoGasto', parseFloat(finalMonto.toFixed(2)), { shouldValidate: true, shouldDirty: true });
       }
     }
-  }, [suministrosParaConcepto, suministroAguaMontoFijo, isSuministroConLecturasDetalladas, setValue, getValues]);
+  }, [suministrosParaConcepto, suministroAguaMontoFijo, suministroAguaTieneMontoFijo, isSuministroConLecturasDetalladas, setValue, getValues]);
 
 
   React.useEffect(() => {
