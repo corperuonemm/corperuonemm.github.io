@@ -90,7 +90,7 @@ export const lecturaDetalladaSuministroItemSchema = z.object({
   unidadId: z.string({ required_error: "Selecciona la unidad específica."}).min(1, "Selecciona la unidad."),
   nombreUnidadDisplay: z.string().optional(),
   consumoM3: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Consumo debe ser >= 0.").optional().nullable(),
-  monto: z.coerce.number({ invalid_type_error: "Debe ser un número."}).min(0, "Monto debe ser >= 0.").optional().nullable(),
+  monto: z.coerce.number({ invalid_type_error: "Debe ser un número."}).optional().nullable(),
 });
 export type LecturaDetalladaSuministroItem = z.infer<typeof lecturaDetalladaSuministroItemSchema>;
 
@@ -174,21 +174,6 @@ export const conceptoGastoSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes especificar si se agregará un monto fijo para Suministro de Agua.", path: ["suministroAguaTieneMontoFijo"] });
       return;
     }
-    let calculatedMontoDetallado = 0;
-    if (Array.isArray(data.suministrosParaConcepto)) {
-      data.suministrosParaConcepto.forEach(suministro => {
-        if (Array.isArray(suministro.lecturasDetalladasParaEsteConcepto)) {
-          calculatedMontoDetallado += suministro.lecturasDetalladasParaEsteConcepto.reduce((sum, lectura) => sum + (Number(lectura.monto) || 0), 0);
-        }
-      });
-    }
-    const montoFijo = data.suministroAguaTieneMontoFijo === 'si' ? (Number(data.suministroAguaMontoFijo) || 0) : 0;
-    const montoTotalFinal = calculatedMontoDetallado + montoFijo;
-    
-    if (montoTotalFinal < 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
-    }
-
   } else if (data.tipoConcepto !== 'suministro_energia' && data.tipoConcepto !== 'suministro_agua') {
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto debe ser cero o un número positivo.", path: ["montoGasto"] });
