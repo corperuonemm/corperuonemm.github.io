@@ -29,7 +29,7 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
 }) => {
   const { control, watch, setValue, getValues } = useFormContext<ConceptoGastoFormValues>();
   const watchedTipoConcepto = watch("tipoConcepto");
-  const watchedTieneMontoFijo = watch("suministroAguaTieneMontoFijo"); // Watch the new switch
+  const watchedTieneMontoFijo = watch("suministroAguaTieneMontoFijo"); 
 
   const { fields: suministrosFields, append: appendSuministro, remove: removeSuministro, replace: replaceSuministros } = useFieldArray({
     control,
@@ -73,8 +73,8 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
     if (value !== 'suministro_agua') {
       replaceSuministros([]);
       setValue('suministrosParaConcepto', [], { shouldValidate: true });
-      setValue('suministroAguaTieneMontoFijo', false); // Reset new fields
-      setValue('suministroAguaMontoFijo', undefined); // Reset new fields
+      setValue('suministroAguaTieneMontoFijo', undefined); 
+      setValue('suministroAguaMontoFijo', undefined); 
     } else if (getValues('suministrosParaConcepto')?.length === 0) {
       handleAddSuministro();
     }
@@ -188,26 +188,29 @@ const ConceptoNombreTipoFields: React.FC<ConceptoNombreTipoFieldsProps> = ({
               control={control}
               name="suministroAguaTieneMontoFijo"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-background">
-                  <div className="space-y-0.5">
-                    <FormLabel className="text-sm">¿Deseas agregar o restar un monto fijo?</FormLabel>
+                <FormItem className="space-y-2">
+                    <FormLabel className="text-sm font-medium">¿Deseas agregar o restar un monto fijo?</FormLabel>
+                    <FormControl>
+                        <RadioGroup
+                            onValueChange={field.onChange}
+                            value={field.value}
+                            className="flex items-center space-x-4"
+                        >
+                            <FormItem className="flex items-center space-x-2">
+                                <FormControl><RadioGroupItem value="si" id="monto-fijo-si" /></FormControl>
+                                <FormLabel htmlFor="monto-fijo-si" className="font-normal">Sí</FormLabel>
+                            </FormItem>
+                            <FormItem className="flex items-center space-x-2">
+                                <FormControl><RadioGroupItem value="no" id="monto-fijo-no" /></FormControl>
+                                <FormLabel htmlFor="monto-fijo-no" className="font-normal">No</FormLabel>
+                            </FormItem>
+                        </RadioGroup>
+                    </FormControl>
                     <FormMessage />
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={(checked) => {
-                        field.onChange(checked);
-                        if (!checked) {
-                          setValue("suministroAguaMontoFijo", undefined);
-                        }
-                      }}
-                    />
-                  </FormControl>
                 </FormItem>
               )}
             />
-            {watchedTieneMontoFijo && (
+            {watchedTieneMontoFijo === 'si' && (
               <FormField
                 control={control}
                 name="suministroAguaMontoFijo"

@@ -109,7 +109,7 @@ export const conceptoGastoSchema = z.object({
   numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')),
   suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
   
-  suministroAguaTieneMontoFijo: z.boolean().optional(),
+  suministroAguaTieneMontoFijo: z.enum(['si', 'no']).optional(),
   suministroAguaMontoFijo: z.coerce.number().optional(),
 
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
@@ -183,11 +183,13 @@ export const conceptoGastoSchema = z.object({
         }
       });
     }
-    const montoFijo = Number(data.suministroAguaMontoFijo) || 0;
+    const montoFijo = data.suministroAguaTieneMontoFijo === 'si' ? (Number(data.suministroAguaMontoFijo) || 0) : 0;
     const montoTotalFinal = calculatedMontoDetallado + montoFijo;
+    
     if (montoTotalFinal < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El Monto Total (calculado + fijo) no puede ser negativo.", path: ["montoGasto"] });
     }
+
   } else if (data.tipoConcepto !== 'suministro_energia' && data.tipoConcepto !== 'suministro_agua') {
     if (data.montoGasto === undefined || data.montoGasto === null || data.montoGasto < 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total del gasto debe ser cero o un número positivo.", path: ["montoGasto"] });

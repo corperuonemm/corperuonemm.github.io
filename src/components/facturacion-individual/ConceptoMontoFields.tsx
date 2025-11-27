@@ -34,7 +34,7 @@ const ConceptoMontoFields: React.FC = () => {
         totalMontoDesdeSuministros += sumOfLecturas;
       });
 
-      const montoFijo = suministroAguaTieneMontoFijo ? (Number(suministroAguaMontoFijo) || 0) : 0;
+      const montoFijo = suministroAguaTieneMontoFijo === 'si' ? (Number(suministroAguaMontoFijo) || 0) : 0;
       const finalMonto = totalMontoDesdeSuministros + montoFijo;
       
       // Update montoGasto only if it's different to avoid re-renders
