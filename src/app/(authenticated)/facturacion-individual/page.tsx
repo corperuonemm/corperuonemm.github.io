@@ -110,7 +110,7 @@ export const conceptoGastoSchema = z.object({
   numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')),
   suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
   
-  suministroAguaTieneMontoFijo: z.enum(['si', 'no'], { required_error: "Debes seleccionar una opción." }).optional(),
+  suministroAguaTieneMontoFijo: z.enum(['si', 'no'], { required_error: "Debes especificar si se agregará un monto fijo para Suministro de Agua." }).optional(),
   suministroAguaMontoFijo: z.coerce.number().optional(),
 
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
@@ -145,12 +145,6 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Si el tipo es 'Suministro Energía', debes ingresar el Número de Suministro.", path: ["numeroSuministro"] })
 .refine(data => {
-  if (data.tipoConcepto === 'suministro_agua' && data.suministroAguaTieneMontoFijo === undefined) {
-    return false;
-  }
-  return true;
-}, { message: "Debes especificar si se agregará un monto fijo para Suministro de Agua.", path: ["suministroAguaTieneMontoFijo"] })
-.refine(data => {
   if (data.aplicableA === 'etapa' && (!data.etapasMultiplesIds || data.etapasMultiplesIds.length === 0)) {
     return false;
   }
@@ -176,6 +170,10 @@ export const conceptoGastoSchema = z.object({
 }, { message: "Debes seleccionar el número de meses para el fraccionamiento.", path: ["numeroMesesFraccionamiento"] })
 .superRefine((data, ctx) => {
   if (data.tipoConcepto === 'suministro_agua') {
+    if (data.suministroAguaTieneMontoFijo === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes especificar si se agregará un monto fijo para Suministro de Agua.", path: ["suministroAguaTieneMontoFijo"] });
+      return;
+    }
     let calculatedMontoDetallado = 0;
     if (Array.isArray(data.suministrosParaConcepto)) {
       data.suministrosParaConcepto.forEach(suministro => {
@@ -334,7 +332,6 @@ export default function FacturacionIndividualPage() {
   const [isPreEditConfirmOpen, setIsPreEditConfirmOpen] = useState(false);
   const [suministroForPreEditConfirm, setSuministroForPreEditConfirm] = useState<SuministroAguaDataFirestore | null>(null);
 
-  const logic = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
   const {
     methodsCreate,
     methodsEdit,
@@ -365,13 +362,9 @@ export default function FacturacionIndividualPage() {
     fetchTorresForDialog,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    isNombreTipoSectionValid,
-    isAlcanceSelectionValid,
-    isMontoSectionValid,
-    isFrecuenciaValid,
-    isSubmitEnabled,
-    validityFlagsEdit, // Destructure the new validity flags for the edit form
-  } = logic;
+    validityFlagsCreate,
+    validityFlagsEdit,
+  } = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
   const suministroAguaDefaultValues = useMemo<SuministroAguaFormValues>(() => ({
     numeroSuministro: "",
@@ -945,7 +938,7 @@ export default function FacturacionIndividualPage() {
           )}
 
           {modoFacturacion === 'agua' && selectedCondominio && (
-            <Card className="shadow-lg w-full mt-8">
+            <Card className="shadow-lg w-full mt-8 rounded-2xl">
               <CardHeader className="p-4">
                 <div className="flex items-center gap-2">
                   <History className="h-6 w-6 text-primary" />
@@ -1094,3 +1087,5 @@ export default function FacturacionIndividualPage() {
     </>
   );
 }
+
+    
