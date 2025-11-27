@@ -186,7 +186,7 @@ export const conceptoGastoSchema = z.object({
     const montoTotalFinal = calculatedMontoDetallado + montoFijo;
     
     if (montoTotalFinal < 0) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El Monto Total (calculado + fijo) no puede ser negativo.", path: ["montoGasto"] });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "El monto total de las lecturas detalladas no puede ser negativo.", path: ["montoGasto"] });
     }
 
   } else if (data.tipoConcepto !== 'suministro_energia' && data.tipoConcepto !== 'suministro_agua') {
@@ -1087,5 +1087,3 @@ export default function FacturacionIndividualPage() {
     </>
   );
 }
-
-    

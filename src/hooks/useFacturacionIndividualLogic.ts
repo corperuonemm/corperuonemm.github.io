@@ -100,25 +100,25 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const watchedValues = formMethods.watch();
 
     const isNombreTipoSectionValid = useMemo(() => {
-        const isBaseValid = !!watchedValues.conceptoGeneral?.trim() && watchedValues.tipoConcepto !== undefined;
-        if (!isBaseValid) return false;
-    
-        switch (watchedValues.tipoConcepto) {
-            case 'otros':
-                return !!watchedValues.tipoConceptoPersonalizado?.trim();
-            case 'suministro_energia':
-                return !!watchedValues.numeroSuministro?.trim();
-            case 'suministro_agua':
-                 return watchedValues.suministroAguaTieneMontoFijo !== undefined;
-            default:
-                return true; // For 'cuota'
-        }
+      const isBaseValid = !!watchedValues.conceptoGeneral?.trim() && watchedValues.tipoConcepto !== undefined;
+      if (!isBaseValid) return false;
+  
+      switch (watchedValues.tipoConcepto) {
+        case 'otros':
+          return !!watchedValues.tipoConceptoPersonalizado?.trim();
+        case 'suministro_energia':
+          return !!watchedValues.numeroSuministro?.trim();
+        case 'suministro_agua':
+          return watchedValues.suministroAguaTieneMontoFijo !== undefined;
+        default:
+          return true;
+      }
     }, [
-        watchedValues.conceptoGeneral,
-        watchedValues.tipoConcepto,
-        watchedValues.tipoConceptoPersonalizado,
-        watchedValues.numeroSuministro,
-        watchedValues.suministroAguaTieneMontoFijo,
+      watchedValues.conceptoGeneral,
+      watchedValues.tipoConcepto,
+      watchedValues.tipoConceptoPersonalizado,
+      watchedValues.numeroSuministro,
+      watchedValues.suministroAguaTieneMontoFijo,
     ]);
 
     const isAlcanceSelectionValid = useMemo(() => {
@@ -316,7 +316,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     } else {
       setTorresDisponibles([]);
     }
-  }, [methodsCreate.watch("aplicableA"), methodsCreate.watch("etapaUnicaFiltroTorresId"), fetchTorres]);
+  }, [methodsCreate.watch("aplicableA"), methodsCreate.watch("etapaUnicaFiltroTorresId"), fetchTorres, methodsCreate]);
 
 
   const fetchHistorialConceptos = useCallback(async () => {
@@ -630,7 +630,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog: fetchTorres,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    ...validityFlagsCreate,
+    validityFlagsCreate,
     validityFlagsEdit,
   };
 }
