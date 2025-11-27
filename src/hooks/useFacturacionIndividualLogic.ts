@@ -100,26 +100,24 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const watchedValues = formMethods.watch();
 
     const isNombreTipoSectionValid = useMemo(() => {
-        return (
-            !!watchedValues.conceptoGeneral?.trim() &&
-            watchedValues.tipoConcepto !== undefined &&
-            (watchedValues.tipoConcepto === 'otros' ? !!watchedValues.tipoConceptoPersonalizado?.trim() : true) &&
-            (watchedValues.tipoConcepto === 'suministro_energia' ? !!watchedValues.numeroSuministro?.trim() : true) &&
-            (watchedValues.tipoConcepto === 'suministro_agua'
-                ? (Array.isArray(watchedValues.suministrosParaConcepto) &&
-                   watchedValues.suministrosParaConcepto.length > 0 &&
-                   watchedValues.suministrosParaConcepto.every(s => !!s.numeroSuministro) &&
-                   watchedValues.suministroAguaTieneMontoFijo !== undefined
-                  )
-                : true
-            )
-        );
+        const isBaseValid = !!watchedValues.conceptoGeneral?.trim() && watchedValues.tipoConcepto !== undefined;
+        if (!isBaseValid) return false;
+    
+        switch (watchedValues.tipoConcepto) {
+            case 'otros':
+                return !!watchedValues.tipoConceptoPersonalizado?.trim();
+            case 'suministro_energia':
+                return !!watchedValues.numeroSuministro?.trim();
+            case 'suministro_agua':
+                return watchedValues.suministroAguaTieneMontoFijo !== undefined;
+            default:
+                return true; // For 'cuota'
+        }
     }, [
         watchedValues.conceptoGeneral,
         watchedValues.tipoConcepto,
         watchedValues.tipoConceptoPersonalizado,
         watchedValues.numeroSuministro,
-        watchedValues.suministrosParaConcepto,
         watchedValues.suministroAguaTieneMontoFijo,
     ]);
 
@@ -628,14 +626,19 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     handleEditConcepto,
     handleOpenDeleteDialog,
     confirmDeleteConcepto,
-    fetchEtapasForDialog,
-    fetchTorresForDialog,
+    fetchEtapasForDialog: fetchEtapas,
+    fetchTorresForDialog: fetchTorres,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    ...validityFlagsCreate, // Spread the flags for the create form
-    validityFlagsEdit,      // Pass the flags for the edit form as an object
+    isNombreTipoSectionValid: validityFlagsCreate.isNombreTipoSectionValid,
+    isAlcanceSelectionValid: validityFlagsCreate.isAlcanceSelectionValid,
+    isMontoSectionValid: validityFlagsCreate.isMontoSectionValid,
+    isFrecuenciaValid: validityFlagsCreate.isFrecuenciaValid,
+    isSubmitEnabled: validityFlagsCreate.isSubmitEnabled,
+    validityFlagsEdit, 
   };
 }
 
 
     
+
