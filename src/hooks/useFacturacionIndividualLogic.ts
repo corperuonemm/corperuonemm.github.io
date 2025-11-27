@@ -109,7 +109,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
             case 'suministro_energia':
                 return !!watchedValues.numeroSuministro?.trim();
             case 'suministro_agua':
-                return watchedValues.suministroAguaTieneMontoFijo !== undefined;
+                 return watchedValues.suministroAguaTieneMontoFijo !== undefined;
             default:
                 return true; // For 'cuota'
         }
@@ -159,7 +159,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         isFrecuenciaValid,
         isSubmitEnabled: isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid && isFrecuenciaValid,
     };
-};
+  };
 
   const validityFlagsCreate = useValidityFlags(methodsCreate);
   const validityFlagsEdit = useValidityFlags(methodsEdit);
@@ -630,15 +630,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog: fetchTorres,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    isNombreTipoSectionValid: validityFlagsCreate.isNombreTipoSectionValid,
-    isAlcanceSelectionValid: validityFlagsCreate.isAlcanceSelectionValid,
-    isMontoSectionValid: validityFlagsCreate.isMontoSectionValid,
-    isFrecuenciaValid: validityFlagsCreate.isFrecuenciaValid,
-    isSubmitEnabled: validityFlagsCreate.isSubmitEnabled,
-    validityFlagsEdit, 
+    ...validityFlagsCreate,
+    validityFlagsEdit,
   };
 }
-
-
-    
-

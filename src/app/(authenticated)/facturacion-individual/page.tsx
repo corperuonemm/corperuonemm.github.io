@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -109,7 +110,7 @@ export const conceptoGastoSchema = z.object({
   numeroSuministro: z.string().max(50, "Máximo 50 caracteres.").optional().or(z.literal('')),
   suministrosParaConcepto: z.array(suministroSeleccionadoParaConceptoSchema).optional(),
   
-  suministroAguaTieneMontoFijo: z.enum(['si', 'no']).optional(),
+  suministroAguaTieneMontoFijo: z.enum(['si', 'no'], { required_error: "Debes seleccionar una opción." }).optional(),
   suministroAguaMontoFijo: z.coerce.number().optional(),
 
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
@@ -144,11 +145,11 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Si el tipo es 'Suministro Energía', debes ingresar el Número de Suministro.", path: ["numeroSuministro"] })
 .refine(data => {
-  if (data.tipoConcepto === 'suministro_agua' && (!data.suministrosParaConcepto || data.suministrosParaConcepto.length === 0 || data.suministrosParaConcepto.some(s => !s.numeroSuministro))) {
+  if (data.tipoConcepto === 'suministro_agua' && data.suministroAguaTieneMontoFijo === undefined) {
     return false;
   }
   return true;
-}, { message: "Si el tipo es 'Suministro Agua', debes añadir y seleccionar al menos un suministro válido.", path: ["suministrosParaConcepto"] })
+}, { message: "Debes especificar si se agregará un monto fijo para Suministro de Agua.", path: ["suministroAguaTieneMontoFijo"] })
 .refine(data => {
   if (data.aplicableA === 'etapa' && (!data.etapasMultiplesIds || data.etapasMultiplesIds.length === 0)) {
     return false;
@@ -367,9 +368,9 @@ export default function FacturacionIndividualPage() {
     isNombreTipoSectionValid,
     isAlcanceSelectionValid,
     isMontoSectionValid,
-    isMontoGastoValid,
-    isNumeroDeptosValid,
+    isFrecuenciaValid,
     isSubmitEnabled,
+    validityFlagsEdit, // Destructure the new validity flags for the edit form
   } = logic;
 
   const suministroAguaDefaultValues = useMemo<SuministroAguaFormValues>(() => ({
@@ -846,12 +847,11 @@ export default function FacturacionIndividualPage() {
                 isLoadingEtapas={isLoadingEtapas} isLoadingTorres={isLoadingTorres}
                 proximaFechaEmisionEstimada={proximaFechaEmisionEstimada} isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                 onSubmitConcepto={onSubmitConcepto}
-                isNombreTipoSectionValid={isNombreTipoSectionValid}
-                isAlcanceSelectionValid={isAlcanceSelectionValid}
-                isMontoGastoValid={isMontoGastoValid}
-                isNumeroDeptosValid={isNumeroDeptosValid}
-                isMontoSectionValid={isMontoSectionValid}
-                isSubmitEnabled={isSubmitEnabled}
+                isNombreTipoSectionValid={validityFlagsCreate.isNombreTipoSectionValid}
+                isAlcanceSelectionValid={validityFlagsCreate.isAlcanceSelectionValid}
+                isMontoSectionValid={validityFlagsCreate.isMontoSectionValid}
+                isFrecuenciaValid={validityFlagsCreate.isFrecuenciaValid}
+                isSubmitEnabled={validityFlagsCreate.isSubmitEnabled}
                 suministrosAguaDisponibles={suministrosAguaDisponibles}
                 isLoadingSuministrosAgua={isLoadingSuministrosAgua}
               />
@@ -911,6 +911,11 @@ export default function FacturacionIndividualPage() {
                   isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                   suministrosAguaDisponibles={suministrosAguaDisponibles}
                   isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                  isNombreTipoSectionValid={validityFlagsEdit.isNombreTipoSectionValid}
+                  isAlcanceSelectionValid={validityFlagsEdit.isAlcanceSelectionValid}
+                  isMontoSectionValid={validityFlagsEdit.isMontoSectionValid}
+                  isFrecuenciaValid={validityFlagsEdit.isFrecuenciaValid}
+                  isSubmitEnabled={validityFlagsEdit.isSubmitEnabled}
                 />
               )}
               <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

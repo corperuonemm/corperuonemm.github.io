@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Loader2, Landmark, Briefcase, Layers, Users as UsersIcon, Settings2, Building as BuildingIcon } from "lucide-react"; 
 import type { ConceptoGastoFormValues, ConceptoHistorialItem, TorreInfo, SuministroActivo, EtapaConDetallesInfo } from '@/app/(authenticated)/facturacion-individual/page';
 
 // Import modular form field components
