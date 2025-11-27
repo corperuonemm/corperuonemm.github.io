@@ -69,6 +69,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     tipoConcepto: undefined,
     numeroSuministro: "",
     suministrosParaConcepto: [],
+    suministroAguaTieneMontoFijo: undefined,
+    suministroAguaMontoFijo: undefined,
     tipoConceptoPersonalizado: "",
     tipoCalculoMonto: undefined,
     montoGasto: undefined,
@@ -94,81 +96,75 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     defaultValues: { ...initialFormValues },
   });
 
-  const watchedConceptoGeneral = methodsCreate.watch("conceptoGeneral");
-  const watchedTipoConcepto = methodsCreate.watch("tipoConcepto");
-  const watchedTipoConceptoPersonalizado = methodsCreate.watch("tipoConceptoPersonalizado");
-  const watchedNumeroSuministro = methodsCreate.watch("numeroSuministro");
-  const watchedSuministrosParaConcepto = methodsCreate.watch("suministrosParaConcepto");
-  const watchedAplicableA = methodsCreate.watch("aplicableA");
-  const watchedEtapasMultiplesIds = methodsCreate.watch("etapasMultiplesIds");
-  const watchedEtapaUnicaFiltroTorresId = methodsCreate.watch("etapaUnicaFiltroTorresId");
-  const watchedTorresMultiplesIds = methodsCreate.watch("torresMultiplesIds");
-  const watchedTipoCalculo = methodsCreate.watch("tipoCalculoMonto");
-  const watchedMontoGasto = methodsCreate.watch("montoGasto");
-  const watchedNumeroDepartamentos = methodsCreate.watch("numeroDepartamentosParaDivision");
-  const watchedFrecuencia = methodsCreate.watch("frecuencia");
-  const watchedNumeroMesesFraccionamiento = methodsCreate.watch("numeroMesesFraccionamiento");
+  const useValidityFlags = (formMethods: typeof methodsCreate | typeof methodsEdit) => {
+    const watchedValues = formMethods.watch();
 
+    const isNombreTipoSectionValid = useMemo(() => {
+        return (
+            !!watchedValues.conceptoGeneral?.trim() &&
+            watchedValues.tipoConcepto !== undefined &&
+            (watchedValues.tipoConcepto === 'otros' ? !!watchedValues.tipoConceptoPersonalizado?.trim() : true) &&
+            (watchedValues.tipoConcepto === 'suministro_energia' ? !!watchedValues.numeroSuministro?.trim() : true) &&
+            (watchedValues.tipoConcepto === 'suministro_agua'
+                ? (Array.isArray(watchedValues.suministrosParaConcepto) &&
+                   watchedValues.suministrosParaConcepto.length > 0 &&
+                   watchedValues.suministrosParaConcepto.every(s => !!s.numeroSuministro) &&
+                   watchedValues.suministroAguaTieneMontoFijo !== undefined
+                  )
+                : true
+            )
+        );
+    }, [
+        watchedValues.conceptoGeneral,
+        watchedValues.tipoConcepto,
+        watchedValues.tipoConceptoPersonalizado,
+        watchedValues.numeroSuministro,
+        watchedValues.suministrosParaConcepto,
+        watchedValues.suministroAguaTieneMontoFijo,
+    ]);
 
-  const isNombreTipoSectionValid =
-    !!watchedConceptoGeneral?.trim() &&
-    watchedTipoConcepto !== undefined &&
-    (watchedTipoConcepto === 'otros' ? !!watchedTipoConceptoPersonalizado?.trim() : true) &&
-    (watchedTipoConcepto === 'suministro_energia' ? !!watchedNumeroSuministro?.trim() : true) &&
-    (watchedTipoConcepto === 'suministro_agua'
-        ? (Array.isArray(watchedSuministrosParaConcepto) &&
-           watchedSuministrosParaConcepto.length > 0 &&
-           watchedSuministrosParaConcepto.every(s => !!s.numeroSuministro)
-          )
-        : true
-    );
+    const isAlcanceSelectionValid = useMemo(() => {
+        return (
+            watchedValues.aplicableA !== undefined &&
+            (watchedValues.aplicableA === 'condominio' ||
+             (watchedValues.aplicableA === 'etapa' && Array.isArray(watchedValues.etapasMultiplesIds) && watchedValues.etapasMultiplesIds.length > 0) ||
+             (watchedValues.aplicableA === 'torre' && !!watchedValues.etapaUnicaFiltroTorresId && Array.isArray(watchedValues.torresMultiplesIds) && watchedValues.torresMultiplesIds.length > 0)
+            )
+        );
+    }, [watchedValues.aplicableA, watchedValues.etapasMultiplesIds, watchedValues.etapaUnicaFiltroTorresId, watchedValues.torresMultiplesIds]);
 
-  const isAlcanceSelectionValid =
-    watchedAplicableA !== undefined &&
-    (watchedAplicableA === 'condominio' ||
-     (watchedAplicableA === 'etapa' && Array.isArray(watchedEtapasMultiplesIds) && watchedEtapasMultiplesIds.length > 0) ||
-     (watchedAplicableA === 'torre' && !!watchedEtapaUnicaFiltroTorresId && Array.isArray(watchedTorresMultiplesIds) && watchedTorresMultiplesIds.length > 0)
-    );
+    const isMontoSectionValid = useMemo(() => {
+        if (watchedValues.tipoCalculoMonto === undefined) return false;
+        
+        const montoGastoValido = (watchedValues.tipoConcepto === 'suministro_agua' && typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0) ||
+               ((watchedValues.tipoConcepto !== 'suministro_agua') && typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0);
 
-  const montoGastoFromSuministrosAgua = useMemo(() => {
-    if (watchedTipoConcepto === 'suministro_agua' && Array.isArray(watchedSuministrosParaConcepto)) {
-      return watchedSuministrosParaConcepto.reduce((total, suministro) => {
-        const suministroTotal = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subTotal, lectura) => subTotal + (Number(lectura.monto) || 0), 0);
-        return total + suministroTotal;
-      }, 0);
-    }
-    return null;
-  }, [watchedTipoConcepto, watchedSuministrosParaConcepto]);
+        if (!montoGastoValido) return false;
 
- const isMontoGastoValid = useMemo(() => {
-    return (watchedTipoConcepto === 'suministro_agua' && typeof montoGastoFromSuministrosAgua === 'number' && montoGastoFromSuministrosAgua >= 0) ||
-           ((watchedTipoConcepto === 'suministro_energia' || watchedTipoConcepto === 'cuota' || watchedTipoConcepto === 'otros') && typeof watchedMontoGasto === 'number' && watchedMontoGasto >= 0);
-  }, [watchedTipoConcepto, montoGastoFromSuministrosAgua, watchedMontoGasto]);
+        if (watchedValues.tipoCalculoMonto === 'division') {
+            return typeof watchedValues.numeroDepartamentosParaDivision === 'number' && Number.isInteger(watchedValues.numeroDepartamentosParaDivision) && watchedValues.numeroDepartamentosParaDivision >= 0;
+        }
+        return true;
+    }, [watchedValues.tipoCalculoMonto, watchedValues.tipoConcepto, watchedValues.montoGasto, watchedValues.numeroDepartamentosParaDivision]);
 
-  const isNumeroDeptosValid = useMemo(() => {
-    return typeof watchedNumeroDepartamentos === 'number' &&
-           Number.isInteger(watchedNumeroDepartamentos) &&
-           watchedNumeroDepartamentos >= 0;
-  }, [watchedNumeroDepartamentos]);
+    const isFrecuenciaValid = useMemo(() => {
+        return (
+            watchedValues.frecuencia !== undefined &&
+            (watchedValues.frecuencia === 'fraccionado' ? typeof watchedValues.numeroMesesFraccionamiento === 'number' && watchedValues.numeroMesesFraccionamiento > 0 : true)
+        );
+    }, [watchedValues.frecuencia, watchedValues.numeroMesesFraccionamiento]);
 
-  const isMontoSectionValid =
-    watchedTipoCalculo !== undefined &&
-    isMontoGastoValid &&
-    ( watchedTipoCalculo === 'division'
-        ? isNumeroDeptosValid
-        : true
-    );
+    return {
+        isNombreTipoSectionValid,
+        isAlcanceSelectionValid,
+        isMontoSectionValid,
+        isFrecuenciaValid,
+        isSubmitEnabled: isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid && isFrecuenciaValid,
+    };
+};
 
-  const isFrecuenciaValid =
-    watchedFrecuencia !== undefined &&
-    (watchedFrecuencia === 'fraccionado' ? typeof watchedNumeroMesesFraccionamiento === 'number' && watchedNumeroMesesFraccionamiento > 0 : true);
-
-
-  const isSubmitEnabled =
-    isNombreTipoSectionValid &&
-    isAlcanceSelectionValid &&
-    isMontoSectionValid &&
-    isFrecuenciaValid;
+  const validityFlagsCreate = useValidityFlags(methodsCreate);
+  const validityFlagsEdit = useValidityFlags(methodsEdit);
 
 
   const fetchBillingDayConfig = useCallback(async () => {
@@ -316,12 +312,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   }, [selectedCondominio?.id, fetchEtapas, fetchSuministrosAguaActivos]);
 
   useEffect(() => {
-    if (watchedAplicableA === 'torre' && watchedEtapaUnicaFiltroTorresId) {
-      fetchTorres(watchedEtapaUnicaFiltroTorresId);
+    const etapaId = methodsCreate.watch("etapaUnicaFiltroTorresId");
+    if (methodsCreate.watch("aplicableA") === 'torre' && etapaId) {
+      fetchTorres(etapaId);
     } else {
       setTorresDisponibles([]);
     }
-  }, [watchedAplicableA, watchedEtapaUnicaFiltroTorresId, fetchTorres]);
+  }, [methodsCreate.watch("aplicableA"), methodsCreate.watch("etapaUnicaFiltroTorresId"), fetchTorres]);
 
 
   const fetchHistorialConceptos = useCallback(async () => {
@@ -356,6 +353,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           nombresTorresAplicables: data.nombresTorresAplicables || null,
           numeroSuministro: data.numeroSuministro || null,
           suministrosParaConcepto: data.suministrosParaConcepto || [],
+          suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo,
+          suministroAguaMontoFijo: data.suministroAguaMontoFijo,
           numeroMesesFraccionamiento: data.numeroMesesFraccionamiento,
           mesesRestantesFraccionamiento: data.mesesRestantesFraccionamiento,
         } as ConceptoHistorialItem);
@@ -383,10 +382,12 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     let montoGastoFinal: number | null = null;
     if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
-        montoGastoFinal = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
+      const montoDetallado = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
             const sumOfLecturas = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subSum, lectura) => subSum + (Number(lectura.monto) || 0), 0);
             return totalSum + sumOfLecturas;
         },0);
+      const montoFijo = data.suministroAguaTieneMontoFijo === 'si' ? (Number(data.suministroAguaMontoFijo) || 0) : 0;
+      montoGastoFinal = montoDetallado + montoFijo;
     } else if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
@@ -426,6 +427,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         ? data.numeroSuministro.trim()
         : null,
       suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
+      suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo,
+      suministroAguaMontoFijo: data.suministroAguaMontoFijo,
       tipoCalculoMonto: data.tipoCalculoMonto!,
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
@@ -475,6 +478,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       numeroMesesFraccionamiento: concepto.numeroMesesFraccionamiento || undefined,
       numeroSuministro: concepto.numeroSuministro || "",
       suministrosParaConcepto: concepto.suministrosParaConcepto || [],
+      suministroAguaTieneMontoFijo: concepto.suministroAguaTieneMontoFijo,
+      suministroAguaMontoFijo: concepto.suministroAguaMontoFijo,
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
@@ -500,10 +505,12 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     let montoGastoFinal: number | null = null;
     if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
-        montoGastoFinal = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
+      const montoDetallado = data.suministrosParaConcepto.reduce((totalSum, suministro) => {
             const sumOfLecturas = (suministro.lecturasDetalladasParaEsteConcepto || []).reduce((subSum, lectura) => subSum + (Number(lectura.monto) || 0), 0);
             return totalSum + sumOfLecturas;
         },0);
+      const montoFijo = data.suministroAguaTieneMontoFijo === 'si' ? (Number(data.suministroAguaMontoFijo) || 0) : 0;
+      montoGastoFinal = montoDetallado + montoFijo;
     } else if (data.montoGasto !== undefined && typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) {
         montoGastoFinal = data.montoGasto;
     }
@@ -536,6 +543,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         numeroSuministro: (data.tipoConcepto === 'suministro_energia' && data.numeroSuministro?.trim()) ? data.numeroSuministro.trim() : null,
         suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
+        suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo,
+        suministroAguaMontoFijo: data.suministroAguaMontoFijo,
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
@@ -623,13 +632,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     fetchTorresForDialog,
     suministrosAguaDisponibles,
     isLoadingSuministrosAgua,
-    // Return validity flags
-    isNombreTipoSectionValid,
-    isAlcanceSelectionValid,
-    isMontoSectionValid,
-    isMontoGastoValid,
-    isNumeroDeptosValid,
-    isSubmitEnabled,
+    ...validityFlagsCreate, // Spread the flags for the create form
+    validityFlagsEdit,      // Pass the flags for the edit form as an object
   };
 }
 

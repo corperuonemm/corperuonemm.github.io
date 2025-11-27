@@ -22,6 +22,8 @@ import ConceptoNombreTipoFields from './ConceptoNombreTipoFields';
 import ConceptoAlcanceFields from './ConceptoAlcanceFields';
 import ConceptoMontoFields from './ConceptoMontoFields';
 import ConceptoFrecuenciaFields from './ConceptoFrecuenciaFields';
+import { cn } from '@/lib/utils';
+
 
 interface EditConceptoDialogProps {
   isOpen: boolean;
@@ -40,6 +42,11 @@ interface EditConceptoDialogProps {
   isLoadingBillingDayConfig: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
+  isNombreTipoSectionValid: boolean;
+  isAlcanceSelectionValid: boolean;
+  isMontoSectionValid: boolean;
+  isFrecuenciaValid: boolean;
+  isSubmitEnabled: boolean;
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -59,6 +66,11 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   isLoadingBillingDayConfig,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
+  isNombreTipoSectionValid,
+  isAlcanceSelectionValid,
+  isMontoSectionValid,
+  isFrecuenciaValid,
+  isSubmitEnabled,
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
   const watchedEtapaUnicaFiltroTorresIdEdit = editForm.watch("etapaUnicaFiltroTorresId"); 
@@ -95,46 +107,51 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
           <Form {...editForm}>
             <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
               <div className="space-y-6">
-                <ConceptoNombreTipoFields
-                  suministrosAguaDisponibles={suministrosAguaDisponibles}
-                  isLoadingSuministrosAgua={isLoadingSuministrosAgua}
-                  etapasDisponibles={etapasDisponibles} 
-                  isLoadingEtapas={isLoadingEtapas}
-                />
-                <ConceptoAlcanceFields
-                  etapasDisponibles={etapasDisponibles}
-                  torresDisponibles={torresDisponibles}
-                  isLoadingEtapas={isLoadingEtapas}
-                  isLoadingTorres={isLoadingTorres}
-                  condominioNombre={condominioNombre}
-                />
-                <ConceptoMontoFields />
-                <ConceptoFrecuenciaFields
-                  proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
-                  isLoadingBillingDayConfig={isLoadingBillingDayConfig}
-                />
-              </div>
+                <fieldset>
+                    <ConceptoNombreTipoFields
+                    suministrosAguaDisponibles={suministrosAguaDisponibles}
+                    isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                    etapasDisponibles={etapasDisponibles} 
+                    isLoadingEtapas={isLoadingEtapas}
+                    />
+                </fieldset>
+                
+                <fieldset
+                    disabled={!isNombreTipoSectionValid}
+                    className={cn("transition-opacity duration-300", !isNombreTipoSectionValid && "opacity-50 pointer-events-none")}
+                >
+                    <ConceptoAlcanceFields
+                    etapasDisponibles={etapasDisponibles}
+                    torresDisponibles={torresDisponibles}
+                    isLoadingEtapas={isLoadingEtapas}
+                    isLoadingTorres={isLoadingTorres}
+                    condominioNombre={condominioNombre}
+                    />
+                </fieldset>
 
-              {/*
-              <div className="mt-6 pt-6 border-t">
-                <h4 className="text-lg font-semibold mb-2">Detalle de Montos por Departamento (Próximamente)</h4>
-                <p className="text-sm text-muted-foreground">
-                  Esta sección permitirá asignar montos específicos a cada departamento si no se usa la división automática.
-                  Las columnas variarán según el "Tipo de Concepto":
-                </p>
-                <ul className="list-disc list-inside text-xs text-muted-foreground pl-4 mt-1">
-                    {conceptoToEdit.tipoConcepto === 'otros' && <li>N°, Departamento, Monto</li>}
-                    {(conceptoToEdit.tipoConcepto === 'suministro_energia' || conceptoToEdit.tipoConcepto === 'suministro_agua') && <li>N°, Suministro, Monto, Departamento</li>}
-                    {conceptoToEdit.tipoConcepto === 'cuota' && <li>N°, Departamento, Monto</li>}
-                </ul>
+                <fieldset
+                    disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid}
+                    className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid) && "opacity-50 pointer-events-none")}
+                >
+                    <ConceptoMontoFields />
+                </fieldset>
+                
+                <fieldset
+                    disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid || !isMontoSectionValid}
+                    className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid || !isMontoSectionValid) && "opacity-50 pointer-events-none")}
+                >
+                    <ConceptoFrecuenciaFields
+                    proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
+                    isLoadingBillingDayConfig={isLoadingBillingDayConfig}
+                    />
+                </fieldset>
               </div>
-              */}
 
               <DialogFooter className="pt-4">
                 <DialogClose asChild>
                   <Button type="button" variant="outline" className="rounded-md">Cancelar</Button>
                 </DialogClose>
-                <Button type="submit" disabled={editForm.formState.isSubmitting} className="rounded-md">
+                <Button type="submit" disabled={!isSubmitEnabled || editForm.formState.isSubmitting} className="rounded-md">
                   {editForm.formState.isSubmitting ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</>) : "Guardar Cambios"}
                 </Button>
               </DialogFooter>

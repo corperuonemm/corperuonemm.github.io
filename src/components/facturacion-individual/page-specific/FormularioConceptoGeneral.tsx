@@ -31,9 +31,8 @@ interface FormularioConceptoGeneralProps {
   onSubmitConcepto: (data: ConceptoGastoFormValues) => Promise<void>;
   isNombreTipoSectionValid: boolean;
   isAlcanceSelectionValid: boolean;
-  isMontoGastoValid: boolean;
-  isNumeroDeptosValid: boolean;
-  isMontoSectionValid: boolean; 
+  isMontoSectionValid: boolean;
+  isFrecuenciaValid: boolean; // Added prop
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
@@ -53,9 +52,8 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   onSubmitConcepto,
   isNombreTipoSectionValid,
   isAlcanceSelectionValid,
-  isMontoGastoValid,
-  isNumeroDeptosValid,
   isMontoSectionValid,
+  isFrecuenciaValid, // Use new prop
   isSubmitEnabled,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
@@ -91,19 +89,19 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
           <FormProvider {...methodsCreate}>
             <Form {...methodsCreate}>
               <form key={formKey} onSubmit={methodsCreate.handleSubmit(onSubmitConcepto)} className="space-y-4">
-                <div className="opacity-100"> 
+                <fieldset>
                   <ConceptoNombreTipoFields
                     suministrosAguaDisponibles={suministrosAguaDisponibles}
                     isLoadingSuministrosAgua={isLoadingSuministrosAgua}
                     etapasDisponibles={etapasDisponibles} 
                     isLoadingEtapas={isLoadingEtapas}
                   />
-                </div>
+                </fieldset>
 
-                <div className={cn(
-                  "transition-opacity duration-300",
-                  isNombreTipoSectionValid ? "opacity-100" : "opacity-50 pointer-events-none"
-                )}>
+                <fieldset
+                  disabled={!isNombreTipoSectionValid}
+                  className={cn("transition-opacity duration-300", !isNombreTipoSectionValid && "opacity-50 pointer-events-none")}
+                >
                   <ConceptoAlcanceFields
                     etapasDisponibles={etapasDisponibles}
                     torresDisponibles={torresDisponibles}
@@ -111,24 +109,24 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                     isLoadingTorres={isLoadingTorres}
                     condominioNombre={selectedCondominio.nombre}
                   />
-                </div>
+                </fieldset>
 
-                <div className={cn(
-                  "transition-opacity duration-300",
-                  (isNombreTipoSectionValid && isAlcanceSelectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
-                )}>
+                <fieldset
+                  disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid}
+                  className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid) && "opacity-50 pointer-events-none")}
+                >
                   <ConceptoMontoFields />
-                </div>
+                </fieldset>
 
-                <div className={cn(
-                  "transition-opacity duration-300",
-                  (isNombreTipoSectionValid && isAlcanceSelectionValid && isMontoSectionValid) ? "opacity-100" : "opacity-50 pointer-events-none"
-                )}>
+                <fieldset
+                  disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid || !isMontoSectionValid}
+                  className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid || !isMontoSectionValid) && "opacity-50 pointer-events-none")}
+                >
                   <ConceptoFrecuenciaFields
                     proximaFechaEmisionEstimada={proximaFechaEmisionEstimada}
                     isLoadingBillingDayConfig={isLoadingBillingDayConfig}
                   />
-                </div>
+                </fieldset>
 
                 <Button type="submit" className="w-full sm:w-auto rounded-xl text-sm px-3 py-1.5 h-auto" disabled={!isSubmitEnabled || methodsCreate.formState.isSubmitting}>
                   {methodsCreate.formState.isSubmitting ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PlusCircle className="mr-1.5 h-3.5 w-3.5" />}
