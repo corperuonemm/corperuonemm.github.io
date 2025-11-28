@@ -425,7 +425,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         : null,
       suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
       suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
-      suministroAguaMontoFijo: data.suministroAguaMontoFijo,
+      suministroAguaMontoFijo: data.suministroAguaMontoFijo ?? null,
       tipoCalculoMonto: data.tipoCalculoMonto!,
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
@@ -541,7 +541,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         numeroSuministro: (data.tipoConcepto === 'suministro_energia' && data.numeroSuministro?.trim()) ? data.numeroSuministro.trim() : null,
         suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
         suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
-        suministroAguaMontoFijo: data.suministroAguaMontoFijo,
+        suministroAguaMontoFijo: data.suministroAguaMontoFijo ?? null,
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
         montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
@@ -635,3 +635,4 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 }
 
     
+
