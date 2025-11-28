@@ -134,8 +134,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const isMontoSectionValid = useMemo(() => {
         if (watchedValues.tipoCalculoMonto === undefined) return false;
         
-        const montoGastoValido = (watchedValues.tipoConcepto === 'suministro_agua' && typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0) ||
-               ((watchedValues.tipoConcepto !== 'suministro_agua') && typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0);
+        const montoGastoValido = typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0;
 
         if (!montoGastoValido) return false;
 
@@ -425,7 +424,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         ? data.numeroSuministro.trim()
         : null,
       suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
-      suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo,
+      suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
       suministroAguaMontoFijo: data.suministroAguaMontoFijo,
       tipoCalculoMonto: data.tipoCalculoMonto!,
       montoGasto: montoGastoFinal,
@@ -541,7 +540,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         numeroSuministro: (data.tipoConcepto === 'suministro_energia' && data.numeroSuministro?.trim()) ? data.numeroSuministro.trim() : null,
         suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
-        suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo,
+        suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
         suministroAguaMontoFijo: data.suministroAguaMontoFijo,
         montoGasto: montoGastoFinal,
         numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
@@ -634,3 +633,5 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     validityFlagsEdit,
   };
 }
+
+    
