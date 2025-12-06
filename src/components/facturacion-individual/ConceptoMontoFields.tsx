@@ -112,25 +112,35 @@ const ConceptoMontoFields: React.FC = () => {
             </FormLabel>
             <FormControl>
               <Input
-                type="text"
-                inputMode="decimal" // Hint for mobile keyboards
+                type="text" 
                 placeholder={isSuministroConLecturasDetalladas ? "Calculado de suministros detallados" : montoGastoPlaceholder}
                 {...field}
                 value={field.value ?? ""}
                 onChange={(e) => {
                   const value = e.target.value;
-                  // Allow empty string to clear the field
                   if (value === '') {
                     field.onChange(undefined);
                     return;
                   }
-                  // Replace comma with dot for consistent parsing
                   const normalizedValue = value.replace(/,/g, '.');
-                  // Use a regex to allow only numbers and one decimal point
-                  if (/^\d*\.?\d*$/.test(normalizedValue)) {
-                    const parsedValue = parseFloat(normalizedValue);
-                    field.onChange(isNaN(parsedValue) ? undefined : parsedValue);
+                  const parsedValue = parseFloat(normalizedValue);
+                  // Only update if it's a valid number or the start of one (e.g. "123.")
+                  // Allow the raw string value if it ends with a dot but is otherwise numeric
+                  if (!isNaN(parsedValue) || /^\d+\.$/.test(normalizedValue)) {
+                    field.onChange(normalizedValue); // Pass the string to be re-evaluated
+                  } else if (/^\d*\.?\d*$/.test(normalizedValue)) {
+                     // Still allow partial inputs
+                     field.onChange(normalizedValue);
                   }
+                }}
+                onBlur={(e) => {
+                    const value = e.target.value;
+                    const parsed = parseFloat(value);
+                    if (!isNaN(parsed)) {
+                        field.onChange(parsed);
+                    } else {
+                        field.onChange(undefined);
+                    }
                 }}
                 className={cn("text-sm h-9", isSuministroConLecturasDetalladas && "bg-muted/70 text-muted-foreground")}
                 readOnly={isSuministroConLecturasDetalladas}
