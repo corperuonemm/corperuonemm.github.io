@@ -134,9 +134,10 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const isMontoSectionValid = useMemo(() => {
         if (watchedValues.tipoCalculoMonto === undefined) return false;
         
-        const montoGastoValido = typeof watchedValues.montoGasto === 'number' && watchedValues.montoGasto >= 0;
+        // This validation is now handled by Zod schema, but we keep a check for UI logic
+        const montoGastoValido = typeof watchedValues.montoGasto === 'number' && !isNaN(watchedValues.montoGasto);
 
-        if (!montoGastoValido) return false;
+        if (!montoGastoValido && watchedValues.tipoConcepto !== 'suministro_agua') return false;
 
         if (watchedValues.tipoCalculoMonto === 'division') {
             return typeof watchedValues.numeroDepartamentosParaDivision === 'number' && Number.isInteger(watchedValues.numeroDepartamentosParaDivision) && watchedValues.numeroDepartamentosParaDivision >= 0;
@@ -635,4 +636,5 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 }
 
     
+
 
