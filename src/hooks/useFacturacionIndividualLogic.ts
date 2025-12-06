@@ -135,12 +135,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         if (watchedValues.tipoCalculoMonto === undefined) return false;
         
         // This validation is now handled by Zod schema, but we keep a check for UI logic
-        const montoGastoValido = typeof watchedValues.montoGasto === 'number' && !isNaN(watchedValues.montoGasto);
+        const montoGastoValido = typeof watchedValues.montoGasto === 'number' && !isNaN(watchedValues.montoGasto) && watchedValues.montoGasto >= 0;
 
         if (!montoGastoValido && watchedValues.tipoConcepto !== 'suministro_agua') return false;
 
         if (watchedValues.tipoCalculoMonto === 'division') {
-            return typeof watchedValues.numeroDepartamentosParaDivision === 'number' && Number.isInteger(watchedValues.numeroDepartamentosParaDivision) && watchedValues.numeroDepartamentosParaDivision >= 0;
+            const numDeptos = watchedValues.numeroDepartamentosParaDivision;
+            return typeof numDeptos === 'number' && Number.isInteger(numDeptos) && numDeptos >= 0;
         }
         return true;
     }, [watchedValues.tipoCalculoMonto, watchedValues.tipoConcepto, watchedValues.montoGasto, watchedValues.numeroDepartamentosParaDivision]);
@@ -476,8 +477,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       numeroMesesFraccionamiento: concepto.numeroMesesFraccionamiento || undefined,
       numeroSuministro: concepto.numeroSuministro || "",
       suministrosParaConcepto: concepto.suministrosParaConcepto || [],
-      suministroAguaTieneMontoFijo: concepto.suministroAguaTieneMontoFijo,
-      suministroAguaMontoFijo: concepto.suministroAguaMontoFijo,
+      suministroAguaTieneMontoFijo: concepto.suministroAguaTieneMontoFijo ?? undefined,
+      suministroAguaMontoFijo: concepto.suministroAguaMontoFijo ?? undefined,
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
@@ -638,3 +639,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     
 
 
+
+
+    
