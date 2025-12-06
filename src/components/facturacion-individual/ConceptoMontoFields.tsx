@@ -112,12 +112,26 @@ const ConceptoMontoFields: React.FC = () => {
             </FormLabel>
             <FormControl>
               <Input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal" // Hint for mobile keyboards
                 placeholder={isSuministroConLecturasDetalladas ? "Calculado de suministros detallados" : montoGastoPlaceholder}
                 {...field}
                 value={field.value ?? ""}
-                onChange={(e) => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  // Allow empty string to clear the field
+                  if (value === '') {
+                    field.onChange(undefined);
+                    return;
+                  }
+                  // Replace comma with dot for consistent parsing
+                  const normalizedValue = value.replace(/,/g, '.');
+                  // Use a regex to allow only numbers and one decimal point
+                  if (/^\d*\.?\d*$/.test(normalizedValue)) {
+                    const parsedValue = parseFloat(normalizedValue);
+                    field.onChange(isNaN(parsedValue) ? undefined : parsedValue);
+                  }
+                }}
                 className={cn("text-sm h-9", isSuministroConLecturasDetalladas && "bg-muted/70 text-muted-foreground")}
                 readOnly={isSuministroConLecturasDetalladas}
               />
