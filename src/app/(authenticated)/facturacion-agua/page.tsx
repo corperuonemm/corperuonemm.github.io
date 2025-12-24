@@ -985,7 +985,7 @@ export default function RegistroContometroPage() {
                                 <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomIn')} variant="outline" size="sm"><ZoomIn className="mr-1 h-4 w-4"/> Acercar</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomOut')} variant="outline" size="sm"><ZoomOut className="mr-1 h-4 w-4"/> Alejar</Button>
-                                <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCw className="mr-1 h-4 w-4"/> Girar 90°</Button>
+                                <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCcw className="mr-1 h-4 w-4"/> Girar 90°</Button>
                                 <div className="flex-grow"/>
                                 <Button onClick={handleUploadAll} size="sm" disabled={isUploadAllDisabled || isUploadingAll}>
                                   {isUploadingAll ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <UploadCloud className="mr-1 h-4 w-4"/>}
@@ -1024,7 +1024,7 @@ export default function RegistroContometroPage() {
                                       <div className="flex justify-between items-center gap-1">
                                          <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6" title="Deshacer cambios"><Undo2 className="h-4 w-4"/></Button>
                                          <Button onClick={() => {/* Placeholder for crop functionality */}} variant="ghost" size="icon" className="h-6 w-6" title="Recortar"><Crop className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6" title="Girar 90°"><RotateCw className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6" title="Girar 90°"><RotateCcw className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive" title="Eliminar"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
                                     </CardContent>
