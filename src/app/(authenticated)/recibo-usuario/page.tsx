@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -20,7 +19,7 @@ import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authe
 import type { EtapaData as FirestoreEtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import type { TorreData as FirestoreTorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page";
 import type { ConceptoHistorialItem, SuministroAguaDataFirestore } from '@/app/(authenticated)/facturacion-individual/page';
-import DialogoVerRecibo from '@/components/otros-abonos/DialogoVerRecibo';
+import ReciboLogoUploader from '@/components/settings/ReciboLogoUploader';
 import LugarPagoSettings from '@/components/settings/LugarPagoSettings'; 
 
 
@@ -103,7 +102,7 @@ interface CalculatedReceiptData {
   deudaAnterior: number;
   saldoAFavor: number;
   totalAPagar: string;
-  precioAguaM3Aplicado: number | null; // Added
+  precioAguaM3Aplicado: number | null; 
 }
 
 
@@ -117,11 +116,11 @@ export default function ReciboUsuarioPage() {
   
   const [selectedDepartamentoId, setSelectedDepartamentoId] = useState<string | undefined>();
   const [currentDepartamento, setCurrentDepartamento] = useState<DepartamentoInfoPDF | undefined>();
-  const [calculatedReceiptData, setCalculatedReceiptData] = useState<CalculatedReceiptData | null>(null);
+  const [calculatedReceiptData, setCalculatedReceiptData] = setCalculatedReceiptData<CalculatedReceiptData | null>(null);
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
   
   const [selectedDeptIdForHistory, setSelectedDeptIdForHistory] = useState<string | undefined>();
-  const [availableHistoricalReceipts, setAvailableHistoricalReceipts] = setAvailableHistoricalReceipts([]);
+  const [availableHistoricalReceipts, setAvailableHistoricalReceipts] = useState<HistoricalReceipt[]>([]);
   const [selectedHistoricalPeriodId, setSelectedHistoricalPeriodId] = useState<string | undefined>();
   const [historicalReceiptToPreview, setHistoricalReceiptToPreview] = useState<any | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
@@ -188,7 +187,6 @@ export default function ReciboUsuarioPage() {
     try {
         const allDepts: DepartamentoInfoPDF[] = [];
         
-        // Fetch hierarchically to ensure all depts are found even if condominioId field is missing
         const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
         const etapasSnapshot = await getDocs(query(etapasCollectionRef, orderBy("nombre")));
         
@@ -286,7 +284,6 @@ export default function ReciboUsuarioPage() {
     setIsLoadingCalculations(true);
     setCalculatedReceiptData(null);
     try {
-        // Find water price specific to the department's stage
         let precioM3: number | null = null;
         const suministrosAguaQuery = query(collection(db, `condominios/${selectedCondominio.id}/Agua`), orderBy("datosReciboAguaUpdatedAt", "desc"));
         const suministrosSnapshot = await getDocs(suministrosAguaQuery);
@@ -492,7 +489,6 @@ export default function ReciboUsuarioPage() {
 
 
   const handleSelectDeptForHistory = useCallback(async (compositeId: string | undefined) => {
-    // Reset selections when department changes
     setAvailableHistoricalReceipts([]);
     setSelectedHistoricalPeriodId(undefined);
     setHistoricalReceiptToPreview(null);
