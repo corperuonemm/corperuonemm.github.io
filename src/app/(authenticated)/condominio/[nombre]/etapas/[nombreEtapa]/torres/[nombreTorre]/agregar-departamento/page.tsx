@@ -100,8 +100,8 @@ const unidadAdicionalSchema = z.object({
 const baseDepartamentoFieldsSchema = {
   propietarioNombre: z.string().min(3, "Nombre del propietario es obligatorio.").max(100, "Máximo 100 caracteres."),
   inquilinoNombre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')).nullable(),
-  correo: z.string().email("Correo electrónico inválido.").min(1, "El correo es obligatorio."),
-  celular: z.string().min(7, "Número de celular inválido.").max(20, "Máximo 20 caracteres."),
+  correo: z.union([z.string().email("Correo electrónico inválido."), z.literal("")]).optional().nullable(),
+  celular: z.string().max(20, "Máximo 20 caracteres.").optional().or(z.literal('')).nullable(),
   unidadesAdicionales: z.array(unidadAdicionalSchema).optional(),
 };
 
@@ -360,8 +360,8 @@ export default function AgregarDepartamentoPage() {
         numero: userEnteredNumero, 
         propietarioNombre: mainDeptoData.propietarioNombre,
         inquilinoNombre: mainDeptoData.inquilinoNombre || "",
-        correo: mainDeptoData.correo,
-        celular: mainDeptoData.celular,
+        correo: mainDeptoData.correo || "",
+        celular: mainDeptoData.celular || "",
         createdAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
         condominioId: condominio.id,
@@ -456,8 +456,8 @@ export default function AgregarDepartamentoPage() {
       const deptoDataToUpdate: Partial<DepartamentoData> = {
         propietarioNombre: mainDeptoData.propietarioNombre,
         inquilinoNombre: mainDeptoData.inquilinoNombre || "",
-        correo: mainDeptoData.correo,
-        celular: mainDeptoData.celular,
+        correo: mainDeptoData.correo || "",
+        celular: mainDeptoData.celular || "",
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
         condominioId: condominio.id,
@@ -636,14 +636,14 @@ export default function AgregarDepartamentoPage() {
                     control={editForm.control}
                     name="correo"
                     render={({ field }) => (
-                      <FormItem><FormLabel>Correo Electrónico</FormLabel><FormControl><Input type="email" placeholder="correo@ejemplo.com" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Correo Electrónico (Opcional)</FormLabel><FormControl><Input type="email" placeholder="correo@ejemplo.com" {...field} value={field.value || ""} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
                   <FormField
                     control={editForm.control}
                     name="celular"
                     render={({ field }) => (
-                      <FormItem><FormLabel>Celular</FormLabel><FormControl><Input type="tel" placeholder="987654321" {...field} /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>Celular (Opcional)</FormLabel><FormControl><Input type="tel" placeholder="987654321" {...field} value={field.value || ""} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
 
