@@ -424,10 +424,6 @@ export default function AgregarDepartamentoPage() {
       id: `client-${Date.now()}-${Math.random()}`
     }));
 
-     if (!condominio?.porcentaje && !condominio?.mancomunado && unidadesParaForm.length === 0) {
-        unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento' as any, numero: depto.numero || '', metrosCuadrados: 0 }];
-    } 
-    
     const dataToReset: EditDepartamentoFormValues = {
         propietarioNombre: depto.propietarioNombre || "",
         inquilinoNombre: depto.inquilinoNombre || "",
@@ -437,8 +433,10 @@ export default function AgregarDepartamentoPage() {
         unidadesAdicionales: unidadesParaForm,
     };
 
-    editForm.reset(dataToReset, { shouldValidate: true });
+    editForm.reset(dataToReset);
     setIsEditDialogOpen(true);
+    // Forzar re-validación inmediata para que el botón de guardado responda a los datos cargados
+    setTimeout(() => editForm.trigger(), 100);
   };
 
   async function onSubmitEdit(data: EditDepartamentoFormValues) {
@@ -684,6 +682,13 @@ export default function AgregarDepartamentoPage() {
                         Agregar Unidad
                       </Button>
                     </div>
+
+                    {editUnidadesFields.length === 0 && !condominio?.porcentaje && !condominio?.mancomunado && (
+                      <p className="text-sm text-destructive font-medium bg-destructive/10 p-2 rounded-md">
+                        Es obligatorio registrar al menos una unidad con su área (m²) para guardar cambios.
+                      </p>
+                    )}
+
                     {editUnidadesFields.map((item, index) => (
                       <Card key={item.id} className="p-4 shadow-sm bg-muted/50">
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-start">
