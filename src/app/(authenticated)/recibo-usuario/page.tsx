@@ -121,7 +121,7 @@ export default function ReciboUsuarioPage() {
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
   
   const [selectedDeptIdForHistory, setSelectedDeptIdForHistory] = useState<string | undefined>();
-  const [availableHistoricalReceipts, setAvailableHistoricalReceipts] = useState<HistoricalReceipt[]>([]);
+  const [availableHistoricalReceipts, setAvailableHistoricalReceipts] = setAvailableHistoricalReceipts([]);
   const [selectedHistoricalPeriodId, setSelectedHistoricalPeriodId] = useState<string | undefined>();
   const [historicalReceiptToPreview, setHistoricalReceiptToPreview] = useState<any | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
@@ -186,65 +186,49 @@ export default function ReciboUsuarioPage() {
     }
     setIsLoadingDepartamentos(true);
     try {
-        // Step 1: Fetch all etapas and torres in parallel and create lookup maps
-        const etapasMap = new Map<string, FirestoreEtapaData>();
-        const torresMap = new Map<string, FirestoreTorreData>();
-
-        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
-        const etapasSnapshot = await getDocs(etapasCollectionRef);
-        
-        const torresPromises: Promise<void>[] = [];
-        etapasSnapshot.forEach(etapaDoc => {
-            const etapaData = etapaDoc.data() as FirestoreEtapaData;
-            etapasMap.set(etapaDoc.id, etapaData);
-            const torresPromise = getDocs(collection(etapaDoc.ref, "torres")).then(torresSnapshot => {
-                torresSnapshot.forEach(torreDoc => {
-                    torresMap.set(torreDoc.id, torreDoc.data() as FirestoreTorreData);
-                });
-            });
-            torresPromises.push(torresPromise);
-        });
-
-        await Promise.all(torresPromises);
-        
-        // Step 2: Fetch all departments with a single collectionGroup query
-        const deptosQuery = collectionGroup(db, 'departamentos');
-        const q = query(deptosQuery, where('condominioId', '==', selectedCondominio.id));
-        const deptosSnapshot = await getDocs(q);
-
         const allDepts: DepartamentoInfoPDF[] = [];
         
-        // Step 3: Map departments and enrich them with data from the maps (no extra reads)
-        for (const deptoDocSnap of deptosSnapshot.docs) {
-            const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-            const etapaData = data.etapaId ? etapasMap.get(data.etapaId) : undefined;
-            const torreData = data.torreId ? torresMap.get(data.torreId) : undefined;
+        // Fetch hierarchically to ensure all depts are found even if condominioId field is missing
+        const etapasCollectionRef = collection(db, "condominios", selectedCondominio.id, "etapas");
+        const etapasSnapshot = await getDocs(query(etapasCollectionRef, orderBy("nombre")));
+        
+        for (const etapaDoc of etapasSnapshot.docs) {
+            const etapaData = etapaDoc.data() as FirestoreEtapaData;
+            const torresSnapshot = await getDocs(query(collection(etapaDoc.ref, "torres"), orderBy("nombre")));
             
-            allDepts.push({
-                id: deptoDocSnap.id,
-                etapaId: data.etapaId,
-                torreId: data.torreId,
-                nombreCliente: data.propietarioNombre,
-                numeroDepto: data.numero,
-                unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
-                etapaNombre: etapaData?.nombre || data.etapaNombre || 'N/A', // Fallback to denormalized name
-                torreNombre: torreData?.nombre || data.torreNombre || 'N/A', // Fallback to denormalized name
-                correo: data.correo,
-                celular: data.celular,
-                lectura_actual_contometro: data.lectura_actual_contometro,
-                lectura_anterior_contometro: data.lectura_anterior_contometro,
-                url_foto_lectura_actual: data.url_foto_lectura_actual,
-                url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-                participacion: data.participacion?.toString(),
-                etapaNombreTitularCuenta: etapaData?.nombreTitularCuentaEtapa || null,
-                etapaBancoRecaudacion: etapaData?.bancoRecaudacionEtapa || null,
-                etapaCuentaRecaudacion: etapaData?.cuentaRecaudacionEtapa || null,
-                etapaCci: etapaData?.cciEtapa || null,
-                torreNombreTitularCuenta: torreData?.nombreTitularCuentaTorre || null,
-                torreBancoRecaudacion: torreData?.bancoRecaudacionTorre || null,
-                torreCuentaRecaudacion: torreData?.cuentaRecaudacionTorre || null,
-                torreCci: torreData?.cciTorre || null,
-            });
+            for (const torreDoc of torresSnapshot.docs) {
+                const torreData = torreDoc.data() as FirestoreTorreData;
+                const deptosSnapshot = await getDocs(query(collection(torreDoc.ref, "departamentos"), orderBy("numero")));
+                
+                deptosSnapshot.forEach(deptoDocSnap => {
+                    const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+                    allDepts.push({
+                        id: deptoDocSnap.id,
+                        etapaId: etapaDoc.id,
+                        torreId: torreDoc.id,
+                        nombreCliente: data.propietarioNombre,
+                        numeroDepto: data.numero,
+                        unidades: (data.unidadesAdicionales || []).map(u => ({ tipo: u.tipo, numero: u.numero, area: u.metrosCuadrados })),
+                        etapaNombre: etapaData.nombre || 'N/A',
+                        torreNombre: torreData.nombre || 'N/A',
+                        correo: data.correo,
+                        celular: data.celular,
+                        lectura_actual_contometro: data.lectura_actual_contometro,
+                        lectura_anterior_contometro: data.lectura_anterior_contometro,
+                        url_foto_lectura_actual: data.url_foto_lectura_actual,
+                        url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                        participacion: data.participacion?.toString(),
+                        etapaNombreTitularCuenta: etapaData.nombreTitularCuentaEtapa || null,
+                        etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa || null,
+                        etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa || null,
+                        etapaCci: etapaData.cciEtapa || null,
+                        torreNombreTitularCuenta: torreData.nombreTitularCuentaTorre || null,
+                        torreBancoRecaudacion: torreData.bancoRecaudacionTorre || null,
+                        torreCuentaRecaudacion: torreData.cuentaRecaudacionTorre || null,
+                        torreCci: torreData.cciTorre || null,
+                    });
+                });
+            }
         }
 
         allDepts.sort((a, b) => {

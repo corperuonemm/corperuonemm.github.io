@@ -229,14 +229,13 @@ export default function RegistroContometroPage() {
                  const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
                  deptosSnapshot.forEach(deptoDoc => {
                      const data = deptoDoc.data() as FirestoreDepartamentoData;
-                     const compositeId = `${etapaDoc.id}::${torreDoc.id}::${deptoDoc.id}`;
                      allDepts.push({
-                        id: deptoDoc.id, // Original Firestore ID
+                        id: deptoDoc.id, 
                         etapaId: etapaDoc.id,
                         torreId: torreDoc.id,
                         nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
-                        estadoLecturaActual: 'pendiente', // Placeholder
-                        estadoLecturaAnterior: 'pendiente', // Placeholder
+                        estadoLecturaActual: 'pendiente',
+                        estadoLecturaAnterior: 'pendiente',
                      });
                  });
             }
@@ -356,38 +355,45 @@ export default function RegistroContometroPage() {
     setIsLoadingDepartamentos(true);
     const allDepts: DepartamentoInfo[] = [];
     try {
-      const deptosQuery = collectionGroup(db, 'departamentos');
-      const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
-      const deptosSnapshot = await getDocs(q);
-      
-      deptosSnapshot.forEach((deptoDocSnap) => {
-        const data = deptoDocSnap.data() as FirestoreDepartamentoData;
-        const etapaNombreCompleto = data.etapaNombre || 'N/A';
-        const torreNombreCompleto = data.torreNombre || 'N/A';
+      // Use hierarchical fetch to ensure all depts are found even if condominioId is missing
+      const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
+      for (const etapaDoc of etapasSnapshot.docs) {
+          const etapaData = etapaDoc.data();
+          const torresSnapshot = await getDocs(collection(etapaDoc.ref, "torres"));
+          for (const torreDoc of torresSnapshot.docs) {
+              const torreData = torreDoc.data();
+              const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
+              
+              deptosSnapshot.forEach(deptoDocSnap => {
+                const data = deptoDocSnap.data() as FirestoreDepartamentoData;
+                const etapaNombreCompleto = etapaData.nombre || data.etapaNombre || 'N/A';
+                const torreNombreCompleto = torreData.nombre || data.torreNombre || 'N/A';
 
-        const hasLecturaActual = data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null;
-        const hasFotoActual = !!data.url_foto_lectura_actual;
-        const hasLecturaAnterior = data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null;
-        const hasFotoAnterior = !!data.url_foto_lectura_anterior;
+                const hasLecturaActual = data.lectura_actual_contometro !== undefined && data.lectura_actual_contometro !== null;
+                const hasFotoActual = !!data.url_foto_lectura_actual;
+                const hasLecturaAnterior = data.lectura_anterior_contometro !== undefined && data.lectura_anterior_contometro !== null;
+                const hasFotoAnterior = !!data.url_foto_lectura_anterior;
 
-        allDepts.push({
-          id: deptoDocSnap.id, etapaId: data.etapaId || '', torreId: data.torreId || '', 
-          etapaNombre: etapaNombreCompleto, 
-          torreNombre: torreNombreCompleto,
-          numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
-          nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
-          lectura_actual_contometro: data.lectura_actual_contometro,
-          lectura_anterior_contometro: data.lectura_anterior_contometro,
-          fecha_lectura_actual: data.fecha_lectura_actual,
-          fecha_lectura_anterior: data.fecha_lectura_anterior,
-          url_foto_lectura_actual: data.url_foto_lectura_actual,
-          url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-          fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
-          fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
-          estadoLecturaActual: getReadingStatus(hasLecturaActual, hasFotoActual),
-          estadoLecturaAnterior: getReadingStatus(hasLecturaAnterior, hasFotoAnterior),
-        });
-      });
+                allDepts.push({
+                  id: deptoDocSnap.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
+                  etapaNombre: etapaNombreCompleto, 
+                  torreNombre: torreNombreCompleto,
+                  numeroDepto: data.numero, propietarioNombre: data.propietarioNombre,
+                  nombreCompleto: `${etapaNombreCompleto} - ${torreNombreCompleto} - Depto ${data.numero} (${data.propietarioNombre})`,
+                  lectura_actual_contometro: data.lectura_actual_contometro,
+                  lectura_anterior_contometro: data.lectura_anterior_contometro,
+                  fecha_lectura_actual: data.fecha_lectura_actual,
+                  fecha_lectura_anterior: data.fecha_lectura_anterior,
+                  url_foto_lectura_actual: data.url_foto_lectura_actual,
+                  url_foto_lectura_anterior: data.url_foto_lectura_anterior,
+                  fecha_foto_lectura_actual: data.fecha_foto_lectura_actual,
+                  fecha_foto_lectura_anterior: data.fecha_foto_lectura_anterior,
+                  estadoLecturaActual: getReadingStatus(hasLecturaActual, hasFotoActual),
+                  estadoLecturaAnterior: getReadingStatus(hasLecturaAnterior, hasFotoAnterior),
+                });
+              });
+          }
+      }
 
       allDepts.sort((a, b) => a.nombreCompleto.localeCompare(b.nombreCompleto));
       setRegisteredDepartamentos(allDepts);
@@ -982,7 +988,7 @@ export default function RegistroContometroPage() {
                             <div className="space-y-4">
                               <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                                 <span className="text-sm font-semibold">Acciones Globales:</span>
-                                <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><Undo2 className="mr-1 h-4 w-4"/> Deshacer</Button>
+                                <Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm"><RotateCcw className="mr-1 h-4 w-4"/> Restablecer</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomIn')} variant="outline" size="sm"><ZoomIn className="mr-1 h-4 w-4"/> Acercar</Button>
                                 <Button onClick={() => handleGlobalImageAction('zoomOut')} variant="outline" size="sm"><ZoomOut className="mr-1 h-4 w-4"/> Alejar</Button>
                                 <Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm"><RotateCcw className="mr-1 h-4 w-4"/> Girar 90°</Button>

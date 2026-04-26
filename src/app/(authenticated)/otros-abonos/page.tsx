@@ -294,7 +294,7 @@ export default function EmisionRecibosGeneralesPage() {
             for (const etapaDoc of etapasSnap.docs) {
                 data.etapas.set(etapaDoc.id, etapaDoc.data() as FirestoreEtapaData);
                 const torresSnap = await getDocs(collection(db, etapaDoc.ref.path, 'torres'));
-                torresSnap.forEach(torreDoc => data.torres.set(torreDoc.id, torreDoc.data() as FirestoreTorreData));
+                torreSnap.forEach(torreDoc => data.torres.set(torreDoc.id, torreDoc.data() as FirestoreTorreData));
             }
             return data;
         })(),
@@ -326,10 +326,17 @@ export default function EmisionRecibosGeneralesPage() {
           return data;
         })(),
         (async () => {
-          const deptosQuery = collectionGroup(db, 'departamentos');
-          const q = firestoreQuery(deptosQuery, where('condominioId', '==', selectedCondominio.id));
-          const snapshot = await getDocs(q);
-          return snapshot.docs.map(doc => ({ ...doc.data() as FirestoreDepartamentoData, id: doc.id }));
+          // Use hierarchical fetch for departments to ensure consistency
+          const depts: (FirestoreDepartamentoData & {id: string})[] = [];
+          const stagesSnap = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
+          for (const sDoc of stagesSnap.docs) {
+              const towersSnap = await getDocs(collection(sDoc.ref, "torres"));
+              for (const tDoc of towersSnap.docs) {
+                  const deptsSnap = await getDocs(collection(tDoc.ref, "departamentos"));
+                  deptsSnap.forEach(dDoc => depts.push({ ...dDoc.data() as FirestoreDepartamentoData, id: dDoc.id }));
+              }
+          }
+          return depts;
         })(),
         (async () => {
             const historicalReceiptsRef = collectionGroup(db, `recibos_historicos`);
