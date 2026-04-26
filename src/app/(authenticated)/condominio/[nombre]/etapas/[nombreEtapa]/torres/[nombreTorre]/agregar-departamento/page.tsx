@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth"; 
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
@@ -19,11 +19,10 @@ import type { TorreData } from "@/app/(authenticated)/condominio/[nombre]/etapas
 import { useForm, useFieldArray, type UseFormReturn, type UseFieldArrayReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { format as formatDateFns, parse as parseDateFns, startOfMonth } from 'date-fns';
+import { format as formatDateFns, parse as parseDateFns, startOfMonth, endOfMonth, addDays } from 'date-fns';
 import { es as esLocale } from 'date-fns/locale';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-// Table components are now in DepartamentosListTable
 import {
   Dialog,
   DialogContent,
@@ -50,8 +49,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 
-
-// Import new components
 import DepartamentoPageHeader from "@/components/condominio/departamento/DepartamentoPageHeader";
 import ToggleRegistrationFormButton from "@/components/condominio/departamento/ToggleRegistrationFormButton";
 import DepartamentoRegistrationForm from "@/components/condominio/departamento/DepartamentoRegistrationForm";
@@ -84,7 +81,6 @@ export interface DepartamentoData {
   fecha_foto_lectura_actual?: Timestamp;
   fecha_foto_lectura_anterior?: Timestamp;
   participacion?: number | null;
-  // --- CAMPOS DESNORMALIZADOS ---
   condominioId?: string;
   etapaId?: string;
   etapaNombre?: string;
@@ -98,28 +94,25 @@ const unidadAdicionalSchema = z.object({
     errorMap: () => ({ message: "Selecciona un tipo válido." }),
   }).refine(val => val !== "", { message: "Selecciona un tipo válido." }),
   numero: z.string().min(1, "El número es obligatorio.").max(20, "Máximo 20 caracteres."),
-  metrosCuadrados: z.coerce.number().positive("Los m² deben ser un número positivo.").min(0.1, "Mínimo 0.1 m²."),
+  metrosCuadrados: z.coerce.number().min(0, "Los m² no pueden ser negativos.").default(0),
 });
 
 const baseDepartamentoFieldsSchema = {
   propietarioNombre: z.string().min(3, "Nombre del propietario es obligatorio.").max(100, "Máximo 100 caracteres."),
-  inquilinoNombre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')),
+  inquilinoNombre: z.string().max(100, "Máximo 100 caracteres.").optional().or(z.literal('')).nullable(),
   correo: z.string().email("Correo electrónico inválido.").min(1, "El correo es obligatorio."),
   celular: z.string().min(7, "Número de celular inválido.").max(20, "Máximo 20 caracteres."),
   unidadesAdicionales: z.array(unidadAdicionalSchema).optional(),
 };
 
-export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartamentoSchema>>;
-
 const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
-    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
-    : z.coerce.number().optional(),
+    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).min(0, "Debe ser 0 o mayor").max(100, "No puede exceder 100")
+    : z.coerce.number().optional().nullable(),
   
   mostrarUnidades: z.boolean().optional(),
-
   tieneDeudaAnterior: z.boolean().optional(),
   montoDeudaAnterior: z.coerce.number().optional(),
   fechaDeudaAnterior: z.date().optional(),
@@ -127,45 +120,30 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
   fechaInicioMorosidadDeudaAnterior: z.date().optional(),
 }).superRefine((data, ctx) => {
     if (data.tieneDeudaAnterior) {
-        if (!data.montoDeudaAnterior || data.montoDeudaAnterior <= 0) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, el monto es obligatorio y debe ser mayor a cero.", path: ["montoDeudaAnterior"] });
+        if (data.montoDeudaAnterior === undefined || data.montoDeudaAnterior <= 0) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, el monto es obligatorio.", path: ["montoDeudaAnterior"] });
         }
         if (!data.fechaDeudaAnterior) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, la fecha del periodo de deuda es obligatoria.", path: ["fechaDeudaAnterior"] });
-        }
-        if (!data.fechaVencimientoDeudaAnterior) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fecha de vencimiento es obligatoria para la deuda anterior.", path: ["fechaVencimientoDeudaAnterior"] });
-        }
-        if (!data.fechaInicioMorosidadDeudaAnterior) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fecha de inicio de mora es obligatoria para la deuda anterior.", path: ["fechaInicioMorosidadDeudaAnterior"] });
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si hay deuda anterior, el periodo es obligatorio.", path: ["fechaDeudaAnterior"] });
         }
     }
     
-    if (condominioMancomunado) {
-        if (data.mostrarUnidades && (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0)) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: "Activaste el registro de unidades. Debes añadir al menos una.",
-                path: ["unidadesAdicionales"], 
-            });
-        }
-    } else if (!condominioPorcentaje) {
+    if (!condominioPorcentaje && !condominioMancomunado) {
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: "Este condominio calcula por m². Debes registrar al menos una unidad (el departamento principal).",
+                message: "Este condominio calcula por m². Debes registrar al menos una unidad.",
                 path: ["unidadesAdicionales"], 
             });
         }
     }
 });
 
-
 const editDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
   participacion: condominioPorcentaje 
-    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).positive("Debe ser mayor a 0").max(100, "No puede exceder 100")
-    : z.coerce.number().optional(),
+    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).min(0, "Debe ser 0 o mayor").max(100, "No puede exceder 100")
+    : z.coerce.number().optional().nullable(),
 }).superRefine((data, ctx) => {
     if (!condominioPorcentaje && !condominioMancomunado) {
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
@@ -177,8 +155,9 @@ const editDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancom
         }
     }
 });
-export type EditDepartamentoFormValues = z.infer<ReturnType<typeof editDepartamentoSchema>>;
 
+export type DepartamentoFormValues = z.infer<ReturnType<typeof createDepartamentoSchema>>;
+export type EditDepartamentoFormValues = z.infer<ReturnType<typeof editDepartamentoSchema>>;
 
 export default function AgregarDepartamentoPage() {
   const params = useParams();
@@ -220,14 +199,12 @@ export default function AgregarDepartamentoPage() {
   const [deleteConfirmInput, setDeleteConfirmInput] = React.useState("");
   const [isDeleting, setIsDeleting] = React.useState(false);
 
-
-  const departamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
+  const createDepartamentoSchemaInstance = React.useMemo(() => createDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
   const editDepartamentoSchemaInstance = React.useMemo(() => editDepartamentoSchema(condominio?.porcentaje, condominio?.mancomunado), [condominio?.porcentaje, condominio?.mancomunado]);
 
-
   const form = useForm<DepartamentoFormValues>({
-    resolver: zodResolver(departamentoSchemaInstance),
-    mode: 'onChange', // Validate on change
+    resolver: zodResolver(createDepartamentoSchemaInstance),
+    mode: 'onChange',
     defaultValues: {
       numero: "",
       propietarioNombre: "",
@@ -235,13 +212,9 @@ export default function AgregarDepartamentoPage() {
       correo: "",
       celular: "",
       unidadesAdicionales: [],
-      participacion: undefined,
+      participacion: null,
       mostrarUnidades: false,
       tieneDeudaAnterior: false,
-      montoDeudaAnterior: undefined,
-      fechaDeudaAnterior: undefined,
-      fechaVencimientoDeudaAnterior: undefined,
-      fechaInicioMorosidadDeudaAnterior: undefined,
     },
   });
 
@@ -252,43 +225,13 @@ export default function AgregarDepartamentoPage() {
 
   const editForm = useForm<EditDepartamentoFormValues>({
     resolver: zodResolver(editDepartamentoSchemaInstance),
-    mode: 'onChange', // Validate on change for edit form too
-    defaultValues: {
-      propietarioNombre: "",
-      inquilinoNombre: "",
-      correo: "",
-      celular: "",
-      unidadesAdicionales: [],
-      participacion: undefined,
-    },
+    mode: 'onChange',
   });
 
   const { fields: editUnidadesFields, append: editAppendUnidad, remove: editRemoveUnidad } = useFieldArray({
     control: editForm.control,
     name: "unidadesAdicionales",
   });
-
-  React.useEffect(() => {
-    const mostrarUnidades = form.getValues('mostrarUnidades');
-    const unidadesActuales = form.getValues('unidadesAdicionales');
-    if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
-        if (unidadesFieldArray.fields.length === 0) {
-            unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
-        }
-    } else if (condominio?.mancomunado) {
-       if (!mostrarUnidades && unidadesActuales.length > 0) {
-            unidadesFieldArray.remove();
-       }
-    }
-  }, [condominio, form.getValues, unidadesFieldArray, form.watch('mostrarUnidades')]);
-
-
-  React.useEffect(() => {
-     if (currentEditingDepartamento && !condominio?.porcentaje && !condominio?.mancomunado && editForm.getValues('unidadesAdicionales').length === 0 && editUnidadesFields.length === 0) {
-        editAppendUnidad({ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 });
-     }
-  }, [currentEditingDepartamento, condominio?.porcentaje, condominio?.mancomunado, editForm, editUnidadesFields, editAppendUnidad]);
-
 
   const fetchDepartamentos = React.useCallback(async () => {
     if (!condominioNombre || !etapaNombre || !torreNombre) return;
@@ -304,25 +247,14 @@ export default function AgregarDepartamentoPage() {
       setDepartamentosList(fetchedDepartamentos);
     } catch (error) {
       console.error("Error fetching departamentos:", error);
-      toast({ title: "Error al Cargar Departamentos", description: "No se pudieron cargar los departamentos.", variant: "destructive" });
+      toast({ title: "Error al Cargar Departamentos", variant: "destructive" });
     } finally {
       setIsLoadingDepartamentos(false);
     }
   }, [condominioNombre, etapaNombre, torreNombre, toast]);
 
-
-  React.useEffect(() => {
-    if (!condominioNombre || !etapaNombre || !torreNombre || !torre) { 
-      return;
-    }
-    fetchDepartamentos();
-  }, [condominioNombre, etapaNombre, torreNombre, torre, fetchDepartamentos]);
-
-
   React.useEffect(() => {
     if (!condominioNombre || !etapaNombre || !torreNombre) {
-      toast({ title: "Error", description: "Falta información del condominio, etapa o torre.", variant: "destructive" });
-      router.push("/condominio");
       return;
     }
 
@@ -334,7 +266,7 @@ export default function AgregarDepartamentoPage() {
 
         if (!condominioSnap.exists()) {
           setNotFound(true);
-          toast({ title: "Condominio no Encontrado", description: `Condominio "${condominioNombre}" no existe.`, variant: "destructive" });
+          toast({ title: "Condominio no Encontrado", variant: "destructive" });
           router.push("/condominio");
           return;
         }
@@ -345,7 +277,7 @@ export default function AgregarDepartamentoPage() {
         const etapaSnap = await getDoc(etapaDocRef);
         if(!etapaSnap.exists()){
             setNotFound(true);
-            toast({ title: "Etapa no Encontrada", description: `Etapa "${etapaNombre}" no existe en ${condominioNombre}.`, variant: "destructive" });
+            toast({ title: "Etapa no Encontrada", variant: "destructive" });
             router.push(`/condominio/${encodeURIComponent(condominioNombre)}/etapas`);
             return;
         }
@@ -357,7 +289,7 @@ export default function AgregarDepartamentoPage() {
 
         if (!torreSnap.exists()) {
           setNotFound(true);
-          toast({ title: "Torre no Encontrada", description: `Torre "${torreNombre}" no existe en Etapa ${etapaNombre} de ${condominioNombre}.`, variant: "destructive" });
+          toast({ title: "Torre no Encontrada", variant: "destructive" });
           router.push(`/condominio/${encodeURIComponent(condominioNombre)}/etapas/${encodeURIComponent(etapaNombre)}/torres`);
           return;
         }
@@ -368,7 +300,7 @@ export default function AgregarDepartamentoPage() {
       } catch (error) {
         console.error("Error loading data:", error);
         setNotFound(true);
-        toast({ title: "Error al Cargar Datos", description: "No se pudo cargar la información del condominio, etapa, torre o departamentos.", variant: "destructive" });
+        toast({ title: "Error al Cargar Datos", variant: "destructive" });
         router.push("/condominio");
       } finally {
         setIsLoading(false);
@@ -378,6 +310,12 @@ export default function AgregarDepartamentoPage() {
     fetchData();
   }, [condominioNombre, etapaNombre, torreNombre, router, toast]);
 
+  React.useEffect(() => {
+    if (!condominioNombre || !etapaNombre || !torreNombre || !torre) { 
+      return;
+    }
+    fetchDepartamentos();
+  }, [condominioNombre, etapaNombre, torreNombre, torre, fetchDepartamentos]);
 
   const torreNombreParaVistaPrevia = React.useMemo(() => {
     if (!torre) return "";
@@ -392,28 +330,18 @@ export default function AgregarDepartamentoPage() {
     return torre.nombre; 
   }, [torre]);
 
-
   async function onSubmitDepartamento(data: DepartamentoFormValues) {
     if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden registrar departamentos.", variant: "destructive"});
+      toast({ title: "Acción no permitida", variant: "destructive"});
       return;
     }
     if (!condominioNombre || !etapaNombre || !torreNombre || !torre || !etapa || !condominio) {
-      toast({ title: "Error de Contexto", description: "Falta información del condominio, etapa o torre para guardar.", variant: "destructive" });
+      toast({ title: "Error de Contexto", variant: "destructive" });
       return;
     }
     
     const userEnteredNumero = data.numero.trim();
-    if (!userEnteredNumero) {
-        form.setError("numero", {type: "manual", message: "El número de departamento no puede estar vacío."});
-        return;
-    }
-
     const identificadorDeTorre = torreNombreParaVistaPrevia; 
-    if (!identificadorDeTorre) {
-        toast({ title: "Error de Configuración de Torre", description: `El nombre de la torre "${torre.nombre}" no tiene un identificador claro para formar el ID del departamento. Debe ser, por ejemplo, "Torre A" o "A".`, variant: "destructive"});
-        return;
-    }
 
     const firestoreDocumentId = `${identificadorDeTorre}-${userEnteredNumero}`;
     const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId);
@@ -421,27 +349,12 @@ export default function AgregarDepartamentoPage() {
     try {
       const departamentoDocSnap = await getDoc(departamentoDocRef);
       if (departamentoDocSnap.exists()) {
-        toast({
-          title: "Departamento Duplicado",
-          description: `El departamento N° "${firestoreDocumentId}" ya existe en esta torre. Elige un número único para el departamento.`,
-          variant: "destructive",
-        });
+        toast({ title: "Departamento Duplicado", variant: "destructive" });
         return;
       }
       
       const batch = writeBatch(db);
-
-      const { 
-        unidadesAdicionales, 
-        numero, 
-        tieneDeudaAnterior, 
-        montoDeudaAnterior, 
-        fechaDeudaAnterior, 
-        fechaVencimientoDeudaAnterior,
-        fechaInicioMorosidadDeudaAnterior,
-        mostrarUnidades,
-        ...mainDeptoData 
-      } = data;
+      const { unidadesAdicionales, numero, tieneDeudaAnterior, montoDeudaAnterior, fechaDeudaAnterior, fechaVencimientoDeudaAnterior, fechaInicioMorosidadDeudaAnterior, mostrarUnidades, ...mainDeptoData } = data;
       
       const deptoDataToSave: Partial<DepartamentoData> = {
         numero: userEnteredNumero, 
@@ -458,7 +371,7 @@ export default function AgregarDepartamentoPage() {
         torreNombre: torre.nombre,
       };
       
-      if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
+      if (mainDeptoData.participacion !== undefined && mainDeptoData.participacion !== null && condominio?.porcentaje) {
         deptoDataToSave.participacion = Number(mainDeptoData.participacion);
       } else {
         deptoDataToSave.participacion = null;
@@ -474,91 +387,67 @@ export default function AgregarDepartamentoPage() {
       
       batch.set(departamentoDocRef, deptoDataToSave as Record<string, any>);
       
-      let deudaMigrada = false;
-      if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior && fechaVencimientoDeudaAnterior && fechaInicioMorosidadDeudaAnterior) {
+      if (tieneDeudaAnterior && montoDeudaAnterior && fechaDeudaAnterior) {
         const periodoId = formatDateFns(fechaDeudaAnterior, 'yyyy-MM');
         const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
-        
         const deudaData = {
             montoTotal: montoDeudaAnterior,
-            fechaVencimiento: Timestamp.fromDate(fechaVencimientoDeudaAnterior),
-            fechaInicioMorosidad: Timestamp.fromDate(fechaInicioMorosidadDeudaAnterior),
+            fechaVencimiento: fechaVencimientoDeudaAnterior ? Timestamp.fromDate(fechaVencimientoDeudaAnterior) : Timestamp.fromDate(endOfMonth(new Date())),
+            fechaInicioMorosidad: fechaInicioMorosidadDeudaAnterior ? Timestamp.fromDate(fechaInicioMorosidadDeudaAnterior) : Timestamp.fromDate(addDays(endOfMonth(new Date()), 1)),
             fechaGeneracion: Timestamp.now(),
             estado: 'Vencido',
             periodo: `Migración ${formatDateFns(fechaDeudaAnterior, 'MMMM yyyy', { locale: esLocale })}`,
             condominioIdAplicable: condominioNombre,
-            deptoInfoSnapshot: {
-                id: firestoreDocumentId,
-                nombreCliente: data.propietarioNombre,
-                numeroDepto: userEnteredNumero,
-                etapaId: etapaNombre,
-                etapaNombre: etapa?.nombre,
-                torreId: torreNombre,
-                torreNombre: torre?.nombre
-            }
+            deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: data.propietarioNombre, numeroDepto: userEnteredNumero, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: torreNombre, torreNombre: torre?.nombre }
         };
         batch.set(reciboHistoricoRef, deudaData);
-        deudaMigrada = true;
       }
 
       await batch.commit();
-
-      toast({ title: "Departamento Guardado", description: `El departamento N° ${firestoreDocumentId} ha sido registrado.` + (deudaMigrada ? " La deuda anterior también fue registrada." : "") });
-      
-      form.reset({
-        numero: "",
-        propietarioNombre: "",
-        inquilinoNombre: "",
-        correo: "",
-        celular: "",
-        unidadesAdicionales: [],
-        participacion: undefined,
-        mostrarUnidades: false,
-        tieneDeudaAnterior: false,
-        montoDeudaAnterior: undefined,
-        fechaDeudaAnterior: undefined,
-        fechaVencimientoDeudaAnterior: undefined,
-        fechaInicioMorosidadDeudaAnterior: undefined,
-      });
-
-      if (condominio && !condominio.porcentaje && !condominio.mancomunado) {
-         unidadesFieldArray.append({ tipo: 'departamento', numero: '', metrosCuadrados: 0 });
-      }
+      toast({ title: "Departamento Guardado" });
+      form.reset();
       fetchDepartamentos(); 
-
     } catch (error: any) {
       console.error("Error saving departamento:", error);
-      toast({ title: "Error al Guardar Departamento", description: error.message || "No se pudo guardar el departamento en Firestore.", variant: "destructive" });
+      toast({ title: "Error al Guardar", description: error.message, variant: "destructive" });
     }
   }
 
   const handleOpenEditDialog = (depto: DepartamentoData) => {
     if (isSupervisor) return;
     setCurrentEditingDepartamento(depto);
-    let unidadesParaForm = Array.isArray(depto.unidadesAdicionales) 
-      ? depto.unidadesAdicionales.map(ua => ({...ua, id: `client-${Date.now()}-${Math.random()}`})) 
-      : [];
-
-    if (!condominio?.porcentaje && !condominio?.mancomunado && unidadesParaForm.length === 0) {
-        unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento', numero: '', metrosCuadrados: 0 }];
-    }
     
-    const deptoForForm = {
-        ...depto,
+    let unidadesParaForm = (depto.unidadesAdicionales || []).map(ua => ({
+      tipo: ua.tipo || "",
+      numero: ua.numero || "",
+      metrosCuadrados: Number(ua.metrosCuadrados) || 0,
+      id: `client-${Date.now()}-${Math.random()}`
+    }));
+
+     if (!condominio?.porcentaje && !condominio?.mancomunado && unidadesParaForm.length === 0) {
+        unidadesParaForm = [{ id: `client-temp-${Date.now()}`, tipo: 'departamento' as any, numero: depto.numero || '', metrosCuadrados: 0 }];
+    } 
+    
+    const dataToReset: EditDepartamentoFormValues = {
+        propietarioNombre: depto.propietarioNombre || "",
+        inquilinoNombre: depto.inquilinoNombre || "",
+        correo: depto.correo || "",
+        celular: depto.celular || "",
+        participacion: (typeof depto.participacion === 'number') ? depto.participacion : null,
         unidadesAdicionales: unidadesParaForm,
-        participacion: depto.participacion || undefined,
     };
-    editForm.reset(deptoForForm);
+
+    editForm.reset(dataToReset, { shouldValidate: true });
     setIsEditDialogOpen(true);
   };
 
   async function onSubmitEdit(data: EditDepartamentoFormValues) {
     if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden editar departamentos.", variant: "destructive"});
+      toast({ title: "Acción no permitida", variant: "destructive"});
       return;
     }
     if (!condominioNombre || !etapaNombre || !torreNombre || !currentEditingDepartamento || !condominio || !etapa || !torre) {
-      toast({ title: "Error de Contexto", description: "Falta información para actualizar.", variant: "destructive" });
+      toast({ title: "Error de Contexto", variant: "destructive" });
       return;
     }
 
@@ -580,7 +469,7 @@ export default function AgregarDepartamentoPage() {
         torreNombre: torre.nombre,
       };
       
-      if (mainDeptoData.participacion !== undefined && condominio?.porcentaje) {
+      if (mainDeptoData.participacion !== undefined && mainDeptoData.participacion !== null && condominio?.porcentaje) {
         deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
       } else {
         deptoDataToUpdate.participacion = null;
@@ -596,13 +485,13 @@ export default function AgregarDepartamentoPage() {
 
       await updateDoc(departamentoDocRef, deptoDataToUpdate as Record<string, any>);
 
-      toast({ title: "Departamento Actualizado", description: `El departamento N° ${currentEditingDepartamento.id} ha sido actualizado.` });
+      toast({ title: "Departamento Actualizado" });
       fetchDepartamentos();
       setIsEditDialogOpen(false);
       setCurrentEditingDepartamento(null);
     } catch (error: any) {
       console.error("Error updating departamento:", error);
-      toast({ title: "Error al Actualizar", description: error.message || "No se pudo actualizar el departamento.", variant: "destructive" });
+      toast({ title: "Error al Actualizar", description: error.message, variant: "destructive" });
     }
   }
 
@@ -615,26 +504,22 @@ export default function AgregarDepartamentoPage() {
 
   const confirmDeleteDepartamento = async () => {
     if (isSupervisor) {
-      toast({ title: "Acción no permitida", description: "Los supervisores no pueden eliminar departamentos.", variant: "destructive"});
+      toast({ title: "Acción no permitida", variant: "destructive"});
       return;
     }
     if (!condominioNombre || !etapaNombre || !torreNombre || !currentDeletingDepartamento || deleteConfirmInput.toLowerCase() !== "eliminar") {
-      toast({
-        title: "Confirmación Incorrecta",
-        description: "Debes escribir 'eliminar' para confirmar la eliminación.",
-        variant: "destructive",
-      });
+      toast({ title: "Confirmación Incorrecta", variant: "destructive" });
       return;
     }
     setIsDeleting(true);
     try {
       const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torreNombre, "departamentos", currentDeletingDepartamento.id);
       await deleteDoc(departamentoDocRef);
-      toast({ title: "Departamento Eliminado", description: `El departamento N° ${currentDeletingDepartamento.id} ha sido eliminado.` });
+      toast({ title: "Departamento Eliminado" });
       fetchDepartamentos();
     } catch (error: any) {
       console.error("Error deleting departamento:", error);
-      toast({ title: "Error al Eliminar", description: error.message || "No se pudo eliminar el departamento.", variant: "destructive" });
+      toast({ title: "Error al Eliminar", description: error.message, variant: "destructive" });
     } finally {
       setIsDeleting(false);
       setIsDeleteDialogOpen(false);
@@ -643,38 +528,25 @@ export default function AgregarDepartamentoPage() {
     }
   };
 
-
   const watchedNumeroDepto = form.watch("numero");
-  
-  const previewText = watchedNumeroDepto
-    ? (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-${watchedNumeroDepto}` : watchedNumeroDepto)
-    : (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-...` : (torre?.nombre ? `${torreNombreParaVistaPrevia}-...` : '...'));
+  const previewText = watchedNumeroDepto ? (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-${watchedNumeroDepto}` : watchedNumeroDepto) : (torreNombreParaVistaPrevia ? `${torreNombreParaVistaPrevia}-...` : '...');
 
   if (isLoading) {
-    return (
-      <div className="flex h-full flex-grow flex-col items-center justify-center bg-background">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Cargando datos...</p>
-      </div>
-    );
+    return <div className="flex h-full flex-grow items-center justify-center"><Loader2 className="h-12 w-12 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando...</p></div>;
   }
 
   if (notFound || !condominio || !etapa || !torre) {
     return (
-      <div className="flex h-full flex-grow flex-col items-center justify-center bg-background text-center">
+      <div className="flex h-full flex-grow flex-col items-center justify-center text-center">
         <AlertTriangle className="h-16 w-16 text-destructive mb-4" />
-        <h2 className="text-2xl font-semibold mb-2">Información no Encontrada</h2>
-        <p className="text-muted-foreground mb-6">
-          No se pudo cargar la información del condominio, etapa o torre especificada.
-        </p>
-        <Link href={`/condominio/${encodeURIComponent(condominioNombre || '')}/etapas/${encodeURIComponent(etapaNombre || '')}/torres`} passHref>
+        <h2 className="text-2xl font-semibold">Información no Encontrada</h2>
+        <Link href={`/condominio/${encodeURIComponent(condominioNombre || '')}/etapas/${encodeURIComponent(etapaNombre || '')}/torres`} passHref className="mt-6">
           <Button variant="outline"><ArrowLeft className="mr-2 h-4 w-4" /> Volver a Torres</Button>
         </Link>
       </div>
     );
   }
 
-  
   return (
     <ProtectedRouteClient allowedRoles={['gerente', 'supervisor']}>
       <div className="flex flex-col gap-2 sm:gap-3 md:gap-4 lg:gap-5">
@@ -690,12 +562,10 @@ export default function AgregarDepartamentoPage() {
           <Card className="shadow-lg w-full">
             <CardHeader>
               <CardTitle>Registrar Departamentos y Propietarios</CardTitle>
-              <CardDescription className="whitespace-normal">
+              <CardDescription>
                 Añade nuevos departamentos para la Torre {torre.nombre} en la Etapa {etapa.nombre}.
-                Condominio: {condominio.nombre} (Total Unidades: {condominio.numeroUnidades || 0}).
-                {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por porcentaje. El % de participación es obligatorio.</span>}
-                {!condominio.porcentaje && !condominio.mancomunado && <span className="block text-primary font-semibold mt-1">Este condominio calcula gastos por m². Es obligatorio registrar el área de cada unidad.</span>}
-                {condominio.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
+                {condominio.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio requiere % de participación.</span>}
+                {!condominio.porcentaje && !condominio.mancomunado && <span className="block text-primary font-semibold mt-1">Este condominio requiere registrar el área de cada unidad.</span>}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -746,12 +616,7 @@ export default function AgregarDepartamentoPage() {
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle>Editar Departamento: {currentEditingDepartamento?.id}</DialogTitle>
-              <DialogDescription>
-                Modifica los detalles del departamento. El número de departamento (ID) no es editable aquí.
-                {condominio?.porcentaje && <span className="block text-primary font-semibold mt-1">Este condominio calcula por porcentaje. El % de participación es obligatorio.</span>}
-                {!condominio?.porcentaje && !condominio?.mancomunado && <span className="block text-primary font-semibold mt-1">Este condominio calcula por m². El registro de áreas es obligatorio.</span>}
-                {condominio?.mancomunado && <span className="block text-amber-600 font-semibold mt-1">Condominio mancomunado: El registro de áreas es opcional.</span>}
-              </DialogDescription>
+              <DialogDescription>Modifica los detalles del departamento.</DialogDescription>
             </DialogHeader>
             <Form {...editForm}>
                 <form onSubmit={editForm.handleSubmit(onSubmitEdit)} className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
@@ -759,52 +624,28 @@ export default function AgregarDepartamentoPage() {
                     control={editForm.control}
                     name="propietarioNombre"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Nombre del Propietario (Titular)</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej: Juan Pérez González" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <FormItem><FormLabel>Nombre del Propietario (Titular)</FormLabel><FormControl><Input placeholder="Juan Pérez" {...field} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
                   <FormField
                     control={editForm.control}
                     name="inquilinoNombre"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Nombre del Inquilino (Opcional)</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej: María Luna Vargas" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <FormItem><FormLabel>Nombre del Inquilino (Opcional)</FormLabel><FormControl><Input placeholder="María Luna" {...field} value={field.value || ""} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
                   <FormField
                     control={editForm.control}
                     name="correo"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Correo Electrónico</FormLabel>
-                        <FormControl>
-                          <Input type="email" placeholder="Ej: correo@ejemplo.com" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <FormItem><FormLabel>Correo Electrónico</FormLabel><FormControl><Input type="email" placeholder="correo@ejemplo.com" {...field} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
                   <FormField
                     control={editForm.control}
                     name="celular"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Celular</FormLabel>
-                        <FormControl>
-                          <Input type="tel" placeholder="Ej: 987654321" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
+                      <FormItem><FormLabel>Celular</FormLabel><FormControl><Input type="tel" placeholder="987654321" {...field} /></FormControl><FormMessage /></FormItem>
                     )}
                   />
 
@@ -814,16 +655,14 @@ export default function AgregarDepartamentoPage() {
                       name="participacion"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="flex items-center gap-2">
-                            <Percent className="h-4 w-4 text-primary" />
-                            Porcentaje de Participación (%)
-                          </FormLabel>
+                          <FormLabel className="flex items-center gap-2"><Percent className="h-4 w-4 text-primary" />Porcentaje de Participación (%)</FormLabel>
                           <FormControl>
                             <Input 
                               type="number" 
-                              placeholder="Ej: 1.25"
+                              placeholder="1.25"
                               {...field}
-                              onChange={e => field.onChange(parseFloat(e.target.value) || undefined)} 
+                              value={field.value === null || field.value === undefined ? "" : field.value}
+                              onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} 
                             />
                           </FormControl>
                           <FormMessage />
@@ -853,7 +692,7 @@ export default function AgregarDepartamentoPage() {
                             name={`unidadesAdicionales.${index}.tipo`}
                             render={({ field: tipoField }) => (
                               <FormItem>
-                                <FormLabel>Tipo Unidad {index + 1}</FormLabel>
+                                <FormLabel>Tipo Unidad</FormLabel>
                                 <Select onValueChange={tipoField.onChange} defaultValue={tipoField.value}>
                                   <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar tipo" /></SelectTrigger></FormControl>
                                   <SelectContent>
@@ -870,65 +709,26 @@ export default function AgregarDepartamentoPage() {
                             control={editForm.control}
                             name={`unidadesAdicionales.${index}.numero`}
                             render={({ field: numeroField }) => (
-                              <FormItem>
-                                <FormLabel>Número Unidad {index + 1}</FormLabel>
-                                <FormControl>
-                                  <Input 
-                                    placeholder="Ej: E-10" 
-                                    {...numeroField} 
-                                    onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())}
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
+                              <FormItem><FormLabel>Número</FormLabel><FormControl><Input placeholder="E-10" {...numeroField} onChange={(e) => numeroField.onChange(e.target.value.toUpperCase())} /></FormControl><FormMessage /></FormItem>
                             )}
                           />
                           <FormField
                             control={editForm.control}
                             name={`unidadesAdicionales.${index}.metrosCuadrados`}
                             render={({ field: m2Field }) => (
-                              <FormItem>
-                                <FormLabel>m² Unidad {index + 1}</FormLabel>
-                                <FormControl>
-                                  <Input 
-                                    type="number" 
-                                    placeholder="Ej: 12.5" 
-                                    {...m2Field}
-                                    onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} 
-                                  />
-                                </FormControl>
-                                <FormMessage />
-                              </FormItem>
+                              <FormItem><FormLabel>m²</FormLabel><FormControl><Input type="number" placeholder="12.5" {...m2Field} onChange={e => m2Field.onChange(parseFloat(e.target.value) || 0)} /></FormControl><FormMessage /></FormItem>
                             )}
                           />
                         </div>
-                        <Button 
-                          type="button" 
-                          variant="destructive" 
-                          size="sm" 
-                          onClick={() => editRemoveUnidad(index)} 
-                          className="mt-3"
-                        >
-                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                          Quitar Unidad {index + 1}
-                        </Button>
+                        <Button type="button" variant="destructive" size="sm" onClick={() => editRemoveUnidad(index)} className="mt-3"><Trash2 className="mr-1.5 h-3.5 w-3.5" /> Quitar Unidad</Button>
                       </Card>
                     ))}
-                    {editUnidadesFields.length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-2">
-                        No hay unidades inmobiliarias adicionales.
-                      </p>
-                    )}
                   </div>
 
-
                   <DialogFooter className="pt-4">
-                    <DialogClose asChild>
-                      <Button type="button" variant="outline">Cancelar</Button>
-                    </DialogClose>
+                    <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
                     <Button type="submit" disabled={!editForm.formState.isValid || editForm.formState.isSubmitting}>
-                      {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      Guardar Cambios
+                      {editForm.formState.isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Guardar Cambios
                     </Button>
                   </DialogFooter>
                 </form>
@@ -940,45 +740,9 @@ export default function AgregarDepartamentoPage() {
       {!isSupervisor && currentDeletingDepartamento && (
         <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
           <AlertDialogPrimContent>
-            <AlertDialogPrimHeader>
-              <AlertDialogPrimTitle className="flex items-center gap-2">
-                <ShieldAlert className="h-6 w-6 text-destructive"/>
-                ¿Confirmar Eliminación de Departamento?
-              </AlertDialogPrimTitle>
-              <AlertDialogPrimDescription asChild>
-                  <div className="text-justify space-y-2">
-                      <div>
-                          Estás a punto de eliminar el departamento N° <strong className="text-foreground">{currentDeletingDepartamento?.id}</strong>.
-                          Esta acción <strong className="text-destructive">no se puede deshacer</strong>.
-                      </div>
-                      <div>
-                          Para confirmar esta acción, por favor escribe la palabra <strong className="text-foreground">eliminar</strong> en el campo de abajo.
-                      </div>
-                  </div>
-              </AlertDialogPrimDescription>
-            </AlertDialogPrimHeader>
-            <div className="py-2">
-              <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
-              <Input
-                id="delete-confirm-input"
-                placeholder='Escribe "eliminar" aquí'
-                value={deleteConfirmInput}
-                onChange={(e) => setDeleteConfirmInput(e.target.value)}
-                disabled={isDeleting}
-                className="border-destructive focus:ring-destructive/50"
-              />
-            </div>
-            <AlertDialogPrimFooter>
-              <AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={confirmDeleteDepartamento}
-                disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
-                className={buttonVariants({ variant: "destructive" })}
-              >
-                {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-                Eliminar Departamento
-              </AlertDialogAction>
-            </AlertDialogPrimFooter>
+            <AlertDialogPrimHeader><AlertDialogPrimTitle>¿Confirmar Eliminación?</AlertDialogPrimTitle><AlertDialogPrimDescription>Estás a punto de eliminar el departamento N° <strong className="text-foreground">{currentDeletingDepartamento?.id}</strong>. Esta acción no se puede deshacer.</AlertDialogPrimDescription></AlertDialogPrimHeader>
+            <div className="py-2"><Label htmlFor="delete-confirm-input" className="sr-only">Escribe "eliminar"</Label><Input id="delete-confirm-input" placeholder='Escribe "eliminar"' value={deleteConfirmInput} onChange={(e) => setDeleteConfirmInput(e.target.value)} disabled={isDeleting} className="border-destructive focus:ring-destructive/50" /></div>
+            <AlertDialogPrimFooter><AlertDialogCancel onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={confirmDeleteDepartamento} disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting} className={buttonVariants({ variant: "destructive" })}>{isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />} Eliminar Departamento</AlertDialogAction></AlertDialogPrimFooter>
           </AlertDialogPrimContent>
         </AlertDialog>
       )}
