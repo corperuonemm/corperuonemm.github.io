@@ -213,10 +213,10 @@ export async function appendReceiptToDocument(
     doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     
     if (condominio.porcentaje) {
-        let participacionNum = "0.00";
+        let participacionNum = "0.0000";
         if (departamento.participacion) {
             const num = parseFloat(departamento.participacion);
-            if (!isNaN(num)) participacionNum = num.toFixed(2);
+            if (!isNaN(num)) participacionNum = parseFloat(num.toFixed(4)).toString();
         }
         doc.text(`Participación: ${participacionNum}%`, rightEdgeX, rightColumnY, { align: 'right' });
     }
@@ -289,6 +289,7 @@ export async function appendReceiptToDocument(
         body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]),
         foot: [
             [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
+            [{ content: 'PORCENTAJE DE PARTICIPACIÓN', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${parseFloat(parseFloat(departamento.participacion || '0').toFixed(4))}%`, styles: { halign: 'right', fontStyle: 'bold' } }],
         ],
         theme: 'grid', tableWidth: leftColumnWidth,
         margin: { left: margin },

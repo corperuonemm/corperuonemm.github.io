@@ -20,8 +20,9 @@ const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, 
     if (!p) return "N/A";
     const num = parseFloat(p);
     if (isNaN(num)) return "N/A";
-    // This will show integers without decimals, and decimals up to 2 places.
-    return `${Number(num.toFixed(2))}%`;
+    // Mostramos hasta 4 decimales para mayor precisión (ej: 0.0004%)
+    // parseFloat remueve ceros a la derecha innecesarios
+    return `${parseFloat(num.toFixed(4))}%`;
   };
   
   const displayParticipacion = formatParticipacion(participacion);
