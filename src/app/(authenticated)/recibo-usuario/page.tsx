@@ -116,7 +116,7 @@ export default function ReciboUsuarioPage() {
   
   const [selectedDepartamentoId, setSelectedDepartamentoId] = useState<string | undefined>();
   const [currentDepartamento, setCurrentDepartamento] = useState<DepartamentoInfoPDF | undefined>();
-  const [calculatedReceiptData, setCalculatedReceiptData] = setCalculatedReceiptData<CalculatedReceiptData | null>(null);
+  const [calculatedReceiptData, setCalculatedReceiptData] = useState<CalculatedReceiptData | null>(null);
   const [isLoadingCalculations, setIsLoadingCalculations] = useState(false);
   
   const [selectedDeptIdForHistory, setSelectedDeptIdForHistory] = useState<string | undefined>();
