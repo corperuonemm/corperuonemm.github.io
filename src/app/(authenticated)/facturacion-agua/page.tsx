@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Crop, Save, Download, Trash, Info, XCircle } from "lucide-react";
@@ -35,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
+import { Slider } from '@/components/ui/slider';
 import { format, subMonths, getYear, getMonth, startOfMonth as startOfMonthFns } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -77,6 +77,8 @@ interface UploadedImageState {
   meterReading?: string;
   rotation: number;
   zoom: number;
+  offsetX: number; // Position X (0-100)
+  offsetY: number; // Position Y (0-100)
 }
 
 interface Period {
@@ -266,6 +268,8 @@ export default function RegistroContometroPage() {
         previewUrl: URL.createObjectURL(file),
         rotation: 0,
         zoom: 1,
+        offsetX: 50,
+        offsetY: 50,
       }));
       setUploadedImages(prev => [...prev, ...newImages]);
     }
@@ -288,10 +292,10 @@ export default function RegistroContometroPage() {
   const handleGlobalImageAction = (action: 'zoomIn' | 'zoomOut' | 'rotate' | 'undo') => {
       setUploadedImages(prev => prev.map(img => {
           switch(action) {
-              case 'zoomIn': return {...img, zoom: Math.min(img.zoom + 0.2, 3)};
-              case 'zoomOut': return {...img, zoom: Math.max(img.zoom - 0.2, 0.5)};
+              case 'zoomIn': return {...img, zoom: Math.min(img.zoom + 0.2, 5)};
+              case 'zoomOut': return {...img, zoom: Math.max(img.zoom - 0.2, 1)};
               case 'rotate': return {...img, rotation: (img.rotation + 90) % 360};
-              case 'undo': return {...img, zoom: 1, rotation: 0};
+              case 'undo': return {...img, zoom: 1, rotation: 0, offsetX: 50, offsetY: 50};
               default: return img;
           }
       }));
@@ -466,7 +470,7 @@ export default function RegistroContometroPage() {
             if (photoToDelete === 'actual') setPreviewUrl(null);
             else setPreviewUrlAnterior(null);
             await fetchRegisteredDepartamentos();
-            toast({ title: "Referencia Eliminada", description: "La foto no existía en el almacenamiento pero la referencia fue eliminada.", variant: "default" });
+            toast({ title: "Referencia Elimina", description: "La foto no existía en el almacenamiento pero la referencia fue eliminada.", variant: "default" });
         } else {
             console.error("Error deleting photo:", error);
             toast({ title: "Error al Eliminar", description: `No se pudo eliminar la foto. ${error.message}`, variant: "destructive" });
@@ -1005,7 +1009,7 @@ export default function RegistroContometroPage() {
                                   <p className="text-xs text-muted-foreground text-center">Progreso: {uploadProgress} de {totalFilesToUpload}</p>
                                 </div>
                               )}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                                 {uploadedImages.map(img => {
                                   const isCardComplete = img.assignedDeptId && img.meterReading;
                                   const availableDepts = departamentosParaCargaMasiva.filter(
@@ -1016,20 +1020,58 @@ export default function RegistroContometroPage() {
                                   <Card key={img.id} className={cn("overflow-hidden transition-colors border-2", 
                                       isCardComplete ? 'border-green-500' : 'border-red-500'
                                     )}>
-                                    <CardContent className="p-2 space-y-2">
-                                      <div className="aspect-video w-full overflow-hidden bg-muted flex items-center justify-center rounded-md">
-                                        <img src={img.previewUrl} alt="Vista previa" className="w-full h-full object-cover transition-transform duration-200" style={{transform: `rotate(${img.rotation}deg) scale(${img.zoom})`}}/>
+                                    <CardContent className="p-3 space-y-4">
+                                      <div className="grid grid-cols-[1fr_auto] gap-x-4 items-stretch">
+                                          <div className="flex flex-col gap-4">
+                                            <div className="aspect-square relative overflow-hidden bg-muted rounded-md border">
+                                              <img 
+                                                src={img.previewUrl} 
+                                                alt="Vista previa" 
+                                                className="w-full h-full object-cover transition-all duration-75" 
+                                                style={{
+                                                  objectPosition: `${img.offsetX}% ${img.offsetY}%`,
+                                                  transform: `rotate(${img.rotation}deg) scale(${img.zoom})`
+                                                }}
+                                              />
+                                            </div>
+                                            {/* Horizontal Slider at the bottom of the image */}
+                                            <div className="px-2">
+                                              <Slider
+                                                min={0}
+                                                max={100}
+                                                step={1}
+                                                value={[img.offsetX]}
+                                                onValueChange={(val) => handleImageUpdate(img.id, { offsetX: val[0] })}
+                                              />
+                                            </div>
+                                          </div>
+                                          {/* Vertical Slider on the right of the image */}
+                                          <div className="flex flex-col py-2 pb-10">
+                                            <Slider
+                                              orientation="vertical"
+                                              min={0}
+                                              max={100}
+                                              step={1}
+                                              value={[img.offsetY]}
+                                              onValueChange={(val) => handleImageUpdate(img.id, { offsetY: val[0] })}
+                                              className="h-full"
+                                            />
+                                          </div>
                                       </div>
-                                      <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
-                                        <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
-                                        <SelectContent>
-                                          {availableDepts.map(d => <SelectItem key={`${d.etapaId}::${d.torreId}::${d.id}`} value={`${d.etapaId}::${d.torreId}::${d.id}`}>{d.nombreCompleto}</SelectItem>)}
-                                        </SelectContent>
-                                      </Select>
-                                      <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
-                                      <div className="flex justify-between items-center gap-1">
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0})} variant="ghost" size="icon" className="h-6 w-6" title="Deshacer cambios"><Undo2 className="h-4 w-4"/></Button>
-                                         <Button onClick={() => {/* Placeholder for crop functionality */}} variant="ghost" size="icon" className="h-6 w-6" title="Recortar"><Crop className="h-4 w-4"/></Button>
+
+                                      <div className="space-y-2">
+                                          <Select value={img.assignedDeptId} onValueChange={val => handleImageUpdate(img.id, {assignedDeptId: val})}>
+                                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar departamento..." /></SelectTrigger>
+                                            <SelectContent>
+                                              {availableDepts.map(d => <SelectItem key={`${d.etapaId}::${d.torreId}::${d.id}`} value={`${d.etapaId}::${d.torreId}::${d.id}`}>{d.nombreCompleto}</SelectItem>)}
+                                            </SelectContent>
+                                          </Select>
+                                          <Input type="number" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
+                                      </div>
+                                      
+                                      <div className="flex justify-between items-center gap-1 border-t pt-2">
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: 1, rotation: 0, offsetX: 50, offsetY: 50})} variant="ghost" size="icon" className="h-6 w-6" title="Deshacer cambios"><Undo2 className="h-4 w-4"/></Button>
+                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.min(img.zoom + 0.5, 5)})} variant="ghost" size="icon" className="h-6 w-6" title="Acercar"><ZoomIn className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-6 w-6" title="Girar 90°"><RotateCcw className="h-4 w-4"/></Button>
                                          <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:bg-destructive/10 hover:text-destructive" title="Eliminar"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
