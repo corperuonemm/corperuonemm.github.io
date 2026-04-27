@@ -118,8 +118,6 @@ export async function appendReceiptToDocument(
     
     if (cancellationRef?.current) return;
     
-    const totalArea = (departamento.unidades || []).reduce((s, u) => s + (u.area || 0), 0);
-
     const themeColors = {
         primary: hslToRgb('210 80% 55%'),         // Night Blue
         foregroundRgb: hslToRgb('210 50% 20%'),   // Darker foreground text
@@ -273,9 +271,7 @@ export async function appendReceiptToDocument(
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
 
     if (!condominio.mancomunado && departamento.unidades && departamento.unidades.length > 0) {
-      const unitFooterRows = [
-        [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }]
-      ];
+      const unitFooterRows = [];
       
       const formatPercent = (val: number | null | undefined) => (val !== null && val !== undefined && val !== 0) ? `${parseFloat(val.toFixed(4))}%` : null;
       
@@ -283,21 +279,21 @@ export async function appendReceiptToDocument(
       const pEtapa = formatPercent(departamento.participacionEtapa);
       const pTorre = formatPercent(departamento.participacionTorre);
       
-      if (pCondo) unitFooterRows.push([{ content: 'PORCENTAJE CONDOMINIO', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pCondo, styles: { halign: 'right', fontStyle: 'bold' } }]);
-      if (pEtapa) unitFooterRows.push([{ content: 'PORCENTAJE ETAPA', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pEtapa, styles: { halign: 'right', fontStyle: 'bold' } }]);
-      if (pTorre) unitFooterRows.push([{ content: 'PORCENTAJE TORRE', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pTorre, styles: { halign: 'right', fontStyle: 'bold' } }]);
+      if (pCondo) unitFooterRows.push([{ content: 'PORCENTAJE CONDOMINIO', styles: { halign: 'right', fontStyle: 'bold' } }, { content: pCondo, styles: { halign: 'right', fontStyle: 'bold' } }]);
+      if (pEtapa) unitFooterRows.push([{ content: 'PORCENTAJE ETAPA', styles: { halign: 'right', fontStyle: 'bold' } }, { content: pEtapa, styles: { halign: 'right', fontStyle: 'bold' } }]);
+      if (pTorre) unitFooterRows.push([{ content: 'PORCENTAJE TORRE', styles: { halign: 'right', fontStyle: 'bold' } }, { content: pTorre, styles: { halign: 'right', fontStyle: 'bold' } }]);
 
       autoTable(doc, {
         startY: leftTableEndY,
-        head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
-        body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]),
+        head: [['UNIDADES INMOBILIARIAS', 'Número']],
+        body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero]),
         foot: unitFooterRows,
         theme: 'grid', tableWidth: leftColumnWidth,
         margin: { left: margin },
         styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },
         headStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.mutedForeground, fontStyle: 'bold', fontSize: fontSizeSmall, valign: 'middle' },
         footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
-        columnStyles: { 2: { halign: 'right' } }
+        columnStyles: { 1: { halign: 'right' } }
       });
       leftTableEndY = (doc as any).lastAutoTable.finalY;
     }
@@ -319,26 +315,16 @@ export async function appendReceiptToDocument(
       footStyles: { fillColor: themeColors.mutedRgb, textColor: themeColors.primary, fontStyle: 'bold' },
       columnStyles: { 1: { halign: 'right' } },
       didDrawCell: (data) => {
-        // This hook draws the "S/." symbol manually before the amount in the footer.
         if (data.section === 'foot' && data.column.index === 1) {
-          // Check if the raw cell object and its properties exist
           const cellRect = data.cell.raw;
           if (typeof cellRect === 'object' && cellRect !== null && 'x' in cellRect && 'y' in cellRect && 'width' in cellRect && 'height' in cellRect) {
-            // Get the text content, ensuring it's a string
             const textContent = Array.isArray(data.cell.text) ? data.cell.text[0] : String(data.cell.text);
             const textWidth = doc.getTextWidth(textContent);
-            
             const symbol = 'S/.';
             const symbolWidth = doc.getTextWidth(symbol);
-            const padding = 3; // Space between symbol and number
-
-            // Calculate the position for the 'S/.' symbol
-            // Start from the right edge of the cell, subtract the number's width, the padding, and the symbol's width
+            const padding = 3;
             const symbolX = cellRect.x + cellRect.width - textWidth - padding - symbolWidth;
-            // Vertically center the symbol in the cell
             const symbolY = cellRect.y + data.row.height / 2;
-
-            // Set text color and draw the symbol
             doc.setTextColor(...themeColors.primary);
             doc.text(symbol, symbolX, symbolY, { baseline: 'middle' });
           }
@@ -428,7 +414,7 @@ export async function appendReceiptToDocument(
     
     const paymentInfoTexts = [titularText, bancoText, cuentaText, cciText];
     const lineHeight = 12;
-    const textBlockPadding = 20; // Increased padding
+    const textBlockPadding = 20; 
     let requiredTextHeight = 0;
     
     paymentInfoTexts.forEach(text => {
@@ -445,7 +431,7 @@ export async function appendReceiptToDocument(
     let textStartY = (rightPayYStart - 8) + (paymentBoxHeight - contentBlockHeight) / 2;
 
     doc.setFontSize(fontSizeSectionTitle - 1).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("DATOS PARA PAGO", paymentBoxCenter, textStartY, { align: 'center' });
-    textStartY += titleHeight + 4; // Add a small extra gap after the title
+    textStartY += titleHeight + 4; 
 
     doc.setFontSize(fontSizeSmall).setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     paymentInfoTexts.forEach(text => {
