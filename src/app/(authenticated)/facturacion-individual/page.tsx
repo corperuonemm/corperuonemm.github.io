@@ -313,7 +313,7 @@ export default function FacturacionIndividualPage() {
 
   const [historialSuministrosAgua, setHistorialSuministrosAgua] = useState<SuministroAguaDataFirestore[]>([]);
   const [isLoadingHistorialSuministros, setIsLoadingHistorialSuministros] = useState(false);
-  const [suministroAguaAEliminar, setSuministroAguaAEliminar] = setSuministroAguaAEliminar([]);
+  const [suministroAguaAEliminar, setSuministroAguaAEliminar] = useState<SuministroAguaDataFirestore | null>(null);
   const [isDeleteSuministroAguaDialogOpen, setIsDeleteSuministroAguaDialogOpen] = useState(false);
   const [deleteSuministroAguaConfirmInput, setDeleteSuministroAguaConfirmInput] = useState("");
   const [isDeletingSuministroAgua, setIsDeletingSuministroAgua] = useState(false);
@@ -652,7 +652,7 @@ export default function FacturacionIndividualPage() {
 
     const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] =
       (data.consumoMedidorGeneral !== undefined && data.consumoMedidorGeneral !== null)
-      ? 'Activo'
+      ? 'Active'
       : 'Pendiente';
 
     const saldoAFavorNumerico = montoRestanteDelReciboPrincipal_Num < -0.001 ? parseFloat(montoRestanteDelReciboPrincipal_Num.toFixed(2)) : null;
@@ -793,7 +793,7 @@ export default function FacturacionIndividualPage() {
       await deleteDoc(doc(db, docPath));
       toast({ title: "Suministro Eliminado", description: `El registro del suministro N° ${suministroAguaAEliminar.numeroSuministroPrincipal} ha sido eliminado.` });
       fetchHistorialSuministrosAgua();
-      if (suministroAguaForm.getValues("numeroSuministro") === suministroAguaAEliminar.numeroSuministroPrincipal) {
+      if (suministroAguaForm.getValues("numeroSuministro") === suministroAguaAEliminar?.numeroSuministroPrincipal) {
         suministroAguaForm.reset(suministroAguaDefaultValues);
         setSuministroPrincipalExistsError(null);
         setIsSuministroPrincipalCerrado(false);
@@ -956,19 +956,19 @@ export default function FacturacionIndividualPage() {
                             <TableCell>
                               <Badge
                                 variant={
-                                  suministro.estadoSuministro === 'Activo' ? 'default' :
+                                  suministro.estadoSuministro === 'Active' ? 'default' :
                                   suministro.estadoSuministro === 'Emitido' ? 'outline' :
                                   'secondary'
                                 }
                                 className={cn(
                                   "text-white",
-                                  suministro.estadoSuministro === 'Activo' && 'bg-green-600 hover:bg-green-700',
+                                  suministro.estadoSuministro === 'Active' && 'bg-green-600 hover:bg-green-700',
                                   suministro.estadoSuministro === 'Pendiente' && 'bg-amber-500 hover:bg-amber-600',
                                   suministro.estadoSuministro === 'Emitido' && 'bg-slate-500 hover:bg-slate-600 text-slate-100 border-slate-600',
                                   !suministro.estadoSuministro && 'bg-amber-500 hover:bg-amber-600'
                                 )}
                               >
-                                  {suministro.estadoSuministro === 'Activo' && <CheckSquare className="mr-1 h-3.5 w-3.5" />}
+                                  {suministro.estadoSuministro === 'Active' && <CheckSquare className="mr-1 h-3.5 w-3.5" />}
                                   {suministro.estadoSuministro === 'Pendiente' && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
                                   {suministro.estadoSuministro === 'Emitido' && <Square className="mr-1 h-3.5 w-3.5" />}
                                   {!suministro.estadoSuministro && <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
