@@ -12,20 +12,26 @@ interface UnidadInmobiliariaPDF {
 interface SeccionUnidadesProps {
   unidades: UnidadInmobiliariaPDF[] | undefined;
   totalArea: number;
-  participacion?: string; // Added participacion prop
+  participacionCondominio?: number | null;
+  participacionEtapa?: number | null;
+  participacionTorre?: number | null;
 }
 
-const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, participacion }) => {
-  const formatParticipacion = (p: string | undefined): string => {
-    if (!p) return "N/A";
-    const num = parseFloat(p);
-    if (isNaN(num)) return "N/A";
-    // Mostramos hasta 4 decimales para mayor precisión (ej: 0.0004%)
-    // parseFloat remueve ceros a la derecha innecesarios
-    return `${parseFloat(num.toFixed(4))}%`;
+const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ 
+  unidades, 
+  totalArea, 
+  participacionCondominio,
+  participacionEtapa,
+  participacionTorre
+}) => {
+  const formatParticipacion = (p: number | null | undefined): string | null => {
+    if (p === null || p === undefined || p === 0) return null;
+    return `${parseFloat(p.toFixed(4))}%`;
   };
-  
-  const displayParticipacion = formatParticipacion(participacion);
+
+  const displayCondominio = formatParticipacion(participacionCondominio);
+  const displayEtapa = formatParticipacion(participacionEtapa);
+  const displayTorre = formatParticipacion(participacionTorre);
 
   return (
     <div className="space-y-1 min-w-0"> 
@@ -54,18 +60,30 @@ const SeccionUnidades: React.FC<SeccionUnidadesProps> = ({ unidades, totalArea, 
                 <tr><td colSpan={3} className="p-2 text-center text-muted-foreground border-b border-border last:border-b-0">No hay unidades.</td></tr>
               )}
             </tbody>
-            {unidades && unidades.length > 0 && (
-              <tfoot className="bg-primary/5 print:bg-gray-100">
+            <tfoot className="bg-primary/5 print:bg-gray-100">
+              <tr>
+                <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">TOTAL ÁREA PROPIEDADES:</td>
+                <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{totalArea.toFixed(2)} m²</td>
+              </tr>
+              {displayCondominio && (
                 <tr>
-                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">TOTAL ÁREA PROPIEDADES:</td>
-                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{totalArea.toFixed(2)} m²</td>
+                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black uppercase">PORCENTAJE CONDOMINIO:</td>
+                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayCondominio}</td>
                 </tr>
+              )}
+              {displayEtapa && (
                 <tr>
-                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black">PORCENTAJE DE PARTICIPACIÓN:</td>
-                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayParticipacion}</td>
+                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black uppercase">PORCENTAJE ETAPA:</td>
+                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayEtapa}</td>
                 </tr>
-              </tfoot>
-            )}
+              )}
+              {displayTorre && (
+                <tr>
+                  <td colSpan={2} className="p-1 sm:p-1.5 font-semibold text-primary border-r border-border print:text-black uppercase">PORCENTAJE TORRE:</td>
+                  <td className="p-1 sm:p-1.5 font-semibold text-primary text-right print:text-black">{displayTorre}</td>
+                </tr>
+              )}
+            </tfoot>
           </table>
         </div>
       </div>

@@ -212,16 +212,6 @@ export async function appendReceiptToDocument(
     doc.text(`Vence: ${receiptDates.currentMonthDueDate || "N/A"}`, rightEdgeX, rightColumnY, { align: 'right' }); rightColumnY += 14;
     doc.setFont('helvetica', 'normal').setTextColor(...themeColors.foregroundRgb);
     
-    if (condominio.porcentaje) {
-        let participacionNum = "0.0000";
-        if (departamento.participacion) {
-            const num = parseFloat(departamento.participacion);
-            if (!isNaN(num)) participacionNum = parseFloat(num.toFixed(4)).toString();
-        }
-        doc.text(`Participación: ${participacionNum}%`, rightEdgeX, rightColumnY, { align: 'right' });
-    }
-
-
     currentY = Math.max(leftColumnY, rightColumnY) + 25;
     
     if (!isHistorical) {
@@ -283,14 +273,25 @@ export async function appendReceiptToDocument(
     leftTableEndY = (doc as any).lastAutoTable.finalY + 15;
 
     if (!condominio.mancomunado && departamento.unidades && departamento.unidades.length > 0) {
+      const unitFooterRows = [
+        [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }]
+      ];
+      
+      const formatPercent = (val: number | null | undefined) => (val !== null && val !== undefined && val !== 0) ? `${parseFloat(val.toFixed(4))}%` : null;
+      
+      const pCondo = formatPercent(departamento.participacionCondominio);
+      const pEtapa = formatPercent(departamento.participacionEtapa);
+      const pTorre = formatPercent(departamento.participacionTorre);
+      
+      if (pCondo) unitFooterRows.push([{ content: 'PORCENTAJE CONDOMINIO', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pCondo, styles: { halign: 'right', fontStyle: 'bold' } }]);
+      if (pEtapa) unitFooterRows.push([{ content: 'PORCENTAJE ETAPA', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pEtapa, styles: { halign: 'right', fontStyle: 'bold' } }]);
+      if (pTorre) unitFooterRows.push([{ content: 'PORCENTAJE TORRE', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: pTorre, styles: { halign: 'right', fontStyle: 'bold' } }]);
+
       autoTable(doc, {
         startY: leftTableEndY,
         head: [['UNIDADES INMOBILIARIAS', 'Número', 'Área (m²)']],
         body: departamento.unidades.map(u => [u.tipo.charAt(0).toUpperCase() + u.tipo.slice(1), u.numero, (u.area || 0).toFixed(2)]),
-        foot: [
-            [{ content: 'TOTAL ÁREA PROPIEDADES', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${totalArea.toFixed(2)} m²`, styles: { halign: 'right', fontStyle: 'bold' } }],
-            [{ content: 'PORCENTAJE DE PARTICIPACIÓN', colSpan: 2, styles: { halign: 'right', fontStyle: 'bold' } }, { content: `${parseFloat(parseFloat(departamento.participacion || '0').toFixed(4))}%`, styles: { halign: 'right', fontStyle: 'bold' } }],
-        ],
+        foot: unitFooterRows,
         theme: 'grid', tableWidth: leftColumnWidth,
         margin: { left: margin },
         styles: { fontSize: fontSizeTable, cellPadding: tableCellPadding, valign: 'middle', lineColor: tableLineColor, lineWidth: tableLineWidth },

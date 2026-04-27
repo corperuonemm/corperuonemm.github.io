@@ -135,7 +135,9 @@ const ReciboPreview: React.FC<ReciboPreviewProps> = ({
               <SeccionUnidades
                 unidades={currentDepartamento?.unidades}
                 totalArea={totalAreaPropiedadesCliente}
-                participacion={currentDepartamento?.participacion}
+                participacionCondominio={currentDepartamento?.participacionCondominio}
+                participacionEtapa={currentDepartamento?.participacionEtapa}
+                participacionTorre={currentDepartamento?.participacionTorre}
               />
             )}
           </div>
