@@ -658,7 +658,7 @@ export default function MisRecibosPage() {
   const toggleRowExpansion = (id: string) => setExpandedRows(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const handleSelectionChange = (dId: string, rId: string) => setSelectedReceipts(prev => { const n = new Map(prev); const s = new Set(n.get(dId) || []); if (s.has(rId)) s.delete(rId); else s.add(rId); n.set(dId, s); return n; });
   const handleSelectAllPending = (dId: string, rs: ReceiptInfo[]) => {
-    const pIds = rs.filter(r => !['Pagado', 'Al día', 'Refinanciado', 'Anulado'].includes(r.estado) && !r.esFavor).map(r => r.id);
+    const pIds = rs.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).map(r => r.id);
     setSelectedReceipts(prev => { const n = new Map(prev); const cur = n.get(dId) || new Set(); const allS = pIds.every(id => cur.has(id)); const nS = new Set(cur); if (allS) pIds.forEach(id => nS.delete(id)); else pIds.forEach(id => nS.add(id)); n.set(dId, nS); return n; });
   };
 
@@ -673,11 +673,26 @@ export default function MisRecibosPage() {
           <Card className="max-w-3xl mx-auto w-full rounded-2xl"><CardContent className="pt-6 flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p></CardContent></Card>
         ) : (
           <>
-            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Pagos Masivos con Excel</CardTitle><CardDescription>Descarga, edita y sube para procesar múltiples recibos.</CardDescription></CardHeader>
-              <CardContent className="flex flex-col sm:flex-row gap-4"><Button onClick={handleDownloadTemplate} disabled={isLoadingRecibos || isProcessingExcel}><FileDown className="mr-2 h-4 w-4"/>Descargar Plantilla</Button><Button onClick={() => excelFileInputRef.current?.click()} disabled={isProcessingExcel}>{isProcessingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4"/>}Subir Plantilla</Button><input type="file" ref={excelFileInputRef} accept=".xlsx, .xls" onChange={handleExcelFileChange} className="hidden"/></CardContent></Card>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader>
+                <CardTitle>Pagos Masivos con Excel</CardTitle>
+                <CardDescription>Descarga el reporte de deudas, edítalo localmente para registrar cobros o ajustar saldos, y súbelo para procesar masivamente.</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col sm:flex-row gap-4">
+                <Button onClick={handleDownloadTemplate} disabled={isLoadingRecibos || isProcessingExcel} variant="outline" className="flex-1">
+                  <FileDown className="mr-2 h-4 w-4"/>
+                  Descargar Reporte de Deuda (Plantilla)
+                </Button>
+                <Button onClick={() => excelFileInputRef.current?.click()} disabled={isProcessingExcel} className="flex-1">
+                  {isProcessingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4"/>}
+                  Subir Plantilla Procesada
+                </Button>
+                <input type="file" ref={excelFileInputRef} accept=".xlsx, .xls" onChange={handleExcelFileChange} className="hidden"/>
+              </CardContent>
+            </Card>
 
             {overduePendingDocs.length > 0 && (
-                <Card className="shadow-lg border-amber-500/50 bg-amber-50 dark:bg-amber-900/20"><CardHeader><CardTitle className="text-amber-800 flex items-center gap-2"><BellRing className="h-5 w-5"/>Acción Requerida</CardTitle></CardHeader><CardContent><Button onClick={handleUpdateOverdueStatus} disabled={isUpdatingStatus}>{isUpdatingStatus ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Actualizar {overduePendingDocs.length} Recibo(s) Vencidos</Button></CardContent></Card>
+                <Card className="shadow-lg border-amber-500/50 bg-amber-50 dark:bg-amber-900/20"><CardHeader><CardTitle className="text-amber-800 dark:text-amber-300 flex items-center gap-2"><BellRing className="h-5 w-5"/>Acción Requerida</CardTitle></CardHeader><CardContent><Button onClick={handleUpdateOverdueStatus} disabled={isUpdatingStatus}>{isUpdatingStatus ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Actualizar {overduePendingDocs.length} Recibo(s) Vencidos</Button></CardContent></Card>
             )}
 
             <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Filtros</CardTitle></CardHeader>
@@ -690,24 +705,113 @@ export default function MisRecibosPage() {
 
             {summaryData && <EstadoSummaryCard summary={summaryData} />}
 
-            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Lista de Recibos</CardTitle></CardHeader>
-              <CardContent>{isLoadingRecibos ? <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : filteredAndSortedRecibos.length === 0 ? <p className="text-center py-10">No se encontraron recibos.</p> : (
-                <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead className="text-right">Monto Sel.</TableHead><TableHead className="text-right">Deuda Neta</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
-                    <TableBody>{filteredAndSortedRecibos.map((group) => {
-                        const deptoS = selectedReceipts.get(group.deptoInfo.id) || new Set();
-                        const totalS = group.receipts.reduce((sum, r) => (deptoS.has(r.id) && !r.esFavor && r.estado !== 'Anulado') ? sum + r.montoTotal + (r.morasAcumuladas || 0) : sum, 0);
-                        const isExp = expandedRows.has(group.deptoInfo.id);
-                        return (<React.Fragment key={group.deptoInfo.id}><TableRow className={cn(group.estadoGeneral === 'Moroso' && 'bg-orange-50', group.estadoGeneral === 'Vencido' && 'bg-red-50')}>
-                              <TableCell className="font-medium flex items-center gap-1"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>{isExp ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}</Button>{group.deptoInfo.nombreCompleto}</TableCell>
-                              <TableCell className="text-right">S/. {totalS.toFixed(2)}</TableCell><TableCell className={cn("text-right font-bold", group.deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${group.deudaTotalNeta.toFixed(2)}`}</TableCell>
-                              <TableCell className="text-center"><Badge variant={group.estadoGeneral === 'Pagado' ? 'default' : 'destructive'} className={cn(group.estadoGeneral === 'Pagado' && 'bg-green-600')}>{group.estadoGeneral}</Badge></TableCell>
-                              <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeHacerAjustes && totalS > 0 && <Button size="sm" variant="secondary" className="h-8" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalS, Array.from(deptoS))}><GitCommit className="h-3 w-3" /></Button>}<Button size="sm" className="h-8" disabled={totalS <= 0.01} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoS.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalS)}><CreditCard className="h-3 w-3" /></Button></div></TableCell>
-                            </TableRow>
-                            {isExp && (<TableRow className="bg-muted/30"><TableCell colSpan={5} className="p-3"><Table className="border"><TableHeader><TableRow><TableHead><Checkbox checked={group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).length > 0 && group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).every(r => deptoS.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}/></TableHead><TableHead>Periodo</TableHead><TableHead className="text-right">Monto</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acc.</TableHead></TableRow></TableHeader>
-                                <TableBody>{group.receipts.map(recibo => (<TableRow key={recibo.id}><TableCell><Checkbox checked={deptoS.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={['Pagado', 'Anulado'].includes(recibo.estado) || recibo.esFavor}/></TableCell><TableCell>{recibo.periodo}</TableCell><TableCell className={cn("text-right", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell><TableCell className="text-center"><Badge className="text-[10px]">{recibo.estado}</Badge></TableCell><TableCell className="text-center"><div className="flex justify-center gap-1"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell></TableRow>))}</TableBody></Table></TableCell></TableRow>)}
-                        </React.Fragment>)})}
-                    </TableBody></Table></div>)}
-              </CardContent></Card>
+            <Card className="shadow-lg rounded-2xl">
+              <CardHeader><CardTitle>Lista de Recibos</CardTitle></CardHeader>
+              <CardContent>
+                {isLoadingRecibos ? (
+                  <div className="flex justify-center py-10">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  </div>
+                ) : filteredAndSortedRecibos.length === 0 ? (
+                  <p className="text-center py-10">No se encontraron recibos.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Departamento</TableHead>
+                          <TableHead className="text-right">Monto Sel.</TableHead>
+                          <TableHead className="text-right">Deuda Neta</TableHead>
+                          <TableHead className="text-center">Estado</TableHead>
+                          <TableHead className="text-center">Acciones</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredAndSortedRecibos.map((group) => {
+                          const deptoS = selectedReceipts.get(group.deptoInfo.id) || new Set();
+                          const totalS = group.receipts.reduce((sum, r) => (deptoS.has(r.id) && !r.esFavor && r.estado !== 'Anulado') ? sum + r.montoTotal + (r.morasAcumuladas || 0) : sum, 0);
+                          const isExp = expandedRows.has(group.deptoInfo.id);
+                          
+                          const rowHighlightClass = cn(
+                            group.estadoGeneral === 'Moroso' && 'bg-orange-50 dark:bg-orange-900/20',
+                            group.estadoGeneral === 'Vencido' && 'bg-red-50 dark:bg-red-900/20'
+                          );
+
+                          return (
+                            <React.Fragment key={group.deptoInfo.id}>
+                              <TableRow className={rowHighlightClass}>
+                                <TableCell className="font-medium flex items-center gap-1">
+                                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>
+                                    {isExp ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}
+                                  </Button>
+                                  {group.deptoInfo.nombreCompleto}
+                                </TableCell>
+                                <TableCell className="text-right">S/. {totalS.toFixed(2)}</TableCell>
+                                <TableCell className={cn("text-right font-bold", group.deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>
+                                  {`S/. ${group.deudaTotalNeta.toFixed(2)}`}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <Badge variant={group.estadoGeneral === 'Pagado' ? 'default' : 'destructive'} className={cn(group.estadoGeneral === 'Pagado' && 'bg-green-600 dark:bg-green-700 text-white')}>
+                                    {group.estadoGeneral}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  <div className="flex gap-1 justify-center">
+                                    {puedeHacerAjustes && totalS > 0 && (
+                                      <Button size="sm" variant="secondary" className="h-8" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalS, Array.from(deptoS))}>
+                                        <GitCommit className="h-3 w-3" />
+                                      </Button>
+                                    )}
+                                    <Button size="sm" className="h-8" disabled={totalS <= 0.01} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoS.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalS)}>
+                                      <CreditCard className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                              {isExp && (
+                                <TableRow className="bg-muted/30">
+                                  <TableCell colSpan={5} className="p-3">
+                                    <Table className="border rounded-md bg-card">
+                                      <TableHeader>
+                                        <TableRow>
+                                          <TableHead><Checkbox checked={group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).length > 0 && group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).every(r => deptoS.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}/></TableHead>
+                                          <TableHead>Periodo</TableHead>
+                                          <TableHead className="text-right">Monto</TableHead>
+                                          <TableHead className="text-center">Estado</TableHead>
+                                          <TableHead className="text-center">Acc.</TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                        {group.receipts.map(recibo => (
+                                          <TableRow key={recibo.id}>
+                                            <TableCell><Checkbox checked={deptoS.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={['Pagado', 'Anulado'].includes(recibo.estado) || recibo.esFavor}/></TableCell>
+                                            <TableCell>{recibo.periodo}</TableCell>
+                                            <TableCell className={cn("text-right", recibo.esFavor ? "text-green-600 dark:text-green-400" : "text-destructive")}>
+                                              {recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}
+                                            </TableCell>
+                                            <TableCell className="text-center"><Badge className="text-[10px]" variant="outline">{recibo.estado}</Badge></TableCell>
+                                            <TableCell className="text-center">
+                                              <div className="flex justify-center gap-1">
+                                                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>
+                                                {puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}
+                                              </div>
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                      </TableBody>
+                                    </Table>
+                                  </TableCell>
+                                </TableRow>
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </>
         )}
       </div>
