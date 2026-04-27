@@ -1,6 +1,5 @@
-
 "use client";
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Printer, AlertTriangle, Building, Loader2, Link as LinkIcon } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
@@ -1086,4 +1085,3 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
-
