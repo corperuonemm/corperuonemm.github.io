@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -14,12 +13,12 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc } from 'firebase/firestore'; 
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc, where } from 'firebase/firestore'; 
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "z from 'zod'";
+import * as z from "zod";
 import * as XLSX from 'xlsx';
 import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
 import { es as esLocale } from 'date-fns/locale';
@@ -215,7 +214,7 @@ export default function GestionarTorresPorEtapaPage() {
       const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
       const torreDocSnap = await getDoc(torreDocRef);
       if (torreDocSnap.exists()) {
-        toast({ title: "Torre Duplicada", description: `La torre "${fullTorreName}" ya existe en esta etapa.`, variant: "destructive" });
+        toast({ title: "Torre Duplicada", description: `La torre "${fullTorreName}" ya existe in esta etapa.`, variant: "destructive" });
         return;
       }
       
