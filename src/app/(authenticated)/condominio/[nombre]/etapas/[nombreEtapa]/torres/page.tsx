@@ -19,7 +19,7 @@ import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/pag
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import * as z from "z from 'zod'";
 import * as XLSX from 'xlsx';
 import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
 import { es as esLocale } from 'date-fns/locale';
@@ -77,6 +77,9 @@ export interface TorreData {
   cciTorre?: string;
   nombreTitularCuentaTorre?: string;
   bancoRecaudacionTorre?: string;
+  // Firestore field compatibility
+  cuentaRecaudacion?: string;
+  cci?: string;
 }
 
 export default function GestionarTorresPorEtapaPage() {
@@ -375,7 +378,6 @@ export default function GestionarTorresPorEtapaPage() {
             data.participacionTorre ?? "",
           ];
 
-          // Units (up to 3)
           const units = data.unidadesAdicionales || [];
           for (let i = 0; i < 3; i++) {
             if (units[i]) {
@@ -385,7 +387,6 @@ export default function GestionarTorresPorEtapaPage() {
             }
           }
 
-          // Debt columns (Set to NO for export as they are not stored in the depto doc once processed)
           row.push("NO", "", "", "", "");
 
           allRows.push(row);
@@ -436,7 +437,7 @@ export default function GestionarTorresPorEtapaPage() {
         return;
     }
     setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Creando o actualizando torres y departamentos." });
+    toast({ title: "Validando y comparando...", description: "Analizando cambios en los departamentos." });
 
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -451,23 +452,33 @@ export default function GestionarTorresPorEtapaPage() {
 
             if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
+            const expectedHeaders = ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
+            const excelDataHeaders = Object.keys(jsonData[0] as any);
+            const missingHeaders = expectedHeaders.filter(h => !excelDataHeaders.includes(h));
+            
+            if (missingHeaders.length > 0) {
+              throw new Error(`El formato del archivo es incorrecto. Faltan las siguientes columnas: ${missingHeaders.join(", ")}`);
+            }
+
+            // Fetch current stage data for comparison to save quotas
+            const currentDeptosMap = new Map<string, any>();
+            for (const t of torresList) {
+                const q = query(collection(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", t.id, "departamentos"));
+                const snap = await getDocs(q);
+                snap.forEach(d => {
+                  currentDeptosMap.set(`${t.id}::${d.id}`, { id: d.id, ...d.data() });
+                });
+            }
+
             const batchSize = 450;
             let currentBatch = writeBatch(db);
             let operationsInBatch = 0;
-
             let createdDeptoCount = 0;
             let updatedDeptoCount = 0;
             let skippedDeptoCount = 0;
             let createdTorreCount = 0;
-            const torresCreadasEnEsteLote = new Set<string>();
-
-            const commitBatch = async () => {
-                if (operationsInBatch > 0) {
-                    await currentBatch.commit();
-                    currentBatch = writeBatch(db);
-                    operationsInBatch = 0;
-                }
-            };
+            let noChangesCount = 0;
+            const torresExistentes = new Set(torresList.map(t => t.id));
 
             for (const row of jsonData as any[]) {
                 const torreIdentifier = row["Identificador de Torre"]?.toString().trim();
@@ -480,39 +491,18 @@ export default function GestionarTorresPorEtapaPage() {
                 }
 
                 const fullTorreName = `Torre ${torreIdentifier}`;
-
-                if (!torresCreadasEnEsteLote.has(fullTorreName)) {
+                if (!torresExistentes.has(fullTorreName)) {
                     const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
-                    const torreSnap = await getDoc(torreDocRef);
-                    if (!torreSnap.exists()) {
-                        currentBatch.set(torreDocRef, { nombre: fullTorreName, createdAt: Timestamp.now() });
-                        operationsInBatch++;
-                        createdTorreCount++;
-                    }
-                    torresCreadasEnEsteLote.add(fullTorreName);
+                    currentBatch.set(torreDocRef, { nombre: fullTorreName, createdAt: Timestamp.now() });
+                    operationsInBatch++;
+                    createdTorreCount++;
+                    torresExistentes.add(fullTorreName);
                 }
 
                 const firestoreDocumentId = `${torreIdentifier}-${numeroDepto}`;
-                const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId);
+                const compositeKey = `${fullTorreName}::${firestoreDocumentId}`;
+                const existingData = currentDeptosMap.get(compositeKey);
                 
-                const deptoData: Partial<Omit<DepartamentoData, 'id' | 'createdAt'>> & {createdAt?: Timestamp} = {
-                    numero: numeroDepto,
-                    propietarioNombre: propietario,
-                    inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
-                    correo: row["Correo Electrónico"]?.toString().trim() || "",
-                    celular: row["Celular"]?.toString().trim() || "",
-                    unidadesAdicionales: [],
-                    participacionCondominio: row["% Participación CONDOMINIO"] !== "" ? Number(row["% Participación CONDOMINIO"]) : null,
-                    participacionEtapa: row["% Participación ETAPA"] !== "" ? Number(row["% Participación ETAPA"]) : null,
-                    participacionTorre: row["% Participación TORRE"] !== "" ? Number(row["% Participación TORRE"]) : null,
-                    updatedAt: Timestamp.now(),
-                    condominioId: condominioNombre,
-                    etapaId: etapaNombre,
-                    etapaNombre: etapa?.nombre,
-                    torreId: fullTorreName,
-                    torreNombre: fullTorreName,
-                };
-
                 const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
                 for (let i = 1; i <= 3; i++) {
                     const tipo = row[`Tipo Unidad ${i}`]?.toString().trim().toLowerCase();
@@ -522,19 +512,59 @@ export default function GestionarTorresPorEtapaPage() {
                         unidades.push({ tipo: tipo as any, numero: numero.toUpperCase(), metrosCuadrados: m2 });
                     }
                 }
-                deptoData.unidadesAdicionales = unidades;
-                
-                const deptoSnap = await getDoc(departamentoDocRef);
-                if (deptoSnap.exists()) {
-                   currentBatch.update(departamentoDocRef, deptoData as Record<string, any>);
-                   updatedDeptoCount++;
-                } else {
-                   deptoData.createdAt = Timestamp.now();
-                   currentBatch.set(departamentoDocRef, deptoData as Record<string, any>);
-                   createdDeptoCount++;
-                }
-                operationsInBatch++;
 
+                const newData: any = {
+                    numero: numeroDepto,
+                    propietarioNombre: propietario,
+                    inquilinoNombre: row["Inquilino (Opcional)"]?.toString().trim() || "",
+                    correo: row["Correo Electrónico"]?.toString().trim() || "",
+                    celular: row["Celular"]?.toString().trim() || "",
+                    participacionCondominio: row["% Participación CONDOMINIO"] !== "" ? Number(row["% Participación CONDOMINIO"]) : null,
+                    participacionEtapa: row["% Participación ETAPA"] !== "" ? Number(row["% Participación ETAPA"]) : null,
+                    participacionTorre: row["% Participación TORRE"] !== "" ? Number(row["% Participación TORRE"]) : null,
+                    unidadesAdicionales: unidades,
+                    updatedAt: Timestamp.now(),
+                    condominioId: condominioNombre,
+                    etapaId: etapaNombre,
+                    etapaNombre: etapa?.nombre,
+                    torreId: fullTorreName,
+                    torreNombre: fullTorreName,
+                };
+
+                let hasChanged = false;
+                if (!existingData) {
+                    hasChanged = true;
+                    newData.createdAt = Timestamp.now();
+                } else {
+                    const fieldsToCompare = ["propietarioNombre", "inquilinoNombre", "correo", "celular", "participacionCondominio", "participacionEtapa", "participacionTorre"];
+                    for (const f of fieldsToCompare) {
+                        if (JSON.stringify(existingData[f]) !== JSON.stringify(newData[f])) {
+                            hasChanged = true;
+                            break;
+                        }
+                    }
+                    if (!hasChanged) {
+                        if (JSON.stringify(existingData.unidadesAdicionales || []) !== JSON.stringify(newData.unidadesAdicionales)) {
+                            hasChanged = true;
+                        }
+                    }
+                }
+
+                if (hasChanged) {
+                    const departamentoDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId);
+                    if (existingData) {
+                      currentBatch.update(departamentoDocRef, newData);
+                      updatedDeptoCount++;
+                    } else {
+                      currentBatch.set(departamentoDocRef, newData);
+                      createdDeptoCount++;
+                    }
+                    operationsInBatch++;
+                } else {
+                    noChangesCount++;
+                }
+
+                // Process Debt (Always check debt column if present)
                 if (row["Tiene deuda anterior o a favor (si/no)"]?.toString().toUpperCase() === 'SI') {
                   const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"].toString()) : NaN;
                   const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"]?.toString();
@@ -548,7 +578,7 @@ export default function GestionarTorresPorEtapaPage() {
                       
                       if (!isNaN(periodoDeudaDate.getTime()) && !isNaN(vencimientoDeudaDate.getTime()) && !isNaN(inicioMoraDate.getTime())) {
                           const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
-                          const reciboHistoricoRef = doc(db, departamentoDocRef.path, "recibos_historicos", periodoId);
+                          const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
                           const deudaData = {
                               montoTotal: Math.abs(montoDeuda),
                               fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
@@ -565,15 +595,30 @@ export default function GestionarTorresPorEtapaPage() {
                   }
                 }
 
-                if (operationsInBatch >= batchSize) await commitBatch();
+                if (operationsInBatch >= batchSize) {
+                    await currentBatch.commit();
+                    currentBatch = writeBatch(db);
+                    operationsInBatch = 0;
+                }
             }
             
-            await commitBatch();
-            toast({ title: "Carga Masiva Completa", description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados.`, variant: "default", duration: 10000 });
+            if (operationsInBatch > 0) {
+              await currentBatch.commit();
+            }
+
+            if (createdTorreCount === 0 && createdDeptoCount === 0 && updatedDeptoCount === 0) {
+                toast({ title: "Información", description: "No hay actualizaciones pendientes. El archivo coincide con los datos actuales." });
+            } else {
+                toast({ 
+                  title: "Carga Masiva Completa", 
+                  description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados. Se omitieron ${noChangesCount} sin cambios.`, 
+                  duration: 10000 
+                });
+            }
             fetchTorres(); 
         } catch (uploadError: any) {
             console.error("Error processing Excel file:", uploadError);
-            toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive" });
+            toast({ title: "Error al Procesar Archivo", description: uploadError.message, variant: "destructive" });
         } finally {
             setIsProcessingUpload(false);
             setSelectedExcelFile(null); 
@@ -643,7 +688,7 @@ export default function GestionarTorresPorEtapaPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
                     <CardDescription>
-                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos. También puedes descargar los datos actuales para editarlos.
+                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos. Solo se procesarán las filas con cambios reales.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -677,7 +722,7 @@ export default function GestionarTorresPorEtapaPage() {
                     </div>
                     <Button onClick={handleProcessUpload} disabled={isProcessingUpload || !selectedExcelFile} className="w-full mt-4">
                         {isProcessingUpload ? <Loader2 className="animate-spin mr-2"/> : <FileUp className="mr-2"/>}
-                        {isProcessingUpload ? "Procesando Archivo..." : "Subir y Procesar"}
+                        {isProcessingUpload ? "Validando cambios..." : "Subir y Procesar"}
                     </Button>
                 </CardContent>
             </Card>
@@ -778,7 +823,7 @@ export default function GestionarTorresPorEtapaPage() {
                 disabled={deleteConfirmInput.toLowerCase() !== "eliminar" || isDeleting}
                 className={buttonVariants({ variant: "destructive" })}
             >
-                {isDeleting ? <Loader2 className="animate-spin mr-2"/> : <TrashIcon className="mr-2"/>}Eliminar Torre y Deptos.
+                {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <TrashIcon className="mr-2"/>}Eliminar Torre y Deptos.
             </AlertDialogAction>
             </AlertDialogPrimFooter>
         </AlertDialogPrimContent>
