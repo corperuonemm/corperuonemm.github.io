@@ -51,7 +51,7 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
       maxSizeMB: 0.5,          // Max size in MB
       maxWidthOrHeight: 1024,  // Max width or height
       useWebWorker: true,
-      exifOrientation: true,   // This is the key to fix rotation
+      exifOrientation: true,   
     };
 
     const compressedFile = await imageCompression(imageFile, options);
@@ -60,7 +60,7 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
     return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => resolve({ dataUrl: compressedDataUrl, width: img.width, height: img.height });
-        img.onerror = () => resolve(null); // Resolve with null if the data URL is invalid
+        img.onerror = () => resolve(null); 
         img.src = compressedDataUrl;
     });
 
@@ -70,7 +70,6 @@ async function getImageAsBase64(url: string): Promise<{dataUrl: string, width: n
   }
 }
 
-// Reusable function to draw a receipt on a jsPDF document instance
 export async function appendReceiptToDocument(
   doc: jsPDF,
   {
@@ -100,7 +99,7 @@ export async function appendReceiptToDocument(
     isHistorical?: boolean;
     lugaresDePago?: string[];
   },
-  cancellationRef?: React.MutableRefObject<boolean> // Optional cancellation ref
+  cancellationRef?: React.MutableRefObject<boolean> 
 ): Promise<void> {
     if (cancellationRef?.current) return;
     if (!condominio || !departamento || !receiptDates?.currentMonthEmissionDate || !receiptDates?.currentMonthDueDate) {
@@ -119,11 +118,11 @@ export async function appendReceiptToDocument(
     if (cancellationRef?.current) return;
     
     const themeColors = {
-        primary: hslToRgb('210 80% 55%'),         // Night Blue
-        foregroundRgb: hslToRgb('210 50% 20%'),   // Darker foreground text
-        mutedRgb: hslToRgb('210 40% 90%'),        // Light blue-gray for backgrounds
-        mutedForeground: hslToRgb('210 50% 40%'), // Muted text color
-        borderRgb: hslToRgb('210 35% 88%'),       // Light border color
+        primary: hslToRgb('210 80% 55%'),         
+        foregroundRgb: hslToRgb('210 50% 20%'),   
+        mutedRgb: hslToRgb('210 40% 90%'),        
+        mutedForeground: hslToRgb('210 50% 40%'), 
+        borderRgb: hslToRgb('210 35% 88%'),       
         destructive: hslToRgb('0 80% 55%'),
         card: hslToRgb('0 0% 100%'),
     };
@@ -139,8 +138,8 @@ export async function appendReceiptToDocument(
     let currentY = 0;
     const columnGap = 20;
     const availableWidth = pageWidth - 2 * margin - columnGap;
-    const leftColumnWidth = availableWidth * 0.45;  // Left column gets 45%
-    const rightColumnWidth = availableWidth * 0.55; // Right column gets 55%
+    const leftColumnWidth = availableWidth * 0.45;  
+    const rightColumnWidth = availableWidth * 0.55; 
 
 
     const fontSizeTitle = 10, fontSizeCondoName = 12, fontSizeBrand = 14, fontSizeBrandSub = 9, fontSizeBrandSmall = 7,
@@ -214,34 +213,29 @@ export async function appendReceiptToDocument(
     
     if (!isHistorical) {
       const photoBoxWidth = leftColumnWidth;
-      const photoBoxHeight = photoBoxWidth * (3 / 4);
+      const photoBoxHeight = photoBoxWidth; // 1:1 Square
 
-      // Function to draw image centered
-      const drawCenteredImage = (imageData: {dataUrl: string, width: number, height: number} | null, x: number, y: number, boxWidth: number, boxHeight: number, text: string) => {
-        doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(x, y, boxWidth, boxHeight, 5, 5, 'S').setLineDashPattern([], 0);
+      const drawCenteredImage = (imageData: {dataUrl: string, width: number, height: number} | null, x: number, y: number, boxSize: number, text: string) => {
+        doc.setDrawColor(...themeColors.borderRgb).setLineWidth(1).setLineDashPattern([3, 3], 0).roundedRect(x, y, boxSize, boxSize, 10, 10, 'S').setLineDashPattern([], 0);
         if (imageData) {
             const aspectRatio = imageData.width / imageData.height;
-            let imgWidth = boxWidth;
-            let imgHeight = boxWidth / aspectRatio;
-            if (imgHeight > boxHeight) {
-                imgHeight = boxHeight;
-                imgWidth = boxHeight * aspectRatio;
-            }
-            const imgX = x + (boxWidth - imgWidth) / 2;
-            const imgY = y + (boxHeight - imgHeight) / 2;
-            doc.addImage(imageData.dataUrl, 'JPEG', imgX, imgY, imgWidth, imgHeight);
+            let imgWidth, imgHeight;
+            // Since the source is cropped to 1:1, we just fill the box
+            imgWidth = boxSize;
+            imgHeight = boxSize;
+            doc.addImage(imageData.dataUrl, 'JPEG', x, y, imgWidth, imgHeight);
         } else {
-            doc.setFontSize(24).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text(text, x + boxWidth / 2, y + boxHeight / 2, { align: 'center', baseline: 'middle'});
+            doc.setFontSize(18).setFont('helvetica', 'normal').setTextColor(200, 200, 200).text(text, x + boxSize / 2, y + boxSize / 2, { align: 'center', baseline: 'middle'});
         }
       };
 
       // LECTURA ANTERIOR
-      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ANTERIOR", margin, currentY);
-      drawCenteredImage(imgAnteriorData, margin, currentY + 10, photoBoxWidth, photoBoxHeight, 'FOTO ANTERIOR');
+      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("FOTO LECTURA ANTERIOR", margin, currentY);
+      drawCenteredImage(imgAnteriorData, margin, currentY + 10, photoBoxWidth, 'FOTO ANTERIOR');
 
       // LECTURA ACTUAL
-      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("LECTURA ACTUAL", rightColumnX, currentY);
-      drawCenteredImage(imgActualData, rightColumnX, currentY + 10, rightColumnWidth, photoBoxHeight, 'FOTO ACTUAL');
+      doc.setFontSize(fontSizeSectionTitle).setFont('helvetica', 'bold').setTextColor(...themeColors.primary).text("FOTO LECTURA ACTUAL", rightColumnX, currentY);
+      drawCenteredImage(imgActualData, rightColumnX, currentY + 10, rightColumnWidth, 'FOTO ACTUAL');
 
       currentY += photoBoxHeight + 25;
     }

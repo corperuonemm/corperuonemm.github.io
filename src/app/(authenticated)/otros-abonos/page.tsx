@@ -1,5 +1,6 @@
+
 "use client";
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Printer, AlertTriangle, Building, Loader2, Link as LinkIcon } from "lucide-react";
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,7 +39,7 @@ export interface CalculoReciboItem {
   deptoInfo: DepartamentoInfoPDF;
   consumoAguaM3: number;
   precioAguaM3Aplicado: number | null;
-  conceptosAplicados: { nombre: string; monto: number }[]; // Changed monto to number
+  conceptosAplicados: { nombre: string; monto: number }[]; 
   subtotalMesSoles: number;
   deudaAnteriorTotal: number;
   saldoAFavorTotal: number;
@@ -196,7 +197,7 @@ export default function EmisionRecibosGeneralesPage() {
     if (!selectedCondominio?.id || !billingPeriod) {
       setIsMonthClosed(false);
       setMonthClosedAt(null);
-      setHasOverduePendingReceipts(false); // Reset check state
+      setHasOverduePendingReceipts(false); 
       return;
     }
     
@@ -209,7 +210,7 @@ export default function EmisionRecibosGeneralesPage() {
         const data = cierreDocSnap.data();
         if (cierreDocSnap.exists() && data?.cerrado === true) {
           setIsMonthClosed(true);
-          setHasOverduePendingReceipts(false); // If month is closed, no action is needed
+          setHasOverduePendingReceipts(false); 
           if (data.cerradoEn instanceof Timestamp) {
             setMonthClosedAt(format(data.cerradoEn.toDate(), 'PPP p', { locale: es }));
           }
@@ -383,6 +384,9 @@ export default function EmisionRecibosGeneralesPage() {
             lectura_actual_contometro: depto.lectura_actual_contometro, lectura_anterior_contometro: depto.lectura_anterior_contometro,
             url_foto_lectura_actual: depto.url_foto_lectura_actual, url_foto_lectura_anterior: depto.url_foto_lectura_anterior,
             participacion: depto.participacion?.toString(),
+            participacionCondominio: depto.participacionCondominio,
+            participacionEtapa: depto.participacionEtapa,
+            participacionTorre: depto.participacionTorre,
             etapaNombreTitularCuenta: etapaData?.nombreTitularCuentaEtapa, etapaBancoRecaudacion: etapaData?.bancoRecaudacionEtapa, etapaCuentaRecaudacion: etapaData?.cuentaRecaudacionEtapa, etapaCci: etapaData?.cciEtapa,
             torreNombreTitularCuenta: torreData?.nombreTitularCuentaTorre, torreBancoRecaudacion: torreData?.bancoRecaudacionTorre, torreCuentaRecaudacion: torreData?.cuentaRecaudacionTorre, torreCci: torreData?.cciTorre,
         };
@@ -412,9 +416,16 @@ export default function EmisionRecibosGeneralesPage() {
             let montoConceptoParaDepto = 0;
             if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                 montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
-            } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion && concepto.montoGasto) {
-              const participacionNum = parseFloat(depto.participacion.toString());
-              if (!isNaN(participacionNum)) montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
+            } else if (concepto.tipoCalculoMonto === 'porcentaje' && concepto.montoGasto) {
+              const nivel = concepto.nivelParticipacion || 'condominio';
+              let participacionNum = 0;
+              if (nivel === 'condominio') participacionNum = depto.participacionCondominio ?? 0;
+              else if (nivel === 'etapa') participacionNum = depto.participacionEtapa ?? 0;
+              else if (nivel === 'torre') participacionNum = depto.participacionTorre ?? 0;
+
+              if (participacionNum > 0) {
+                montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
+              }
             } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {
               montoConceptoParaDepto = concepto.montoPorDepartamentoCalculado;
             }
@@ -440,7 +451,7 @@ export default function EmisionRecibosGeneralesPage() {
         return { 
           deptoInfo, consumoAguaM3, precioAguaM3Aplicado: precioM3,
           conceptosAplicados: conceptosDelMes, subtotalMesSoles,
-          deudaAnteriorTotal, saldoAFavorTotal, montoTotalReciboSoles, estadoEmision,
+          deudaAnterior: deudaAnteriorTotal, saldoAFavor: saldoAFavorTotal, montoTotalReciboSoles, estadoEmision,
         };
       });
 
@@ -774,6 +785,9 @@ export default function EmisionRecibosGeneralesPage() {
           lectura_actual_contometro: deptoInfoToSaveRaw.lectura_actual_contometro ?? null,
           lectura_anterior_contometro: deptoInfoToSaveRaw.lectura_anterior_contometro ?? null,
           participacion: deptoInfoToSaveRaw.participacion ?? null,
+          participacionCondominio: deptoInfoToSaveRaw.participacionCondominio ?? null,
+          participacionEtapa: deptoInfoToSaveRaw.participacionEtapa ?? null,
+          participacionTorre: deptoInfoToSaveRaw.participacionTorre ?? null,
           etapaNombreTitularCuenta: deptoInfoToSaveRaw.etapaNombreTitularCuenta || null,
           etapaBancoRecaudacion: deptoInfoToSaveRaw.etapaBancoRecaudacion || null,
           etapaCuentaRecaudacion: deptoInfoToSaveRaw.etapaCuentaRecaudacion || null,
@@ -1072,3 +1086,4 @@ export default function EmisionRecibosGeneralesPage() {
     </ProtectedRouteClient>
   );
 }
+
