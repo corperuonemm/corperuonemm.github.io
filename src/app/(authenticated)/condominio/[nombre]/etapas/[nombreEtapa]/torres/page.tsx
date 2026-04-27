@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit, FileUp, FileDown, FileCheck2 } from "lucide-react";
+import { ArrowLeft, PlusCircle, Loader2, AlertTriangle, Building2, Layers, Hash, ShieldAlert, Trash2 as TrashIcon, Landmark, Banknote, KeyRound, UserCircle as UserCircleIcon, Edit, FileUp, FileDown, FileCheck2, List } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -241,8 +241,8 @@ export default function GestionarTorresPorEtapaPage() {
     setTorreToEdit(torre);
     formEdit.reset({
       ingresarDetallesBancariosTorre: (condominio.cobros === 'torre' && torre.ingresarDetallesBancariosTorre) ? torre.ingresarDetallesBancariosTorre : false,
-      cuentaRecaudacionTorre: torre.cuentaRecaudacionTorre || "",
-      cciTorre: torre.cciTorre || "",
+      cuentaRecaudacionTorre: torre.cuentaRecaudacion || "",
+      cciTorre: torre.cci || "",
       nombreTitularCuentaTorre: torre.nombreTitularCuentaTorre || "",
       bancoRecaudacionTorre: torre.bancoRecaudacionTorre || "",
     });
@@ -342,6 +342,82 @@ export default function GestionarTorresPorEtapaPage() {
     toast({ title: "Plantilla Descargada", description: "El archivo de plantilla ha sido descargado." });
   };
   
+  const handleDownloadReport = async () => {
+    if (!condominioNombre || !etapaNombre || torresList.length === 0) {
+      toast({ title: "Sin datos", description: "No hay torres para generar el reporte.", variant: "default" });
+      return;
+    }
+
+    setIsProcessingUpload(true); 
+    toast({ title: "Generando Reporte...", description: "Obteniendo datos de departamentos." });
+
+    try {
+      const allRows: any[] = [];
+      const headers = ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
+
+      for (const torre of torresList) {
+        const torreIdSimple = torre.nombre.replace(/^Torre\s+/i, '');
+        const deparamentosCollectionRef = collection(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", torre.id, "departamentos");
+        const qDepartamentos = query(deparamentosCollectionRef, orderBy("numero", "asc"));
+        const querySnapshot = await getDocs(qDepartamentos);
+
+        querySnapshot.forEach((docSnap) => {
+          const data = docSnap.data() as DepartamentoData;
+          const row = [
+            torreIdSimple,
+            data.numero,
+            data.propietarioNombre,
+            data.inquilinoNombre || "",
+            data.correo || "",
+            data.celular || "",
+            data.participacionCondominio ?? "",
+            data.participacionEtapa ?? "",
+            data.participacionTorre ?? "",
+          ];
+
+          // Units (up to 3)
+          const units = data.unidadesAdicionales || [];
+          for (let i = 0; i < 3; i++) {
+            if (units[i]) {
+              row.push(units[i].tipo, units[i].numero, units[i].metrosCuadrados);
+            } else {
+              row.push("", "", "");
+            }
+          }
+
+          // Debt columns (Set to NO for export as they are not stored in the depto doc once processed)
+          row.push("NO", "", "", "", "");
+
+          allRows.push(row);
+        });
+      }
+
+      if (allRows.length === 0) {
+        toast({ title: "Sin Departamentos", description: "No se encontraron departamentos registrados en esta etapa.", variant: "default" });
+        setIsProcessingUpload(false);
+        return;
+      }
+
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...allRows]);
+      ws['!cols'] = [
+        { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+        { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, 
+        { wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
+      ];
+      
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Datos_Actuales_Etapa");
+      XLSX.writeFile(wb, `Reporte_Datos_Deptos_Etapa_${etapa.nombre.replace(/\s+/g, '_')}.xlsx`);
+      toast({ title: "Reporte Descargado", description: "Se ha generado el reporte con los datos actuales." });
+
+    } catch (error: any) {
+      console.error("Error generating report:", error);
+      toast({ title: "Error al Generar Reporte", description: error.message, variant: "destructive" });
+    } finally {
+      setIsProcessingUpload(false);
+    }
+  };
+
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
       setSelectedExcelFile(event.target.files[0]);
@@ -567,13 +643,16 @@ export default function GestionarTorresPorEtapaPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
                     <CardDescription>
-                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos. La plantilla ahora incluye porcentajes de participación por nivel.
+                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos. También puedes descargar los datos actuales para editarlos.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex flex-col sm:flex-row gap-4 items-center">
                         <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadTemplate} disabled={isProcessingUpload}>
                             <FileDown className="mr-2 h-4 w-4"/> Descargar Plantilla
+                        </Button>
+                        <Button variant="outline" className="w-full sm:w-auto" onClick={handleDownloadReport} disabled={isProcessingUpload}>
+                            <List className="mr-2 h-4 w-4"/> Descargar Reporte de Datos
                         </Button>
                         <div className="w-full sm:flex-1">
                             <Label htmlFor="excel-file-depto" className="sr-only">Seleccionar archivo Excel</Label>
