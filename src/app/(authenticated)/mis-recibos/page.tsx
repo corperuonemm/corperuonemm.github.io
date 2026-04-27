@@ -2,7 +2,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, Scissors, CreditCard, GitCommit, MinusCircle, PlusCircle, ShieldCheck, Search, SlidersHorizontal, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing, BadgeInfo } from "lucide-react";
+import { Receipt, AlertTriangle, Building, Loader2, CalendarDays, Eye, CheckCircle, ChevronRight, ChevronDown, CreditCard, GitCommit, Search, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowDownAZ, Gift, ListFilter, RefreshCw, Settings2 as AdjustmentIcon, FileDown, UploadCloud, BellRing } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Badge } from "@/components/ui/badge";
@@ -19,8 +19,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, addDoc, serverTimestamp, updateDoc, arrayUnion, type DocumentReference } from 'firebase/firestore';
-import { format, isPast, parse, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, set, getDate as dfnsGetDate, subMonths, isValid } from 'date-fns';
+import { collection, getDocs, query as firestoreQuery, Timestamp, doc, getDoc, collectionGroup, where, orderBy, writeBatch, serverTimestamp, updateDoc, arrayUnion, type DocumentReference } from 'firebase/firestore';
+import { format, isPast, endOfMonth, addMonths, addDays, differenceInDays, startOfDay, setDate as fnsSetDate, isValid } from 'date-fns';
 import { es } from 'date-fns/locale';
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { cn } from '@/lib/utils';
@@ -44,7 +44,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { Separator } from '@/components/ui/separator';
-import HistorialPagosDialog, { type Pago } from '@/components/mis-recibos/HistorialPagosDialog'; // Import new component
+import HistorialPagosDialog, { type Pago } from '@/components/mis-recibos/HistorialPagosDialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import EstadoSummaryCard from '@/components/mis-recibos/EstadoSummaryCard';
@@ -69,7 +69,7 @@ interface ReceiptInfo {
   estado: 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor' | 'Anulado';
   morasAcumuladas?: number;
   esFavor: boolean;
-  ajuste?: 'anulado' | 'reducido' | 'aumentado'; // Still useful for a quick badge
+  ajuste?: 'anulado' | 'reducido' | 'aumentado';
   notaAjuste?: string;
   montoAjuste?: number;
   historialAjustes?: Adjustment[];
@@ -85,16 +85,16 @@ interface DeptoInfo {
   etapaNombre: string;
   torreNombre: string;
   numeroDepto: string;
-  nombreCliente?: string; // Added for snapshot consistency
+  nombreCliente?: string;
   createdAt?: Timestamp;
 }
 
 interface GroupedReceipt {
   deptoInfo: DeptoInfo;
   receipts: ReceiptInfo[];
-  deudaTotalNeta: number; // Add this for sorting
-  primeraFechaGeneracion: Timestamp; // For default sorting
-  estadoGeneral: ReceiptInfo['estado']; // Added for correct filtering
+  deudaTotalNeta: number;
+  primeraFechaGeneracion: Timestamp;
+  estadoGeneral: ReceiptInfo['estado'];
 }
 
 interface BillingConfig {
@@ -109,7 +109,6 @@ interface EtapaInfo { id: string; nombre: string; }
 interface TorreInfo { id: string; nombre: string; }
 type SortOption = 'default' | 'deuda-desc' | 'deuda-asc' | 'alfabetico' | 'saldo-favor' | 'fecha-creacion';
 type StatusFilterOption = 'all' | 'Pendiente' | 'Pagado' | 'Vencido' | 'Moroso' | 'Corte' | 'Al día' | 'Refinanciado' | 'aFavor' | 'Anulado';
-
 
 // --- Zod Schemas ---
 const pagoSchema = z.object({
@@ -140,13 +139,11 @@ const ajusteSchema = z.object({
 });
 type AjusteFormValues = z.infer<typeof ajusteSchema>;
 
-
 export default function MisRecibosPage() {
   const { role, user } = useAuth();
   const { selectedCondominio, isLoadingCondominio } = useCondominio();
   const { toast } = useToast();
 
-  // States for data and UI control
   const [groupedRecibos, setGroupedRecibos] = useState<GroupedReceipt[]>([]);
   const [isLoadingRecibos, setIsLoadingRecibos] = useState(true);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
@@ -154,11 +151,9 @@ export default function MisRecibosPage() {
   const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
   const [isLoadingConfig, setIsLoadingConfig] = useState(true);
   
-  // Excel states
   const [isProcessingExcel, setIsProcessingExcel] = useState(false);
   const excelFileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // States for dialogs
   const [isPagoDialogOpen, setIsPagoDialogOpen] = useState(false);
   const [pagoInfo, setPagoInfo] = useState<{ deptoInfo: DeptoInfo, totalDeudaSeleccionada: number, recibosDeuda: ReceiptInfo[], saldosAFavorDisponibles: ReceiptInfo[] } | null>(null);
   const [selectedSaldosFavor, setSelectedSaldosFavor] = useState<Set<string>>(new Set());
@@ -168,13 +163,10 @@ export default function MisRecibosPage() {
   const [isProcessingFraccionamiento, setIsProcessingFraccionamiento] = useState(false);
   const [isHistorialPagosOpen, setIsHistorialPagosOpen] = useState(false);
   const [selectedReciboForHistory, setSelectedReciboForHistory] = useState<{ deptoInfo: DeptoInfo; recibo: ReceiptInfo; } | null>(null);
-
-  // New states for Ajuste Dialog
   const [isAjusteDialogOpen, setIsAjusteDialogOpen] = useState(false);
   const [reciboParaAjuste, setReciboParaAjuste] = useState<{ deptoInfo: DeptoInfo; recibo: ReceiptInfo; } | null>(null);
   const [isProcessingAjuste, setIsProcessingAjuste] = useState(false);
 
-  // States for filtering and sorting
   const [searchTerm, setSearchTerm] = useState("");
   const [etapas, setEtapas] = useState<EtapaInfo[]>([]);
   const [torres, setTorres] = useState<TorreInfo[]>([]);
@@ -183,10 +175,8 @@ export default function MisRecibosPage() {
   const [sortOption, setSortOption] = useState<SortOption>('alfabetico');
   const [statusFilter, setStatusFilter] = useState<StatusFilterOption>('all'); 
 
-  // New state for overdue update
   const [overduePendingDocs, setOverduePendingDocs] = useState<DocumentReference[]>([]);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
-
 
   const pagoForm = useForm<PagoFormValues>({ resolver: zodResolver(pagoSchema), defaultValues: { montoPagado: 0, metodoPago: undefined, numeroOperacion: "" } });
   const fraccionamientoForm = useForm<FraccionamientoFormValues>({ resolver: zodResolver(fraccionamientoSchema), defaultValues: { numeroCuotas: 3, fechaPrimeraCuota: addMonths(new Date(), 1) } });
@@ -212,7 +202,6 @@ export default function MisRecibosPage() {
       }
     }
   }, [isPagoDialogOpen, deudaNetaAPagar, pagoForm]);
-
 
   const fetchConfigAndFilters = useCallback(async () => {
     if (!selectedCondominio?.id) { setBillingConfig(null); setIsLoadingConfig(false); setEtapas([]); setTorres([]); return; }
@@ -336,7 +325,7 @@ export default function MisRecibosPage() {
       });
       await batch.commit();
       toast({ title: "Actualización Completa", description: `${overduePendingDocs.length} recibos han sido marcados como 'Vencido'.` });
-      fetchReceipts(); // Refresh all data
+      fetchReceipts();
     } catch (error: any) {
       console.error("Error updating overdue statuses:", error);
       toast({ title: "Error al Actualizar", description: "No se pudieron actualizar los estados.", variant: "destructive" });
@@ -349,11 +338,9 @@ export default function MisRecibosPage() {
 
   const filteredAndSortedRecibos = useMemo(() => {
     let result = [...groupedRecibos];
-    // Filtering by status first
     if (statusFilter !== 'all') {
         result = result.filter(g => g.estadoGeneral === statusFilter);
     }
-    // Then by search term and other filters
     if (searchTerm) {
         const normalizedSearchTerm = normalizeString(searchTerm);
         result = result.filter(g => normalizeString(g.deptoInfo.nombreCompleto).includes(normalizedSearchTerm));
@@ -364,7 +351,6 @@ export default function MisRecibosPage() {
     if (selectedTorre !== 'all') {
         result = result.filter(g => g.deptoInfo.torreId === selectedTorre);
     }
-    // Sorting
     switch (sortOption) {
         case 'deuda-asc': result.sort((a, b) => a.deudaTotalNeta - b.deudaTotalNeta); break;
         case 'alfabetico': result.sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto)); break;
@@ -407,7 +393,6 @@ export default function MisRecibosPage() {
     };
   }, [filteredAndSortedRecibos, statusFilter]);
 
-
   const handleOpenPagoDialog = (deptoInfo: DeptoInfo, recibosDeuda: ReceiptInfo[], saldosAFavorDisponibles: ReceiptInfo[], totalDeudaSeleccionada: number) => { 
     setPagoInfo({ deptoInfo, totalDeudaSeleccionada, recibosDeuda, saldosAFavorDisponibles });
     setSelectedSaldosFavor(new Set());
@@ -417,26 +402,22 @@ export default function MisRecibosPage() {
   
   const handleConfirmarPago = async (values: PagoFormValues) => {
     if (!pagoInfo || !selectedCondominio?.id || !user) {
-        toast({ title: "Error", description: "No hay información de pago, condominio o usuario.", variant: "destructive" });
+        toast({ title: "Error", description: "Faltan datos requeridos.", variant: "destructive" });
         return;
     }
     setIsProcessingPago(true);
     const { etapaId, torreId, deptoId } = pagoInfo.deptoInfo;
-
     const pagoBatch = writeBatch(db);
     let deudaRestantePorPagar = pagoInfo.totalDeudaSeleccionada;
     const ahora = serverTimestamp(); 
 
-    // 1. Aplicar saldos a favor
     const creditosAplicados = [];
     if (selectedSaldosFavor.size > 0) {
         for (const saldoId of selectedSaldosFavor) {
             const saldo = pagoInfo.saldosAFavorDisponibles.find(s => s.id === saldoId);
             if (!saldo) continue;
-
             const montoAUsarDeSaldo = Math.min(deudaRestantePorPagar, saldo.montoTotal);
             deudaRestantePorPagar -= montoAUsarDeSaldo;
-
             const nuevoMontoSaldo = saldo.montoTotal - montoAUsarDeSaldo;
             const saldoDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${saldo.id}`);
             pagoBatch.update(saldoDocRef, {
@@ -447,53 +428,37 @@ export default function MisRecibosPage() {
         }
     }
 
-    // 2. Aplicar pago con efectivo/banco
     let montoPagadoEfectivoBanco = values.montoPagado || 0;
-    let pagoRegistrado = false;
-
     if (montoPagadoEfectivoBanco > 0.01 || creditosAplicados.length > 0) {
         const recibosDeudaOrdenados = [...pagoInfo.recibosDeuda].sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
-
         for (const recibo of recibosDeudaOrdenados) {
             const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
-            const pagosSubcollectionRef = collection(reciboDocRef, "pagos");
-            const pagoDocRef = doc(pagosSubcollectionRef);
-
-            const pagoData: Pago = {
+            const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
+            pagoBatch.set(pagoDocRef, {
                 montoPagado: montoPagadoEfectivoBanco,
                 fechaPago: ahora,
                 metodoPago: values.metodoPago || 'saldo_favor',
                 numeroOperacion: values.numeroOperacion || null,
                 saldosAFavorAplicados: creditosAplicados,
                 realizadoPor: user.email || 'desconocido',
-            };
-            pagoBatch.set(pagoDocRef, pagoData);
-            pagoRegistrado = true;
-
+            });
             const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(recibo.montoTotal + (recibo.morasAcumuladas || 0), montoPagadoEfectivoBanco, recibo.montoTotal, recibo.morasAcumuladas || 0);
-
             const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
-            if (nuevoMonto < 0.01 && nuevasMoras < 0.01) {
-                updateData.estado = "Pagado";
-                updateData.fechaPago = ahora;
-            }
+            if (nuevoMonto < 0.01 && nuevasMoras < 0.01) { updateData.estado = "Pagado"; updateData.fechaPago = ahora; }
             pagoBatch.update(reciboDocRef, updateData);
-
-            if(montoPagadoEfectivoBanco > 0) break; // Stop after first payment if it was a cash/bank one
+            if(montoPagadoEfectivoBanco > 0) break;
         }
     }
 
     try {
         await pagoBatch.commit();
-        toast({ title: "Pago Registrado Exitosamente" });
+        toast({ title: "Pago Registrado" });
         fetchReceipts();
         setSelectedReceipts(prev => { const newMap = new Map(prev); newMap.delete(pagoInfo.deptoInfo.id); return newMap; });
-        setIsPagoDialogOpen(false); pagoForm.reset();
+        setIsPagoDialogOpen(false);
     } catch (error: any) {
-        console.error("Error processing payment:", error); toast({ title: "Error al Procesar el Pago", variant: "destructive" });
-    } finally {
-        setIsProcessingPago(false);
-    }
+        toast({ title: "Error al Procesar", variant: "destructive" });
+    } finally { setIsProcessingPago(false); }
   };
   
   const aplicarPagoParcial = (deudaTotal: number, montoAPagar: number, capital: number, mora: number): [number, number] => {
@@ -524,63 +489,35 @@ export default function MisRecibosPage() {
 
   const handleConfirmarAjuste = async (values: AjusteFormValues) => {
     if (!reciboParaAjuste || !selectedCondominio?.id || !user?.email) {
-        toast({ title: "Error", description: "Datos de ajuste incompletos.", variant: "destructive" });
+        toast({ title: "Error", description: "Datos incompletos.", variant: "destructive" });
         return;
     }
     setIsProcessingAjuste(true);
     const { deptoInfo, recibo } = reciboParaAjuste;
     const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos/${recibo.id}`);
-    
     let nuevoMonto = recibo.montoTotal;
-    if (values.tipoAjuste === 'anular') {
-        nuevoMonto = 0;
-    } else if (values.tipoAjuste === 'reducir' && values.montoAjuste) {
-        nuevoMonto -= values.montoAjuste;
-    } else if (values.tipoAjuste === 'aumentar' && values.montoAjuste) {
-        nuevoMonto += values.montoAjuste;
-    }
+    if (values.tipoAjuste === 'anular') nuevoMonto = 0;
+    else if (values.tipoAjuste === 'reducir' && values.montoAjuste) nuevoMonto -= values.montoAjuste;
+    else if (values.tipoAjuste === 'aumentar' && values.montoAjuste) nuevoMonto += values.montoAjuste;
     
     try {
-        const nuevoAjuste: Adjustment = {
-            tipo: values.tipoAjuste as 'anulado' | 'reducido' | 'aumentado',
-            nota: values.notaAjuste,
-            montoAjuste: values.montoAjuste || 0,
-            fecha: Timestamp.now(),
-            realizadoPor: user.email,
-        };
-
+        const nuevoAjuste: Adjustment = { tipo: values.tipoAjuste as 'anulado' | 'reducido' | 'aumentado', nota: values.notaAjuste, montoAjuste: values.montoAjuste || 0, fecha: Timestamp.now(), realizadoPor: user.email };
         const esVencido = recibo.fechaVencimiento && isPast(recibo.fechaVencimiento.toDate());
-
         let nuevoEstado = recibo.estado;
-        if (values.tipoAjuste === 'anular') {
-            nuevoEstado = 'Anulado';
-        } else if (nuevoMonto < 0.01) {
-            nuevoEstado = 'Pagado';
-        } else if (recibo.estado === 'Pagado' || recibo.estado === 'Al día') {
-            nuevoEstado = esVencido ? 'Vencido' : 'Pendiente';
-        }
+        if (values.tipoAjuste === 'anular') nuevoEstado = 'Anulado';
+        else if (nuevoMonto < 0.01) nuevoEstado = 'Pagado';
+        else if (recibo.estado === 'Pagado' || recibo.estado === 'Al día') nuevoEstado = esVencido ? 'Vencido' : 'Pendiente';
         
-        await updateDoc(reciboDocRef, {
-            montoTotal: nuevoMonto,
-            ajuste: values.tipoAjuste,
-            notaAjuste: values.notaAjuste,
-            montoAjuste: values.montoAjuste || null,
-            estado: nuevoEstado,
-            historialAjustes: arrayUnion(nuevoAjuste)
-        });
-        toast({ title: "Ajuste Aplicado", description: "El recibo ha sido modificado exitosamente." });
+        await updateDoc(reciboDocRef, { montoTotal: nuevoMonto, ajuste: values.tipoAjuste, notaAjuste: values.notaAjuste, montoAjuste: values.montoAjuste || null, estado: nuevoEstado, historialAjustes: arrayUnion(nuevoAjuste) });
+        toast({ title: "Ajuste Aplicado" });
         fetchReceipts();
         setIsAjusteDialogOpen(false);
-    } catch (error: any) {
-        console.error("Error applying adjustment:", error);
-        toast({ title: "Error al Aplicar Ajuste", variant: "destructive" });
-    } finally {
-        setIsProcessingAjuste(false);
-    }
+    } catch (error) { toast({ title: "Error al Aplicar", variant: "destructive" }); }
+    finally { setIsProcessingAjuste(false); }
   };
 
   const handleConfirmarFraccionamiento = async (values: FraccionamientoFormValues) => {
-    if (!fraccionamientoInfo || !selectedCondominio?.id) { toast({ title: "Error", description: "Datos de fraccionamiento incompletos.", variant: "destructive" }); return; }
+    if (!fraccionamientoInfo || !selectedCondominio?.id) { toast({ title: "Error", variant: "destructive" }); return; }
     setIsProcessingFraccionamiento(true);
     const { deptoInfo, totalDeuda, recibosIds } = fraccionamientoInfo;
     const { numeroCuotas, fechaPrimeraCuota } = values;
@@ -592,579 +529,217 @@ export default function MisRecibosPage() {
         const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos/${reciboId}`);
         batch.update(docRef, { estado: "Refinanciado", montoTotal: 0, morasAcumuladas: 0 });
       }
-
       for (let i = 0; i < numeroCuotas; i++) {
         const fechaVencimientoCuota = addMonths(fechaPrimeraCuota, i);
         const periodoId = format(fechaVencimientoCuota, 'yyyy-MM') + `-C${i+1}`;
         const cuotaRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${deptoInfo.etapaId}/torres/${deptoInfo.torreId}/departamentos/${deptoInfo.deptoId}/recibos_historicos`, periodoId);
-        const fechaInicioMorosidadCuota = addDays(fechaVencimientoCuota, 1);
         batch.set(cuotaRef, {
           condominioIdAplicable: selectedCondominio.id,
           deptoInfoSnapshot: { id: deptoInfo.deptoId, etapaId: deptoInfo.etapaId, torreId: deptoInfo.torreId, numeroDepto: deptoInfo.numeroDepto, nombreCliente: deptoInfo.nombreCliente, etapaNombre: deptoInfo.etapaNombre, torreNombre: deptoInfo.torreNombre },
-          estado: 'Pendiente', fechaEmision: Timestamp.now(), fechaGeneracion: Timestamp.now(), fechaVencimiento: Timestamp.fromDate(fechaVencimientoCuota), fechaInicioMorosidad: Timestamp.fromDate(fechaInicioMorosidadCuota),
+          estado: 'Pendiente', fechaEmision: Timestamp.now(), fechaGeneracion: Timestamp.now(), fechaVencimiento: Timestamp.fromDate(fechaVencimientoCuota), fechaInicioMorosidad: Timestamp.fromDate(addDays(fechaVencimientoCuota, 1)),
           montoTotal: montoCuota, tipo: "REF", periodo: format(fechaVencimientoCuota, "MMMM yyyy", { locale: es }), nombreConcepto: `Refinanciado (Cuota ${i+1}/${numeroCuotas})`, 
         });
       }
-
       await batch.commit();
       toast({ title: "Fraccionamiento Creado" });
       fetchReceipts(); setIsFraccionamientoDialogOpen(false);
-    } catch (error: any) { console.error("Error creating installment plan:", error); toast({ title: "Error al Fraccionar", variant: "destructive" }); }
+    } catch (error) { toast({ title: "Error al Fraccionar", variant: "destructive" }); }
     finally { setIsProcessingFraccionamiento(false); }
   };
   
   const handleDownloadTemplate = () => {
-    if (isLoadingRecibos) {
-      toast({ title: "Espere por favor", description: "Los datos aún se están cargando.", variant: "default" });
-      return;
-    }
-  
     const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
     const headers = ["Etapa", "Torre", "N° Depto", "Propietario", "ID Depto (No editar)", "EXTRAS", ...monthHeaders, "Total Deuda", "Monto Pagado", "Fecha de Pago (YYYY-MM-DD)", "Método de Pago", "N° de Operación"];
     
-    // Sort the data for the Excel sheet
-    const sortedGroups = [...groupedRecibos].sort((a, b) => {
-        const etapaComp = a.deptoInfo.etapaNombre.localeCompare(b.deptoInfo.etapaNombre);
-        if (etapaComp !== 0) return etapaComp;
-        const torreComp = a.deptoInfo.torreNombre.localeCompare(b.deptoInfo.torreNombre);
-        if (torreComp !== 0) return torreComp;
-        return a.deptoInfo.numeroDepto.localeCompare(b.deptoInfo.numeroDepto, undefined, { numeric: true });
-    });
-
-    const dataForSheet = sortedGroups.map((group, rowIndex) => {
-        const deudasPorMes: { [key: number]: number } = {};
-        let extrasTotal = 0;
-        const currentYear = new Date().getFullYear();
-        const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-
-        group.receipts.forEach(receipt => {
-            const normalizedPeriodo = receipt.periodo.toLowerCase();
-            const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
-            const yearMatch = normalizedPeriodo.match(/\d{4}/);
-            const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
-
-            const isDebtState = receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado' && receipt.estado !== 'Al día';
-            const debtValue = isDebtState ? (receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0)) : 0;
-
-            if (receiptYear === currentYear && monthIndex !== -1) {
-                deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
-            } else {
-                extrasTotal += debtValue;
-            }
+    let dataForSheet = [];
+    if (groupedRecibos.length > 0) {
+        const sortedGroups = [...groupedRecibos].sort((a, b) => a.deptoInfo.nombreCompleto.localeCompare(b.deptoInfo.nombreCompleto));
+        dataForSheet = sortedGroups.map((group, rowIndex) => {
+            const deudasPorMes: { [key: number]: number } = {};
+            let extrasTotal = 0;
+            const currentYear = new Date().getFullYear();
+            const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            group.receipts.forEach(receipt => {
+                const normalizedPeriodo = receipt.periodo.toLowerCase();
+                const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
+                const yearMatch = normalizedPeriodo.match(/\d{4}/);
+                const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+                const isDebtState = receipt.estado !== 'Pagado' && receipt.estado !== 'Refinanciado' && receipt.estado !== 'Anulado' && receipt.estado !== 'Al día';
+                const debtValue = isDebtState ? (receipt.esFavor ? -receipt.montoTotal : receipt.montoTotal + (receipt.morasAcumuladas || 0)) : 0;
+                if (receiptYear === currentYear && monthIndex !== -1) deudasPorMes[monthIndex] = (deudasPorMes[monthIndex] || 0) + debtValue;
+                else extrasTotal += debtValue;
+            });
+            const monthlyData = Array.from({ length: 12 }, (_, i) => deudasPorMes[i] || 0);
+            const currentRow = rowIndex + 2;
+            const startCol = XLSX.utils.encode_col(5); const endCol = XLSX.utils.encode_col(16);
+            const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
+            return [group.deptoInfo.etapaNombre, group.deptoInfo.torreNombre, group.deptoInfo.numeroDepto, group.deptoInfo.nombreCliente, group.deptoInfo.id, extrasTotal, ...monthlyData, totalFormula, 0, '', '', ''];
         });
-
-        const monthlyData = Array.from({ length: 12 }, (_, i) => deudasPorMes[i] || 0);
-        
-        const currentRow = rowIndex + 2;
-        const startCol = XLSX.utils.encode_col(5); // Column F (EXTRAS)
-        const endCol = XLSX.utils.encode_col(16); // Column Q (December)
-        const totalFormula = { f: `SUM(${startCol}${currentRow}:${endCol}${currentRow})` };
-
-        return [
-            group.deptoInfo.etapaNombre,
-            group.deptoInfo.torreNombre,
-            group.deptoInfo.numeroDepto,
-            group.deptoInfo.nombreCliente,
-            group.deptoInfo.id,
-            extrasTotal,
-            ...monthlyData,
-            totalFormula, 
-            0.00,
-            '',
-            '',
-            ''
-        ];
-    });
-
-    if (dataForSheet.length === 0) {
-      toast({ title: "Sin Datos", description: "No hay departamentos para generar la plantilla.", variant: "default" });
-      return;
+    } else {
+        dataForSheet = [["Ejemplo Etapa", "Ejemplo Torre", "101", "Juan Perez", "ID-MOCK-123", 0, 150.50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 150.50, 150.50, format(new Date(), 'yyyy-MM-dd'), "efectivo", "OP-123"]];
     }
   
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...dataForSheet]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Pagos Masivos");
-    worksheet['!cols'] = [
-      { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 30 }, { wch: 25 },
-      { wch: 12 }, // EXTRAS
-      ...Array(12).fill({ wch: 10 }), // Monthly columns
-      { wch: 15 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 20 }
-    ];
-    XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos_Detallada.xlsx");
-    toast({ title: "Plantilla de Pagos Descargada", description: "Completa el archivo y súbelo para procesar." });
+    worksheet['!cols'] = [{ wch: 15 }, { wch: 15 }, { wch: 10 }, { wch: 25 }, { wch: 20 }, { wch: 10 }, ...Array(12).fill({ wch: 8 }), { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 15 }, { wch: 15 }];
+    XLSX.writeFile(workbook, "Plantilla_Pagos_Masivos.xlsx");
+    toast({ title: "Plantilla Descargada" });
   };
 
   const handleExcelFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      const file = event.target.files[0];
-      processExcelFile(file);
-      if (excelFileInputRef.current) {
-        excelFileInputRef.current.value = "";
-      }
-    }
+    if (event.target.files?.[0]) processExcelFile(event.target.files[0]);
+    if (excelFileInputRef.current) excelFileInputRef.current.value = "";
   };
   
   const processExcelFile = async (file: File) => {
-    if (!user || !selectedCondominio?.id) { toast({title: "Error", description: "Faltan datos de sesión o condominio.", variant: "destructive"}); return; }
-
+    if (!user || !selectedCondominio?.id) return;
     setIsProcessingExcel(true);
-    toast({ title: "Procesando Archivo...", duration: 10000 });
-
     const reader = new FileReader();
     reader.onload = async (e) => {
         try {
             const data = new Uint8Array(e.target?.result as ArrayBuffer);
             const workbook = XLSX.read(data, { type: 'array', cellDates: true });
-            const sheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[sheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
+            const jsonData = XLSX.utils.sheet_to_json(XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]));
             const batch = writeBatch(db);
-            let pagosProcesados = 0, ajustesProcesados = 0, nuevosRecibos = 0, extrasSaldados = 0;
+            let pCount = 0, aCount = 0, nCount = 0;
             const monthHeaders = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
             const monthNamesSpanish = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
             for (const row of jsonData as any[]) {
                 const deptoIdCompleto = row['ID Depto (No editar)'];
-                if (!deptoIdCompleto) continue;
-
                 const group = groupedRecibos.find(g => g.deptoInfo.id === deptoIdCompleto);
                 if (!group) continue;
-                
                 const { etapaId, torreId, deptoId } = group.deptoInfo;
-
-                // --- 1. Procesar columna EXTRAS ---
-                const extrasMontoExcel = row['EXTRAS'];
-                if (extrasMontoExcel !== undefined && parseFloat(extrasMontoExcel) === 0) {
-                    const currentYear = new Date().getFullYear();
-                    const recibosNoMensuales = group.receipts.filter(r => {
-                         const normalizedPeriodo = r.periodo.toLowerCase();
-                         const monthIndex = monthNamesSpanish.findIndex(m => normalizedPeriodo.includes(m));
-                         const yearMatch = normalizedPeriodo.match(/\d{4}/);
-                         const receiptYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
-                         return !(monthIndex !== -1 && receiptYear === currentYear);
-                    });
-
-                    if (recibosNoMensuales.length > 0) {
-                        extrasSaldados++;
-                        recibosNoMensuales.forEach(recibo => {
-                            if (recibo.estado !== 'Pagado' && recibo.estado !== 'Anulado') {
-                                const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
-                                batch.update(docRef, { montoTotal: 0, estado: 'Pagado' });
-                            }
-                        });
-                    }
-                }
-
-                // --- 2. Procesar Ajustes y Creación de Deuda Retroactiva (Meses) ---
                 const currentYear = new Date().getFullYear();
-                for (let i = 0; i < monthHeaders.length; i++) {
-                    const monthName = monthHeaders[i];
-                    const excelMonto = parseFloat(row[monthName]);
-                    if (isNaN(excelMonto)) continue;
 
+                for (let i = 0; i < monthHeaders.length; i++) {
+                    const excelMonto = parseFloat(row[monthHeaders[i]]);
+                    if (isNaN(excelMonto)) continue;
                     const targetPeriodo = format(new Date(currentYear, i, 15), "MMMM yyyy", { locale: es }).toLowerCase();
-                    const receiptToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriodo);
-                    
-                    if (receiptToUpdate) {
-                        const montoActualEnBd = receiptToUpdate.esFavor ? -receiptToUpdate.montoTotal : receiptToUpdate.montoTotal;
-                        if (Math.abs(montoActualEnBd - excelMonto) > 0.001) {
-                            const docRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${receiptToUpdate.id}`);
-                            const montoGuardar = Math.abs(excelMonto);
-                            const nuevoEstado = excelMonto < 0 ? 'aFavor' : (montoGuardar < 0.01 ? 'Pagado' : 'Vencido');
-                            const updateData: any = { 
-                                montoTotal: montoGuardar,
-                                estado: nuevoEstado
-                            };
-                            batch.update(docRef, updateData);
-                            ajustesProcesados++;
+                    const rToUpdate = group.receipts.find(r => r.periodo.toLowerCase() === targetPeriodo);
+                    if (rToUpdate) {
+                        const mActual = rToUpdate.esFavor ? -rToUpdate.montoTotal : rToUpdate.montoTotal;
+                        if (Math.abs(mActual - excelMonto) > 0.001) {
+                            const dRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${rToUpdate.id}`);
+                            batch.update(dRef, { montoTotal: Math.abs(excelMonto), estado: excelMonto < 0 ? 'aFavor' : (Math.abs(excelMonto) < 0.01 ? 'Pagado' : 'Vencido') });
+                            aCount++;
                         }
                     } else if (excelMonto !== 0) {
-                        nuevosRecibos++;
-                        const fechaBase = new Date(currentYear, i, 15);
-                        const fechaVencimiento = endOfMonth(fechaBase);
-                        const reciboId = format(fechaBase, 'yyyy-MM');
-                        const nuevoReciboRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, reciboId);
-                        
-                        const deptoInfoForSnapshot = {
-                          id: group.deptoInfo.deptoId,
-                          etapaId: group.deptoInfo.etapaId,
-                          torreId: group.deptoInfo.torreId,
-                          nombreCliente: group.deptoInfo.nombreCliente || null,
-                          numeroDepto: group.deptoInfo.numeroDepto || null,
-                          etapaNombre: group.deptoInfo.etapaNombre,
-                          torreNombre: group.deptoInfo.torreNombre,
-                          createdAt: group.deptoInfo.createdAt || null,
-                        };
-                        
-                        batch.set(nuevoReciboRef, {
-                            montoTotal: Math.abs(excelMonto),
-                            estado: excelMonto < 0 ? 'aFavor' : 'Vencido',
-                            periodo: format(fechaBase, 'MMMM yyyy', { locale: es }),
-                            fechaGeneracion: Timestamp.fromDate(fechaBase),
-                            fechaVencimiento: Timestamp.fromDate(fechaVencimiento),
-                            fechaInicioMorosidad: Timestamp.fromDate(addDays(fechaVencimiento, 1)),
-                            condominioIdAplicable: selectedCondominio.id,
-                            deptoInfoSnapshot: deptoInfoForSnapshot,
-                            nombreConcepto: "Deuda Migrada via Excel",
-                        });
+                        const rId = format(new Date(currentYear, i, 15), 'yyyy-MM');
+                        const nRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`, rId);
+                        batch.set(nRef, { montoTotal: Math.abs(excelMonto), estado: excelMonto < 0 ? 'aFavor' : 'Vencido', periodo: format(new Date(currentYear, i, 15), 'MMMM yyyy', { locale: es }), fechaGeneracion: Timestamp.now(), fechaVencimiento: Timestamp.fromDate(endOfMonth(new Date(currentYear, i, 15))), condominioIdAplicable: selectedCondominio.id, deptoInfoSnapshot: { id: group.deptoInfo.deptoId, etapaId, torreId, etapaNombre: group.deptoInfo.etapaNombre, torreNombre: group.deptoInfo.torreNombre, numeroDepto: group.deptoInfo.numeroDepto, nombreCliente: group.deptoInfo.nombreCliente } });
+                        nCount++;
                     }
                 }
-                
-                // --- 3. Procesar Pagos (si existen) ---
-                const montoPagado = parseFloat(row['Monto Pagado']);
-                if (!isNaN(montoPagado) && montoPagado > 0) {
-                    pagosProcesados++;
-                    const fechaPagoInput = row['Fecha de Pago (YYYY-MM-DD)'];
-                    const metodoPago = row['Método de Pago']?.toLowerCase() || 'no especificado';
-                    const numOperacion = row['N° de Operación']?.toString();
-                    
-                    let montoRestanteAPagar = montoPagado;
-                    let lastPaidReceiptRef: DocumentReference | null = null;
-                    
-                    const recibosDeudaOrdenados = group.receipts
-                        .filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor)
-                        .sort((a, b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
-
-                    for (const recibo of recibosDeudaOrdenados) {
-                        if (montoRestanteAPagar <= 0) break;
-                        
-                        const deudaRecibo = recibo.montoTotal + (recibo.morasAcumuladas || 0);
-                        const montoAAplicar = Math.min(montoRestanteAPagar, deudaRecibo);
-                        const [nuevoMonto, nuevasMoras] = aplicarPagoParcial(deudaRecibo, montoAAplicar, recibo.montoTotal, recibo.morasAcumuladas || 0);
-                        
-                        const reciboDocRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${recibo.id}`);
-                        lastPaidReceiptRef = reciboDocRef; 
-
-                        const pagoDocRef = doc(collection(reciboDocRef, "pagos"));
-
-                        batch.set(pagoDocRef, {
-                            montoPagado: montoAAplicar,
-                            fechaPago: isValid(fechaPagoInput) ? Timestamp.fromDate(fechaPagoInput) : serverTimestamp(),
-                            metodoPago, numeroOperacion: numOperacion || null,
-                            realizadoPor: `Excel - ${user.email}`,
-                        });
-                        
-                        const updateData: any = { montoTotal: nuevoMonto, morasAcumuladas: nuevasMoras };
-                        if (nuevoMonto < 0.01 && nuevasMoras < 0.01) { 
-                            updateData.estado = "Pagado"; 
-                            updateData.fechaPago = serverTimestamp(); 
-                        }
-                        batch.update(reciboDocRef, updateData);
-                        
-                        montoRestanteAPagar -= montoAAplicar;
-                    }
-                    
-                    if (montoRestanteAPagar > 0.009 && lastPaidReceiptRef) {
-                       const deptoInfoSnapshotForFavor = {
-                          id: group.deptoInfo.deptoId,
-                          etapaId: group.deptoInfo.etapaId,
-                          torreId: group.deptoInfo.torreId,
-                          nombreCliente: group.deptoInfo.nombreCliente || null,
-                          numeroDepto: group.deptoInfo.numeroDepto || null,
-                          etapaNombre: group.deptoInfo.etapaNombre,
-                          torreNombre: group.deptoInfo.torreNombre,
-                          createdAt: group.deptoInfo.createdAt || null,
-                       };
-                       const fechaPagoValida = isValid(fechaPagoInput) ? fechaPagoInput : new Date();
-                       const nuevoFavorRef = doc(collection(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos`));
-                       batch.set(nuevoFavorRef, {
-                          montoTotal: montoRestanteAPagar,
-                          estado: 'aFavor',
-                          periodo: `Saldo a favor del ${format(fechaPagoValida, 'dd/MM/yyyy')}`,
-                          nombreConcepto: `Excedente de Pago (Op: ${numOperacion || 'N/A'})`,
-                          fechaGeneracion: Timestamp.now(),
-                          fechaVencimiento: Timestamp.fromDate(endOfMonth(new Date())),
-                          condominioIdAplicable: selectedCondominio.id,
-                          deptoInfoSnapshot: deptoInfoSnapshotForFavor,
-                       });
+                const mPagado = parseFloat(row['Monto Pagado']);
+                if (mPagado > 0) {
+                    pCount++; let mRestante = mPagado;
+                    const rDeuda = group.receipts.filter(r => !['Pagado', 'Al día', 'Refinanciado', 'Anulado', 'aFavor'].includes(r.estado)).sort((a,b) => a.fechaVencimiento.toMillis() - b.fechaVencimiento.toMillis());
+                    for (const r of rDeuda) {
+                        if (mRestante <= 0) break;
+                        const dRecibo = r.montoTotal + (r.morasAcumuladas || 0); const mAAplicar = Math.min(mRestante, dRecibo);
+                        const rRef = doc(db, `condominios/${selectedCondominio.id}/etapas/${etapaId}/torres/${torreId}/departamentos/${deptoId}/recibos_historicos/${r.id}`);
+                        batch.set(doc(collection(rRef, "pagos")), { montoPagado: mAAplicar, fechaPago: serverTimestamp(), metodoPago: row['Método de Pago']?.toLowerCase() || 'excel', realizadoPor: `Excel - ${user.email}` });
+                        const [nM, nMo] = aplicarPagoParcial(dRecibo, mAAplicar, r.montoTotal, r.morasAcumuladas || 0);
+                        batch.update(rRef, { montoTotal: nM, morasAcumuladas: nMo, estado: (nM < 0.01 && nMo < 0.01) ? "Pagado" : r.estado });
+                        mRestante -= mAAplicar;
                     }
                 }
             }
-
-            if (pagosProcesados > 0 || ajustesProcesados > 0 || nuevosRecibos > 0 || extrasSaldados > 0) {
-                await batch.commit();
-                toast({ title: "Proceso Completado", description: `${pagosProcesados} pagos, ${ajustesProcesados} ajustes, ${nuevosRecibos} deudas y ${extrasSaldados} limpiezas de extras procesados.`, duration: 8000 });
-                fetchReceipts();
-            } else {
-                toast({ title: "Sin Cambios", description: "No se encontraron pagos o ajustes válidos para registrar.", variant: "default" });
-            }
-        } catch (error) {
-            console.error("Error processing Excel file:", error);
-            toast({ title: "Error al Procesar Excel", variant: "destructive" });
-        } finally {
-            setIsProcessingExcel(false);
-        }
+            if (pCount > 0 || aCount > 0 || nCount > 0) { await batch.commit(); toast({ title: "Procesado", description: `${pCount} pagos y ${aCount + nCount} ajustes realizados.` }); fetchReceipts(); }
+        } catch (error) { toast({ title: "Error al Procesar", variant: "destructive" }); }
+        finally { setIsProcessingExcel(false); }
     };
     reader.readAsArrayBuffer(file);
   };
   
-  const puedeHacerAjustes = role === 'gerente' || role === 'supervisor' || role === 'administrador';
-  const mostrarColumnaMora = billingConfig?.montoMoraDiaria !== undefined && billingConfig.montoMoraDiaria > 0;
-
-
-  const toggleRowExpansion = (deptoId: string) => setExpandedRows(prev => { const newSet = new Set(prev); if (newSet.has(deptoId)) { newSet.delete(deptoId); } else { newSet.add(deptoId); } return newSet; });
-  const handleSelectionChange = (deptoId: string, reciboId: string) => setSelectedReceipts(prev => { const newMap = new Map(prev); const selections = new Set(newMap.get(deptoId) || []); if (selections.has(reciboId)) { selections.delete(reciboId); } else { selections.add(reciboId); } newMap.set(deptoId, selections); return newMap; });
-  const handleSelectAllPending = (deptoId: string, receipts: ReceiptInfo[]) => {
-    const pendingReceiptIds = receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).map(r => r.id);
-    setSelectedReceipts(prev => {
-      const newMap = new Map(prev); const currentSelections = newMap.get(deptoId) || new Set(); const allPendingSelected = pendingReceiptIds.every(id => currentSelections.has(id));
-      const newSelections = new Set(currentSelections);
-      if (allPendingSelected) { pendingReceiptIds.forEach(id => newSelections.delete(id)); } else { pendingReceiptIds.forEach(id => newSelections.add(id)); }
-      newMap.set(deptoId, newSelections); return newMap;
-    });
+  const puedeHacerAjustes = ['gerente', 'supervisor', 'administrador'].includes(role as string);
+  const toggleRowExpansion = (id: string) => setExpandedRows(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const handleSelectionChange = (dId: string, rId: string) => setSelectedReceipts(prev => { const n = new Map(prev); const s = new Set(n.get(dId) || []); if (s.has(rId)) s.delete(rId); else s.add(rId); n.set(dId, s); return n; });
+  const handleSelectAllPending = (dId: string, rs: ReceiptInfo[]) => {
+    const pIds = rs.filter(r => !['Pagado', 'Al día', 'Refinanciado', 'Anulado'].includes(r.estado) && !r.esFavor).map(r => r.id);
+    setSelectedReceipts(prev => { const n = new Map(prev); const cur = n.get(dId) || new Set(); const allS = pIds.every(id => cur.has(id)); const nS = new Set(cur); if (allS) pIds.forEach(id => nS.delete(id)); else pIds.forEach(id => nS.add(id)); n.set(dId, nS); return n; });
   };
-
-  if (isLoadingCondominio) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-muted-foreground">Cargando información del condominio...</p>
-      </div>
-    );
-  }
 
   return (
     <ProtectedRouteClient>
       <div className="flex flex-col gap-6">
-        <div className="bg-secondary p-4 rounded-2xl shadow-md">
-          <div className="flex items-center gap-3">
-            <Receipt className="h-7 w-7 text-primary" />
-            <h1 className="text-2xl font-bold text-foreground">
-              Pago de Recibos
-            </h1>
-          </div>
+        <div className="bg-secondary p-4 rounded-2xl shadow-md flex items-center gap-3">
+          <Receipt className="h-7 w-7 text-primary" /><h1 className="text-2xl font-bold">Pago de Recibos</h1>
         </div>
 
         {!selectedCondominio ? (
-          <Card className="max-w-3xl mx-auto w-full shadow-lg rounded-2xl">
-            <CardContent className="pt-6">
-              <div className="flex flex-col items-center text-center gap-4 py-8">
-                <AlertTriangle className="h-12 w-12 text-amber-500" />
-                <p className="text-lg font-semibold">No has seleccionado un condominio</p>
-                <p className="text-muted-foreground text-justify px-4 sm:px-8">
-                  Para ver los recibos, primero debes seleccionar un condominio activo desde el panel de gestión.
-                </p>
-                {role === 'gerente' && (<Link href="/condominio" passHref><Button variant="outline"><Building className="mr-2 h-4 w-4" /> Ir a Gestión</Button></Link>)}
-              </div>
-            </CardContent>
-          </Card>
+          <Card className="max-w-3xl mx-auto w-full rounded-2xl"><CardContent className="pt-6 flex flex-col items-center text-center gap-4 py-8"><AlertTriangle className="h-12 w-12 text-amber-500" /><p className="text-lg font-semibold">No has seleccionado un condominio</p></CardContent></Card>
         ) : (
           <>
-            <Card className="shadow-lg rounded-2xl">
-              <CardHeader>
-                <CardTitle>Pagos Masivos con Excel</CardTitle>
-                <CardDescription>Descarga una plantilla con todas las deudas pendientes, complétala y súbela para registrar múltiples pagos de una sola vez.</CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col sm:flex-row gap-4 items-center">
-                <Button onClick={handleDownloadTemplate} disabled={isLoadingRecibos || isProcessingExcel}>
-                  <FileDown className="mr-2 h-4 w-4"/>
-                  Descargar Plantilla de Deudas
-                </Button>
-                <Button onClick={() => excelFileInputRef.current?.click()} disabled={isProcessingExcel}>
-                  {isProcessingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4"/>}
-                  {isProcessingExcel ? 'Procesando...' : 'Subir Plantilla de Pagos'}
-                </Button>
-                <input
-                  type="file"
-                  ref={excelFileInputRef}
-                  accept=".xlsx, .xls"
-                  onChange={handleExcelFileChange}
-                  className="hidden"
-                />
-              </CardContent>
-            </Card>
+            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Pagos Masivos con Excel</CardTitle><CardDescription>Descarga, edita y sube para procesar múltiples recibos.</CardDescription></CardHeader>
+              <CardContent className="flex flex-col sm:flex-row gap-4"><Button onClick={handleDownloadTemplate} disabled={isLoadingRecibos || isProcessingExcel}><FileDown className="mr-2 h-4 w-4"/>Descargar Plantilla</Button><Button onClick={() => excelFileInputRef.current?.click()} disabled={isProcessingExcel}>{isProcessingExcel ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4"/>}Subir Plantilla</Button><input type="file" ref={excelFileInputRef} accept=".xlsx, .xls" onChange={handleExcelFileChange} className="hidden"/></CardContent></Card>
 
             {overduePendingDocs.length > 0 && (
-                <Card className="shadow-lg rounded-2xl border-amber-500/50 bg-amber-50 dark:bg-amber-900/20">
-                    <CardHeader>
-                        <CardTitle className="text-amber-800 dark:text-amber-300 flex items-center gap-2"><BellRing className="h-5 w-5"/>Acción Requerida</CardTitle>
-                        <CardDescription className="text-amber-700 dark:text-amber-400">
-                           Se han detectado <strong>{overduePendingDocs.length} recibo(s)</strong> con estado "Pendiente" cuya fecha de vencimiento ya pasó. Es necesario actualizar su estado a "Vencido" para que la deuda anterior se refleje correctamente en los nuevos recibos.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Button onClick={handleUpdateOverdueStatus} disabled={isUpdatingStatus}>
-                            {isUpdatingStatus ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                            {isUpdatingStatus ? "Actualizando..." : `Actualizar ${overduePendingDocs.length} Recibo(s)`}
-                        </Button>
-                    </CardContent>
-                </Card>
+                <Card className="shadow-lg border-amber-500/50 bg-amber-50 dark:bg-amber-900/20"><CardHeader><CardTitle className="text-amber-800 flex items-center gap-2"><BellRing className="h-5 w-5"/>Acción Requerida</CardTitle></CardHeader><CardContent><Button onClick={handleUpdateOverdueStatus} disabled={isUpdatingStatus}>{isUpdatingStatus ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Actualizar {overduePendingDocs.length} Recibo(s) Vencidos</Button></CardContent></Card>
             )}
 
-            <Card className="shadow-lg rounded-2xl">
-              <CardHeader><CardTitle>Filtros y Búsqueda</CardTitle></CardHeader>
-              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4 items-end">
-                  <div className="space-y-1"><Label htmlFor="search-depto">Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input id="search-depto" placeholder="Nombre, Depto, Etapa, Torre..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
-                  <div className="space-y-1"><Label htmlFor="filter-etapa">Filtrar por Etapa</Label><Select value={selectedEtapa} onValueChange={setSelectedEtapa}><SelectTrigger id="filter-etapa"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Etapas</SelectItem>{etapas.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="space-y-1"><Label htmlFor="filter-torre">Filtrar por Torre</Label><Select value={selectedTorre} onValueChange={setSelectedTorre} disabled={selectedEtapa === 'all'}><SelectTrigger id="filter-torre"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todas las Torres</SelectItem>{torres.map(t => <SelectItem key={t.id} value={t.id}>{t.nombre}</SelectItem>)}</SelectContent></Select></div>
-                  <div className="space-y-1"><Label htmlFor="filter-status">Filtrar por Estado</Label><Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilterOption)}><SelectTrigger id="filter-status"><SelectValue/></SelectTrigger><SelectContent>
-                      <SelectItem value="all">Todos los Estados</SelectItem>
-                      <SelectItem value="Vencido">Vencido</SelectItem>
-                      <SelectItem value="Pendiente">Pendiente</SelectItem>
-                      <SelectItem value="Al día">Al día</SelectItem>
-                      <SelectItem value="aFavor">Con Saldo a Favor</SelectItem>
-                      <SelectItem value="Anulado">Anulado</SelectItem>
-                      <SelectItem value="Refinanciado">Refinanciado</SelectItem>
-                      <SelectItem value="Moroso">Moroso</SelectItem>
-                      <SelectItem value="Corte">En Corte</SelectItem>
-                  </SelectContent></Select></div>
-                  <div className="space-y-1"><Label htmlFor="sort-by">Ordenar por</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger id="sort-by"><SelectValue/></SelectTrigger><SelectContent>
-                      <SelectItem value="alfabetico"><div className="flex items-center gap-2"><ArrowDownAZ className="h-4 w-4"/>Alfabético</div></SelectItem>
-                      <SelectItem value="deuda-desc"><div className="flex items-center gap-2"><ArrowDownWideNarrow className="h-4 w-4"/>Deuda (Mayor a Menor)</div></SelectItem>
-                      <SelectItem value="deuda-asc"><div className="flex items-center gap-2"><ArrowUpWideNarrow className="h-4 w-4"/>Deuda (Menor a Mayor)</div></SelectItem>
-                      <SelectItem value="saldo-favor"><div className="flex items-center gap-2"><Gift className="h-4 w-4"/>Con Saldo a Favor</div></SelectItem>
-                      <SelectItem value="default"><div className="flex items-center gap-2"><ListFilter className="h-4 w-4"/>Sin Filtro (Antigüedad)</div></SelectItem>
-                      <SelectItem value="fecha-creacion"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/>Fecha Creación Depto.</div></SelectItem>
-                  </SelectContent></Select></div>
-                  <div className="space-y-1"><Button onClick={handleResetFilters} variant="outline" className="w-full"><RefreshCw className="mr-2 h-4 w-4"/>Restablecer</Button></div>
-              </CardContent>
-            </Card>
+            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Filtros</CardTitle></CardHeader>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-end">
+                  <div className="space-y-1"><Label>Buscar</Label><div className="relative"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"/><Input placeholder="Nombre, Depto..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}/></div></div>
+                  <div className="space-y-1"><Label>Estado</Label><Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilterOption)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">Todos</SelectItem><SelectItem value="Vencido">Vencido</SelectItem><SelectItem value="Pendiente">Pendiente</SelectItem><SelectItem value="Al día">Al día</SelectItem></SelectContent></Select></div>
+                  <div className="space-y-1"><Label>Orden</Label><Select value={sortOption} onValueChange={(v) => setSortOption(v as SortOption)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="alfabetico">Alfabético</SelectItem><SelectItem value="deuda-desc">Mayor Deuda</SelectItem></SelectContent></Select></div>
+                  <Button onClick={handleResetFilters} variant="outline" className="w-full"><RefreshCw className="mr-2 h-4 w-4"/>Reset</Button>
+              </CardContent></Card>
 
             {summaryData && <EstadoSummaryCard summary={summaryData} />}
 
-            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Recibos de Condominio</CardTitle><CardDescription>Historial de recibos para {selectedCondominio?.nombre || 'el condominio seleccionado'}.</CardDescription></CardHeader>
-              <CardContent>{isLoadingRecibos || isLoadingCondominio ? ( <div className="flex justify-center items-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /><p className="ml-3 text-muted-foreground">Cargando recibos...</p></div>) : filteredAndSortedRecibos.length === 0 ? (<p className="text-center text-muted-foreground py-10">No hay recibos que coincidan con los filtros.</p>) : (
-                <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead>Vencimiento</TableHead><TableHead className="text-right">Monto Seleccionado</TableHead><TableHead className="text-right">Deuda / Saldo Neto</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
+            <Card className="shadow-lg rounded-2xl"><CardHeader><CardTitle>Lista de Recibos</CardTitle></CardHeader>
+              <CardContent>{isLoadingRecibos ? <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div> : filteredAndSortedRecibos.length === 0 ? <p className="text-center py-10">No se encontraron recibos.</p> : (
+                <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Departamento</TableHead><TableHead className="text-right">Monto Sel.</TableHead><TableHead className="text-right">Deuda Neta</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acciones</TableHead></TableRow></TableHeader>
                     <TableBody>{filteredAndSortedRecibos.map((group) => {
-                        const deptoSelections = selectedReceipts.get(group.deptoInfo.id) || new Set();
-                        const totalSeleccionado = group.receipts.reduce((sum, recibo) => (deptoSelections.has(recibo.id) && !recibo.esFavor && recibo.estado !== 'Anulado') ? sum + recibo.montoTotal + (recibo.morasAcumuladas || 0) : sum, 0);
-
-                        const latestReceipt = group.receipts[0]; const latestDueDate = latestReceipt?.fechaVencimiento ? format(latestReceipt.fechaVencimiento.toDate(), 'dd/MM/yyyy') : 'N/A';
-                        
-                        const isExpanded = expandedRows.has(group.deptoInfo.id); const hasOlderReceipts = group.receipts.length > 0;
-                        const puedePagar = totalSeleccionado > 0.009;
-                        const puedeFraccionarTotal = puedeHacerAjustes && totalSeleccionado > 0.009;
-
-                        return (<React.Fragment key={group.deptoInfo.id}>
-                            <TableRow className={group.estadoGeneral === 'Corte' ? 'bg-red-800/20 hover:bg-red-800/30 text-white' : group.estadoGeneral === 'Moroso' ? 'bg-red-600/15 hover:bg-red-600/25' : group.estadoGeneral === 'Vencido' ? 'bg-destructive/10 hover:bg-destructive/15' : ''}>
-                              <TableCell className="font-medium"><div className="flex items-center gap-1">{hasOlderReceipts && (<Button variant="ghost" size="icon" className="h-6 w-6 rounded-full" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>{isExpanded ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}<span className="sr-only">Expandir</span></Button>)}<span className={cn(!hasOlderReceipts && "pl-7")}>{group.deptoInfo.nombreCompleto}</span></div></TableCell>
-                              <TableCell>{latestDueDate}</TableCell><TableCell className="text-right font-semibold">S/. {totalSeleccionado.toFixed(2)}</TableCell><TableCell className={cn("text-right font-bold", group.deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${group.deudaTotalNeta.toFixed(2)}`}</TableCell>
-                              <TableCell className="text-center"><Badge variant={group.estadoGeneral === 'Pagado' || group.estadoGeneral === 'Al día' ? 'default' : group.estadoGeneral === 'aFavor' ? 'secondary' : 'destructive'} className={cn((group.estadoGeneral === 'Pagado' || group.estadoGeneral === 'Al día') && 'bg-green-600', (group.estadoGeneral === 'aFavor') && 'bg-teal-500', (group.estadoGeneral === 'Moroso') && 'bg-orange-600', (group.estadoGeneral === 'Corte') && 'bg-red-800')}>{group.estadoGeneral}</Badge></TableCell>
-                              <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeFraccionarTotal && (<Button size="sm" variant="secondary" className="h-8 text-xs" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalSeleccionado, Array.from(deptoSelections))}><GitCommit className="mr-1 h-3 w-3" /> Fraccionar</Button>)}<Button size="sm" className="h-8 text-xs" disabled={!puedePagar} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoSelections.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalSeleccionado)}><CreditCard className="mr-1 h-3 w-3" /> Pagar</Button></div></TableCell>
+                        const deptoS = selectedReceipts.get(group.deptoInfo.id) || new Set();
+                        const totalS = group.receipts.reduce((sum, r) => (deptoS.has(r.id) && !r.esFavor && r.estado !== 'Anulado') ? sum + r.montoTotal + (r.morasAcumuladas || 0) : sum, 0);
+                        const isExp = expandedRows.has(group.deptoInfo.id);
+                        return (<React.Fragment key={group.deptoInfo.id}><TableRow className={cn(group.estadoGeneral === 'Moroso' && 'bg-orange-50', group.estadoGeneral === 'Vencido' && 'bg-red-50')}>
+                              <TableCell className="font-medium flex items-center gap-1"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => toggleRowExpansion(group.deptoInfo.id)}>{isExp ? <ChevronDown className="h-4 w-4"/> : <ChevronRight className="h-4 w-4"/>}</Button>{group.deptoInfo.nombreCompleto}</TableCell>
+                              <TableCell className="text-right">S/. {totalS.toFixed(2)}</TableCell><TableCell className={cn("text-right font-bold", group.deudaTotalNeta > 0 ? "text-destructive" : "text-green-600")}>{`S/. ${group.deudaTotalNeta.toFixed(2)}`}</TableCell>
+                              <TableCell className="text-center"><Badge variant={group.estadoGeneral === 'Pagado' ? 'default' : 'destructive'} className={cn(group.estadoGeneral === 'Pagado' && 'bg-green-600')}>{group.estadoGeneral}</Badge></TableCell>
+                              <TableCell className="text-center"><div className="flex gap-1 justify-center">{puedeHacerAjustes && totalS > 0 && <Button size="sm" variant="secondary" className="h-8" onClick={() => handleOpenFraccionamientoDialog(group.deptoInfo, totalS, Array.from(deptoS))}><GitCommit className="h-3 w-3" /></Button>}<Button size="sm" className="h-8" disabled={totalS <= 0.01} onClick={() => handleOpenPagoDialog(group.deptoInfo, group.receipts.filter(r => deptoS.has(r.id) && !r.esFavor), group.receipts.filter(r => r.esFavor), totalS)}><CreditCard className="h-3 w-3" /></Button></div></TableCell>
                             </TableRow>
-                            {isExpanded && (<TableRow className="bg-muted/30 hover:bg-muted/40"><TableCell colSpan={6} className="p-0"><div className="p-3"><h4 className="font-semibold text-xs mb-2 text-foreground">Historial de Recibos:</h4><div className="overflow-y-auto max-h-80 rounded-lg border"><Table><TableHeader><TableRow>
-                                <TableHead className="h-8 w-12"><Checkbox checked={group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).length > 0 && group.receipts.filter(r => r.estado !== 'Pagado' && r.estado !== 'Al día' && r.estado !== 'Refinanciado' && r.estado !== 'Anulado' && !r.esFavor).every(r => deptoSelections.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)} aria-label="Seleccionar todos los pendientes"/></TableHead>
-                                <TableHead className="h-8 text-xs">Periodo</TableHead><TableHead className="h-8 text-xs">Vencimiento</TableHead><TableHead className="h-8 text-xs text-right">Monto (S/.)</TableHead>
-                                {mostrarColumnaMora && <TableHead className="h-8 text-xs text-right">Moras (S/.)</TableHead>}
-                                <TableHead className="h-8 text-xs text-center">Estado</TableHead><TableHead className="h-8 text-xs text-center">Acciones</TableHead>
-                            </TableRow></TableHeader><TableBody>{group.receipts.map(recibo => {
-                                const isSelectable = recibo.estado !== 'Pagado' && recibo.estado !== 'Al día' && recibo.estado !== 'Refinanciado' && recibo.estado !== 'Anulado' && !recibo.esFavor;
-                                return (<TableRow key={recibo.id} className={cn(recibo.estado === 'Refinanciado' && 'bg-gray-200/50 dark:bg-gray-700/50', recibo.esFavor && 'bg-green-100/50 dark:bg-green-900/40', recibo.estado === 'Anulado' && 'bg-slate-400/50 dark:bg-gray-600/50 line-through')}>
-                                    <TableCell className="py-1"><Checkbox checked={deptoSelections.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={!isSelectable}/></TableCell>
-                                    <TableCell className="py-1 text-xs capitalize">{recibo.periodo}{recibo.ajuste && (<Badge variant="outline" className="ml-2 px-1 py-0 text-[9px]">{recibo.ajuste}</Badge>)}</TableCell><TableCell className="py-1 text-xs">{format(recibo.fechaVencimiento.toDate(), 'dd/MM/yyyy')}</TableCell>
-                                    <TableCell className={cn("py-1 text-xs text-right font-medium", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell>
-                                    {mostrarColumnaMora && <TableCell className="py-1 text-xs text-right font-medium text-destructive">{recibo.morasAcumuladas?.toFixed(2) || '0.00'}</TableCell>}
-                                    <TableCell className="py-1 text-xs text-center"><Badge variant={recibo.estado === 'Pagado' || recibo.estado === 'Al día' ? 'default' : recibo.estado === 'aFavor' ? 'secondary' : 'destructive'} className={cn('text-[10px] px-1.5 py-0', (recibo.estado === 'Pagado' || recibo.estado === 'Al día') && 'bg-green-600', (recibo.estado === 'aFavor') && 'bg-teal-500', (recibo.estado === 'Moroso') && 'bg-orange-600', (recibo.estado === 'Corte') && 'bg-red-800', recibo.estado === 'Refinanciado' && 'bg-gray-500 text-white', recibo.estado === 'Anulado' && 'bg-slate-400')}>{recibo.estado}</Badge></TableCell>
-                                    <TableCell className="py-1 text-center"><div className="flex gap-1 justify-center"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell>
-                                </TableRow>);
-                            })}</TableBody></Table></div></div></TableCell></TableRow>)}
+                            {isExp && (<TableRow className="bg-muted/30"><TableCell colSpan={5} className="p-3"><Table className="border"><TableHeader><TableRow><TableHead><Checkbox checked={group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).length > 0 && group.receipts.filter(r => !['Pagado', 'Anulado'].includes(r.estado) && !r.esFavor).every(r => deptoS.has(r.id))} onCheckedChange={() => handleSelectAllPending(group.deptoInfo.id, group.receipts)}/></TableHead><TableHead>Periodo</TableHead><TableHead className="text-right">Monto</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="text-center">Acc.</TableHead></TableRow></TableHeader>
+                                <TableBody>{group.receipts.map(recibo => (<TableRow key={recibo.id}><TableCell><Checkbox checked={deptoS.has(recibo.id)} onCheckedChange={() => handleSelectionChange(group.deptoInfo.id, recibo.id)} disabled={['Pagado', 'Anulado'].includes(recibo.estado) || recibo.esFavor}/></TableCell><TableCell>{recibo.periodo}</TableCell><TableCell className={cn("text-right", recibo.esFavor ? "text-green-600" : "text-destructive")}>{recibo.esFavor ? `-S/. ${recibo.montoTotal.toFixed(2)}` : `S/. ${recibo.montoTotal.toFixed(2)}`}</TableCell><TableCell className="text-center"><Badge className="text-[10px]">{recibo.estado}</Badge></TableCell><TableCell className="text-center"><div className="flex justify-center gap-1"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenHistorialPagos(group.deptoInfo, recibo)}><Eye className="h-4 w-4"/></Button>{puedeHacerAjustes && <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleOpenAjusteDialog(group.deptoInfo, recibo)}><AdjustmentIcon className="h-4 w-4"/></Button>}</div></TableCell></TableRow>))}</TableBody></Table></TableCell></TableRow>)}
                         </React.Fragment>)})}
-                    </TableBody>
-                </Table></div>)}
+                    </TableBody></Table></div>)}
               </CardContent></Card>
           </>
         )}
       </div>
 
       <Dialog open={isPagoDialogOpen} onOpenChange={setIsPagoDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader><DialogTitle>Registrar Pago</DialogTitle><DialogDescription>Deuda seleccionada para {pagoInfo?.deptoInfo.nombreCompleto}: <strong>S/. {pagoInfo?.totalDeudaSeleccionada.toFixed(2)}</strong></DialogDescription></DialogHeader>
-            <div className="space-y-4 pt-4 max-h-[60vh] overflow-y-auto">
-                {pagoInfo && pagoInfo.saldosAFavorDisponibles.length > 0 && (
-                <div className="space-y-2 p-3 border rounded-lg">
-                    <Label className="font-semibold flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-green-600"/> Usar Saldos a Favor Disponibles</Label>
-                    <div className="space-y-1 max-h-24 overflow-y-auto">
-                    {pagoInfo.saldosAFavorDisponibles.map(saldo => (
-                        <div key={saldo.id} className="flex items-center space-x-2">
-                            <Checkbox id={`saldo-${saldo.id}`} checked={selectedSaldosFavor.has(saldo.id)} onCheckedChange={() => setSelectedSaldosFavor(prev => { const newSet = new Set(prev); if (newSet.has(saldo.id)) newSet.delete(saldo.id); else newSet.add(saldo.id); return newSet; })} />
-                            <label htmlFor={`saldo-${saldo.id}`} className="text-sm font-normal cursor-pointer">Saldo de {saldo.periodo}: <span className="font-semibold text-green-600">S/. {saldo.montoTotal.toFixed(2)}</span></label>
-                        </div>
-                    ))}
-                    </div>
-                </div>
-                )}
-                <Form {...pagoForm}>
-                <form onSubmit={pagoForm.handleSubmit(handleConfirmarPago)} className="space-y-4">
-                    <Separator />
-                    <div className="font-semibold text-lg text-center">Nuevo Total a Pagar: S/. {deudaNetaAPagar.toFixed(2)}</div>
-                    
-                    {deudaNetaAPagar > 0.009 ? (
-                        <>
-                          <FormField control={pagoForm.control} name="montoPagado" render={({ field }) => (<FormItem><FormLabel>Monto a Pagar (S/.)</FormLabel><FormControl><Input type="number" step="0.01" placeholder="0.00" {...field} disabled={isProcessingPago} /></FormControl><FormMessage /></FormItem>)}/>
-                          <FormField control={pagoForm.control} name="metodoPago" render={({ field }) => (<FormItem><FormLabel>Método de Pago</FormLabel><Select onValueChange={field.onChange} value={field.value} disabled={isProcessingPago}><FormControl><SelectTrigger><SelectValue placeholder="Seleccionar método" /></SelectTrigger></FormControl><SelectContent><SelectItem value="efectivo">Efectivo</SelectItem><SelectItem value="banco">Banco (Transferencia/Depósito)</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
-                          {pagoForm.watch("metodoPago") === 'banco' && (<FormField control={pagoForm.control} name="numeroOperacion" render={({ field }) => (<FormItem><FormLabel>Número de Operación</FormLabel><FormControl><Input placeholder="Ej: 123456789" {...field} disabled={isProcessingPago} /></FormControl><FormMessage /></FormItem>)} />)}
-                        </>
-                    ) : (
-                      <p className="text-sm text-center text-muted-foreground p-3 bg-muted rounded-md">El saldo a favor cubre la deuda seleccionada. Confirma para aplicar el crédito.</p>
-                    )}
-                    <DialogFooter className="pt-4"><Button type="button" variant="outline" onClick={() => setIsPagoDialogOpen(false)} disabled={isProcessingPago}>Cancelar</Button><Button type="submit" disabled={isProcessingPago}>{isProcessingPago && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar Pago</Button></DialogFooter>
-                </form>
-                </Form>
-            </div>
-        </DialogContent>
-      </Dialog>
+        <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Registrar Pago</DialogTitle></DialogHeader>
+            <div className="space-y-4 pt-4">{pagoInfo && pagoInfo.saldosAFavorDisponibles.length > 0 && (
+                <div className="space-y-2 p-3 border rounded-lg"><Label className="font-semibold">Saldos a Favor:</Label>{pagoInfo.saldosAFavorDisponibles.map(s => (<div key={s.id} className="flex items-center space-x-2"><Checkbox checked={selectedSaldosFavor.has(s.id)} onCheckedChange={() => setSelectedSaldosFavor(prev => { const n = new Set(prev); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })} /><label className="text-sm">{s.periodo}: S/. {s.montoTotal.toFixed(2)}</label></div>))}</div>
+            )}
+            <Form {...pagoForm}><form onSubmit={pagoForm.handleSubmit(handleConfirmarPago)} className="space-y-4">
+                <div className="font-semibold text-center">Total a Pagar: S/. {deudaNetaAPagar.toFixed(2)}</div>
+                {deudaNetaAPagar > 0.01 ? (<><FormField control={pagoForm.control} name="montoPagado" render={({ field }) => (<FormItem><FormLabel>Monto (S/.)</FormLabel><Input type="number" step="0.01" {...field} /></FormItem>)}/><FormField control={pagoForm.control} name="metodoPago" render={({ field }) => (<FormItem><FormLabel>Método</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue/></SelectTrigger></FormControl><SelectContent><SelectItem value="efectivo">Efectivo</SelectItem><SelectItem value="banco">Banco</SelectItem></SelectContent></Select></FormItem>)} /></>) : <p className="text-sm text-center p-3 bg-muted rounded-md">El saldo a favor cubre la deuda.</p>}
+                <DialogFooter><Button type="submit" disabled={isProcessingPago}>{isProcessingPago && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar</Button></DialogFooter>
+            </form></Form></div></DialogContent></Dialog>
       
       <Dialog open={isFraccionamientoDialogOpen} onOpenChange={setIsFraccionamientoDialogOpen}>
-        <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Fraccionar Deuda</DialogTitle><DialogDescription>Deuda total a fraccionar para {fraccionamientoInfo?.deptoInfo.nombreCompleto}: <strong>S/. {fraccionamientoInfo?.totalDeuda.toFixed(2)}</strong></DialogDescription></DialogHeader>
+        <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Fraccionar</DialogTitle></DialogHeader>
           <Form {...fraccionamientoForm}><form onSubmit={fraccionamientoForm.handleSubmit(handleConfirmarFraccionamiento)} className="space-y-4 pt-4">
-            <FormField control={fraccionamientoForm.control} name="numeroCuotas" render={({ field }) => (<FormItem><FormLabel>Número de Cuotas</FormLabel><Select onValueChange={(v) => field.onChange(parseInt(v, 10))} value={field.value?.toString()}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent>{[2, 3, 4, 6, 9, 12, 18, 24, 36].map(c => (<SelectItem key={c} value={c.toString()}>{c} cuotas</SelectItem>))}</SelectContent></Select><FormMessage /></FormItem>)} />
-            <FormField control={fraccionamientoForm.control} name="fechaPrimeraCuota" render={({ field }) => (<FormItem className="flex flex-col"><FormLabel>Fecha Vencimiento 1ra Cuota</FormLabel><Popover><PopoverTrigger asChild><FormControl><Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}><CalendarDays className="mr-2 h-4 w-4" />{field.value ? format(field.value, "PPP", { locale: es }) : (<span>Seleccionar fecha</span>)}</Button></FormControl></PopoverTrigger><PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date < startOfDay(new Date())} initialFocus /></PopoverContent></Popover><FormMessage /></FormItem>)} />
-            <DialogFooter className="pt-4"><Button type="button" variant="outline" onClick={() => setIsFraccionamientoDialogOpen(false)} disabled={isProcessingFraccionamiento}>Cancelar</Button><Button type="submit" disabled={isProcessingFraccionamiento}>{isProcessingFraccionamiento && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Confirmar Fraccionamiento</Button></DialogFooter>
-          </form></Form>
-        </DialogContent>
-      </Dialog>
+            <FormField control={fraccionamientoForm.control} name="numeroCuotas" render={({ field }) => (<FormItem><FormLabel>Cuotas</FormLabel><Input type="number" {...field} /></FormItem>)} />
+            <DialogFooter><Button type="submit" disabled={isProcessingFraccionamiento}>Confirmar</Button></DialogFooter>
+          </form></Form></DialogContent></Dialog>
       
       <Dialog open={isAjusteDialogOpen} onOpenChange={setIsAjusteDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-                <DialogTitle>Ajuste de Recibo</DialogTitle>
-                <DialogDescription>
-                  Periodo: <strong>{reciboParaAjuste?.recibo.periodo}</strong>. Depto: {reciboParaAjuste?.deptoInfo.nombreCompleto}. Monto actual: S/. {reciboParaAjuste?.recibo.montoTotal.toFixed(2)}.
-                </DialogDescription>
-            </DialogHeader>
-            <Form {...ajusteForm}>
-                <form onSubmit={ajusteForm.handleSubmit(handleConfirmarAjuste)} className="space-y-4 pt-4">
-                    <FormField
-                      control={ajusteForm.control} name="tipoAjuste"
-                      render={({ field }) => (
-                        <FormItem className="space-y-3"><FormLabel>Tipo de Ajuste</FormLabel><FormControl>
-                            <RadioGroup onValueChange={field.onChange} value={field.value} className="flex flex-col space-y-1">
-                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="anular" /></FormControl><FormLabel className="font-normal">Anular Recibo (Monto a S/. 0)</FormLabel></FormItem>
-                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="reducir" /></FormControl><FormLabel className="font-normal">Reducir Monto</FormLabel></FormItem>
-                                <FormItem className="flex items-center space-x-3 space-y-0"><FormControl><RadioGroupItem value="aumentar" /></FormControl><FormLabel className="font-normal">Aumentar Monto</FormLabel></FormItem>
-                            </RadioGroup>
-                        </FormControl><FormMessage /></FormItem>
-                      )}
-                    />
-                    {(ajusteForm.watch('tipoAjuste') === 'reducir' || ajusteForm.watch('tipoAjuste') === 'aumentar') && (
-                       <FormField
-                         control={ajusteForm.control} name="montoAjuste"
-                         render={({ field }) => (<FormItem><FormLabel>Monto del Ajuste (S/.)</FormLabel><FormControl><Input type="number" placeholder="Ej: 50.25" {...field} /></FormControl><FormMessage /></FormItem>)}
-                       />
-                    )}
-                     <FormField
-                       control={ajusteForm.control} name="notaAjuste"
-                       render={({ field }) => (<FormItem><FormLabel>Nota / Justificación del Ajuste</FormLabel><FormControl><Textarea placeholder="Ej: Corrección por error de lectura..." {...field} /></FormControl><FormMessage /></FormItem>)}
-                     />
-                    <DialogFooter className="pt-4">
-                        <DialogClose asChild><Button type="button" variant="outline" disabled={isProcessingAjuste}>Cancelar</Button></DialogClose>
-                        <Button type="submit" disabled={isProcessingAjuste || !ajusteForm.formState.isValid}>{isProcessingAjuste && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}Confirmar Ajuste</Button>
-                    </DialogFooter>
-                </form>
-            </Form>
-        </DialogContent>
-      </Dialog>
+        <DialogContent className="sm:max-w-md"><DialogHeader><DialogTitle>Ajuste de Recibo</DialogTitle></DialogHeader>
+            <Form {...ajusteForm}><form onSubmit={ajusteForm.handleSubmit(handleConfirmarAjuste)} className="space-y-4 pt-4">
+                <FormField control={ajusteForm.control} name="tipoAjuste" render={({ field }) => (<RadioGroup onValueChange={field.onChange} value={field.value} className="flex flex-col gap-1"><div className="flex items-center space-x-2"><RadioGroupItem value="anular" /> <Label>Anular</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="reducir" /> <Label>Reducir</Label></div><div className="flex items-center space-x-2"><RadioGroupItem value="aumentar" /> <Label>Aumentar</Label></div></RadioGroup>)} />
+                {ajusteForm.watch('tipoAjuste') !== 'anular' && <FormField control={ajusteForm.control} name="montoAjuste" render={({ field }) => (<FormItem><FormLabel>Monto</FormLabel><Input type="number" {...field} /></FormItem>)} />}
+                <FormField control={ajusteForm.control} name="notaAjuste" render={({ field }) => (<FormItem><FormLabel>Nota</FormLabel><Textarea {...field} /></FormItem>)} />
+                <DialogFooter><Button type="submit" disabled={isProcessingAjuste}>Confirmar</Button></DialogFooter>
+            </form></Form></DialogContent></Dialog>
       
-      {selectedReciboForHistory && (
-        <HistorialPagosDialog
-          isOpen={isHistorialPagosOpen}
-          onOpenChange={setIsHistorialPagosOpen}
-          deptoInfo={selectedReciboForHistory.deptoInfo}
-          recibo={selectedReciboForHistory.recibo}
-          condominioId={selectedCondominio?.id}
-        />
-      )}
+      <HistorialPagosDialog isOpen={isHistorialPagosOpen} onOpenChange={setIsHistorialPagosOpen} deptoInfo={selectedReciboForHistory?.deptoInfo || null} recibo={selectedReciboForHistory?.recibo || null} condominioId={selectedCondominio?.id} />
     </ProtectedRouteClient>
   );
 }
