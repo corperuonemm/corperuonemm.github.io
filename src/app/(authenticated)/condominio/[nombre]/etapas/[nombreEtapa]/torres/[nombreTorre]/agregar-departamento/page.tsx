@@ -80,7 +80,10 @@ export interface DepartamentoData {
   url_foto_lectura_anterior?: string;
   fecha_foto_lectura_actual?: Timestamp;
   fecha_foto_lectura_anterior?: Timestamp;
-  participacion?: number | null;
+  participacion?: number | null; // Deprecated but kept for compatibility
+  participacionCondominio?: number | null;
+  participacionEtapa?: number | null;
+  participacionTorre?: number | null;
   condominioId?: string;
   etapaId?: string;
   etapaNombre?: string;
@@ -108,8 +111,14 @@ const baseDepartamentoFieldsSchema = {
 const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   numero: z.string().min(1, "El número del departamento es obligatorio.").max(20, "Máximo 20 caracteres."),
   ...baseDepartamentoFieldsSchema,
-  participacion: condominioPorcentaje 
-    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).min(0, "Debe ser 0 o mayor").max(100, "No puede exceder 100")
+  participacionCondominio: condominioPorcentaje 
+    ? z.coerce.number({ invalid_type_error: "Debe ser un número." }).min(0).max(100).optional().nullable()
+    : z.coerce.number().optional().nullable(),
+  participacionEtapa: condominioPorcentaje 
+    ? z.coerce.number({ invalid_type_error: "Debe ser un número." }).min(0).max(100).optional().nullable()
+    : z.coerce.number().optional().nullable(),
+  participacionTorre: condominioPorcentaje 
+    ? z.coerce.number({ invalid_type_error: "Debe ser un número." }).min(0).max(100).optional().nullable()
     : z.coerce.number().optional().nullable(),
   
   mostrarUnidades: z.boolean().optional(),
@@ -141,9 +150,9 @@ const createDepartamentoSchema = (condominioPorcentaje?: boolean, condominioManc
 
 const editDepartamentoSchema = (condominioPorcentaje?: boolean, condominioMancomunado?: boolean) => z.object({
   ...baseDepartamentoFieldsSchema,
-  participacion: condominioPorcentaje 
-    ? z.coerce.number({ required_error: "El porcentaje es obligatorio.", invalid_type_error: "Debe ser un número." }).min(0, "Debe ser 0 o mayor").max(100, "No puede exceder 100")
-    : z.coerce.number().optional().nullable(),
+  participacionCondominio: z.coerce.number().min(0).max(100).optional().nullable(),
+  participacionEtapa: z.coerce.number().min(0).max(100).optional().nullable(),
+  participacionTorre: z.coerce.number().min(0).max(100).optional().nullable(),
 }).superRefine((data, ctx) => {
     if (!condominioPorcentaje && !condominioMancomunado) {
         if (!data.unidadesAdicionales || data.unidadesAdicionales.length === 0) {
@@ -212,7 +221,9 @@ export default function AgregarDepartamentoPage() {
       correo: "",
       celular: "",
       unidadesAdicionales: [],
-      participacion: null,
+      participacionCondominio: null,
+      participacionEtapa: null,
+      participacionTorre: null,
       mostrarUnidades: false,
       tieneDeudaAnterior: false,
     },
@@ -369,14 +380,11 @@ export default function AgregarDepartamentoPage() {
         etapaNombre: etapa.nombre,
         torreId: torre.id,
         torreNombre: torre.nombre,
+        participacionCondominio: data.participacionCondominio ?? null,
+        participacionEtapa: data.participacionEtapa ?? null,
+        participacionTorre: data.participacionTorre ?? null,
       };
       
-      if (mainDeptoData.participacion !== undefined && mainDeptoData.participacion !== null && condominio?.porcentaje) {
-        deptoDataToSave.participacion = Number(mainDeptoData.participacion);
-      } else {
-        deptoDataToSave.participacion = null;
-      }
-
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToSave.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
           tipo: unidad.tipo,
@@ -429,13 +437,14 @@ export default function AgregarDepartamentoPage() {
         inquilinoNombre: depto.inquilinoNombre || "",
         correo: depto.correo || "",
         celular: depto.celular || "",
-        participacion: (typeof depto.participacion === 'number') ? depto.participacion : null,
+        participacionCondominio: depto.participacionCondominio ?? null,
+        participacionEtapa: depto.participacionEtapa ?? null,
+        participacionTorre: depto.participacionTorre ?? null,
         unidadesAdicionales: unidadesParaForm,
     };
 
     editForm.reset(dataToReset);
     setIsEditDialogOpen(true);
-    // Forzar re-validación inmediata para que el botón de guardado responda a los datos cargados
     setTimeout(() => editForm.trigger(), 100);
   };
 
@@ -460,18 +469,10 @@ export default function AgregarDepartamentoPage() {
         celular: mainDeptoData.celular || "",
         updatedAt: Timestamp.fromDate(new Date()),
         unidadesAdicionales: [],
-        condominioId: condominio.id,
-        etapaId: etapa.id,
-        etapaNombre: etapa.nombre,
-        torreId: torre.id,
-        torreNombre: torre.nombre,
+        participacionCondominio: data.participacionCondominio ?? null,
+        participacionEtapa: data.participacionEtapa ?? null,
+        participacionTorre: data.participacionTorre ?? null,
       };
-      
-      if (mainDeptoData.participacion !== undefined && mainDeptoData.participacion !== null && condominio?.porcentaje) {
-        deptoDataToUpdate.participacion = Number(mainDeptoData.participacion);
-      } else {
-        deptoDataToUpdate.participacion = null;
-      }
 
       if (unidadesAdicionales && unidadesAdicionales.length > 0) {
         deptoDataToUpdate.unidadesAdicionales = unidadesAdicionales.map(unidad => ({
@@ -648,25 +649,41 @@ export default function AgregarDepartamentoPage() {
                   />
 
                   {condominio?.porcentaje && (
-                    <FormField
-                      control={editForm.control}
-                      name="participacion"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="flex items-center gap-2"><Percent className="h-4 w-4 text-primary" />Porcentaje de Participación (%)</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="number" 
-                              placeholder="1.25"
-                              {...field}
-                              value={field.value === null || field.value === undefined ? "" : field.value}
-                              onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} 
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border p-3 rounded-lg bg-muted/20">
+                      <FormField
+                        control={editForm.control}
+                        name="participacionCondominio"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-1 text-xs"><Percent className="h-3 w-3" />% Condominio</FormLabel>
+                            <FormControl><Input type="number" step="0.0001" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} className="h-8 text-xs" /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={editForm.control}
+                        name="participacionEtapa"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-1 text-xs"><Percent className="h-3 w-3" />% Etapa</FormLabel>
+                            <FormControl><Input type="number" step="0.0001" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} className="h-8 text-xs" /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={editForm.control}
+                        name="participacionTorre"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-1 text-xs"><Percent className="h-3 w-3" />% Torre</FormLabel>
+                            <FormControl><Input type="number" step="0.0001" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} className="h-8 text-xs" /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
                   )}
                   
                   <div className="mt-6 space-y-4 border-t pt-4">

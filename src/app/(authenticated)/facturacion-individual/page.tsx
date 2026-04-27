@@ -118,6 +118,8 @@ export const conceptoGastoSchema = z.object({
   tipoCalculoMonto: z.enum(["division", "porcentaje"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
   }).optional(),
+  nivelParticipacion: z.enum(["condominio", "etapa", "torre"]).optional(),
+
   montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
 
@@ -169,6 +171,10 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Debes seleccionar el número de meses para el fraccionamiento.", path: ["numeroMesesFraccionamiento"] })
 .superRefine((data, ctx) => {
+  if (data.tipoCalculoMonto === 'porcentaje' && !data.nivelParticipacion) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes seleccionar el nivel de participación.", path: ["nivelParticipacion"] });
+  }
+
   if (data.tipoConcepto === 'suministro_agua') {
     if (data.suministroAguaTieneMontoFijo === undefined) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes especificar si se agregará un monto fijo para Suministro de Agua.", path: ["suministroAguaTieneMontoFijo"] });
@@ -210,6 +216,7 @@ export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHoo
   nombreEtapaUnicaFiltroTorres?: string | null;
   torresSeleccionadasIds?: string[] | null;
   nombresTorresAplicables?: string[] | null;
+  nivelParticipacion?: 'condominio' | 'etapa' | 'torre';
 }
 
 export const suministroAguaSchema = z.object({
@@ -306,7 +313,7 @@ export default function FacturacionIndividualPage() {
 
   const [historialSuministrosAgua, setHistorialSuministrosAgua] = useState<SuministroAguaDataFirestore[]>([]);
   const [isLoadingHistorialSuministros, setIsLoadingHistorialSuministros] = useState(false);
-  const [suministroAguaAEliminar, setSuministroAguaAEliminar] = useState<SuministroAguaDataFirestore | null>(null);
+  const [suministroAguaAEliminar, setSuministroAguaAEliminar] = setSuministroAguaAEliminar([]);
   const [isDeleteSuministroAguaDialogOpen, setIsDeleteSuministroAguaDialogOpen] = useState(false);
   const [deleteSuministroAguaConfirmInput, setDeleteSuministroAguaConfirmInput] = useState("");
   const [isDeletingSuministroAgua, setIsDeletingSuministroAgua] = useState(false);
@@ -506,7 +513,7 @@ export default function FacturacionIndividualPage() {
         const data = docSnap.data() as SuministroAguaDataFirestore;
         const isCerrado = data.consumoMedidorGeneral !== undefined && data.consumoMedidorGeneral !== null;
         setIsSuministroPrincipalCerrado(isCerrado);
-        setInitialAnteriorShouldBeLocked(false); // Siempre editable ahora
+        setInitialAnteriorShouldBeLocked(false); 
 
         suministroAguaForm.setValue("isEditingExistingSuministro", true);
         suministroAguaForm.reset({

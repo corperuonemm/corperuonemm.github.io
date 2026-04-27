@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -58,6 +59,9 @@ export interface DepartamentoInfoPDF {
   url_foto_lectura_actual?: string | null;
   url_foto_lectura_anterior?: string | null;
   participacion?: string;
+  participacionCondominio?: number | null;
+  participacionEtapa?: number | null;
+  participacionTorre?: number | null;
   etapaNombreTitularCuenta?: string | null;
   etapaBancoRecaudacion?: string | null;
   etapaCuentaRecaudacion?: string | null;
@@ -215,7 +219,9 @@ export default function ReciboUsuarioPage() {
                         lectura_anterior_contometro: data.lectura_anterior_contometro,
                         url_foto_lectura_actual: data.url_foto_lectura_actual,
                         url_foto_lectura_anterior: data.url_foto_lectura_anterior,
-                        participacion: data.participacion?.toString(),
+                        participacionCondominio: data.participacionCondominio,
+                        participacionEtapa: data.participacionEtapa,
+                        participacionTorre: data.participacionTorre,
                         etapaNombreTitularCuenta: etapaData.nombreTitularCuentaEtapa || null,
                         etapaBancoRecaudacion: etapaData.bancoRecaudacionEtapa || null,
                         etapaCuentaRecaudacion: etapaData.cuentaRecaudacionEtapa || null,
@@ -333,9 +339,14 @@ export default function ReciboUsuarioPage() {
           let montoConceptoParaDepto = 0;
           if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
               montoConceptoParaDepto = concepto.montoPorDepartamentoFraccionado;
-          } else if (concepto.tipoCalculoMonto === 'porcentaje' && depto.participacion) {
-            const participacionNum = parseFloat(depto.participacion);
-            if (!isNaN(participacionNum)) {
+          } else if (concepto.tipoCalculoMonto === 'porcentaje') {
+            const nivel = concepto.nivelParticipacion || 'condominio';
+            let participacionNum = 0;
+            if (nivel === 'condominio') participacionNum = depto.participacionCondominio ?? 0;
+            else if (nivel === 'etapa') participacionNum = depto.participacionEtapa ?? 0;
+            else if (nivel === 'torre') participacionNum = depto.participacionTorre ?? 0;
+
+            if (participacionNum > 0) {
               montoConceptoParaDepto = (participacionNum / 100) * concepto.montoGasto;
             }
           } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {

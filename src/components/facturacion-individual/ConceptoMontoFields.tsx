@@ -1,11 +1,12 @@
+
 "use client";
 
 import React, { useEffect, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
+import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Coins, Users, DivideCircle, Tag } from "lucide-react";
+import { Coins, Users, DivideCircle, Tag, AlertTriangle, Building, Layers, Building2 } from "lucide-react";
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
 
@@ -14,6 +15,7 @@ const ConceptoMontoFields: React.FC = () => {
 
   const tipoConcepto = watch("tipoConcepto");
   const tipoCalculoMonto = watch("tipoCalculoMonto");
+  const nivelParticipacion = watch("nivelParticipacion");
   const montoGasto = watch("montoGasto");
   const numeroDepartamentosParaDivision = watch("numeroDepartamentosParaDivision");
   const suministrosParaConcepto = watch("suministrosParaConcepto");
@@ -25,7 +27,6 @@ const ConceptoMontoFields: React.FC = () => {
     Array.isArray(suministrosParaConcepto) &&
     suministrosParaConcepto.length > 0;
 
-  // Recalculate montoGasto whenever detailed amounts or the fixed amount changes
   useEffect(() => {
     if (isSuministroConLecturasDetalladas) {
       let totalMontoDesdeSuministros = 0;
@@ -37,7 +38,6 @@ const ConceptoMontoFields: React.FC = () => {
       const montoFijo = suministroAguaTieneMontoFijo === 'si' ? (Number(suministroAguaMontoFijo) || 0) : 0;
       const finalMonto = totalMontoDesdeSuministros + montoFijo;
       
-      // Update montoGasto only if it's different to avoid re-renders
       if (getValues('montoGasto') !== finalMonto) {
         setValue('montoGasto', parseFloat(finalMonto.toFixed(2)), { shouldValidate: true, shouldDirty: true });
       }
@@ -46,10 +46,12 @@ const ConceptoMontoFields: React.FC = () => {
 
 
   React.useEffect(() => {
-    if (tipoCalculoMonto === 'porcentaje' && !isSuministroConLecturasDetalladas) {
+    if (tipoCalculoMonto === 'porcentaje') {
       setValue('numeroDepartamentosParaDivision', undefined, { shouldValidate: true });
+    } else {
+      setValue('nivelParticipacion', undefined, { shouldValidate: true });
     }
-  }, [tipoCalculoMonto, setValue, isSuministroConLecturasDetalladas]);
+  }, [tipoCalculoMonto, setValue]);
 
   let montoPorDepartamentoDisplay: string = "0.00";
   let montoGastoPlaceholder = "Ej: 500.00";
@@ -101,6 +103,47 @@ const ConceptoMontoFields: React.FC = () => {
         )}
       />
 
+      {tipoCalculoMonto === 'porcentaje' && (
+        <div className="space-y-3 pb-3 pt-1 border-b mb-3 animate-in fade-in slide-in-from-top-1">
+          <FormField
+            control={control}
+            name="nivelParticipacion"
+            render={({ field }) => (
+              <FormItem className="space-y-2">
+                <FormLabel className="text-xs font-bold text-muted-foreground uppercase">Seleccionar Nivel de Participación:</FormLabel>
+                <FormControl>
+                  <RadioGroup
+                    onValueChange={field.onChange}
+                    value={field.value}
+                    className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                  >
+                    <FormItem className="flex items-center space-x-2 space-y-0 p-2 border rounded-md has-[:checked]:bg-primary/10 transition-colors">
+                      <FormControl><RadioGroupItem value="condominio" /></FormControl>
+                      <FormLabel className="font-normal text-xs flex items-center gap-1"><Building className="h-3 w-3" /> Condominio</FormLabel>
+                    </FormItem>
+                    <FormItem className="flex items-center space-x-2 space-y-0 p-2 border rounded-md has-[:checked]:bg-primary/10 transition-colors">
+                      <FormControl><RadioGroupItem value="etapa" /></FormControl>
+                      <FormLabel className="font-normal text-xs flex items-center gap-1"><Layers className="h-3 w-3" /> Etapa</FormLabel>
+                    </FormItem>
+                    <FormItem className="flex items-center space-x-2 space-y-0 p-2 border rounded-md has-[:checked]:bg-primary/10 transition-colors">
+                      <FormControl><RadioGroupItem value="torre" /></FormControl>
+                      <FormLabel className="font-normal text-xs flex items-center gap-1"><Building2 className="h-3 w-3" /> Torre</FormLabel>
+                    </FormItem>
+                  </RadioGroup>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <div className="p-2 border border-amber-500/50 bg-amber-50 dark:bg-amber-900/20 rounded-md flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+            <p className="text-[10px] text-amber-800 dark:text-amber-300 leading-tight">
+              <strong>ADVERTENCIA:</strong> Los cálculos se realizarán respecto a los porcentajes registrados en los campos de los departamentos. Si no se ingresó el porcentaje correspondiente al nivel marcado, el cálculo fallará o resultará en S/. 0.00.
+            </p>
+          </div>
+        </div>
+      )}
+
       <FormField
         control={control}
         name="montoGasto"
@@ -124,12 +167,9 @@ const ConceptoMontoFields: React.FC = () => {
                   }
                   const normalizedValue = value.replace(/,/g, '.');
                   const parsedValue = parseFloat(normalizedValue);
-                  // Only update if it's a valid number or the start of one (e.g. "123.")
-                  // Allow the raw string value if it ends with a dot but is otherwise numeric
                   if (!isNaN(parsedValue) || /^\d+\.$/.test(normalizedValue)) {
-                    field.onChange(normalizedValue); // Pass the string to be re-evaluated
+                    field.onChange(normalizedValue); 
                   } else if (/^\d*\.?\d*$/.test(normalizedValue)) {
-                     // Still allow partial inputs
                      field.onChange(normalizedValue);
                   }
                 }}
@@ -146,21 +186,10 @@ const ConceptoMontoFields: React.FC = () => {
                 readOnly={isSuministroConLecturasDetalladas}
               />
             </FormControl>
-            {isSuministroConLecturasDetalladas && (
-              <p className="text-xs text-muted-foreground">
-                Este monto se calcula sumando los montos de las lecturas detalladas y el monto fijo adicional (si existe).
-              </p>
-            )}
             <FormMessage />
           </FormItem>
         )}
       />
-
-      {tipoCalculoMonto === 'porcentaje' && (
-        <p className="text-xs text-muted-foreground pt-0.5">
-          Este monto total se cobrará a los propietarios según su % de participación definido en el condominio.
-        </p>
-      )}
 
       {tipoCalculoMonto === 'division' && (
         <>
@@ -199,8 +228,8 @@ const ConceptoMontoFields: React.FC = () => {
               readOnly
               className="text-sm h-9 font-bold bg-muted text-foreground"
             />
-            <p className="text-xs text-muted-foreground pt-0.5">
-              Calculado. Si N° Deptos. es 0 o vacío, el monto total aplica por unidad (si el alcance es una unidad).
+            <p className="text-[10px] text-muted-foreground pt-0.5 italic">
+              Si N° Deptos. es 0 o vacío, el monto total aplica directamente a cada unidad facturada.
             </p>
           </div>
         </>

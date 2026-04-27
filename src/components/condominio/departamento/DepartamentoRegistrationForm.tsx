@@ -40,7 +40,7 @@ export default function DepartamentoRegistrationForm({
   condominioMancomunado,
 }: DepartamentoRegistrationFormProps) {
   const { fields, append, remove } = unidadesFieldArray;
-  const { watch } = form; // Use watch from the passed form prop
+  const { watch } = form; 
   const watchedTieneDeuda = watch("tieneDeudaAnterior");
   const watchedMostrarUnidades = watch("mostrarUnidades");
   const [startOfCurrentMonth] = React.useState(startOfMonth(new Date()));
@@ -115,7 +115,7 @@ export default function DepartamentoRegistrationForm({
                 <FormItem>
                   <FormLabel htmlFor="prop-correo">Correo Electrónico</FormLabel>
                   <FormControl>
-                    <Input id="prop-correo" type="email" placeholder="Ej: correo@ejemplo.com" {...field} />
+                    <Input id="prop-correo" type="email" placeholder="Ej: correo@ejemplo.com" {...field} value={field.value || ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -128,7 +128,7 @@ export default function DepartamentoRegistrationForm({
                 <FormItem>
                   <FormLabel htmlFor="prop-celular">Celular</FormLabel>
                   <FormControl>
-                    <Input id="prop-celular" type="tel" placeholder="Ej: 987654321" {...field} />
+                    <Input id="prop-celular" type="tel" placeholder="Ej: 987654321" {...field} value={field.value || ""} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -136,28 +136,41 @@ export default function DepartamentoRegistrationForm({
             />
             
             {condominioPorcentaje && (
-              <FormField
-                control={form.control}
-                name="participacion"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="flex items-center gap-2">
-                      <Percent className="h-4 w-4 text-primary" />
-                      Porcentaje de Participación (%)
-                    </FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        placeholder="Ej: 1.25"
-                        {...field}
-                        onChange={e => field.onChange(parseFloat(e.target.value) || undefined)} 
-                      />
-                    </FormControl>
-                    <FormDescription>Ingresa el porcentaje de participación de este departamento en los gastos comunes.</FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border p-4 rounded-lg bg-muted/20">
+                <FormField
+                  control={form.control}
+                  name="participacionCondominio"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-1 text-sm"><Percent className="h-3 w-3" />% Condominio</FormLabel>
+                      <FormControl><Input type="number" step="0.0001" placeholder="0.00" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="participacionEtapa"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-1 text-sm"><Percent className="h-3 w-3" />% Etapa</FormLabel>
+                      <FormControl><Input type="number" step="0.0001" placeholder="0.00" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="participacionTorre"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-1 text-sm"><Percent className="h-3 w-3" />% Torre</FormLabel>
+                      <FormControl><Input type="number" step="0.0001" placeholder="0.00" {...field} value={field.value ?? ""} onChange={e => field.onChange(e.target.value === '' ? null : parseFloat(e.target.value))} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
             )}
             
             {condominioMancomunado && (
@@ -271,11 +284,6 @@ export default function DepartamentoRegistrationForm({
                     </Button>
                   </Card>
                 ))}
-                {fields.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-2">
-                    Si el departamento principal tiene área, agrégala aquí como tipo 'Departamento'.
-                  </p>
-                )}
               </div>
             )}
 
@@ -363,57 +371,6 @@ export default function DepartamentoRegistrationForm({
                               />
                             </PopoverContent>
                           </Popover>
-                          <FormDescription className="text-xs">
-                            Selecciona cualquier día del mes adeudado.
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                     <FormField
-                      control={form.control}
-                      name="fechaVencimientoDeudaAnterior"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                          <FormLabel>Fecha de Vencimiento</FormLabel>
-                          <Popover>
-                            <PopoverTrigger asChild>
-                              <FormControl>
-                                <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal bg-card", !field.value && "text-muted-foreground")}>
-                                  {field.value ? formatDateFns(field.value, "PPP", { locale: esLocale }) : <span>Seleccionar fecha</span>}
-                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                              </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date >= new Date()} initialFocus />
-                            </PopoverContent>
-                          </Popover>
-                           <FormDescription className="text-xs">Fecha límite de pago original.</FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                     <FormField
-                      control={form.control}
-                      name="fechaInicioMorosidadDeudaAnterior"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col">
-                          <FormLabel>Fecha Inicio de Mora</FormLabel>
-                           <Popover>
-                            <PopoverTrigger asChild>
-                              <FormControl>
-                                <Button variant={"outline"} className={cn("w-full pl-3 text-left font-normal bg-card", !field.value && "text-muted-foreground")}>
-                                  {field.value ? formatDateFns(field.value, "PPP", { locale: esLocale }) : <span>Seleccionar fecha</span>}
-                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                              </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date >= new Date()} initialFocus />
-                            </PopoverContent>
-                          </Popover>
-                          <FormDescription className="text-xs">Día en que empezó a correr la mora.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Edit, Trash2, Info, Percent } from "lucide-react"; 
 import type { DepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface DepartamentosListTableProps {
   torreNombre: string;
@@ -44,8 +45,8 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
         <CardDescription className="whitespace-normal">
           Esta lista se actualizará automáticamente al agregar nuevos departamentos.
           {condominioPorcentaje 
-            ? 'La columna "% Participación" muestra el porcentaje asignado a cada departamento para el cálculo de gastos comunes.'
-            : 'Las unidades adicionales (incluyendo el área del depto. principal si se registró así) no se muestran detalladas en esta tabla resumen.'
+            ? 'Se muestran los porcentajes de participación por nivel (Condominio, Etapa, Torre).'
+            : 'Las unidades adicionales no se muestran detalladas en esta tabla resumen.'
           }
         </CardDescription>
       </CardHeader>
@@ -67,13 +68,19 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
                   <TableHead className="whitespace-nowrap">N° Depto</TableHead>
                   <TableHead className="whitespace-nowrap">Propietario (Titular)</TableHead>
                   {condominioPorcentaje && (
-                    <TableHead className="whitespace-nowrap text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <Percent className="h-4 w-4" /> % Part.
-                      </div>
-                    </TableHead>
+                    <>
+                      <TableHead className="whitespace-nowrap text-center text-[10px]">
+                        <TooltipProvider><Tooltip><TooltipTrigger className="flex items-center gap-0.5">% C</TooltipTrigger><TooltipContent>% Participación Condominio</TooltipContent></Tooltip></TooltipProvider>
+                      </TableHead>
+                      <TableHead className="whitespace-nowrap text-center text-[10px]">
+                        <TooltipProvider><Tooltip><TooltipTrigger className="flex items-center gap-0.5">% E</TooltipTrigger><TooltipContent>% Participación Etapa</TooltipContent></Tooltip></TooltipProvider>
+                      </TableHead>
+                      <TableHead className="whitespace-nowrap text-center text-[10px]">
+                        <TooltipProvider><Tooltip><TooltipTrigger className="flex items-center gap-0.5">% T</TooltipTrigger><TooltipContent>% Participación Torre</TooltipContent></Tooltip></TooltipProvider>
+                      </TableHead>
+                    </>
                   )}
-                  <TableHead className="whitespace-nowrap">Inquilino (Opcional)</TableHead>
+                  <TableHead className="whitespace-nowrap">Inquilino</TableHead>
                   <TableHead className="whitespace-nowrap">Correo</TableHead>
                   <TableHead className="whitespace-nowrap">Celular</TableHead>
                   <TableHead className="text-center whitespace-nowrap">Acciones</TableHead>
@@ -82,25 +89,31 @@ const DepartamentosListTable: React.FC<DepartamentosListTableProps> = ({
               <TableBody>
                 {departamentosList.map((depto) => (
                   <TableRow key={depto.id}>
-                    <TableCell className="font-medium">{depto.numero}</TableCell>
-                    <TableCell>{depto.propietarioNombre}</TableCell>
+                    <TableCell className="font-medium text-xs">{depto.numero}</TableCell>
+                    <TableCell className="text-xs">{depto.propietarioNombre}</TableCell>
                     {condominioPorcentaje && (
-                      <TableCell className="text-center font-mono text-primary">
-                        {typeof depto.participacion === 'number' ? `${depto.participacion.toFixed(4)}%` : '-'}
-                      </TableCell>
+                      <>
+                        <TableCell className="text-center text-[10px] font-mono text-primary">
+                          {typeof depto.participacionCondominio === 'number' ? `${depto.participacionCondominio.toFixed(4)}%` : '-'}
+                        </TableCell>
+                        <TableCell className="text-center text-[10px] font-mono text-blue-600">
+                          {typeof depto.participacionEtapa === 'number' ? `${depto.participacionEtapa.toFixed(4)}%` : '-'}
+                        </TableCell>
+                        <TableCell className="text-center text-[10px] font-mono text-green-600">
+                          {typeof depto.participacionTorre === 'number' ? `${depto.participacionTorre.toFixed(4)}%` : '-'}
+                        </TableCell>
+                      </>
                     )}
-                    <TableCell>{depto.inquilinoNombre || '-'}</TableCell>
-                    <TableCell>{depto.correo}</TableCell>
-                    <TableCell>{depto.celular}</TableCell>
+                    <TableCell className="text-xs">{depto.inquilinoNombre || '-'}</TableCell>
+                    <TableCell className="text-[10px] truncate max-w-[120px]">{depto.correo || '-'}</TableCell>
+                    <TableCell className="text-xs">{depto.celular || '-'}</TableCell>
                     <TableCell className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDialog(depto)} disabled={isSupervisor}>
-                          {isSupervisor ? <Info className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
-                          <span className="sr-only">{isSupervisor ? "Ver detalles" : "Editar"}</span>
+                      <div className="flex items-center justify-center gap-1">
+                        <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleOpenEditDialog(depto)} disabled={isSupervisor}>
+                          {isSupervisor ? <Info className="h-3.5 w-3.5" /> : <Edit className="h-3.5 w-3.5" />}
                         </Button>
-                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleOpenDeleteDialog(depto)} disabled={isSupervisor}>
-                          <Trash2 className="h-4 w-4" />
-                          <span className="sr-only">Eliminar</span>
+                        <Button variant="destructive" size="icon" className="h-7 w-7" onClick={() => handleOpenDeleteDialog(depto)} disabled={isSupervisor}>
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </TableCell>

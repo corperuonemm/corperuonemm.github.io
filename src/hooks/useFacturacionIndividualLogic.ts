@@ -12,7 +12,6 @@ import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc,
 import { format, addMonths, isPast, getDate as dfnsGetDate, endOfMonth, setDate as fnsSetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
-// Import types from page.tsx
 import type {
   ConceptoGastoFormValues,
   ConceptoHistorialItem as ConceptoHistorialItemFromPage,
@@ -25,7 +24,6 @@ import type {
 } from '@/app/(authenticated)/facturacion-individual/page';
 import { conceptoGastoSchema } from '@/app/(authenticated)/facturacion-individual/page';
 
-// Use ConceptoHistorialItem from page.tsx
 export type ConceptoHistorialItem = ConceptoHistorialItemFromPage;
 
 
@@ -73,6 +71,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     suministroAguaMontoFijo: undefined,
     tipoConceptoPersonalizado: "",
     tipoCalculoMonto: undefined,
+    nivelParticipacion: undefined,
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
     aplicableA: undefined,
@@ -134,7 +133,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     const isMontoSectionValid = useMemo(() => {
         if (watchedValues.tipoCalculoMonto === undefined) return false;
         
-        // This validation is now handled by Zod schema, but we keep a check for UI logic
         const montoGastoValido = typeof watchedValues.montoGasto === 'number' && !isNaN(watchedValues.montoGasto) && watchedValues.montoGasto >= 0;
 
         if (!montoGastoValido && watchedValues.tipoConcepto !== 'suministro_agua') return false;
@@ -143,8 +141,13 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
             const numDeptos = watchedValues.numeroDepartamentosParaDivision;
             return typeof numDeptos === 'number' && Number.isInteger(numDeptos) && numDeptos >= 0;
         }
+        
+        if (watchedValues.tipoCalculoMonto === 'porcentaje') {
+            return !!watchedValues.nivelParticipacion;
+        }
+
         return true;
-    }, [watchedValues.tipoCalculoMonto, watchedValues.tipoConcepto, watchedValues.montoGasto, watchedValues.numeroDepartamentosParaDivision]);
+    }, [watchedValues.tipoCalculoMonto, watchedValues.tipoConcepto, watchedValues.montoGasto, watchedValues.numeroDepartamentosParaDivision, watchedValues.nivelParticipacion]);
 
     const isFrecuenciaValid = useMemo(() => {
         return (
@@ -180,16 +183,14 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         setBillingDayConfig(docSnap.data() as BillingDayConfig);
       } else {
         setBillingDayConfig(null);
-        toast({ title: "Configuración Faltante", description: "El día de emisión no está configurado. Algunas fechas podrían no mostrarse.", variant: "default" });
       }
     } catch (error) {
       console.error("Error fetching billing day config:", error);
       setBillingDayConfig(null);
-      toast({ title: "Error", description: "No se pudo cargar el día de emisión configurado.", variant: "destructive" });
     } finally {
       setIsLoadingBillingDayConfig(false);
     }
-  }, [selectedCondominio?.id, toast]);
+  }, [selectedCondominio?.id]);
 
   useEffect(() => {
     fetchBillingDayConfig();
@@ -238,12 +239,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       });
       setEtapasDisponibles(fetchedEtapas);
     } catch (error) {
-      toast({ title: "Error al cargar etapas", variant: "destructive" });
       setEtapasDisponibles([]);
     } finally {
       setIsLoadingEtapas(false);
     }
-  }, [selectedCondominio?.id, toast]);
+  }, [selectedCondominio?.id]);
 
   const fetchTorres = useCallback(async (etapaId: string) => {
     if (!selectedCondominio?.id || !etapaId) return;
@@ -255,12 +255,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       const fetchedTorres: TorreInfo[] = snapshot.docs.map(docSnap => ({ id: docSnap.id, nombre: (docSnap.data() as any).nombre }));
       setTorresDisponibles(fetchedTorres);
     } catch (error) {
-      toast({ title: "Error al cargar torres", variant: "destructive" });
       setTorresDisponibles([]);
     } finally {
       setIsLoadingTorres(false);
     }
-  }, [selectedCondominio?.id, toast]);
+  }, [selectedCondominio?.id]);
 
   const fetchSuministrosAguaActivos = useCallback(async () => {
     if (!selectedCondominio?.id) {
@@ -292,12 +291,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       setSuministrosAguaDisponibles(fetchedSuministros);
     } catch (error) {
       console.error("Error fetching suministros de agua:", error);
-      toast({ title: "Error", description: "No se pudo cargar los suministros de agua activos.", variant: "destructive" });
       setSuministrosAguaDisponibles([]);
     } finally {
       setIsLoadingSuministrosAgua(false);
     }
-  }, [selectedCondominio?.id, toast]);
+  }, [selectedCondominio?.id]);
 
 
   useEffect(() => {
@@ -317,7 +315,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     } else {
       setTorresDisponibles([]);
     }
-  }, [methodsCreate.watch("aplicableA"), methodsCreate.watch("etapaUnicaFiltroTorresId"), fetchTorres, methodsCreate]);
+  }, [methodsCreate.watch("aplicableA"), methodsCreate.watch("etapaUnicaFiltroTorresId"), fetchTorres]);
 
 
   const fetchHistorialConceptos = useCallback(async () => {
@@ -339,6 +337,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           id: docSnap.id,
           ...data,
           tipoCalculoMonto: data.tipoCalculoMonto || undefined,
+          nivelParticipacion: data.nivelParticipacion || undefined,
           tipoConceptoPersonalizado: data.tipoConceptoPersonalizado || "",
           montoGasto: (typeof data.montoGasto === 'number' && !isNaN(data.montoGasto)) ? data.montoGasto : null,
           montoPorDepartamentoFraccionado: data.montoPorDepartamentoFraccionado,
@@ -361,7 +360,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       setHistorialConceptos(fetchedConceptos);
     } catch (error) {
       console.error("Error fetching conceptos:", error);
-      toast({ title: "Error al cargar conceptos", description: "No se pudieron obtener los conceptos del mes.", variant: "destructive" });
+      toast({ title: "Error al cargar conceptos", variant: "destructive" });
     } finally {
       setIsLoadingConceptos(false);
     }
@@ -377,7 +376,6 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         toast({ title: "Error", description: "No hay condominio seleccionado.", variant: "destructive"});
         return;
     }
-    methodsCreate.formState.isSubmitting;
 
     let montoGastoFinal: number | null = null;
     if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
@@ -429,6 +427,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
       suministroAguaMontoFijo: data.suministroAguaMontoFijo ?? null,
       tipoCalculoMonto: data.tipoCalculoMonto!,
+      nivelParticipacion: data.tipoCalculoMonto === 'porcentaje' ? data.nivelParticipacion : null,
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
@@ -456,7 +455,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       fetchHistorialConceptos();
     } catch (error) {
         console.error("Error saving concepto to Firestore:", error);
-        toast({ title: "Error al Guardar Concepto", description: "No se pudo guardar el concepto en Firestore.", variant: "destructive"});
+        toast({ title: "Error al Guardar Concepto", variant: "destructive"});
     }
   };
 
@@ -466,6 +465,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       ...concepto,
       tipoConcepto: concepto.tipoConcepto,
       tipoCalculoMonto: concepto.tipoCalculoMonto || undefined,
+      nivelParticipacion: concepto.nivelParticipacion || undefined,
       tipoConceptoPersonalizado: concepto.tipoConceptoPersonalizado || "",
       montoGasto: (typeof concepto.montoGasto === 'number' && !isNaN(concepto.montoGasto)) ? concepto.montoGasto : undefined,
       numeroDepartamentosParaDivision: (concepto.tipoCalculoMonto === 'division' && typeof concepto.numeroDepartamentosParaDivision === 'number' && !isNaN(concepto.numeroDepartamentosParaDivision)) ? concepto.numeroDepartamentosParaDivision : undefined,
@@ -495,12 +495,11 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const onSubmitEditConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id || !conceptoToEdit?.id) {
-        toast({ title: "Error", description: "No hay concepto seleccionado para editar.", variant: "destructive"});
+        toast({ title: "Error", description: "No hay concepto seleccionado.", variant: "destructive"});
         return;
     }
-    methodsEdit.formState.isSubmitting;
 
-    const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia, tipoCalculoMonto } = data;
+    const { conceptoGeneral, tipoConcepto, aplicableA, frecuencia, tipoCalculoMonto, nivelParticipacion } = data;
 
     let montoGastoFinal: number | null = null;
     if (data.tipoConcepto === 'suministro_agua' && Array.isArray(data.suministrosParaConcepto) && data.suministrosParaConcepto.length > 0 ) {
@@ -516,7 +515,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
 
     let numeroDepartamentosParaDivisionFinal: number | null = null;
-    if (data.tipoCalculoMonto === 'division' && data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision >=0) {
+    if (data.tipoCalculoMonto === 'division' && data.numeroDepartamentosParaDivision !== undefined && typeof data.numeroDepartamentosParaDivision === 'number' && !isNaN(data.numeroDepartamentosParaDivision) && data.numeroDepartamentosParaDivision >= 0) {
         numeroDepartamentosParaDivisionFinal = data.numeroDepartamentosParaDivision;
     }
 
@@ -539,6 +538,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral, tipoConcepto: tipoConcepto!, aplicableA: aplicableA!, frecuencia: frecuencia!, tipoCalculoMonto: tipoCalculoMonto!,
+        nivelParticipacion: tipoCalculoMonto === 'porcentaje' ? nivelParticipacion : null,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         numeroSuministro: (data.tipoConcepto === 'suministro_energia' && data.numeroSuministro?.trim()) ? data.numeroSuministro.trim() : null,
         suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
@@ -635,10 +635,3 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     validityFlagsEdit,
   };
 }
-
-    
-
-
-
-
-    

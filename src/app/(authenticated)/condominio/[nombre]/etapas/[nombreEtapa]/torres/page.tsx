@@ -105,7 +105,6 @@ export default function GestionarTorresPorEtapaPage() {
   const [isEditTorreDialogOpen, setIsEditTorreDialogOpen] = React.useState(false);
   const [torreToEdit, setTorreToEdit] = React.useState<TorreData | null>(null);
   
-  // State for mass upload
   const [selectedExcelFile, setSelectedExcelFile] = React.useState<File | null>(null);
   const [isProcessingUpload, setIsProcessingUpload] = React.useState(false);
   const excelFileInputRef = React.useRef<HTMLInputElement>(null);
@@ -325,16 +324,14 @@ export default function GestionarTorresPorEtapaPage() {
 
   const handleDownloadTemplate = () => {
     const ws_data = [
-      ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
-      ["A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
-      ["A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
-      ["B", "101", "Carlos Sánchez", "", "carlos.s@email.com", "955555555", "1.30", "departamento", "101", 90.0, "estacionamiento", "E-15", 13.0, "", "", "", "", "NO", "", "", "", ""],
-      ["B", "102", "Lucía Mendoza", "", "lucia.m@email.com", "977777777", "1.35", "departamento", "102", 92.0, "", "", "", "", "", "", "SI", -50.25, "2024-05", "2024-06-15", "2024-06-16"],
+      ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
+      ["A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "5.50", "12.00", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
+      ["A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "1.10", "4.80", "11.50", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
     ws['!cols'] = [
-      { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, 
+      { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
       { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, 
       { wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
     ];
@@ -342,7 +339,7 @@ export default function GestionarTorresPorEtapaPage() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Departamentos_Multi_Torre");
     XLSX.writeFile(wb, `Plantilla_Deptos_Multi-Torre_${etapa.nombre.replace(/\s+/g, '_')}.xlsx`);
-    toast({ title: "Plantilla Descargada", description: "El archivo de plantilla para múltiples torres ha sido descargado." });
+    toast({ title: "Plantilla Descargada", description: "El archivo de plantilla ha sido descargado." });
   };
   
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -359,11 +356,11 @@ export default function GestionarTorresPorEtapaPage() {
         return;
     }
     if (!selectedExcelFile || !condominioNombre || !etapaNombre) {
-        toast({ title: "Error", description: "Selecciona un archivo y asegúrate de que el contexto del condominio/etapa esté cargado.", variant: "destructive" });
+        toast({ title: "Error", description: "Selecciona un archivo.", variant: "destructive" });
         return;
     }
     setIsProcessingUpload(true);
-    toast({ title: "Procesando Archivo...", description: "Creando o actualizando torres y departamentos. Por favor, espera." });
+    toast({ title: "Procesando Archivo...", description: "Creando o actualizando torres y departamentos." });
 
     const reader = new FileReader();
     reader.onload = async (event) => {
@@ -378,12 +375,23 @@ export default function GestionarTorresPorEtapaPage() {
 
             if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
-            const batch = writeBatch(db);
+            const batchSize = 450;
+            let currentBatch = writeBatch(db);
+            let operationsInBatch = 0;
+
             let createdDeptoCount = 0;
             let updatedDeptoCount = 0;
             let skippedDeptoCount = 0;
             let createdTorreCount = 0;
             const torresCreadasEnEsteLote = new Set<string>();
+
+            const commitBatch = async () => {
+                if (operationsInBatch > 0) {
+                    await currentBatch.commit();
+                    currentBatch = writeBatch(db);
+                    operationsInBatch = 0;
+                }
+            };
 
             for (const row of jsonData as any[]) {
                 const torreIdentifier = row["Identificador de Torre"]?.toString().trim();
@@ -401,7 +409,8 @@ export default function GestionarTorresPorEtapaPage() {
                     const torreDocRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName);
                     const torreSnap = await getDoc(torreDocRef);
                     if (!torreSnap.exists()) {
-                        batch.set(torreDocRef, { nombre: fullTorreName, createdAt: Timestamp.now() });
+                        currentBatch.set(torreDocRef, { nombre: fullTorreName, createdAt: Timestamp.now() });
+                        operationsInBatch++;
                         createdTorreCount++;
                     }
                     torresCreadasEnEsteLote.add(fullTorreName);
@@ -417,8 +426,15 @@ export default function GestionarTorresPorEtapaPage() {
                     correo: row["Correo Electrónico"]?.toString().trim() || "",
                     celular: row["Celular"]?.toString().trim() || "",
                     unidadesAdicionales: [],
-                    participacion: (condominio?.porcentaje && row["% Participación"]) ? Number(row["% Participación"]) : null,
+                    participacionCondominio: row["% Participación CONDOMINIO"] !== "" ? Number(row["% Participación CONDOMINIO"]) : null,
+                    participacionEtapa: row["% Participación ETAPA"] !== "" ? Number(row["% Participación ETAPA"]) : null,
+                    participacionTorre: row["% Participación TORRE"] !== "" ? Number(row["% Participación TORRE"]) : null,
                     updatedAt: Timestamp.now(),
+                    condominioId: condominioNombre,
+                    etapaId: etapaNombre,
+                    etapaNombre: etapa?.nombre,
+                    torreId: fullTorreName,
+                    torreNombre: fullTorreName,
                 };
 
                 const unidades: Omit<UnidadInmobiliariaAdicional, 'id'>[] = [];
@@ -434,13 +450,14 @@ export default function GestionarTorresPorEtapaPage() {
                 
                 const deptoSnap = await getDoc(departamentoDocRef);
                 if (deptoSnap.exists()) {
-                   batch.update(departamentoDocRef, deptoData as Record<string, any>);
+                   currentBatch.update(departamentoDocRef, deptoData as Record<string, any>);
                    updatedDeptoCount++;
                 } else {
                    deptoData.createdAt = Timestamp.now();
-                   batch.set(departamentoDocRef, deptoData as Record<string, any>);
+                   currentBatch.set(departamentoDocRef, deptoData as Record<string, any>);
                    createdDeptoCount++;
                 }
+                operationsInBatch++;
 
                 if (row["Tiene deuda anterior o a favor (si/no)"]?.toString().toUpperCase() === 'SI') {
                   const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"].toString()) : NaN;
@@ -466,27 +483,26 @@ export default function GestionarTorresPorEtapaPage() {
                               condominioIdAplicable: condominioNombre,
                               deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
                           };
-                          batch.set(reciboHistoricoRef, deudaData, { merge: true });
+                          currentBatch.set(reciboHistoricoRef, deudaData, { merge: true });
+                          operationsInBatch++;
                       }
                   }
                 }
+
+                if (operationsInBatch >= batchSize) await commitBatch();
             }
             
-            await batch.commit();
-            toast({ title: "Carga Masiva Completa", description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} deptos actualizados, ${skippedDeptoCount} omitidos.`, variant: "default", duration: 10000 });
+            await commitBatch();
+            toast({ title: "Carga Masiva Completa", description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados.`, variant: "default", duration: 10000 });
             fetchTorres(); 
         } catch (uploadError: any) {
             console.error("Error processing Excel file:", uploadError);
-            toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive", duration: 10000 });
+            toast({ title: "Error al Procesar Archivo", description: `Hubo un problema: ${uploadError.message}`, variant: "destructive" });
         } finally {
             setIsProcessingUpload(false);
             setSelectedExcelFile(null); 
             if (excelFileInputRef.current) excelFileInputRef.current.value = "";
         }
-    };
-    reader.onerror = () => {
-        toast({ title: "Error", description: "No se pudo leer el archivo seleccionado.", variant: "destructive" });
-        setIsProcessingUpload(false);
     };
     reader.readAsArrayBuffer(selectedExcelFile);
   };
@@ -533,7 +549,7 @@ export default function GestionarTorresPorEtapaPage() {
                         <>
                           <FormField control={formCreate.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
                           <FormField control={formCreate.control} name="cciTorre" render={({ field }) => (<FormItem><FormLabel>CCI Torre</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002123TORRE..." {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
-                          <FormField control={formCreate.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircle as UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
+                          <FormField control={formCreate.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10" disabled={isSupervisor || isDeleting}/></div></FormControl><FormMessage /></FormItem>)} />
                           <FormField control={formCreate.control} name="bancoRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Banco Recaudación Torre</FormLabel><div className="relative"><Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><FormControl><Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""} disabled={isSupervisor || isDeleting}><SelectTrigger className="pl-10"><SelectValue placeholder="Banco"/></SelectTrigger><SelectContent><SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem><SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem><SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem></SelectContent></Select></FormControl></div><FormMessage /></FormItem>)} />
                         </>
                       )}
@@ -551,7 +567,7 @@ export default function GestionarTorresPorEtapaPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><FileUp/>Carga Masiva de Departamentos</CardTitle>
                     <CardDescription>
-                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos en la Etapa {etapa.nombre}. La plantilla requiere un "Identificador de Torre" para cada departamento.
+                    Sube un archivo Excel (.xlsx) para crear o actualizar torres y departamentos. La plantilla ahora incluye porcentajes de participación por nivel.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -625,7 +641,7 @@ export default function GestionarTorresPorEtapaPage() {
           <DialogContent className="sm:max-w-md">
             <DialogPrimHeader>
               <DialogPrimTitle>Editar Torre: {torreToEdit.nombre}</DialogPrimTitle>
-              <DialogPrimDescription>Modifica los detalles bancarios de la torre. El nombre no se puede cambiar aquí.</DialogPrimDescription>
+              <DialogPrimDescription>Modifica los detalles bancarios de la torre.</DialogPrimDescription>
             </DialogPrimHeader>
             <Form {...formEdit}>
               <form onSubmit={formEdit.handleSubmit(onSubmitEditTorre)} className="space-y-4 py-4">
@@ -636,13 +652,13 @@ export default function GestionarTorresPorEtapaPage() {
                       <div className="space-y-3 pl-2 border-l-2 ml-1">
                         <FormField control={formEdit.control} name="cuentaRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Cta. Recaudación Torre</FormLabel><FormControl><div className="relative"><Landmark className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002-123-TORRE" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={formEdit.control} name="cciTorre" render={({ field }) => (<FormItem><FormLabel>CCI Torre</FormLabel><FormControl><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: 002123TORRE..." {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
-                        <FormField control={formEdit.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircle as UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
+                        <FormField control={formEdit.control} name="nombreTitularCuentaTorre" render={({ field }) => (<FormItem><FormLabel>Titular Cta. Torre</FormLabel><FormControl><div className="relative"><UserCircleIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><Input placeholder="Ej: Torre Los Pinos SAC" {...field} className="pl-10"/></div></FormControl><FormMessage /></FormItem>)} />
                         <FormField control={formEdit.control} name="bancoRecaudacionTorre" render={({ field }) => (<FormItem><FormLabel>Banco Recaudación Torre</FormLabel><div className="relative"><Banknote className="absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><FormControl><Select onValueChange={field.onChange} value={field.value || ""} defaultValue={field.value || ""}><SelectTrigger className="pl-10"><SelectValue placeholder="Banco"/></SelectTrigger><SelectContent><SelectItem value="BCP">BCP</SelectItem><SelectItem value="BBVA">BBVA</SelectItem><SelectItem value="Interbank">Interbank</SelectItem><SelectItem value="MiBanco">MiBanco</SelectItem><SelectItem value="Scotiabank">Scotiabank</SelectItem><SelectItem value="Banco de la Nacion">Banco de la Nación</SelectItem><SelectItem value={NONE_BANK_VALUE}>Ninguno/Otro</SelectItem></SelectContent></Select></FormControl></div><FormMessage /></FormItem>)} />
                       </div>
                     )}
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">El condominio no está configurado para cobros a nivel de torre. No se pueden editar detalles bancarios aquí.</p>
+                  <p className="text-sm text-muted-foreground">El condominio no está configurado para cobros a nivel de torre.</p>
                 )}
                 <DialogPrimFooter className="pt-4">
                   <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
@@ -661,12 +677,12 @@ export default function GestionarTorresPorEtapaPage() {
             <AlertDialogPrimHeader>
             <AlertDialogPrimTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive"/>Confirmar Eliminación de Torre</AlertDialogPrimTitle>
             <AlertDialogPrimDescription>
-                Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible y <strong className="text-destructive">eliminará permanentemente todos los departamentos y sus datos asociados</strong>.
+                Estás a punto de eliminar la torre <strong className="text-foreground">{torreToDelete?.nombre}</strong>. Esta acción es irreversible.
                 Para confirmar, escribe <strong className="text-foreground">eliminar</strong> en el campo de abajo.
             </AlertDialogPrimDescription>
             </AlertDialogPrimHeader>
             <div className="py-2">
-            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar eliminación escribiendo "eliminar"</Label>
+            <Label htmlFor="delete-confirm-input" className="sr-only">Confirmar</Label>
             <Input
                 id="delete-confirm-input"
                 placeholder='Escribe "eliminar" aquí'
@@ -691,4 +707,3 @@ export default function GestionarTorresPorEtapaPage() {
     </ProtectedRouteClient>
   );
 }
-
