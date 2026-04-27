@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Printer, AlertTriangle, Building, Loader2, Link as LinkIcon } from "lucide-react";
@@ -294,7 +293,7 @@ export default function EmisionRecibosGeneralesPage() {
             for (const etapaDoc of etapasSnap.docs) {
                 data.etapas.set(etapaDoc.id, etapaDoc.data() as FirestoreEtapaData);
                 const torresSnap = await getDocs(collection(db, etapaDoc.ref.path, 'torres'));
-                torreSnap.forEach(torreDoc => data.torres.set(torreDoc.id, torreDoc.data() as FirestoreTorreData));
+                torresSnap.forEach(torreDoc => data.torres.set(torreDoc.id, torreDoc.data() as FirestoreTorreData));
             }
             return data;
         })(),
