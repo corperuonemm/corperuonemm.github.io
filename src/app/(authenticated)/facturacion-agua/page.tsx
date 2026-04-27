@@ -1,11 +1,12 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Save, Download, Trash, Info, XCircle } from "lucide-react";
+import { Loader2, Building2, UploadCloud, Droplets, Building, Layers, FileClock, FileUp, User, RotateCcw, ZoomIn, ZoomOut, Undo2, Trash2, Save, Download, Trash, Info, XCircle, FileSpreadsheet, FileDown } from "lucide-react";
 import { useAuth } from '@/hooks/useAuth';
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db, storage } from '@/lib/firebase';
-import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc, orderBy, collectionGroup, where } from 'firebase/firestore';
+import { collection, getDocs, query as firestoreQuery, doc, updateDoc, Timestamp, setDoc, getDoc, orderBy, collectionGroup, where, writeBatch } from 'firebase/firestore';
 import { ref as storageFirebaseRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -34,7 +35,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
-import { Slider } from '@/components/ui/slider';
 import { format, subMonths, getYear, getMonth, startOfMonth as startOfMonthFns } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -75,10 +75,6 @@ interface UploadedImageState {
   previewUrl: string;
   assignedDeptId?: string;
   meterReading?: string;
-  rotation: number;
-  zoom: number;
-  offsetX: number; // 0-100
-  offsetY: number; // 0-100
 }
 
 const IndicadorLectura: React.FC<{ estado: ReadingStatus; tipo: 'actual' | 'anterior' }> = ({ estado, tipo }) => {
@@ -102,65 +98,6 @@ const IndicadorLectura: React.FC<{ estado: ReadingStatus; tipo: 'actual' | 'ante
     return <span style={{ width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderBottom: `7px solid ${triangleBorderColor}` }} className="inline-block flex-shrink-0" />;
   }
 };
-
-/**
- * Utility to physically crop the image based on zoom/rotation/offsets into a 1:1 square.
- */
-async function processImageForUpload(imgState: UploadedImageState): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const size = 1024; // High-quality square size
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return reject(new Error("Canvas context failed"));
-
-            const { rotation, zoom, offsetX, offsetY } = imgState;
-            const rad = (rotation * Math.PI) / 180;
-
-            const ratio = img.width / img.height;
-            let baseW, baseH;
-            if (ratio > 1) { // Landscape
-                baseH = size;
-                baseW = size * ratio;
-            } else { // Portrait or Square
-                baseW = size;
-                baseH = size / ratio;
-            }
-
-            const finalW = baseW * zoom;
-            const finalH = baseH * zoom;
-
-            ctx.save();
-            ctx.translate(size / 2, size / 2);
-            ctx.rotate(rad);
-
-            const xTravel = finalW - size;
-            const yTravel = finalH - size;
-            
-            // Map 0-100 offset to position
-            const posX = -(xTravel * (offsetX / 100));
-            const posY = -(yTravel * (offsetY / 100));
-
-            // Adjust drawing coordinate to be relative to center translation
-            const drawX = posX - (size / 2);
-            const drawY = posY - (size / 2);
-
-            ctx.drawImage(img, drawX, drawY, finalW, finalH);
-            ctx.restore();
-
-            canvas.toBlob((blob) => {
-                if (blob) resolve(blob);
-                else reject(new Error("Blob conversion failed"));
-            }, 'image/jpeg', 0.9);
-        };
-        img.onerror = () => reject(new Error("Image loading failed"));
-        img.src = imgState.previewUrl;
-    });
-}
 
 export default function RegistroContometroPage() {
   const { role, user } = useAuth();
@@ -210,6 +147,10 @@ export default function RegistroContometroPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [totalFilesToUpload, setTotalFilesToUpload] = useState(0);
   
+  // Excel states
+  const [isProcessingExcel, setIsProcessingExcel] = useState(false);
+  const excelFileInputRef = useRef<HTMLInputElement>(null);
+
   const monthOptions = useMemo(() => {
     const today = new Date();
     const currentYear = getYear(today);
@@ -264,16 +205,24 @@ export default function RegistroContometroPage() {
         const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
         for (const etapaDoc of etapasSnapshot.docs) {
             if(applyScope === 'etapa' && etapaDoc.id !== selectedEtapaId) continue;
+            const stagesData = etapaDoc.data();
             const torresSnapshot = await getDocs(collection(etapaDoc.ref, "torres"));
             for (const torreDoc of torresSnapshot.docs) {
                  if(applyScope === 'torre' && torreDoc.id !== selectedTorreId) continue;
+                 const towerData = torreDoc.data();
                  const deptosSnapshot = await getDocs(collection(torreDoc.ref, "departamentos"));
                  deptosSnapshot.forEach(deptoDoc => {
                      const data = deptoDoc.data() as FirestoreDepartamentoData;
                      allDepts.push({
                         id: deptoDoc.id, etapaId: etapaDoc.id, torreId: torreDoc.id, 
-                        nombreCompleto: `${etapaDoc.data().nombre} - ${torreDoc.data().nombre} - Depto ${data.numero}`,
-                        estadoLecturaActual: 'pendiente', estadoLecturaAnterior: 'pendiente',
+                        etapaNombre: stagesData.nombre || data.etapaNombre,
+                        torreNombre: towerData.nombre || data.torreNombre,
+                        numeroDepto: data.numero,
+                        nombreCompleto: `${stagesData.nombre} - ${towerData.nombre} - Depto ${data.numero}`,
+                        estadoLecturaActual: 'pendiente', 
+                        estadoLecturaAnterior: 'pendiente',
+                        lectura_actual_contometro: data.lectura_actual_contometro,
+                        lectura_anterior_contometro: data.lectura_anterior_contometro,
                      });
                  });
             }
@@ -295,8 +244,7 @@ export default function RegistroContometroPage() {
       const filesArray = Array.from(event.target.files);
       const newImages: UploadedImageState[] = filesArray.map(file => ({
         id: `${file.name}-${file.lastModified}-${Math.random()}`,
-        file, previewUrl: URL.createObjectURL(file),
-        rotation: 0, zoom: 1, offsetX: 50, offsetY: 50,
+        file, previewUrl: URL.createObjectURL(file)
       }));
       setUploadedImages(prev => [...prev, ...newImages]);
     }
@@ -312,23 +260,6 @@ export default function RegistroContometroPage() {
         if (imageToRemove) URL.revokeObjectURL(imageToRemove.previewUrl);
         return prev.filter(img => img.id !== id);
     });
-  };
-
-  const handleGlobalImageAction = (action: 'zoomIn' | 'zoomOut' | 'rotate' | 'undo') => {
-      setUploadedImages(prev => prev.map(img => {
-          switch(action) {
-              case 'zoomIn': return {...img, zoom: Math.min(img.zoom + 0.2, 5)};
-              case 'zoomOut': return {...img, zoom: Math.max(img.zoom - 0.2, 1)};
-              case 'rotate': return {...img, rotation: (img.rotation + 90) % 360};
-              case 'undo': return {...img, zoom: 1, rotation: 0, offsetX: 50, offsetY: 50};
-              default: return img;
-          }
-      }));
-  };
-  
-  const handleClearAllImages = () => {
-    uploadedImages.forEach(img => URL.revokeObjectURL(img.previewUrl));
-    setUploadedImages([]);
   };
 
   const fetchEtapas = React.useCallback(async () => {
@@ -457,13 +388,9 @@ export default function RegistroContometroPage() {
         try {
             const [etapaId, torreId, deptoId] = image.assignedDeptId.split('::');
             const deptoRef = doc(db, "condominios", selectedCondominio.id, "etapas", etapaId, "torres", torreId, "departamentos", deptoId);
-            
-            // Generate the square cropped blob based on user framing
-            const croppedBlob = await processImageForUpload(image);
-            
-            const path = `condominios/${selectedCondominio.id}/lecturas_agua/${etapaId}/${torreId}/${deptoId}/${readingType}_${Date.now()}_cropped.jpg`;
+            const path = `condominios/${selectedCondominio.id}/lecturas_agua/${etapaId}/${torreId}/${deptoId}/${readingType}_${Date.now()}.${image.file.name.split('.').pop()}`;
             const sRef = storageFirebaseRef(storage, path);
-            await uploadBytesResumable(sRef, croppedBlob);
+            await uploadBytesResumable(sRef, image.file);
             const downloadURL = await getDownloadURL(sRef);
             const val = parseFloat(image.meterReading);
             const update: any = {};
@@ -483,14 +410,120 @@ export default function RegistroContometroPage() {
 
   const handleDownloadReport = () => {
     const data = registeredDepartamentos.map(d => ({
-        "Etapa": d.etapaNombre, "Torre": d.torreNombre, "Depto": d.numeroDepto,
+        "Etapa": d.etapaNombre, 
+        "Torre": d.torreNombre, 
+        "Depto": d.numeroDepto,
         "Lect. Anterior (m³)": d.lectura_anterior_contometro?.toFixed(3) || "0.000",
         "Lect. Actual (m³)": d.lectura_actual_contometro?.toFixed(3) || "0.000",
         "Consumo (m³)": (d.lectura_actual_contometro != null && d.lectura_anterior_contometro != null) ? (d.lectura_actual_contometro - d.lectura_anterior_contometro).toFixed(3) : "0.000"
     }));
     const ws = XLSX.utils.json_to_sheet(data);
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Lecturas");
+    const wb = XLSX.utils.book_new(); 
+    XLSX.utils.book_append_sheet(wb, ws, "Lecturas");
     XLSX.writeFile(wb, `Reporte_Lecturas_${selectedCondominio?.nombre}.xlsx`);
+  };
+
+  const handleDownloadExcelTemplate = () => {
+    if (!selectedCondominio || !departamentosParaCargaMasiva.length) {
+        toast({ title: "Sin departamentos", description: "Configura el alcance para cargar la lista de departamentos.", variant: "default" });
+        return;
+    }
+    const data = departamentosParaCargaMasiva.map(d => ({
+        "Etapa": d.etapaNombre, 
+        "Torre": d.torreNombre, 
+        "Depto": d.numeroDepto,
+        "Lect. Anterior (m³)": d.lectura_anterior_contometro?.toFixed(3) || "0.000",
+        "Lect. Actual (m³)": d.lectura_actual_contometro?.toFixed(3) || "0.000",
+        "Consumo (m³)": (d.lectura_actual_contometro != null && d.lectura_anterior_contometro != null) ? (d.lectura_actual_contometro - d.lectura_anterior_contometro).toFixed(3) : "0.000"
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new(); 
+    XLSX.utils.book_append_sheet(wb, ws, "Lecturas_Masivas");
+    XLSX.writeFile(wb, `Plantilla_Lecturas_${selectedCondominio.nombre}_${selectedPeriod || 'actual'}.xlsx`);
+  };
+
+  const handleExcelFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      processExcelReadings(event.target.files[0]);
+    }
+  };
+
+  const processExcelReadings = async (file: File) => {
+    if (!selectedCondominio || !readingType || !selectedPeriod) return;
+    setIsProcessingExcel(true);
+    toast({ title: "Procesando Excel...", description: "Actualizando lecturas en Firestore." });
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const data = new Uint8Array(e.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        const batchSize = 450;
+        let batch = writeBatch(db);
+        let operationsInBatch = 0;
+        let successCount = 0;
+        let skipCount = 0;
+
+        for (const row of jsonData as any[]) {
+            const etapaName = row['Etapa']?.toString().trim();
+            const torreName = row['Torre']?.toString().trim();
+            const deptoNum = row['Depto']?.toString().trim();
+            const valActual = parseFloat(row['Lect. Actual (m³)']);
+            const valAnterior = parseFloat(row['Lect. Anterior (m³)']);
+
+            if (!etapaName || !torreName || !deptoNum) { skipCount++; continue; }
+
+            const depto = departamentosParaCargaMasiva.find(d => 
+                d.etapaNombre === etapaName && 
+                d.torreNombre === torreName && 
+                d.numeroDepto === deptoNum
+            );
+
+            if (!depto) { skipCount++; continue; }
+
+            const deptoRef = doc(db, "condominios", selectedCondominio.id, "etapas", depto.etapaId, "torres", depto.torreId, "departamentos", depto.id);
+            const update: any = {};
+
+            if (readingType === 'actual' && !isNaN(valActual)) {
+                update.lectura_actual_contometro = valActual;
+                update.fecha_lectura_actual = Timestamp.now();
+            } else if (readingType === 'anterior' && !isNaN(valAnterior)) {
+                const [y, m] = selectedPeriod.split('-').map(Number);
+                const pDate = startOfMonthFns(new Date(y, m));
+                update.lectura_anterior_contometro = valAnterior;
+                update.fecha_lectura_anterior = Timestamp.fromDate(pDate);
+            } else {
+                skipCount++; continue;
+            }
+
+            batch.update(deptoRef, update);
+            operationsInBatch++;
+            successCount++;
+
+            if (operationsInBatch >= batchSize) {
+                await batch.commit();
+                batch = writeBatch(db);
+                operationsInBatch = 0;
+            }
+        }
+
+        if (operationsInBatch > 0) await batch.commit();
+        
+        toast({ title: "Carga Excel Completa", description: `${successCount} actualizados, ${skipCount} omitidos.` });
+        fetchRegisteredDepartamentos();
+      } catch (error) {
+        console.error("Excel Processing Error:", error);
+        toast({ title: "Error", description: "No se pudo procesar el archivo Excel.", variant: "destructive" });
+      } finally {
+        setIsProcessingExcel(false);
+        if (excelFileInputRef.current) excelFileInputRef.current.value = "";
+      }
+    };
+    reader.readAsArrayBuffer(file);
   };
 
   const assignedDeptIds = useMemo(() => new Set(uploadedImages.map(img => img.assignedDeptId).filter(Boolean)), [uploadedImages]);
@@ -510,7 +543,7 @@ export default function RegistroContometroPage() {
                     </RadioGroup>
                 </CardContent>
             </Card>
-            <div className="max-w-2xl mx-auto w-full"><Button onClick={handleDownloadReport} variant="outline" className="w-full" disabled={registeredDepartamentos.length === 0}><Download className="mr-2 h-4 w-4"/>Descargar Reporte</Button></div>
+            <div className="max-w-2xl mx-auto w-full"><Button onClick={handleDownloadReport} variant="outline" className="w-full" disabled={registeredDepartamentos.length === 0}><Download className="mr-2 h-4 w-4"/>Descargar Reporte General</Button></div>
             {modoRegistro === 'individual' ? (
                 <Card className={cn("max-w-2xl mx-auto w-full shadow-lg rounded-2xl")}>
                 <CardHeader><CardTitle className="flex items-center gap-2"><User className="h-5 w-5 text-primary"/>Registro Individual</CardTitle></CardHeader>
@@ -561,44 +594,51 @@ export default function RegistroContometroPage() {
                     </CardContent>
                 </Card>
                 {applyScope && (
-                  <Card className="max-w-7xl mx-auto w-full shadow-lg rounded-2xl">
-                      <CardHeader><CardTitle>Paso 2: Cargar y Encuadrar Imágenes</CardTitle><CardDescription>Ajusta el cuadro 1:1 usando los deslizadores a la derecha y abajo de cada foto para centrar el medidor.</CardDescription></CardHeader>
+                  <>
+                  <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl border-primary/20 bg-primary/5">
+                      <CardHeader>
+                          <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-primary"/>Paso 2: Registro vía Excel (M³)</CardTitle>
+                          <CardDescription>Descarga la lista de departamentos según el alcance configurado, edita los m³ en el archivo y súbelo.</CardDescription>
+                      </CardHeader>
+                      <CardContent className="flex flex-col sm:flex-row gap-4">
+                          <Button onClick={handleDownloadExcelTemplate} variant="outline" className="flex-1 rounded-xl" disabled={isProcessingExcel}>
+                              <FileDown className="mr-2"/>Descargar Plantilla
+                          </Button>
+                          <Button onClick={() => excelFileInputRef.current?.click()} variant="default" className="flex-1 rounded-xl" disabled={isProcessingExcel}>
+                              {isProcessingExcel ? <Loader2 className="mr-2 animate-spin"/> : <FileUp className="mr-2"/>}
+                              {isProcessingExcel ? "Subiendo..." : "Subir y Actualizar"}
+                          </Button>
+                          <input type="file" ref={excelFileInputRef} accept=".xlsx, .xls" onChange={handleExcelFileSelect} className="hidden"/>
+                      </CardContent>
+                  </Card>
+
+                  <Card className="max-w-2xl mx-auto w-full shadow-lg rounded-2xl">
+                      <CardHeader><CardTitle className="flex items-center gap-2"><UploadCloud className="h-5 w-5 text-primary"/>Paso 2: Cargar y Asignar Imágenes</CardTitle></CardHeader>
                       <CardContent>
                           <div className="flex justify-center mb-6"><input type="file" multiple accept="image/*" ref={masiveFileInputRef} onChange={handleImageFilesSelect} className="hidden"/><Button onClick={() => masiveFileInputRef.current?.click()} variant="outline" className="rounded-xl"><UploadCloud className="mr-2"/>Seleccionar Imágenes</Button></div>
                           {uploadedImages.length > 0 && (
                             <div className="space-y-6">
-                              <div className="flex flex-wrap items-center gap-2 border-y py-4 justify-between">
-                                <div className="flex gap-2"><Button onClick={() => handleGlobalImageAction('undo')} variant="outline" size="sm">Restablecer Todo</Button><Button onClick={() => handleGlobalImageAction('rotate')} variant="outline" size="sm">Girar 90°</Button></div>
+                              <div className="flex items-center gap-2 border-y py-4 justify-between">
+                                <Button onClick={() => setUploadedImages([])} variant="ghost" size="sm" className="text-destructive">Limpiar Todo</Button>
                                 <Button onClick={handleUploadAll} disabled={isUploadingAll || uploadedImages.some(img => !img.assignedDeptId || !img.meterReading)}>
                                   {isUploadingAll ? <Loader2 className="mr-2 animate-spin"/> : <UploadCloud className="mr-2"/>}
-                                  {isUploadingAll ? `Subiendo ${uploadProgress}/${totalFilesToUpload}` : "Procesar y Subir Todo"}
+                                  {isUploadingAll ? `Subiendo ${uploadProgress}/${totalFilesToUpload}` : "Subir Todo"}
                                 </Button>
                               </div>
                               {isUploadingAll && <Progress value={(uploadProgress / totalFilesToUpload) * 100} className="h-2 mb-4" />}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {uploadedImages.map(img => {
                                   const availableDepts = departamentosParaCargaMasiva.filter(d => !assignedDeptIds.has(`${d.etapaId}::${d.torreId}::${d.id}`) || `${d.etapaId}::${d.torreId}::${d.id}` === img.assignedDeptId);
                                   return (
-                                  <Card key={img.id} className={cn("overflow-hidden border-2", img.assignedDeptId && img.meterReading ? 'border-green-500' : 'border-destructive')}>
-                                    <CardContent className="p-3 space-y-4">
-                                      <div className="flex gap-2">
-                                          <div className="flex-1 flex flex-col gap-2">
-                                            <div className="aspect-square relative overflow-hidden bg-muted rounded-lg border">
-                                              <img src={img.previewUrl} className="w-full h-full object-cover" style={{ objectPosition: `${img.offsetX}% ${img.offsetY}%`, transform: `rotate(${img.rotation}deg) scale(${img.zoom})` }}/>
-                                            </div>
-                                            <div className="px-1"><Slider min={0} max={100} step={1} value={[img.offsetX]} onValueChange={v => handleImageUpdate(img.id, {offsetX: v[0]})}/></div>
-                                          </div>
-                                          <div className="w-6 py-2"><Slider orientation="vertical" min={0} max={100} step={1} value={[img.offsetY]} onValueChange={v => handleImageUpdate(img.id, {offsetY: v[0]})}/></div>
+                                  <Card key={img.id} className={cn("overflow-hidden", img.assignedDeptId && img.meterReading ? 'border-green-500' : 'border-destructive')}>
+                                    <CardContent className="p-0">
+                                      <div className="aspect-square relative group bg-muted">
+                                        <img src={img.previewUrl} className="w-full h-full object-cover"/>
+                                        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"><Button onClick={() => handleDeleteSingleImage(img.id)} variant="destructive" size="icon" className="h-7 w-7"><Trash2 className="h-4 w-4"/></Button></div>
                                       </div>
-                                      <div className="space-y-2">
+                                      <div className="p-3 space-y-2">
                                           <Select value={img.assignedDeptId} onValueChange={v => handleImageUpdate(img.id, {assignedDeptId: v})}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Asignar depto..." /></SelectTrigger><SelectContent>{availableDepts.map(d => <SelectItem key={`${d.etapaId}::${d.torreId}::${d.id}`} value={`${d.etapaId}::${d.torreId}::${d.id}`}>{d.nombreCompleto}</SelectItem>)}</SelectContent></Select>
                                           <Input type="number" step="0.001" placeholder="Lectura (m³)" value={img.meterReading || ''} onChange={e => handleImageUpdate(img.id, {meterReading: e.target.value})} className="h-8 text-xs"/>
-                                      </div>
-                                      <div className="flex justify-between border-t pt-2">
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.min(img.zoom + 0.2, 5)})} variant="ghost" size="icon" className="h-7 w-7"><ZoomIn className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {zoom: Math.max(img.zoom - 0.2, 1)})} variant="ghost" size="icon" className="h-7 w-7"><ZoomOut className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleImageUpdate(img.id, {rotation: (img.rotation + 90) % 360})} variant="ghost" size="icon" className="h-7 w-7"><RotateCcw className="h-4 w-4"/></Button>
-                                         <Button onClick={() => handleDeleteSingleImage(img.id)} variant="ghost" size="icon" className="h-7 w-7 text-destructive"><Trash2 className="h-4 w-4"/></Button>
                                       </div>
                                     </CardContent>
                                   </Card>
@@ -608,6 +648,7 @@ export default function RegistroContometroPage() {
                           )}
                       </CardContent>
                   </Card>
+                  </>
                 )}
               </div>
             )}
