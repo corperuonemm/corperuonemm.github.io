@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -20,7 +21,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import * as XLSX from 'xlsx';
-import { format as formatDateFns, parse as parseDateFns } from 'date-fns';
+import { format as formatDateFns, parse as parseDateFns, isValid } from 'date-fns';
 import { es as esLocale } from 'date-fns/locale';
 import {
   AlertDialog,
@@ -340,7 +341,7 @@ export default function GestionarTorresPorEtapaPage() {
     
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Departamentos_Multi_Torre");
-    XLSX.writeFile(wb, `Plantilla_Deptos_Multi-Torre_${etapa.nombre.replace(/\s+/g, '_')}.xlsx`);
+    XLSX.writeFile(wb, `Plantilla_Deptos_Multi-Torre_${etapa?.nombre.replace(/\s+/g, '_') || 'Etapa'}.xlsx`);
     toast({ title: "Plantilla Descargada", description: "El archivo de plantilla ha sido descargado." });
   };
   
@@ -407,7 +408,7 @@ export default function GestionarTorresPorEtapaPage() {
       
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Datos_Actuales_Etapa");
-      XLSX.writeFile(wb, `Reporte_Datos_Deptos_Etapa_${etapa.nombre.replace(/\s+/g, '_')}.xlsx`);
+      XLSX.writeFile(wb, `Reporte_Datos_Deptos_Etapa_${etapa?.nombre.replace(/\s+/g, '_') || 'Etapa'}.xlsx`);
       toast({ title: "Reporte Descargado", description: "Se ha generado el reporte con los datos actuales." });
 
     } catch (error: any) {
@@ -444,7 +445,7 @@ export default function GestionarTorresPorEtapaPage() {
             const data = event.target?.result;
             if (!data) throw new Error("No se pudo leer el archivo.");
 
-            const workbook = XLSX.read(data, { type: "array" });
+            const workbook = XLSX.read(data, { type: "array", cellDates: true });
             const sheetName = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[sheetName];
             const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
@@ -476,6 +477,7 @@ export default function GestionarTorresPorEtapaPage() {
             let updatedDeptoCount = 0;
             let skippedDeptoCount = 0;
             let createdTorreCount = 0;
+            let createdDebtCount = 0;
             let noChangesCount = 0;
             const torresExistentes = new Set(torresList.map(t => t.id));
 
@@ -530,6 +532,9 @@ export default function GestionarTorresPorEtapaPage() {
                     torreNombre: fullTorreName,
                 };
 
+                // Check for Debt Existence to decide if we process the row even if depto data is same
+                const hasDebtToProcess = row["Tiene deuda anterior o a favor (si/no)"]?.toString().toUpperCase() === 'SI';
+
                 let hasChanged = false;
                 if (!existingData) {
                     hasChanged = true;
@@ -559,39 +564,46 @@ export default function GestionarTorresPorEtapaPage() {
                       createdDeptoCount++;
                     }
                     operationsInBatch++;
-                } else {
-                    noChangesCount++;
                 }
 
-                // Process Debt (Always check debt column if present)
-                if (row["Tiene deuda anterior o a favor (si/no)"]?.toString().toUpperCase() === 'SI') {
+                // Process Debt (Independent check)
+                if (hasDebtToProcess) {
                   const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"].toString()) : NaN;
                   const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"]?.toString();
-                  const vencimientoDeudaStr = row["Vencimiento Deuda (YYYY-MM-DD)"]?.toString();
-                  const inicioMoraStr = row["Inicio Mora Deuda (YYYY-MM-DD)"]?.toString();
+                  const rawVencimiento = row["Vencimiento Deuda (YYYY-MM-DD)"];
+                  const rawInicioMora = row["Inicio Mora Deuda (YYYY-MM-DD)"];
 
-                  if (!isNaN(montoDeuda) && montoDeuda !== 0 && periodoDeudaStr && vencimientoDeudaStr && inicioMoraStr) {
-                      const periodoDeudaDate = parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date());
-                      const vencimientoDeudaDate = parseDateFns(vencimientoDeudaStr, 'yyyy-MM-dd', new Date());
-                      const inicioMoraDate = parseDateFns(inicioMoraStr, 'yyyy-MM-dd', new Date());
-                      
-                      if (!isNaN(periodoDeudaDate.getTime()) && !isNaN(vencimientoDeudaDate.getTime()) && !isNaN(inicioMoraDate.getTime())) {
-                          const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
-                          const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
-                          const deudaData = {
-                              montoTotal: Math.abs(montoDeuda),
-                              fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
-                              fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
-                              fechaGeneracion: Timestamp.now(),
-                              estado: montoDeuda > 0 ? 'Vencido' : 'aFavor',
-                              periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
-                              condominioIdAplicable: condominioNombre,
-                              deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
-                          };
-                          currentBatch.set(reciboHistoricoRef, deudaData, { merge: true });
-                          operationsInBatch++;
-                      }
+                  const parseExcelDate = (val: any, format: string) => {
+                    if (val instanceof Date) return val;
+                    if (typeof val === 'string') return parseDateFns(val.trim(), format, new Date());
+                    return new Date(NaN);
+                  };
+
+                  const vencimientoDeudaDate = parseExcelDate(rawVencimiento, 'yyyy-MM-dd');
+                  const inicioMoraDate = parseExcelDate(rawInicioMora, 'yyyy-MM-dd');
+                  const periodoDeudaDate = typeof periodoDeudaStr === 'string' ? parseDateFns(periodoDeudaStr.trim(), 'yyyy-MM', new Date()) : new Date(NaN);
+
+                  if (!isNaN(montoDeuda) && montoDeuda !== 0 && isValid(periodoDeudaDate) && isValid(vencimientoDeudaDate) && isValid(inicioMoraDate)) {
+                      const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
+                      const reciboHistoricoRef = doc(db, "condominios", condominioNombre, "etapas", etapaNombre, "torres", fullTorreName, "departamentos", firestoreDocumentId, "recibos_historicos", periodoId);
+                      const deudaData = {
+                          montoTotal: Math.abs(montoDeuda),
+                          fechaVencimiento: Timestamp.fromDate(vencimientoDeudaDate),
+                          fechaInicioMorosidad: Timestamp.fromDate(inicioMoraDate),
+                          fechaGeneracion: Timestamp.now(),
+                          estado: montoDeuda > 0 ? 'Vencido' : 'aFavor',
+                          periodo: `Migración ${formatDateFns(periodoDeudaDate, 'MMMM yyyy', { locale: esLocale })}`,
+                          condominioIdAplicable: condominioNombre,
+                          deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
+                      };
+                      currentBatch.set(reciboHistoricoRef, deudaData, { merge: true });
+                      operationsInBatch++;
+                      createdDebtCount++;
                   }
+                }
+
+                if (!hasChanged && !hasDebtToProcess) {
+                   noChangesCount++;
                 }
 
                 if (operationsInBatch >= batchSize) {
@@ -605,12 +617,12 @@ export default function GestionarTorresPorEtapaPage() {
               await currentBatch.commit();
             }
 
-            if (createdTorreCount === 0 && createdDeptoCount === 0 && updatedDeptoCount === 0) {
+            if (createdTorreCount === 0 && createdDeptoCount === 0 && updatedDeptoCount === 0 && createdDebtCount === 0) {
                 toast({ title: "Información", description: "No hay actualizaciones pendientes. El archivo coincide con los datos actuales." });
             } else {
                 toast({ 
                   title: "Carga Masiva Completa", 
-                  description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados. Se omitieron ${noChangesCount} sin cambios.`, 
+                  description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados y ${createdDebtCount} deudas migradas.`, 
                   duration: 10000 
                 });
             }
@@ -736,7 +748,7 @@ export default function GestionarTorresPorEtapaPage() {
                 {torresList.map((torre) => (
                   <Card key={torre.id} className="shadow-md flex flex-col">
                     <CardHeader className="flex-grow">
-                      <CardTitle className="flex items-center gap-2"><Building2 className="h-5 text-primary"/>{torre.nombre}</CardTitle>
+                      <CardTitle className="flex items-center gap-2"><Building2 className="h-5 w-5 text-primary"/>{torre.nombre}</CardTitle>
                       {condominio.cobros === 'torre' && torre.ingresarDetallesBancariosTorre && (<CardDescription className="text-xs text-green-600 flex items-center gap-1 mt-1"><Landmark className="h-3"/>Detalles bancarios definidos</CardDescription>)}
                     </CardHeader>
                     <CardFooter className="flex flex-col items-stretch gap-2 pt-4 mt-auto">
