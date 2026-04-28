@@ -14,7 +14,7 @@ import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc, where } from 'firebase/firestore'; 
+import { doc, getDoc, collection, getDocs, query, orderBy, Timestamp, setDoc, deleteDoc, writeBatch, updateDoc, where, collectionGroup, limit } from 'firebase/firestore'; 
 import type { CondominioDisplayData } from "@/app/(authenticated)/condominio/page";
 import type { EtapaData } from "@/app/(authenticated)/condominio/[nombre]/etapas/page";
 import { useForm } from "react-hook-form";
@@ -351,9 +351,31 @@ export default function GestionarTorresPorEtapaPage() {
     }
 
     setIsProcessingUpload(true); 
-    toast({ title: "Generando Reporte...", description: "Obteniendo datos de departamentos." });
+    toast({ title: "Generando Reporte...", description: "Obteniendo datos de departamentos y deudas." });
 
     try {
+      // 1. Fetch all active/overdue debts for this stage using Collection Group for efficiency
+      const debtsMap = new Map<string, any>(); // key: torreId::deptoFirestoreId
+      const qAllDebts = query(
+          collectionGroup(db, "recibos_historicos"),
+          where("condominioIdAplicable", "==", condominioNombre),
+          where("deptoInfoSnapshot.etapaId", "==", etapaNombre),
+          where("estado", "in", ["Vencido", "aFavor", "Pendiente"])
+      );
+      const allDebtsSnap = await getDocs(qAllDebts);
+      allDebtsSnap.forEach(dDoc => {
+          const dData = dDoc.data();
+          const torreId = dData.deptoInfoSnapshot?.torreId;
+          const deptoId = dData.deptoInfoSnapshot?.id; // This is the firestoreDocumentId (TorreID-DeptoNum)
+          if (torreId && deptoId) {
+              const key = `${torreId}::${deptoId}`;
+              // We prioritize Vencido/aFavor for the report.
+              if (!debtsMap.has(key) || dData.estado !== 'Pendiente') {
+                  debtsMap.set(key, { docId: dDoc.id, ...dData });
+              }
+          }
+      });
+
       const allRows: any[] = [];
       const headers = ["Identificador de Etapa", "Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
 
@@ -389,7 +411,20 @@ export default function GestionarTorresPorEtapaPage() {
             }
           }
 
-          row.push("NO", "", "", "", "");
+          // 2. Check for active debt in our memory map
+          const debtData = debtsMap.get(`${torre.id}::${docSnap.id}`);
+          if (debtData) {
+            const monto = debtData.estado === 'aFavor' ? -debtData.montoTotal : debtData.montoTotal;
+            row.push(
+              "SI",
+              monto,
+              debtData.docId, // Periodo (YYYY-MM)
+              debtData.fechaVencimiento ? formatDateFns(debtData.fechaVencimiento.toDate(), 'yyyy-MM-dd') : "",
+              debtData.fechaInicioMorosidad ? formatDateFns(debtData.fechaInicioMorosidad.toDate(), 'yyyy-MM-dd') : ""
+            );
+          } else {
+            row.push("NO", "", "", "", "");
+          }
 
           allRows.push(row);
         });
@@ -411,7 +446,7 @@ export default function GestionarTorresPorEtapaPage() {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Datos_Actuales_Etapa");
       XLSX.writeFile(wb, `Reporte_Datos_Deptos_Etapa_${etapa?.nombre.replace(/\s+/g, '_') || 'Etapa'}.xlsx`);
-      toast({ title: "Reporte Descargado", description: "Se ha generado el reporte con los datos actuales." });
+      toast({ title: "Reporte Descargado", description: "Se ha generado el reporte con los datos actuales y deudas." });
 
     } catch (error: any) {
       console.error("Error generating report:", error);
