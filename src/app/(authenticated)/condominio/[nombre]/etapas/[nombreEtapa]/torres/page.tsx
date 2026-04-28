@@ -327,14 +327,13 @@ export default function GestionarTorresPorEtapaPage() {
 
   const handleDownloadTemplate = () => {
     const ws_data = [
-      ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
-      ["A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "5.50", "12.00", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
-      ["A", "102", "Maria Rodriguez", "", "maria.r@email.com", "912345678", "1.10", "4.80", "11.50", "departamento", "102", 80.0, "", "", "", "", "", "", "NO", "", "", "", ""],
+      ["Identificador de Etapa", "Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"],
+      [etapa?.nombre.replace(/^Etapa\s+/i, '') || "1", "A", "101", "Juan Pérez", "Ana López", "juan.perez@email.com", "987654321", "1.25", "5.50", "12.00", "departamento", "101", 75.5, "estacionamiento", "E-01", 12.5, "deposito", "D-01", 4.0, "SI", 150.50, "2024-05", "2024-06-15", "2024-06-16"],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(ws_data);
     ws['!cols'] = [
-      { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+      { wch: 20 }, { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
       { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, 
       { wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
     ];
@@ -356,7 +355,9 @@ export default function GestionarTorresPorEtapaPage() {
 
     try {
       const allRows: any[] = [];
-      const headers = ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
+      const headers = ["Identificador de Etapa", "Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
+
+      const currentEtapaIdSimple = etapa?.nombre.replace(/^Etapa\s+/i, '') || etapaNombre;
 
       for (const torre of torresList) {
         const torreIdSimple = torre.nombre.replace(/^Torre\s+/i, '');
@@ -367,6 +368,7 @@ export default function GestionarTorresPorEtapaPage() {
         querySnapshot.forEach((docSnap) => {
           const data = docSnap.data() as DepartamentoData;
           const row = [
+            currentEtapaIdSimple,
             torreIdSimple,
             data.numero,
             data.propietarioNombre,
@@ -401,7 +403,7 @@ export default function GestionarTorresPorEtapaPage() {
 
       const ws = XLSX.utils.aoa_to_sheet([headers, ...allRows]);
       ws['!cols'] = [
-        { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
+        { wch: 20 }, { wch: 25 }, { wch: 20 }, { wch: 30 }, { wch: 30 }, { wch: 30 }, { wch: 20 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, 
         { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, 
         { wch: 35 }, { wch: 18 }, { wch: 22 }, { wch: 30 }, { wch: 30 }
       ];
@@ -452,7 +454,7 @@ export default function GestionarTorresPorEtapaPage() {
 
             if (jsonData.length === 0) throw new Error("El archivo no contiene filas de datos.");
 
-            const expectedHeaders = ["Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
+            const expectedHeaders = ["Identificador de Etapa", "Identificador de Torre", "N° Departamento", "Propietario (Titular)", "Inquilino (Opcional)", "Correo Electrónico", "Celular", "% Participación CONDOMINIO", "% Participación ETAPA", "% Participación TORRE", "Tipo Unidad 1", "Número Unidad 1", "m² Unidad 1", "Tipo Unidad 2", "Número Unidad 2", "m² Unidad 2", "Tipo Unidad 3", "Número Unidad 3", "m² Unidad 3", "Tiene deuda anterior o a favor (si/no)", "Monto Deuda (S/.)", "Periodo Deuda (YYYY-MM)", "Vencimiento Deuda (YYYY-MM-DD)", "Inicio Mora Deuda (YYYY-MM-DD)"];
             const excelDataHeaders = Object.keys(jsonData[0] as any);
             const missingHeaders = expectedHeaders.filter(h => !excelDataHeaders.includes(h));
             
@@ -482,13 +484,20 @@ export default function GestionarTorresPorEtapaPage() {
             const torresExistentes = new Set(torresList.map(t => t.id));
 
             for (const row of jsonData as any[]) {
+                const rowEtapaId = row["Identificador de Etapa"]?.toString().trim();
                 const torreIdentifier = row["Identificador de Torre"]?.toString().trim();
                 const numeroDepto = row["N° Departamento"]?.toString().trim();
                 const propietario = row["Propietario (Titular)"]?.toString().trim();
 
-                if (!torreIdentifier || !numeroDepto || !propietario) {
+                if (!rowEtapaId || !torreIdentifier || !numeroDepto || !propietario) {
                     skippedDeptoCount++;
                     continue;
+                }
+
+                // SECURITY CHECK: Verify stage identity
+                const cleanedEtapaFromRow = rowEtapaId.toUpperCase().startsWith("ETAPA ") ? rowEtapaId : `Etapa ${rowEtapaId}`;
+                if (cleanedEtapaFromRow.toUpperCase() !== etapa?.nombre.toUpperCase()) {
+                  throw new Error(`El archivo contiene datos de la "${cleanedEtapaFromRow}", pero estás intentando subirlo a la "${etapa?.nombre}". Por seguridad, la carga se ha cancelado.`);
                 }
 
                 const fullTorreName = `Torre ${torreIdentifier}`;
@@ -566,10 +575,10 @@ export default function GestionarTorresPorEtapaPage() {
                     operationsInBatch++;
                 }
 
-                // Process Debt (Independent check)
+                // Process Debt (Overwrites existing document for the same period)
                 if (hasDebtToProcess) {
                   const montoDeuda = row["Monto Deuda (S/.)"] !== "" ? parseFloat(row["Monto Deuda (S/.)"].toString()) : NaN;
-                  const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"]?.toString();
+                  const periodoDeudaStr = row["Periodo Deuda (YYYY-MM)"]?.toString().trim();
                   const rawVencimiento = row["Vencimiento Deuda (YYYY-MM-DD)"];
                   const rawInicioMora = row["Inicio Mora Deuda (YYYY-MM-DD)"];
 
@@ -581,7 +590,7 @@ export default function GestionarTorresPorEtapaPage() {
 
                   const vencimientoDeudaDate = parseExcelDate(rawVencimiento, 'yyyy-MM-dd');
                   const inicioMoraDate = parseExcelDate(rawInicioMora, 'yyyy-MM-dd');
-                  const periodoDeudaDate = typeof periodoDeudaStr === 'string' ? parseDateFns(periodoDeudaStr.trim(), 'yyyy-MM', new Date()) : new Date(NaN);
+                  const periodoDeudaDate = (typeof periodoDeudaStr === 'string' && periodoDeudaStr !== "") ? parseDateFns(periodoDeudaStr, 'yyyy-MM', new Date()) : new Date(NaN);
 
                   if (!isNaN(montoDeuda) && montoDeuda !== 0 && isValid(periodoDeudaDate) && isValid(vencimientoDeudaDate) && isValid(inicioMoraDate)) {
                       const periodoId = formatDateFns(periodoDeudaDate, 'yyyy-MM');
@@ -596,7 +605,7 @@ export default function GestionarTorresPorEtapaPage() {
                           condominioIdAplicable: condominioNombre,
                           deptoInfoSnapshot: { id: firestoreDocumentId, nombreCliente: propietario, numeroDepto: numeroDepto, etapaId: etapaNombre, etapaNombre: etapa?.nombre, torreId: fullTorreName, torreNombre: fullTorreName }
                       };
-                      currentBatch.set(reciboHistoricoRef, deudaData, { merge: true });
+                      currentBatch.set(reciboHistoricoRef, deudaData, { merge: true }); // SET with merge true OVERWRITES instead of appending
                       operationsInBatch++;
                       createdDebtCount++;
                   }
@@ -622,7 +631,7 @@ export default function GestionarTorresPorEtapaPage() {
             } else {
                 toast({ 
                   title: "Carga Masiva Completa", 
-                  description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados y ${createdDebtCount} deudas migradas.`, 
+                  description: `${createdTorreCount} torres nuevas, ${createdDeptoCount} deptos creados, ${updatedDeptoCount} actualizados y ${createdDebtCount} deudas registradas/actualizadas.`, 
                   duration: 10000 
                 });
             }
