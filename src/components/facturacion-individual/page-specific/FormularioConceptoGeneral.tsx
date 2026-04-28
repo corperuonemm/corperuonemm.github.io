@@ -32,10 +32,12 @@ interface FormularioConceptoGeneralProps {
   isNombreTipoSectionValid: boolean;
   isAlcanceSelectionValid: boolean;
   isMontoSectionValid: boolean;
-  isFrecuenciaValid: boolean; // Added prop
+  isFrecuenciaValid: boolean;
   isSubmitEnabled: boolean;
   suministrosAguaDisponibles: SuministroActivo[];
   isLoadingSuministrosAgua: boolean;
+  isCalculatingSuma?: boolean;
+  onCalculateSuma?: () => void;
 }
 
 const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
@@ -53,10 +55,12 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
   isNombreTipoSectionValid,
   isAlcanceSelectionValid,
   isMontoSectionValid,
-  isFrecuenciaValid, // Use new prop
+  isFrecuenciaValid,
   isSubmitEnabled,
   suministrosAguaDisponibles,
   isLoadingSuministrosAgua,
+  isCalculatingSuma,
+  onCalculateSuma,
 }) => {
 
   return (
@@ -115,7 +119,10 @@ const FormularioConceptoGeneral: React.FC<FormularioConceptoGeneralProps> = ({
                   disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid}
                   className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid) && "opacity-50 pointer-events-none")}
                 >
-                  <ConceptoMontoFields />
+                  <ConceptoMontoFields 
+                    isCalculatingSuma={isCalculatingSuma}
+                    onCalculateSuma={onCalculateSuma}
+                  />
                 </fieldset>
 
                 <fieldset

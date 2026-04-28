@@ -8,7 +8,7 @@ import * as z from "zod";
 import { useCondominio } from '@/contexts/CondominioContext';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc, where } from 'firebase/firestore';
+import { collection, getDocs, query, doc, addDoc, Timestamp, orderBy, deleteDoc, updateDoc, getDoc, where, collectionGroup } from 'firebase/firestore';
 import { format, addMonths, isPast, getDate as dfnsGetDate, endOfMonth, setDate as fnsSetDate, startOfMonth } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -60,6 +60,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
   const [suministrosAguaDisponibles, setSuministrosAguaDisponibles] = useState<SuministroActivo[]>([]);
   const [isLoadingSuministrosAgua, setIsLoadingSuministrosAgua] = useState(false);
+  
+  const [isCalculatingSumaCreate, setIsCalculatingSumaCreate] = useState(false);
+  const [isCalculatingSumaEdit, setIsCalculatingSumaEdit] = useState(false);
 
 
   const initialFormValues: ConceptoGastoFormValues = useMemo(() => ({
@@ -69,9 +72,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     suministrosParaConcepto: [],
     suministroAguaTieneMontoFijo: undefined,
     suministroAguaMontoFijo: undefined,
-    tipoConceptoPersonalizado: "",
     tipoCalculoMonto: undefined,
     nivelParticipacion: undefined,
+    sumaParticipacionesScope: null,
     montoGasto: undefined,
     numeroDepartamentosParaDivision: undefined,
     aplicableA: undefined,
@@ -80,6 +83,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     torresMultiplesIds: [],
     frecuencia: undefined,
     numeroMesesFraccionamiento: undefined,
+    tipoConceptoPersonalizado: "",
   }), []);
 
 
@@ -142,7 +146,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
             return typeof numDeptos === 'number' && Number.isInteger(numDeptos) && numDeptos >= 0;
         }
         
-        if (watchedValues.tipoCalculoMonto === 'porcentaje') {
+        if (watchedValues.tipoCalculoMonto === 'porcentaje' || watchedValues.tipoCalculoMonto === 'porcentaje_proporcional') {
             return !!watchedValues.nivelParticipacion;
         }
 
@@ -355,6 +359,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
           suministroAguaMontoFijo: data.suministroAguaMontoFijo,
           numeroMesesFraccionamiento: data.numeroMesesFraccionamiento,
           mesesRestantesFraccionamiento: data.mesesRestantesFraccionamiento,
+          sumaParticipacionesScope: data.sumaParticipacionesScope || null,
         } as ConceptoHistorialItem);
       });
       setHistorialConceptos(fetchedConceptos);
@@ -370,6 +375,84 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
   useEffect(() => {
     fetchHistorialConceptos();
   }, [fetchHistorialConceptos]);
+
+  const handleCalculateSumaParticipaciones = async (formType: 'create' | 'edit') => {
+    const formMethods = formType === 'create' ? methodsCreate : methodsEdit;
+    const setCalculating = formType === 'create' ? setIsCalculatingSumaCreate : setIsCalculatingSumaEdit;
+    
+    const { aplicableA, nivelParticipacion, etapasMultiplesIds, etapaUnicaFiltroTorresId, torresMultiplesIds } = formMethods.getValues();
+    
+    if (!selectedCondominio?.id || !aplicableA || !nivelParticipacion) {
+        toast({ title: "Datos Incompletos", description: "Selecciona el alcance y el nivel de participación primero.", variant: "default" });
+        return;
+    }
+
+    setCalculating(true);
+    try {
+        const q = query(collectionGroup(db, 'departamentos'), where('condominioId', '==', selectedCondominio.id));
+        const snapshot = await getDocs(q);
+        
+        let sum = 0;
+        snapshot.forEach(docSnap => {
+            const data = docSnap.data() as FirestoreDepartamentoData;
+            let include = false;
+
+            if (aplicableA === 'condominio') include = true;
+            else if (aplicableA === 'etapa' && etapasMultiplesIds?.includes(data.etapaId || '')) include = true;
+            else if (aplicableA === 'torre' && data.etapaId === etapaUnicaFiltroTorresId && torresMultiplesIds?.includes(data.torreId || '')) include = true;
+
+            if (include) {
+                if (nivelParticipacion === 'condominio') sum += data.participacionCondominio || 0;
+                else if (nivelParticipacion === 'etapa') sum += data.participacionEtapa || 0;
+                else if (nivelParticipacion === 'torre') sum += data.participacionTorre || 0;
+            }
+        });
+
+        formMethods.setValue('sumaParticipacionesScope', parseFloat(sum.toFixed(4)), { shouldValidate: true, shouldDirty: true });
+        toast({ title: "Cálculo Realizado", description: `La suma de participaciones para el alcance seleccionado es: ${sum.toFixed(4)}%` });
+    } catch (error) {
+        console.error("Error calculating sum of participation:", error);
+        toast({ title: "Error en Cálculo", description: "No se pudo calcular la suma de participaciones.", variant: "destructive" });
+    } finally {
+        setCalculating(false);
+    }
+  };
+
+  // Trigger sum calculation automatically when relevant fields change
+  const triggerAutoCalc = useCallback((formType: 'create' | 'edit') => {
+    const formMethods = formType === 'create' ? methodsCreate : methodsEdit;
+    const watched = formMethods.watch();
+    if (watched.tipoCalculoMonto === 'porcentaje_proporcional') {
+        handleCalculateSumaParticipaciones(formType);
+    }
+  }, [methodsCreate, methodsEdit]);
+
+  useEffect(() => {
+    const subscription = methodsCreate.watch((value, { name }) => {
+      if (['aplicableA', 'nivelParticipacion', 'etapasMultiplesIds', 'etapaUnicaFiltroTorresId', 'torresMultiplesIds', 'tipoCalculoMonto'].includes(name || '')) {
+        if (value.tipoCalculoMonto === 'porcentaje_proporcional') {
+            handleCalculateSumaParticipaciones('create');
+        } else {
+            methodsCreate.setValue('sumaParticipacionesScope', null);
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [methodsCreate]);
+
+  useEffect(() => {
+    const subscription = methodsEdit.watch((value, { name }) => {
+      if (['aplicableA', 'nivelParticipacion', 'etapasMultiplesIds', 'etapaUnicaFiltroTorresId', 'torresMultiplesIds', 'tipoCalculoMonto'].includes(name || '')) {
+        if (value.tipoCalculoMonto === 'porcentaje_proporcional') {
+            handleCalculateSumaParticipaciones('edit');
+        } else {
+            methodsEdit.setValue('sumaParticipacionesScope', null);
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [methodsEdit]);
+
 
   const onSubmitConcepto = async (data: ConceptoGastoFormValues) => {
     if (!selectedCondominio?.id) {
@@ -401,7 +484,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         } else {
             montoPorDepartamentoCalculado = montoGastoFinal;
         }
-    } else if (data.tipoCalculoMonto === 'porcentaje') {
+    } else if (data.tipoCalculoMonto === 'porcentaje' || data.tipoCalculoMonto === 'porcentaje_proporcional') {
         montoPorDepartamentoCalculado = null;
     }
 
@@ -427,7 +510,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       suministroAguaTieneMontoFijo: data.suministroAguaTieneMontoFijo ?? null,
       suministroAguaMontoFijo: data.suministroAguaMontoFijo ?? null,
       tipoCalculoMonto: data.tipoCalculoMonto!,
-      nivelParticipacion: data.tipoCalculoMonto === 'porcentaje' ? data.nivelParticipacion : null,
+      nivelParticipacion: (data.tipoCalculoMonto === 'porcentaje' || data.tipoCalculoMonto === 'porcentaje_proporcional') ? data.nivelParticipacion : null,
+      sumaParticipacionesScope: data.tipoCalculoMonto === 'porcentaje_proporcional' ? data.sumaParticipacionesScope : null,
       montoGasto: montoGastoFinal,
       numeroDepartamentosParaDivision: data.tipoCalculoMonto === 'division' ? numeroDepartamentosParaDivisionFinal : null,
       montoPorDepartamentoCalculado: montoPorDepartamentoCalculado,
@@ -479,6 +563,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
       suministrosParaConcepto: concepto.suministrosParaConcepto || [],
       suministroAguaTieneMontoFijo: concepto.suministroAguaTieneMontoFijo ?? undefined,
       suministroAguaMontoFijo: concepto.suministroAguaMontoFijo ?? undefined,
+      sumaParticipacionesScope: concepto.sumaParticipacionesScope ?? null,
     });
 
     if (concepto.aplicableA === 'etapa' || concepto.aplicableA === 'torre') {
@@ -526,7 +611,7 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
         } else {
              montoPorDepartamentoCalculado = montoGastoFinal;
         }
-    } else if (data.tipoCalculoMonto === 'porcentaje') {
+    } else if (data.tipoCalculoMonto === 'porcentaje' || data.tipoCalculoMonto === 'porcentaje_proporcional') {
         montoPorDepartamentoCalculado = null;
     }
 
@@ -538,7 +623,8 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
 
     const conceptoActualizado: Partial<Omit<ConceptoHistorialItem, 'id' | 'fechaCreacion' | 'condominioIdAplicable' | 'nombreCondominioAplicable' | 'estado'>> & { estado?: string } = {
         conceptoGeneral, tipoConcepto: tipoConcepto!, aplicableA: aplicableA!, frecuencia: frecuencia!, tipoCalculoMonto: tipoCalculoMonto!,
-        nivelParticipacion: tipoCalculoMonto === 'porcentaje' ? nivelParticipacion : null,
+        nivelParticipacion: (tipoCalculoMonto === 'porcentaje' || tipoCalculoMonto === 'porcentaje_proporcional') ? nivelParticipacion : null,
+        sumaParticipacionesScope: tipoCalculoMonto === 'porcentaje_proporcional' ? data.sumaParticipacionesScope : null,
         tipoConceptoPersonalizado: (data.tipoConcepto === 'otros' && data.tipoConceptoPersonalizado?.trim()) ? data.tipoConceptoPersonalizado.trim() : "",
         numeroSuministro: (data.tipoConcepto === 'suministro_energia' && data.numeroSuministro?.trim()) ? data.numeroSuministro.trim() : null,
         suministrosParaConcepto: (data.tipoConcepto === 'suministro_agua') ? (data.suministrosParaConcepto || []) : [],
@@ -633,5 +719,9 @@ export function useFacturacionIndividualLogic(setFormKey: React.Dispatch<React.S
     isLoadingSuministrosAgua,
     validityFlagsCreate,
     validityFlagsEdit,
+    fetchHistorialConceptos,
+    isCalculatingSumaCreate,
+    isCalculatingSumaEdit,
+    handleCalculateSumaParticipaciones,
   };
 }

@@ -47,6 +47,8 @@ interface EditConceptoDialogProps {
   isMontoSectionValid: boolean;
   isFrecuenciaValid: boolean;
   isSubmitEnabled: boolean;
+  isCalculatingSuma?: boolean;
+  onCalculateSuma?: () => void;
 }
 
 const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
@@ -71,6 +73,8 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
   isMontoSectionValid,
   isFrecuenciaValid,
   isSubmitEnabled,
+  isCalculatingSuma,
+  onCalculateSuma,
 }) => {
   const watchedAplicableAEdit = editForm.watch("aplicableA");
   const watchedEtapaUnicaFiltroTorresIdEdit = editForm.watch("etapaUnicaFiltroTorresId"); 
@@ -133,7 +137,10 @@ const EditConceptoDialog: React.FC<EditConceptoDialogProps> = ({
                     disabled={!isNombreTipoSectionValid || !isAlcanceSelectionValid}
                     className={cn("transition-opacity duration-300", (!isNombreTipoSectionValid || !isAlcanceSelectionValid) && "opacity-50 pointer-events-none")}
                 >
-                    <ConceptoMontoFields />
+                    <ConceptoMontoFields 
+                      isCalculatingSuma={isCalculatingSuma}
+                      onCalculateSuma={onCalculateSuma}
+                    />
                 </fieldset>
                 
                 <fieldset

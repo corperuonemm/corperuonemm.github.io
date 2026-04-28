@@ -1,3 +1,4 @@
+
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
@@ -116,10 +117,11 @@ export const conceptoGastoSchema = z.object({
 
   tipoConceptoPersonalizado: z.string().max(50, "El tipo personalizado no debe exceder los 50 caracteres.").optional().or(z.literal('')),
 
-  tipoCalculoMonto: z.enum(["division", "porcentaje"], {
+  tipoCalculoMonto: z.enum(["division", "porcentaje", "porcentaje_proporcional"], {
     required_error: "Debes seleccionar el tipo de cálculo para el monto.",
   }).optional(),
   nivelParticipacion: z.enum(["condominio", "etapa", "torre"]).optional(),
+  sumaParticipacionesScope: z.number().optional().nullable(),
 
   montoGasto: z.coerce.number().min(0, { message: "El monto del gasto debe ser cero o un número positivo." }).optional(),
   numeroDepartamentosParaDivision: z.coerce.number().int().min(0, "El número de departamentos no puede ser negativo.").optional(),
@@ -172,7 +174,7 @@ export const conceptoGastoSchema = z.object({
   return true;
 }, { message: "Debes seleccionar el número de meses para el fraccionamiento.", path: ["numeroMesesFraccionamiento"] })
 .superRefine((data, ctx) => {
-  if (data.tipoCalculoMonto === 'porcentaje' && !data.nivelParticipacion) {
+  if ((data.tipoCalculoMonto === 'porcentaje' || data.tipoCalculoMonto === 'porcentaje_proporcional') && !data.nivelParticipacion) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes seleccionar el nivel de participación.", path: ["nivelParticipacion"] });
   }
 
@@ -218,6 +220,7 @@ export interface ConceptoHistorialItem extends Omit<ConceptoHistorialItemFromHoo
   torresSeleccionadasIds?: string[] | null;
   nombresTorresAplicables?: string[] | null;
   nivelParticipacion?: 'condominio' | 'etapa' | 'torre';
+  sumaParticipacionesScope?: number | null;
 }
 
 export const suministroAguaSchema = z.object({
@@ -356,6 +359,9 @@ export default function FacturacionIndividualPage() {
     validityFlagsCreate,
     validityFlagsEdit,
     fetchHistorialConceptos,
+    isCalculatingSumaCreate,
+    isCalculatingSumaEdit,
+    handleCalculateSumaParticipaciones,
   } = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
   const suministroAguaDefaultValues = useMemo<SuministroAguaFormValues>(() => ({
@@ -698,6 +704,11 @@ export default function FacturacionIndividualPage() {
     });
   };
 
+  const handleActualSubmit = async (data: SuministroAguaFormValues) => {
+    await onSubmitSuministroAgua(data);
+  };
+
+
   const handleDownloadConceptoReport = async (concepto: ConceptoHistorialItem) => {
     if (!selectedCondominio?.id) return;
     setIsLoadingConceptos(true);
@@ -740,14 +751,18 @@ export default function FacturacionIndividualPage() {
                   let montoCobrado = 0;
                   if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
                       montoCobrado = concepto.montoPorDepartamentoFraccionado;
-                  } else if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number') {
+                  } else if ((concepto.tipoCalculoMonto === 'porcentaje' || concepto.tipoCalculoMonto === 'porcentaje_proporcional') && typeof concepto.montoGasto === 'number') {
                       const nivel = concepto.nivelParticipacion || 'condominio';
                       let participacion = 0;
                       if (nivel === 'condominio') participacion = data.participacionCondominio || 0;
                       else if (nivel === 'etapa') participacion = data.participacionEtapa || 0;
                       else if (nivel === 'torre') participacion = data.participacionTorre || 0;
                       
-                      montoCobrado = (participacion / 100) * concepto.montoGasto;
+                      if (concepto.tipoCalculoMonto === 'porcentaje_proporcional' && concepto.sumaParticipacionesScope && concepto.sumaParticipacionesScope > 0) {
+                          montoCobrado = (participacion / concepto.sumaParticipacionesScope) * concepto.montoGasto;
+                      } else {
+                          montoCobrado = (participacion / 100) * concepto.montoGasto;
+                      }
                   } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {
                       montoCobrado = concepto.montoPorDepartamentoCalculado;
                   }
@@ -926,6 +941,8 @@ export default function FacturacionIndividualPage() {
                 isSubmitEnabled={validityFlagsCreate.isSubmitEnabled}
                 suministrosAguaDisponibles={suministrosAguaDisponibles}
                 isLoadingSuministrosAgua={isLoadingSuministrosAgua}
+                isCalculatingSuma={isCalculatingSumaCreate}
+                onCalculateSuma={() => handleCalculateSumaParticipaciones('create')}
               />
             )}
 
@@ -989,6 +1006,8 @@ export default function FacturacionIndividualPage() {
                   isMontoSectionValid={validityFlagsEdit.isMontoSectionValid}
                   isFrecuenciaValid={validityFlagsEdit.isFrecuenciaValid}
                   isSubmitEnabled={validityFlagsEdit.isSubmitEnabled}
+                  isCalculatingSuma={isCalculatingSumaEdit}
+                  onCalculateSuma={() => handleCalculateSumaParticipaciones('edit')}
                 />
               )}
               <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -1103,7 +1122,7 @@ export default function FacturacionIndividualPage() {
             <Input id="delete-suministro-confirm-input" placeholder='Escribe "eliminar"' value={deleteSuministroAguaConfirmInput} onChange={(e) => setDeleteSuministroAguaConfirmInput(e.target.value)} disabled={isDeletingSuministroAgua} className="border-destructive focus:ring-destructive/50"/>
           </div>
           <AlertDialogPrimFooter>
-            <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeletingSuministroAgua}>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel onClick={() => setIsDeleteSuministroAguaDialogOpen(false)} disabled={isDeleting}>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={confirmDeleteSuministroAgua} disabled={deleteSuministroAguaConfirmInput.toLowerCase() !== "eliminar" || isDeletingSuministroAgua} className={buttonVariants({ variant: "destructive" })}>
               {isDeletingSuministroAgua ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <TrashIcon className="mr-2 h-4 w-4"/>}Eliminar Registro de Suministro
             </AlertDialogAction>
@@ -1167,4 +1186,3 @@ export default function FacturacionIndividualPage() {
     </>
   );
 }
-

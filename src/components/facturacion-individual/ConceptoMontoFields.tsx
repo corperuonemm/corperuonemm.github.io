@@ -6,11 +6,17 @@ import { useFormContext } from 'react-hook-form';
 import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Coins, Users, DivideCircle, Tag, AlertTriangle, Building, Layers, Building2 } from "lucide-react";
+import { Coins, Users, DivideCircle, Tag, AlertTriangle, Building, Layers, Building2, Calculator, Loader2, RefreshCw } from "lucide-react";
 import type { ConceptoGastoFormValues } from '@/app/(authenticated)/facturacion-individual/page';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
-const ConceptoMontoFields: React.FC = () => {
+interface ConceptoMontoFieldsProps {
+  isCalculatingSuma?: boolean;
+  onCalculateSuma?: () => void;
+}
+
+const ConceptoMontoFields: React.FC<ConceptoMontoFieldsProps> = ({ isCalculatingSuma, onCalculateSuma }) => {
   const { control, watch, setValue, getValues } = useFormContext<ConceptoGastoFormValues>();
 
   const tipoConcepto = watch("tipoConcepto");
@@ -21,6 +27,7 @@ const ConceptoMontoFields: React.FC = () => {
   const suministrosParaConcepto = watch("suministrosParaConcepto");
   const suministroAguaMontoFijo = watch("suministroAguaMontoFijo");
   const suministroAguaTieneMontoFijo = watch("suministroAguaTieneMontoFijo");
+  const sumaParticipacionesScope = watch("sumaParticipacionesScope");
 
   const isSuministroConLecturasDetalladas =
     tipoConcepto === 'suministro_agua' &&
@@ -46,10 +53,11 @@ const ConceptoMontoFields: React.FC = () => {
 
 
   React.useEffect(() => {
-    if (tipoCalculoMonto === 'porcentaje') {
+    if (tipoCalculoMonto === 'porcentaje' || tipoCalculoMonto === 'porcentaje_proporcional') {
       setValue('numeroDepartamentosParaDivision', undefined, { shouldValidate: true });
     } else {
       setValue('nivelParticipacion', undefined, { shouldValidate: true });
+      setValue('sumaParticipacionesScope', null, { shouldValidate: true });
     }
   }, [tipoCalculoMonto, setValue]);
 
@@ -94,7 +102,11 @@ const ConceptoMontoFields: React.FC = () => {
                 </FormItem>
                 <FormItem className="flex items-center space-x-1.5 space-y-0">
                   <FormControl><RadioGroupItem value="porcentaje" id="calc-porcentaje" /></FormControl>
-                  <FormLabel htmlFor="calc-porcentaje" className="font-normal text-sm">Distribución por % Participación</FormLabel>
+                  <FormLabel htmlFor="calc-porcentaje" className="font-normal text-sm">Porcentaje (Individual)</FormLabel>
+                </FormItem>
+                <FormItem className="flex items-center space-x-1.5 space-y-0">
+                  <FormControl><RadioGroupItem value="porcentaje_proporcional" id="calc-porcentaje-prop" /></FormControl>
+                  <FormLabel htmlFor="calc-porcentaje-prop" className="font-normal text-sm">% Participación Proporcional</FormLabel>
                 </FormItem>
               </RadioGroup>
             </FormControl>
@@ -103,7 +115,7 @@ const ConceptoMontoFields: React.FC = () => {
         )}
       />
 
-      {tipoCalculoMonto === 'porcentaje' && (
+      {(tipoCalculoMonto === 'porcentaje' || tipoCalculoMonto === 'porcentaje_proporcional') && (
         <div className="space-y-3 pb-3 pt-1 border-b mb-3 animate-in fade-in slide-in-from-top-1">
           <FormField
             control={control}
@@ -135,6 +147,43 @@ const ConceptoMontoFields: React.FC = () => {
               </FormItem>
             )}
           />
+          {tipoCalculoMonto === 'porcentaje_proporcional' && (
+            <div className="pt-2">
+                <Label className="text-xs font-semibold flex items-center gap-1.5 mb-1.5">
+                    <Calculator className="h-3.5 w-3.5 text-primary" />
+                    Suma de Participaciones en el Alcance Seleccionado:
+                </Label>
+                <div className="flex items-center gap-2">
+                    <div className="relative flex-grow">
+                        <Input
+                            type="text"
+                            value={isCalculatingSuma ? "Calculando..." : (sumaParticipacionesScope ? `${sumaParticipacionesScope.toFixed(4)}%` : "-")}
+                            readOnly
+                            className={cn("h-8 text-sm font-bold bg-muted/50", isCalculatingSuma && "animate-pulse")}
+                        />
+                        {isCalculatingSuma && (
+                            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                            </div>
+                        )}
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={onCalculateSuma}
+                        disabled={isCalculatingSuma}
+                        title="Recalcular suma de participaciones"
+                    >
+                        <RefreshCw className={cn("h-3 w-3", isCalculatingSuma && "animate-spin")} />
+                    </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-1 italic">
+                    Este valor se usa como denominador para el prorrateo proporcional.
+                </p>
+            </div>
+          )}
           <div className="p-2 border border-amber-500/50 bg-amber-50 dark:bg-amber-900/20 rounded-md flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
             <p className="text-[10px] text-amber-800 dark:text-amber-300 leading-tight">
@@ -221,7 +270,7 @@ const ConceptoMontoFields: React.FC = () => {
             <FormLabel className="flex items-center gap-2 text-sm font-semibold">
               <DivideCircle className="h-4 w-4 text-primary" />
               S/. por Depto. (Calculado)
-            </FormLabel>
+            </Label>
             <Input
               type="text"
               value={montoPorDepartamentoDisplay}
