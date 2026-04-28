@@ -1,8 +1,7 @@
-
 "use client";
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity, Repeat, Trash2, CalendarClock, Divide } from "lucide-react";
+import { FileText, AlertTriangle, Building, Loader2, PlusCircle, Edit, Trash2 as TrashIcon, ShieldAlert, Droplets, Settings2, Calculator, TrendingUp, Hash, Save, Shield, Users, Layers, Aperture, Flame, Dumbbell, PersonStanding, CalendarDays, History, Edit3, Info, ListChecks, CheckSquare, Square, Activity, Repeat, Trash2, CalendarClock, Divide, FileDown } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormProvider, useForm, useFieldArray } from "react-hook-form";
@@ -27,6 +26,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import ProtectedRouteClient from "@/components/auth/ProtectedRouteClient";
 import { Badge } from "@/components/ui/badge";
 import { cn } from '@/lib/utils';
+import * as XLSX from 'xlsx';
 
 // Component imports
 import ModoFacturacionSelector from '@/components/facturacion-individual/page-specific/ModoFacturacionSelector';
@@ -43,6 +43,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import type { EtapaData as FirestoreEtapaData } from '@/app/(authenticated)/condominio/[nombre]/etapas/page';
 import type { TorreData as FirestoreTorreData } from '@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/page';
+import type { DepartamentoData as FirestoreDepartamentoData } from "@/app/(authenticated)/condominio/[nombre]/etapas/[nombreEtapa]/torres/[nombreTorre]/agregar-departamento/page";
 import { format, parseISO, isValid } from 'date-fns';
 
 export interface EtapaConDetallesInfo {
@@ -302,8 +303,6 @@ export default function FacturacionIndividualPage() {
   const [dataForConfirmation, setDataForConfirmation] = useState<SuministroAguaFormValues | null>(null);
 
 
-  const [suministroDataForDialog, setSuministroDataForDialog] = useState<SuministroAguaFormValues | null>(null);
-
   const [suministroPrincipalExistsError, setSuministroPrincipalExistsError] = useState<string | null>(null);
   const [isLoadingSuministroCheck, setIsLoadingSuministroCheck] = useState(false);
   const [isSuministroPrincipalCerrado, setIsSuministroPrincipalCerrado] = useState(false);
@@ -356,6 +355,7 @@ export default function FacturacionIndividualPage() {
     isLoadingSuministrosAgua,
     validityFlagsCreate,
     validityFlagsEdit,
+    fetchHistorialConceptos,
   } = useFacturacionIndividualLogic(setFormKeyConceptoGeneral);
 
   const suministroAguaDefaultValues = useMemo<SuministroAguaFormValues>(() => ({
@@ -378,7 +378,6 @@ export default function FacturacionIndividualPage() {
   const { fields: areasComunesFields, append: appendAreaComun, remove: removeAreaComun } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasAreasComunes" });
   const { fields: garitasFields, append: appendGarita, remove: removeGarita } = useFieldArray({ control: suministroAguaForm.control, name: "lecturasGaritas" });
 
-  const watchedNumeroSuministro = suministroAguaForm.watch("numeroSuministro");
   const watchedConsumoMedidorGeneral = suministroAguaForm.watch("consumoMedidorGeneral");
   const watchedMontoTotalRecibo = suministroAguaForm.watch("montoTotalRecibo");
 
@@ -652,7 +651,7 @@ export default function FacturacionIndividualPage() {
 
     const estadoSuministroFinal: SuministroAguaDataFirestore['estadoSuministro'] =
       (data.consumoMedidorGeneral !== undefined && data.consumoMedidorGeneral !== null)
-      ? 'Active'
+      ? 'Activo'
       : 'Pendiente';
 
     const saldoAFavorNumerico = montoRestanteDelReciboPrincipal_Num < -0.001 ? parseFloat(montoRestanteDelReciboPrincipal_Num.toFixed(2)) : null;
@@ -699,6 +698,94 @@ export default function FacturacionIndividualPage() {
     });
   };
 
+  const handleDownloadConceptoReport = async (concepto: ConceptoHistorialItem) => {
+    if (!selectedCondominio?.id) return;
+    setIsLoadingConceptos(true);
+    toast({ title: "Generando reporte...", description: "Obteniendo departamentos implicados." });
+
+    try {
+      const allAffectedUnits: any[] = [];
+      const headers = ["Etapa", "Torre", "Departamento", "Propietario", "Monto Cobrado (S/.)"];
+
+      // Fetch all departments hierarchically to ensure we have location context
+      const etapasSnapshot = await getDocs(collection(db, `condominios/${selectedCondominio.id}/etapas`));
+      
+      for (const etapaDoc of etapasSnapshot.docs) {
+          const stageData = etapaDoc.data() as FirestoreEtapaData;
+          
+          // Optimization: check if stage is included in concept scope
+          let stageIsAffected = false;
+          if (concepto.aplicableA === 'condominio') stageIsAffected = true;
+          else if (concepto.aplicableA === 'etapa' && concepto.etapasSeleccionadasIds?.includes(etapaDoc.id)) stageIsAffected = true;
+          else if (concepto.aplicableA === 'torre' && concepto.etapaUnicaFiltroTorresId === etapaDoc.id) stageIsAffected = true;
+          
+          if (!stageIsAffected) continue;
+
+          const torresSnapshot = await getDocs(collection(db, etapaDoc.ref.path, "torres"));
+          for (const torreDoc of torresSnapshot.docs) {
+              const towerData = torreDoc.data() as FirestoreTorreData;
+              
+              // Optimization: check if tower is included in concept scope
+              let towerIsAffected = false;
+              if (concepto.aplicableA === 'condominio' || concepto.aplicableA === 'etapa') towerIsAffected = true;
+              else if (concepto.aplicableA === 'torre' && concepto.torresSeleccionadasIds?.includes(torreDoc.id)) towerIsAffected = true;
+
+              if (!towerIsAffected) continue;
+
+              const deptosSnapshot = await getDocs(collection(db, torreDoc.ref.path, "departamentos"));
+              deptosSnapshot.forEach(deptoDoc => {
+                  const data = deptoDoc.data() as FirestoreDepartamentoData;
+                  
+                  // Calculate amount for this specific depto
+                  let montoCobrado = 0;
+                  if (concepto.frecuencia === 'fraccionado' && typeof concepto.montoPorDepartamentoFraccionado === 'number') {
+                      montoCobrado = concepto.montoPorDepartamentoFraccionado;
+                  } else if (concepto.tipoCalculoMonto === 'porcentaje' && typeof concepto.montoGasto === 'number') {
+                      const nivel = concepto.nivelParticipacion || 'condominio';
+                      let participacion = 0;
+                      if (nivel === 'condominio') participacion = data.participacionCondominio || 0;
+                      else if (nivel === 'etapa') participacion = data.participacionEtapa || 0;
+                      else if (nivel === 'torre') participacion = data.participacionTorre || 0;
+                      
+                      montoCobrado = (participacion / 100) * concepto.montoGasto;
+                  } else if (concepto.tipoCalculoMonto === 'division' && typeof concepto.montoPorDepartamentoCalculado === 'number') {
+                      montoCobrado = concepto.montoPorDepartamentoCalculado;
+                  }
+
+                  allAffectedUnits.push([
+                      stageData.nombre,
+                      towerData.nombre,
+                      data.numero,
+                      data.propietarioNombre,
+                      parseFloat(montoCobrado.toFixed(2))
+                  ]);
+              });
+          }
+      }
+
+      if (allAffectedUnits.length === 0) {
+          toast({ title: "Sin datos", description: "No se encontraron departamentos que coincidan con el alcance del concepto." });
+          return;
+      }
+
+      // Sort by Etapa, then Torre, then Number
+      allAffectedUnits.sort((a,b) => (a[0] + a[1] + a[2]).localeCompare(b[0] + b[1] + b[2], undefined, { numeric: true }));
+
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...allAffectedUnits]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Detalle Cobros");
+      
+      const fileName = `Reporte_Cobros_${concepto.conceptoGeneral.replace(/\s+/g, '_')}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      toast({ title: "Reporte Generado", description: `Se ha descargado el archivo ${fileName}` });
+
+    } catch (error: any) {
+        console.error("Error generating concepto detailed report:", error);
+        toast({ title: "Error", description: "No se pudo generar el reporte detallado.", variant: "destructive" });
+    } finally {
+        setIsLoadingConceptos(false);
+    }
+  };
 
 
   const memoizedDropdownOptionsEtapasLogic = useMemo(() => etapasDisponibles.map(e => ({ value: e.id, label: e.nombre })), [etapasDisponibles]);
@@ -877,6 +964,7 @@ export default function FacturacionIndividualPage() {
                 isLoadingConceptos={isLoadingConceptos}
                 onEdit={handleEditConcepto}
                 onDelete={handleOpenDeleteDialog}
+                onDownloadReport={handleDownloadConceptoReport}
               />
               {conceptoToEdit && (
                 <EditConceptoDialog
@@ -1048,10 +1136,10 @@ export default function FacturacionIndividualPage() {
           onOpenChange={setIsConfirmDialogOpen}
           selectedCondominioNombre={selectedCondominio?.nombre}
           suministroDataForDialog={dataForConfirmation}
-          consumoCalculadoSuministro={consumoPrincipalSuministro_Num}
+          consumoCalculadoSuministro={parseFloat(String(watchedConsumoMedidorGeneral)) || 0}
           precioM3CalculadoSuministro={precioM3CalculadoSuministro}
           etapasDisponibles={etapasDisponibles}
-          onSubmitSuministroAgua={onSubmitSuministroAgua}
+          onSubmitSuministroAgua={handleActualSubmit}
           isSubmittingSuministro={isSubmittingSuministro}
         />
       )}
@@ -1079,3 +1167,4 @@ export default function FacturacionIndividualPage() {
     </>
   );
 }
+

@@ -11,7 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash, CalendarClock, RefreshCw } from "lucide-react";
+import { History, Eye, Layers3, Users, Building, Repeat, Trash2, Edit2, Loader2, Edit as EditIcon, Trash2 as TrashIcon, Coins, DivideCircle, Hash, CalendarClock, RefreshCw, FileDown } from "lucide-react";
 import type { ConceptoHistorialItem } from '@/app/(authenticated)/facturacion-individual/page';
 import type { Timestamp } from 'firebase/firestore';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -22,6 +22,7 @@ interface HistorialConceptosTableProps {
   isLoadingConceptos: boolean;
   onEdit: (concepto: ConceptoHistorialItem) => void;
   onDelete: (conceptoId: string, conceptoNombre: string) => void;
+  onDownloadReport: (concepto: ConceptoHistorialItem) => void;
 }
 
 const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
@@ -30,6 +31,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
   isLoadingConceptos,
   onEdit,
   onDelete,
+  onDownloadReport,
 }) => {
   const getAplicableADisplay = (concepto: ConceptoHistorialItem) => {
     switch (concepto.aplicableA) {
@@ -89,7 +91,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
         </div>
         <CardDescription className="text-sm">
           Listado de los conceptos de gasto guardados en Firestore para el condominio: {condominioNombre || "N/A"} del mes en curso.
-          Estos conceptos están en estado '{conceptos[0]?.estado || "pendiente"}' hasta ser activados para la facturación.
+          Estos conceptos están en estado '{conceptos[0]?.status || conceptos[0]?.estado || "pendiente"}' hasta ser activados para la facturación.
         </CardDescription>
       </CardHeader>
       <CardContent className="p-4">
@@ -105,7 +107,7 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-center sticky left-0 bg-card z-10 w-28 min-w-[120px]">Acciones</TableHead>
+                  <TableHead className="text-center sticky left-0 bg-card z-10 w-32 min-w-[150px]">Acciones</TableHead>
                   <TableHead className="min-w-[200px]">Concepto General</TableHead>
                   <TableHead className="min-w-[150px]">Tipo</TableHead>
                   <TableHead className="min-w-[150px]">N° Suministro</TableHead>
@@ -132,13 +134,14 @@ const HistorialConceptosTable: React.FC<HistorialConceptosTableProps> = ({
                     <TableRow key={concepto.id}>
                       <TableCell className="text-center sticky left-0 bg-card z-10">
                         <div className="flex items-center justify-center gap-2">
-                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)}>
-                            <EditIcon className="h-4 w-4" />
-                            <span className="sr-only">Editar</span>
+                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDownloadReport(concepto)} title="Descargar reporte detallado (.xls)">
+                            <FileDown className="h-4 w-4 text-blue-600" />
                           </Button>
-                          <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)}>
+                          <Button variant="outline" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onEdit(concepto)} title="Editar concepto">
+                            <EditIcon className="h-4 w-4" />
+                          </Button>
+                          <Button variant="destructive" size="icon" className="h-8 w-8 rounded-xl" onClick={() => onDelete(concepto.id, concepto.conceptoGeneral)} title="Eliminar concepto">
                             <TrashIcon className="h-4 w-4" />
-                            <span className="sr-only">Eliminar</span>
                           </Button>
                         </div>
                       </TableCell>
